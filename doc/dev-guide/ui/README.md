@@ -14,6 +14,7 @@ with the API to its pure client aspects.
 * [Judging mobile impact](mobile-impact.md) - does this desktop change affect the mobile UI?
 * [Page tools](page-tools.md)
 * [Permalinks](ui-permalink.md)
+* [A popover whose content needs data](popover-with-data.md) - opens at its final size
 * [UI form dialogs](ui-form-dialog.md)
 * [UI local preferences](ui-local-preferences.md)
 * [UI reference data](ui-ref-data.md)

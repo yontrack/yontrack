@@ -47,6 +47,7 @@ Each one has a page in `doc/dev-guide/ui/` — read it before using the pattern:
 | Preferences saved in the user profile        | `usePreferences()` / `setPreferences`                       | `ui-user-preferences.md`                       |
 | Preferences saved in the browser             | `@components/storage/local`                                 | `ui-local-preferences.md`                      |
 | One component refreshing another on a page   | `EventsContext.fireEvent` / `useEventForRefresh`            | `local-events.md`                              |
+| A popover whose content queries the API      | `useLoadedPopover` + a loader hook in the trigger           | `popover-with-data.md`                         |
 | Immutable reference data (run statuses, ...) | `useRefData()`                                              | `ui-ref-data.md`                               |
 | An entry in the global user menu             | `UserMenuItemExtension` (server) + icon in `UserMenu.js`    | `user-menu.md`                                 |
 | A Tools dropdown on an entity page           | `ProjectEntityUserMenuItemExtension` + `userMenuActions`    | `page-tools.md`                                |

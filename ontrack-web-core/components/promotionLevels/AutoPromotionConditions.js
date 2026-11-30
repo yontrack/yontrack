@@ -220,14 +220,14 @@ export function PromotionLevelAutoPromotionConditions({promotionLevelId}) {
 }
 
 /**
- * Loads and displays the conditions of the auto promotion of the promotion level of a run, with their
- * state for the run's build, under a "Auto promotion conditions" title.
+ * Loads the conditions of the auto promotion of the promotion level of a run, with their state for
+ * the run's build - for `PromotionRunAutoPromotionConditions`.
  *
- * Displays nothing when the promotion level has no auto promotion.
- *
- * Meant to be mounted lazily (inside a popover): the query runs when the component mounts.
+ * @param promotionRunId ID of the promotion run
+ * @param condition Whether to load them - the popover showing them being asked for (`useLoadedPopover`)
+ * @return `conditions` (null when the promotion level has no auto promotion) and whether they are `loaded`
  */
-export function PromotionRunAutoPromotionConditions({promotionRunId}) {
+export function usePromotionRunAutoPromotionConditions(promotionRunId, {condition = true} = {}) {
     const {data: conditions, loading, finished} = useQuery(
         gql`
             query PromotionRunAutoPromotionConditions($id: Int!) {
@@ -241,12 +241,23 @@ export function PromotionRunAutoPromotionConditions({promotionRunId}) {
         {
             variables: {id: Number(promotionRunId)},
             deps: [promotionRunId],
+            condition,
             dataFn: data => data.promotionRuns?.[0]?.autoPromotionConditions,
         }
     )
-    if (loading || !finished) {
-        return <Spin size="small"/>
-    }
+    return {conditions, loaded: finished && !loading}
+}
+
+/**
+ * Displays the conditions of the auto promotion of the promotion level of a run, with their state
+ * for the run's build, under a "Auto promotion conditions" title.
+ *
+ * Displays nothing when the promotion level has no auto promotion.
+ *
+ * The conditions are loaded by `usePromotionRunAutoPromotionConditions`, by whatever shows this, so
+ * that a popover can wait for them before it opens (#2190).
+ */
+export function PromotionRunAutoPromotionConditions({promotionRunId, conditions}) {
     return <BuildConditionsSection
         conditions={conditions}
         testId={`promotion-run-auto-promotion-conditions-${promotionRunId}`}
@@ -254,14 +265,15 @@ export function PromotionRunAutoPromotionConditions({promotionRunId}) {
 }
 
 /**
- * Loads and displays the conditions of the auto promotion of a promotion level, with their state for a
- * build, whether the build is promoted to this level or not, under a "Auto promotion conditions" title.
+ * Loads the conditions of the auto promotion of a promotion level, with their state for a build,
+ * whether the build is promoted to this level or not - for `BuildAutoPromotionConditions`.
  *
- * Displays nothing when the promotion level has no auto promotion.
- *
- * Meant to be mounted lazily (inside a popover): the query runs when the component mounts.
+ * @param buildId ID of the build
+ * @param promotionLevelId ID of the promotion level
+ * @param condition Whether to load them - the popover showing them being asked for (`useLoadedPopover`)
+ * @return `conditions` (null when the promotion level has no auto promotion) and whether they are `loaded`
  */
-export function BuildAutoPromotionConditions({buildId, promotionLevelId}) {
+export function useBuildAutoPromotionConditions(buildId, promotionLevelId, {condition = true} = {}) {
     const {data: conditions, loading, finished} = useQuery(
         gql`
             query BuildAutoPromotionConditions($buildId: Int!, $promotionLevelId: Int!) {
@@ -275,12 +287,23 @@ export function BuildAutoPromotionConditions({buildId, promotionLevelId}) {
         {
             variables: {buildId: Number(buildId), promotionLevelId: Number(promotionLevelId)},
             deps: [buildId, promotionLevelId],
+            condition,
             dataFn: data => data.build?.autoPromotionConditions,
         }
     )
-    if (loading || !finished) {
-        return <Spin size="small"/>
-    }
+    return {conditions, loaded: finished && !loading}
+}
+
+/**
+ * Displays the conditions of the auto promotion of a promotion level, with their state for a build,
+ * whether the build is promoted to this level or not, under a "Auto promotion conditions" title.
+ *
+ * Displays nothing when the promotion level has no auto promotion.
+ *
+ * The conditions are loaded by `useBuildAutoPromotionConditions`, by whatever shows this, so that a
+ * popover can wait for them before it opens (#2190).
+ */
+export function BuildAutoPromotionConditions({promotionLevelId, conditions}) {
     return <BuildConditionsSection
         conditions={conditions}
         testId={`build-auto-promotion-conditions-${promotionLevelId}`}

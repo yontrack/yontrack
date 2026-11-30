@@ -18,7 +18,7 @@ Object.defineProperty(window, 'matchMedia', {
 import '@testing-library/jest-dom';
 import PromotionRunSummary from "@components/promotionRuns/PromotionRunSummary";
 
-// `ProxyImage` fetches the medal from the REST API and renders nothing until it answers.
+// `ProxyImage` fetches the medal from the REST API, and holds an empty box until it answers.
 global.fetch = jest.fn(() => Promise.resolve({
     ok: true,
     json: () => Promise.resolve({dataURL: 'data:image/png;base64,AAAA'}),

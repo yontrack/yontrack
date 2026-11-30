@@ -6,6 +6,8 @@ import {
     NotGrantedPromotionLevelContent,
     NotGrantedPromotionLevelTitle
 } from "@components/promotionLevels/NotGrantedPromotionLevel";
+import {useBuildAutoPromotionConditions} from "@components/promotionLevels/AutoPromotionConditions";
+import {useLoadedPopover} from "@components/common/useLoadedPopover";
 
 /**
  * Medal of a promotion level which a build does not have yet, in the branch builds view: the place to
@@ -17,14 +19,18 @@ import {
  * @param promotionLevel Promotion level the build does not have
  */
 export default function NotGrantedPromotionStep({build, promotionLevel}) {
+    // The popover opens with its content, not before (#2190)
+    const popover = useLoadedPopover()
+    const autoPromotion = useBuildAutoPromotionConditions(build.id, promotionLevel.id, {condition: popover.requested})
     return (
         <Popover
+            {...popover.props(autoPromotion.loaded)}
             trigger={['hover', 'focus']}
             title={<NotGrantedPromotionLevelTitle promotionLevel={promotionLevel}/>}
             content={
                 <NotGrantedPromotionLevelContent
-                    buildId={build.id}
                     promotionLevel={promotionLevel}
+                    conditions={autoPromotion.conditions}
                     testId={`branch-promotion-level-popover-${build.id}-${promotionLevel.id}`}
                 />
             }

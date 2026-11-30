@@ -15,7 +15,12 @@ import {promotionLevelUri, promotionRunUri} from "@components/common/Links";
 import Link from "next/link";
 import TimestampText from "@components/common/TimestampText";
 import PromotionRunFieldValues from "@components/promotionRuns/PromotionRunFieldValues";
-import {PromotionRunAutoPromotionConditions} from "@components/promotionLevels/AutoPromotionConditions";
+import {
+    PromotionRunAutoPromotionConditions,
+    useBuildAutoPromotionConditions,
+    usePromotionRunAutoPromotionConditions
+} from "@components/promotionLevels/AutoPromotionConditions";
+import {useLoadedPopover} from "@components/common/useLoadedPopover";
 import {
     NotGrantedPromotionLevelContent,
     NotGrantedPromotionLevelTitle
@@ -23,6 +28,64 @@ import {
 import WhatsMissing from "@components/readiness/WhatsMissing";
 import {gqlSignatureActorFields} from "@components/common/actors/actors";
 import ActorBadge from "@components/common/actors/ActorBadge";
+
+/**
+ * Popover of a promotion of the build. It opens with its content, not before (#2190).
+ */
+function PromotionRunPopover({run, children}) {
+    const popover = useLoadedPopover()
+    const autoPromotion = usePromotionRunAutoPromotionConditions(run.id, {condition: popover.requested})
+    return (
+        <Popover
+            {...popover.props(autoPromotion.loaded)}
+            content={
+                <div data-testid={`build-promotion-run-popover-${run.id}`}>
+                    <Space orientation="vertical">
+                        <Typography.Text>Promoted <ActorBadge signature={run.creation} prefix="by" testId={`build-promotion-run-actor-${run.id}`}/></Typography.Text>
+                        <TimestampText value={run.creation?.time}/>
+                        <AnnotatedDescription entity={run}/>
+                        {
+                            run.fieldValues?.length > 0 &&
+                            <PromotionRunFieldValues
+                                fields={run.promotionLevel.fields}
+                                fieldValues={run.fieldValues}
+                            />
+                        }
+                        <PromotionRunAutoPromotionConditions
+                            promotionRunId={run.id}
+                            conditions={autoPromotion.conditions}
+                        />
+                    </Space>
+                </div>
+            }
+        >
+            {children}
+        </Popover>
+    )
+}
+
+/**
+ * Popover of a promotion level the build does not have. It opens with its content, not before (#2190).
+ */
+function NotGrantedPopover({build, promotionLevel, children}) {
+    const popover = useLoadedPopover()
+    const autoPromotion = useBuildAutoPromotionConditions(build.id, promotionLevel.id, {condition: popover.requested})
+    return (
+        <Popover
+            {...popover.props(autoPromotion.loaded)}
+            title={<NotGrantedPromotionLevelTitle promotionLevel={promotionLevel}/>}
+            content={
+                <NotGrantedPromotionLevelContent
+                    promotionLevel={promotionLevel}
+                    conditions={autoPromotion.conditions}
+                    testId={`build-promotion-level-popover-${promotionLevel.id}`}
+                />
+            }
+        >
+            {children}
+        </Popover>
+    )
+}
 
 const query = `
     query BuildPromotions($buildId: Int!) {
@@ -101,27 +164,11 @@ export default function BuildContentPromotions({build}) {
             return plRuns.map(run => ({
                 title: <Space className={`promotion-run-pl-${run.promotionLevel.id}`}>
                     {/* Information about the promotion */}
-                    <Popover content={
-                        <div data-testid={`build-promotion-run-popover-${run.id}`}>
-                            <Space orientation="vertical">
-                                <Typography.Text>Promoted <ActorBadge signature={run.creation} prefix="by" testId={`build-promotion-run-actor-${run.id}`}/></Typography.Text>
-                                <TimestampText value={run.creation?.time}/>
-                                <AnnotatedDescription entity={run}/>
-                                {
-                                    run.fieldValues?.length > 0 &&
-                                    <PromotionRunFieldValues
-                                        fields={run.promotionLevel.fields}
-                                        fieldValues={run.fieldValues}
-                                    />
-                                }
-                                <PromotionRunAutoPromotionConditions promotionRunId={run.id}/>
-                            </Space>
-                        </div>
-                    }>
+                    <PromotionRunPopover run={run}>
                         <span data-testid={`build-promotion-run-trigger-${run.promotionLevel.id}`}>
                             {run.creation?.time ? dayjs(run.creation.time).format("YYYY MMM DD, HH:mm") : ''}
                         </span>
-                    </Popover>
+                    </PromotionRunPopover>
                     {/* Repeating the promotion */}
                     {
                         isAuthorized(buildData, 'build', 'promote') ?
@@ -198,23 +245,14 @@ export default function BuildContentPromotions({build}) {
                         />
                     }
                 </Space>,
-                content: <Popover
-                    title={<NotGrantedPromotionLevelTitle promotionLevel={promotionLevel}/>}
-                    content={
-                        <NotGrantedPromotionLevelContent
-                            buildId={build.id}
-                            promotionLevel={promotionLevel}
-                            testId={`build-promotion-level-popover-${promotionLevel.id}`}
-                        />
-                    }
-                >
+                content: <NotGrantedPopover build={build} promotionLevel={promotionLevel}>
                     <Link
                         href={promotionLevelUri(promotionLevel)}
                         data-testid={`build-promotion-level-trigger-${promotionLevel.id}`}
                     >
                         <Typography.Text type="secondary">{promotionLevel.name}</Typography.Text>
                     </Link>
-                </Popover>,
+                </NotGrantedPopover>,
                 icon: <PromotionLevel
                     promotionLevel={promotionLevel}
                     size={16}

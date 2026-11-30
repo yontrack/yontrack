@@ -21,38 +21,18 @@ const noCounts = {success: 0, running: 0, error: 0}
  *
  * They COUNT NOTIFICATION RECORDS, not workflows; see
  * `docs/adr/0002-promotion-run-badges-count-notifications.md`.
+ *
+ * `counts`, when given, are the counts already loaded by `useEntityNotificationCounts`: nothing is
+ * queried, and nothing is shown loading. The promotion medal of the builds table loads them once
+ * for its corner count and for its popover, which opens with them (#2190).
  */
-export default function EntityNotificationsBadge({entityType, entityId, href, showText = false, children}) {
+export default function EntityNotificationsBadge({entityType, entityId, href, showText = false, counts: givenCounts, children}) {
 
-    const {data, loading, finished} = useQuery(
-        gql`
-            query EntityNotificationsStatuses(
-                $entityType: ProjectEntityType!,
-                $entityId: Int!,
-            ) {
-                notificationRecords(
-                    eventEntityType: $entityType,
-                    eventEntityId: $entityId,
-                    sourceId: "entity-subscription",
-                ) {
-                    pageItems {
-                        result {
-                            type
-                        }
-                    }
-                }
-            }
-        `,
-        {
-            variables: {entityType, entityId: Number(entityId)},
-            deps: [entityType, entityId],
-            initialData: noCounts,
-            dataFn: data => bucketNotificationTypes(
-                data.notificationRecords?.pageItems?.map(record => record.result.type) ?? []
-            ),
-        }
-    )
-    const counts = data ?? noCounts
+    // Counts already loaded by the caller are not queried again
+    const {counts: queriedCounts, loaded} = useEntityNotificationCounts(entityType, entityId, {
+        condition: givenCounts === undefined,
+    })
+    const counts = givenCounts ?? queriedCounts
 
     // On a 22px medal there is only room for one number, so the corner count
     // shows the most severe non-empty bucket. Which bucket that is, and what
@@ -78,7 +58,7 @@ export default function EntityNotificationsBadge({entityType, entityId, href, sh
             {
                 !children &&
                 <LoadingInline
-                    loading={loading || !finished}
+                    loading={givenCounts === undefined && !loaded}
                     text=""
                 >
                     <NotificationBadgeCluster
@@ -90,4 +70,45 @@ export default function EntityNotificationsBadge({entityType, entityId, href, sh
             }
         </>
     )
+}
+
+/**
+ * Loads the counts of an entity's notification records, per bucket, for `EntityNotificationsBadge`.
+ *
+ * @param entityType Type of the entity
+ * @param entityId ID of the entity
+ * @param condition Whether to load them
+ * @return `counts` (no notification until loaded) and whether they are `loaded`
+ */
+export function useEntityNotificationCounts(entityType, entityId, {condition = true} = {}) {
+    const {data, loading, finished} = useQuery(
+        gql`
+            query EntityNotificationsStatuses(
+                $entityType: ProjectEntityType!,
+                $entityId: Int!,
+            ) {
+                notificationRecords(
+                    eventEntityType: $entityType,
+                    eventEntityId: $entityId,
+                    sourceId: "entity-subscription",
+                ) {
+                    pageItems {
+                        result {
+                            type
+                        }
+                    }
+                }
+            }
+        `,
+        {
+            variables: {entityType, entityId: Number(entityId)},
+            deps: [entityType, entityId],
+            condition,
+            initialData: noCounts,
+            dataFn: data => bucketNotificationTypes(
+                data.notificationRecords?.pageItems?.map(record => record.result.type) ?? []
+            ),
+        }
+    )
+    return {counts: data ?? noCounts, loaded: finished && !loading}
 }

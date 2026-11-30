@@ -8,7 +8,8 @@ import BuildFilterDropdown from "@components/branches/filters/builds/BuildFilter
 import ValidationStampFilterDropdown from "@components/branches/filters/validationStamps/ValidationStampFilterDropdown";
 import ValidationStampHeader from "@components/branches/ValidationStampHeader";
 import ValidationRunCell from "@components/branches/ValidationRunCell";
-import {useContext, useEffect, useState} from "react";
+import {useContext, useLayoutEffect, useState} from "react";
+import {flushSync} from "react-dom";
 import ValidationGroups from "@components/validationRuns/ValidationGroups";
 import {ValidationStampFilterContext} from "@components/branches/filters/validationStamps/ValidationStampFilterContext";
 import {gql} from "graphql-request";
@@ -89,10 +90,14 @@ export default function BranchBuilds({
     // from renders, its header cell being spanned over - as wide as the toolbar needs beyond the
     // two columns around it.
     // The measured copy of a title loses its ref, so only the real toolbar is observed.
+    // The width is applied before the browser paints (#2190): set from the observer's callback, a
+    // state update is only rendered after the frame it was measured in. Every cell growing or
+    // shrinking - a medal, a badge arriving - was then painted for one frame with the spacer of
+    // before, the whole matrix out of place, and snapped back on the next: the matrix flickered.
     const [container, setContainer] = useState(null)
     const [toolbar, setToolbar] = useState(null)
     const [spacerWidth, setSpacerWidth] = useState(0)
-    useEffect(() => {
+    useLayoutEffect(() => {
         if (container && toolbar) {
             const width = element => element.getBoundingClientRect().width
             // The first row of builds, past antd's hidden measure row
@@ -103,9 +108,9 @@ export default function BranchBuilds({
                 return
             }
             const around = [cells[0], cells[2]]
-            const observer = new ResizeObserver(() => setSpacerWidth(Math.max(0, Math.ceil(
+            const observer = new ResizeObserver(() => flushSync(() => setSpacerWidth(Math.max(0, Math.ceil(
                 width(toolbar) - around.reduce((total, cell) => total + width(cell), 0)
-            ))))
+            )))))
             observer.observe(toolbar)
             around.forEach(cell => observer.observe(cell))
             return () => observer.disconnect()

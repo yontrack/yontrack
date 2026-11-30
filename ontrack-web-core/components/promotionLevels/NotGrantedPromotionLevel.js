@@ -23,16 +23,17 @@ export function NotGrantedPromotionLevelTitle({promotionLevel}) {
  * Content of the popover of a promotion level which a build does not have: the description of the
  * level and its auto promotion conditions, with their state for the build.
  *
- * The conditions are queried when this is mounted, which a popover only does on its first opening.
+ * The conditions are loaded by `useBuildAutoPromotionConditions`, by the popover showing this, which
+ * waits for them before it opens (#2190).
  */
-export function NotGrantedPromotionLevelContent({buildId, promotionLevel, testId}) {
+export function NotGrantedPromotionLevelContent({promotionLevel, conditions, testId}) {
     return (
         <div data-testid={testId}>
             <Space orientation="vertical">
                 <AnnotatedDescription entity={promotionLevel}/>
                 <BuildAutoPromotionConditions
-                    buildId={buildId}
                     promotionLevelId={promotionLevel.id}
+                    conditions={conditions}
                 />
             </Space>
         </div>
