@@ -355,7 +355,7 @@ jobs:
 
       - name: Register the build
         id: config
-        uses: nemerosa/ontrack-github-actions-cli-config@v2.0.0
+        uses: nemerosa/ontrack-github-actions-cli-config@v2.0.1
         env:
           YONTRACK_URL: ${{ vars.YONTRACK_URL }}
           YONTRACK_TOKEN: ${{ secrets.YONTRACK_TOKEN }}
