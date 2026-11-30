@@ -81,6 +81,55 @@ class AutoVersioningSchedulerIT : AbstractDSLTestSupport() {
     }
 
     @Test
+    fun `Orders whose target project was disabled after creation are not processed`() {
+        project {
+            branch {
+                val entry = createOrder("sourceProject").run {
+                    store.create(this)
+                }
+                structureService.disableProject(project)
+                scheduler.schedule()
+                assertNotNull(
+                    queryService.findByUUID(this, entry.order.uuid),
+                    "Order audit entry found"
+                ) {
+                    assertEquals(
+                        AutoVersioningAuditState.PROCESSING_ABORTED,
+                        it.mostRecentState.state,
+                        "Order is aborted, never queued",
+                    )
+                    assertEquals(
+                        listOf(AutoVersioningAuditState.CREATED, AutoVersioningAuditState.PROCESSING_ABORTED),
+                        it.audit.map { s -> s.state }.reversed(),
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `Orders whose target branch was disabled after creation are not processed`() {
+        project {
+            branch {
+                val entry = createOrder("sourceProject").run {
+                    store.create(this)
+                }
+                structureService.disableBranch(this)
+                scheduler.schedule()
+                assertNotNull(
+                    queryService.findByUUID(this, entry.order.uuid),
+                    "Order audit entry found"
+                ) {
+                    assertEquals(
+                        listOf(AutoVersioningAuditState.CREATED, AutoVersioningAuditState.PROCESSING_ABORTED),
+                        it.audit.map { s -> s.state }.reversed(),
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
     fun `Scheduled orders in the past are taken`() {
         project {
             branch {

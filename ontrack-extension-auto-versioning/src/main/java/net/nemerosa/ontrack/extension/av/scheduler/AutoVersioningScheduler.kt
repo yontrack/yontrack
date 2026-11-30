@@ -15,6 +15,7 @@ import net.nemerosa.ontrack.extension.queue.dispatching.QueueDispatcher
 import net.nemerosa.ontrack.extension.queue.source.createQueueSource
 import net.nemerosa.ontrack.model.security.ApplicationManagement
 import net.nemerosa.ontrack.model.security.SecurityService
+import net.nemerosa.ontrack.model.structure.StructureService
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -31,6 +32,7 @@ class AutoVersioningScheduler(
     private val queueSourceExtension: AutoVersioningQueueSourceExtension,
     private val metrics: AutoVersioningMetricsService,
     private val securityService: SecurityService,
+    private val structureService: StructureService,
 ) {
 
     private val logger: Logger = LoggerFactory.getLogger(AutoVersioningScheduler::class.java)
@@ -89,6 +91,16 @@ class AutoVersioningScheduler(
             return
         }
 
+        // Last check on the target: its branch or project may have been disabled since the order
+        // was created, and the promotion listener does not create orders for disabled targets (#2189)
+        val disabledTarget = disabledTarget(entry)
+        if (disabledTarget != null) {
+            logger.warn("Entry [${entry.order.uuid}] targets a disabled $disabledTarget. Aborting.")
+            autoVersioningAuditService.onProcessingAborted(entry.order, "Target $disabledTarget is disabled")
+            metrics.onScheduledCancelled(entry.order)
+            return
+        }
+
         // OK for scheduling
         metrics.onScheduled(entry.order)
 
@@ -113,6 +125,20 @@ class AutoVersioningScheduler(
                 metrics.onQueuing(entry.order, routingKey)
             }
         )
+    }
+
+    /**
+     * Reloads the target branch, the order carrying its state when it was created.
+     *
+     * @return `"branch"` or `"project"` when the target is disabled, `null` otherwise
+     */
+    private fun disabledTarget(entry: AutoVersioningAuditEntry): String? {
+        val branch = structureService.findBranchByID(entry.order.branch.id) ?: return null
+        return when {
+            branch.project.isDisabled -> "project"
+            branch.isDisabled -> "branch"
+            else -> null
+        }
     }
 
 }
