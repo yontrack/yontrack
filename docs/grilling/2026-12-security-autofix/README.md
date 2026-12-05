@@ -195,6 +195,10 @@ None of these stamps is part of a promotion.
     - A separate step, run after the agent finishes, checks the manifest against deterministic
       rules (branch name pattern, files touched, caps). Only then does it push, open or update the
       PRs and issues, and write the step summary.
+    - The check **refuses any ref other than `security/*`** and **any change under
+      `.github/workflows/`**. The App's `contents:write` can't be scoped to branches, so this check
+      is what keeps the App off `main`. Workflow files are covered by Dependabot, and the App
+      deliberately lacks the `workflows` permission, so a push touching them would fail anyway.
     - Yontrack is read with a separate read-only token, `YONTRACK_READ_TOKEN`, not the CI's
       `YONTRACK_TOKEN`.
     - The agent's tools are limited to editing, building, and package-manager version lookups.
@@ -203,8 +207,12 @@ None of these stamps is part of a promotion.
     reviews.
 20. **Pushing**: the publishing step pushes with a **GitHub App** token (`contents:write`,
     `pull-requests:write`, `issues:write`), so that CI runs on the fix branches. A push with
-    `GITHUB_TOKEN` would trigger no CI. Creating the App and storing its secrets in the
-    `security-fix` environment is a human setup step.
+    `GITHUB_TOKEN` would trigger no CI. *Done*: the App `yontrack-security-fix` is owned by the
+    `yontrack` org and installed on `yontrack/yontrack` only. It has Contents, Pull requests and
+    Issues read-write, Metadata read, no Workflows, and no webhook. The workflow mints its token
+    with `actions/create-github-app-token` (pinned by SHA) from two items of the `security-fix`
+    environment: the variable `SECURITY_FIX_APP_CLIENT_ID` and the secret
+    `SECURITY_FIX_APP_PRIVATE_KEY`.
 21. **Traceability**: the workflow sets `YONTRACK_AGENT_SESSION` and `YONTRACK_AGENT_SESSION_LINK`
     to the Actions run, so that Yontrack records the agent's activity.
 22. **Notifications**: GitHub's own PR and issue notifications plus the job's step summary. No
