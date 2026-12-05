@@ -184,9 +184,11 @@ None of these stamps is part of a promotion.
     it moves the issue to `status:ready`. It closes the issue only if the issue has a milestone.
     **The process never disables the fix branch in Yontrack**, so that it never needs a Yontrack
     write token. The stale-branch handling of the `yontrack` project does it instead: disabled after
-    90 days without a build, deleted after 240. Known consequence: until then, a fix branch's
-    exposures count in the project-level finding state and the scorecard's security readings. The
-    process itself is unaffected, because its query is scoped to `SECURITY_FIX_BRANCHES`.
+    90 days without a build, deleted after 240. This has no effect on the figures. The finding state
+    and the scorecard's security readings count only the enabled branches that match the project's
+    **branching model** (`FindingStateServiceImpl.getCountingBranchIds`, `ReadingSubjectResolver`).
+    `yontrack` has a GitHub configuration and no branching-model property, so the default model
+    applies (`main|master|develop` and `release/.*`), and a `security/*` branch never counts.
 
 ### Security of the process itself
 
