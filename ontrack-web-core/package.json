@@ -22,7 +22,7 @@
     "cookies-next": "^4.3.0",
     "copy-to-clipboard": "^3.3.3",
     "dayjs": "^1.11.13",
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.0",
     "elkjs": "^0.10.0",
     "graphiql": "^4.1.1",
     "graphql": "16.10.0",
