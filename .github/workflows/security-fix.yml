@@ -180,6 +180,21 @@ jobs:
             --allowedTools "Read,Glob,Grep,Edit,Write,TodoWrite,Bash(./gradlew:*),Bash(npm view:*),Bash(npm ls:*),Bash(jq:*),Bash(date:*),Bash(grep:*),Bash(sort:*),Bash(ls:*),Bash(wc:*),Bash(head:*),Bash(tail:*),Bash(git status:*),Bash(git rev-parse:*),Bash(git log:*),Bash(git show:*),Bash(git diff:*),Bash(git ls-files:*),Bash(git merge-base:*),Bash(git merge-tree:*),Bash(git for-each-ref:*),Bash(git switch:*),Bash(git branch:*),Bash(git add:*),Bash(git commit:*),Bash(git restore:*),Bash(git reset:*)"
             --disallowedTools "Bash(git push:*),Bash(git remote:*),Bash(git config:*),Bash(git fetch:*),Bash(git pull:*),Bash(gh:*),Bash(curl:*),Bash(wget:*),WebFetch,WebSearch"
 
+      # The action keeps the session's final message out of the log (`show_full_output` would
+      # print every tool result too). When the session failed, that message is the reason - an
+      # authentication error, an unknown model - so it goes to the log, never to the summary.
+      - name: Report the agent's error
+        if: ${{ failure() && steps.agent.outcome == 'failure' }}
+        env:
+          EXECUTION_FILE: ${{ steps.agent.outputs.execution_file }}
+        run: |
+          if [ -n "${EXECUTION_FILE:-}" ] && [ -f "$EXECUTION_FILE" ]; then
+            jq -r '[.[] | select(.type == "result")] | last // {} | .result // "no result message" | tostring | .[0:2000]' \
+              "$EXECUTION_FILE" || true
+          else
+            echo "No execution file."
+          fi
+
       # A shape check only - what the manifest says is checked by the publishing job (#2195).
       - name: Check the manifest
         run: |
