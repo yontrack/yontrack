@@ -175,15 +175,31 @@ None of these stamps is part of a promotion.
 
 ### Verification and closing the loop
 
-17. **Yontrack verifies the fix.** The fix branch is pushed (decision 19), so it gets a full CI run
-    that registers it in Yontrack with its own `SECURITY.*` stamps. The PR body links that branch in
-    Yontrack and lists each targeted finding as absent from it, or says it is still present. Before
-    pushing, the agent runs the relevant local build (`./gradlew build`, or the web build).
+17. **The fix branch's own CI run verifies the fix, without credentials; Yontrack verifies it
+    after the merge** (amended by #2200, 2026-12-05). The fix branch is pushed (decision 20), and
+    its CI run is not a full one (decision 19): it is not registered in Yontrack. `build` and
+    `build-ui` scan the images they built with Trivy, from the local Docker daemon, through
+    `.github/actions/security-image-scan` without its SARIF upload. The `security-fix-check` job
+    then lists, for each finding the fix targets, whether it is still present in an image, gone,
+    accepted by `.trivyignore.yaml`, or unknown because a scan did not complete, and fails unless
+    every targeted image finding is gone (`scripts/security-fix.sh verify`). The targets are read
+    from the head commit: the publishing job writes one `Security-Fix-Finding: <KIND> <id>` trailer
+    per finding, so the run needs neither the PR, which may not exist yet when it starts, nor a
+    token to read it. A `CODE` finding is left to CodeQL, which analyses the branch as it does a
+    pull request. The PR body links the CI runs of its branch, whose summary holds that table.
+    Once the fix is merged, the full run of `main` and the closing step (decision 18) verify the
+    findings in Yontrack. Before pushing, the agent runs the relevant local build
+    (`./gradlew build`, or the web build).
+
+    *Superseded*: the fix branch got a full CI run that registered it in Yontrack with its own
+    `SECURITY.*` stamps, and the PR body linked that branch in Yontrack. That ran the CI secrets
+    on agent-edited code (decision 19).
 18. **Closing**: the next nightly run looks at fix PRs merged since the last run. For each one whose
     merge commit has a green CI run on `main`, and whose findings are no longer `OPEN` in Yontrack,
     it moves the issue to `status:ready`. It closes the issue only if the issue has a milestone.
     **The process never disables the fix branch in Yontrack**, so that it never needs a Yontrack
-    write token. The stale-branch handling of the `yontrack` project does it instead: disabled after
+    write token. Since #2200 a fix branch is not registered there at all (decision 17); one that
+    was, before, is left to the following rule. The stale-branch handling of the `yontrack` project does it instead: disabled after
     90 days without a build, deleted after 240. This has no effect on the figures. The finding state
     and the scorecard's security readings count only the enabled branches that match the project's
     **branching model** (`FindingStateServiceImpl.getCountingBranchIds`, `ReadingSubjectResolver`).
@@ -209,9 +225,31 @@ None of these stamps is part of a promotion.
       `security-fix` environment, belonging to the registered agent `security-fix[agent]`), not the CI's
       `YONTRACK_TOKEN`.
     - The agent's tools are limited to editing, building, and package-manager version lookups.
+    - **A fix branch runs CI without secrets, like a pull request** (#2200, 2026-12-05). `ci.yml`'s
+      `setup` sets `full_run=false` for `refs/heads/security/*`, whatever the event and the actor,
+      exactly as for `pull_request` and Dependabot: compile, unit tests, the Docker images, the
+      credential-free integration tests. No Yontrack build, no GHCR push, no job reading a
+      secret, and `codeql.yml` does not report `SECURITY.CODE` for such a ref.
 
     A prompt injection planted in a scanner report then reaches at most a diff in a PR that a human
-    reviews.
+    reviews, and code run without any credential before that review.
+
+    *Amended* (#2200): until then a pushed fix branch got a full CI run, so the agent's edits - Gradle
+    build files, npm scripts, sources, tests - ran with `YONTRACK_TOKEN`, the licence keys and the
+    test credentials before any human had read them. The nightly schedule was disabled until this
+    was fixed.
+
+    **Note on the CI of a fix branch** (#2200). What protects the secrets is where the decision is
+    made. The `full_run` gate is inline in `ci.yml`, and the publishing check refuses any change
+    under `.github/`, so a fix branch cannot change it; a script under `scripts/` would not do, as
+    a fix branch may change those. The same holds for the test credentials of `integration`, which
+    are empty unless `full_run`, and for the GITHUB_TOKEN: the jobs that still run leave it out of
+    `.git/config` (`persist-credentials`), since the workflow grants it `packages: write`, which
+    could overwrite the GHCR images `release.yml` re-tags. What a fix branch *can* change is the
+    scripts the check runs (`scripts/security-fix.sh`, `scripts/security-image-scan.sh`): the table
+    of `security-fix-check` is a convenience for the reviewer, not a proof. A diff touching them is
+    a reason to reject the PR, and the real verification is Yontrack's, on `main`, after the
+    merge.
 20. **Pushing**: the publishing step pushes with a **GitHub App** token (`contents:write`,
     `pull-requests:write`, `issues:write`), so that CI runs on the fix branches. A push with
     `GITHUB_TOKEN` would trigger no CI. *Done*: the App `yontrack-security-fix` is owned by the

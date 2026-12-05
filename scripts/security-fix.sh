@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
 # Nightly security fixes: the open findings to propose fixes for (#2192), the checks and
-# writes of the publishing job (#2195), and closing the loop on the merged fix PRs (#2196).
+# writes of the publishing job (#2195), closing the loop on the merged fix PRs (#2196), and the
+# credential-free check of a fix branch on its own CI run (#2200).
 #
 # The deterministic half of the security-fix process (docs/grilling/2026-12-security-autofix,
 # decision 8): it reads the open findings of a project from Yontrack, applies the configuration,
@@ -17,6 +18,7 @@
 #        scripts/security-fix.sh publish-check MANIFEST_FILE FINDINGS_FILE OPEN_PRS_FILE [BUNDLE_FILE]
 #        scripts/security-fix.sh publish MANIFEST_FILE FINDINGS_FILE
 #        scripts/security-fix.sh close-loop
+#        scripts/security-fix.sh verify MESSAGE_FILE LABEL=REPORT...
 #
 #   findings    Writes the JSON array described below to stdout. Logs go to stderr. Exits
 #               non-zero, writing nothing to stdout, on a configuration error, an unknown project,
@@ -57,7 +59,9 @@
 #               unit: finds (by a marker in its body) or opens its issue (`security`,
 #               `status:wip`, `initiative: security-autofix`, no milestone); rewrites the unit's
 #               commit as `#N Bump <package> to <target> (<CVEs>)` or `#N Fix <rule> in <path>`
-#               with the Co-Authored-By trailer of SECURITY_FIX_MODEL; pushes the branch -
+#               with one `Security-Fix-Finding: <KIND> <externalId>` trailer per targeted finding
+#               (what `verify` reads) and the Co-Authored-By trailer of SECURITY_FIX_MODEL; pushes
+#               the branch -
 #               new: only if it does not exist; refresh: forced over the head of the App's own
 #               open PR only; and opens or updates its PR. Comments on each obsolete PR once per
 #               reason, never closes it. Finds or opens one issue (`security`) per issue-only
@@ -66,8 +70,9 @@
 #               `proposedStatement` only go into a PR or issue body, under "Agent notes
 #               (untrusted)", through files. Fails at the end when anything failed.
 #               Needs GITHUB_REPOSITORY, SECURITY_FIX_APP_SLUG, SECURITY_FIX_GIT_NAME and
-#               SECURITY_FIX_GIT_EMAIL; reads SECURITY_FIX_MODEL, SECURITY_FIX_PROJECT,
-#               YONTRACK_URL (the link to the fix branch), GITHUB_SERVER_URL, GITHUB_RUN_ID,
+#               SECURITY_FIX_GIT_EMAIL; reads SECURITY_FIX_MODEL, GITHUB_SERVER_URL, GITHUB_RUN_ID,
+#               SECURITY_FIX_CI_WORKFLOW (default ci.yml: the PR body links the runs of this
+#               workflow on the fix branch, whose summary verifies the fix - #2200),
 #               SECURITY_FIX_PR_BASE (default main) and SECURITY_FIX_PUSH_URL (default the
 #               repository on GitHub; authentication is the caller's, through git configuration).
 #   close-loop  Closes the loop on the merged fix PRs (#2196, decision 18), with GH_TOKEN the App
@@ -91,6 +96,19 @@
 #               `actions: read`: the App has no `actions` permission). Comments go through files.
 #               Writes the step summary to stdout; fails at the end when anything failed. Needs
 #               GITHUB_REPOSITORY, SECURITY_FIX_APP_SLUG and SECURITY_FIX_ACTIONS_TOKEN.
+#   verify      The check of a fix branch on its own CI run (#2200), which runs without any
+#               credential: no Yontrack, no token. MESSAGE_FILE is the message of the branch's
+#               head commit, whose `Security-Fix-Finding` trailers `publish` wrote - the targets
+#               travel with the commit, so the run needs neither the PR (which may not exist yet
+#               when it starts) nor a token to read it. Each REPORT is the Trivy JSON report of
+#               one image this run built, LABEL its name (`backend`, `ui`). Writes the
+#               *Targeted findings* section of the step summary to stdout: per target, an IMAGE
+#               finding is **still present** (in a report, with where), `unknown` (in no
+#               readable report, and a report is missing), accepted by `.trivyignore.yaml`, or
+#               `gone`; any other kind is left to CodeQL, which analyses the branch. Then the
+#               fixable counts per image. Exits 1 when a report is missing or unreadable - a scan
+#               that did not happen is never a clean image - 2 when a targeted finding is still
+#               present, 0 otherwise, including a commit that names no target.
 #
 # Environment:
 #   YONTRACK_URL               the instance the findings are read from
@@ -157,6 +175,9 @@ SFX_KINDS_KNOWN="IMAGE CODE SECRETS DAST DEPENDENCIES OTHER"
 # answer whose next page never ends, far above any real count.
 SFX_PAGE_SIZE=100
 SFX_MAX_PAGES=100
+# The trailer naming each finding a unit's commit targets, `<KIND> <externalId>`: written by
+# `publish`, read by `verify` on the CI run of the fix branch (#2200).
+SFX_TRAILER="Security-Fix-Finding"
 
 sfx_fail() { echo "ERROR: $*" >&2; return 1; }
 
@@ -734,8 +755,7 @@ SFX_JQ_RENDER='
      | "| \(.externalId | lit)\(if (.url | link) != null then " ([advisory](\(.url | link)))" else "" end) (Yontrack \(.id))"
        + " | \(.kind | lit) | \(.severity | lit) | \(.location | lit) | \(.installedVersion | lit) | \(.fixedVersion | lit)"
        + " | \([.exposures[]? | "\(.branch | lit) \(.stamp | lit)"] | join(", ")) |");
-  def yontrackbranch($b): ($b | gsub("/"; "-")) as $name
-    | if $yontrack == "" then "`\($name)`" else "[`\($name)`](\($yontrack)/display/branch/\($project)/\($name))" end;
+  def cirun($b): "\($server)/\($repo)/actions/workflows/\($workflow)?query=branch%3A\($b | @uri)";
   def run: if $run == "" then "the nightly security-fix workflow" else "[a run of the nightly security-fix workflow](\($run))" end;
   def notes($text):
     "### Agent notes (untrusted)",
@@ -761,6 +781,8 @@ if $what == "unit-subject" then .units[$i] | subject(.)
 elif $what == "unit-body" then .units[$i] as $u
   | "Fix unit \($u.branch) of the nightly security-fix workflow: it closes the Yontrack finding(s) \($u.findingIds | map(tostring) | join(", ")).",
     (if $run == "" then empty else "", "Run: \($run)" end)
+elif $what == "unit-trailers" then .units[$i] as $u
+  | [fs($u.findingIds)[] | "\(.kind | plainid) \(.externalId | plainid)"] | unique[] | "\($trailer): \(.)"
 elif $what == "unit-issue" then .units[$i] as $u
   | marker("unit"; $u.branch),
     "Fix unit `\($u.branch)`: \(edit($u)), for the open security finding(s) below, which Yontrack reports on the configured branches.",
@@ -774,7 +796,7 @@ elif $what == "unit-pr" then .units[$i] as $u
     "",
     table($u.findingIds),
     "",
-    "**Check it in Yontrack**: once CI has run on this branch, Yontrack shows its `SECURITY.*` stamps on \(yontrackbranch($u.branch)). Each finding above should be absent from them.",
+    "**Check it on the CI run of this branch**: like a pull request, [it](\(cirun($u.branch))) runs without any credential and is not registered in Yontrack. It scans the images it builds with Trivy, and the *Targeted findings* section of its summary says, for each finding above, whether it is still present. Yontrack checks it again once it is merged into `main`.",
     "",
     "Proposed by \(run). The publishing job checked the branch (one commit on `main`, nothing under `.github/` or `.claude/`) and wrote the commit message; the edit itself is the agent'"'"'s.",
     "",
@@ -823,7 +845,8 @@ else error("unknown rendering \($what)") end
 # Reads SFX_P_MANIFEST and SFX_P_FINDINGS.
 sfx_render() {
     jq -r --slurpfile f "$SFX_P_FINDINGS" --arg what "$1" --argjson i "$2" --arg issue "${3:-}" \
-        --arg run "${SFX_P_RUN_URL:-}" --arg yontrack "${YONTRACK_URL:-}" --arg project "${SECURITY_FIX_PROJECT:-yontrack}" \
+        --arg run "${SFX_P_RUN_URL:-}" --arg server "${GITHUB_SERVER_URL:-https://github.com}" --arg repo "${SFX_P_REPO:-}" \
+        --arg workflow "${SECURITY_FIX_CI_WORKFLOW:-ci.yml}" --arg trailer "$SFX_TRAILER" \
         "$SFX_JQ_DEFS $SFX_JQ_RENDER" "$SFX_P_MANIFEST"
 }
 
@@ -928,6 +951,7 @@ sfx_publish_unit() {
         echo
         sfx_render unit-body "$i"
         echo
+        sfx_render unit-trailers "$i"
         echo "Co-Authored-By: $name <noreply@anthropic.com>"
     } > "$SFX_P_WORK/message.txt"
     sha="$(GIT_AUTHOR_NAME="$SECURITY_FIX_GIT_NAME" GIT_AUTHOR_EMAIL="$SECURITY_FIX_GIT_EMAIL" \
@@ -1321,6 +1345,89 @@ sfx_close_loop() {
     [ "$failures" -eq 0 ] || { sfx_fail "close-loop: $failures failure(s)"; return 1; }
 }
 
+# ---------------------------------------------------------------------------------------------
+# Verifying a fix branch - on its own CI run, without any credential (#2200)
+# ---------------------------------------------------------------------------------------------
+
+# One Trivy JSON report, as {image, present, accepted, counts}; fails when it is not a report.
+# shellcheck disable=SC2016  # deliberate: the $ are jq variables, not shell ones
+SFX_JQ_VERIFY_REPORT='
+if type != "object" then error("not a Trivy report") else . end
+| [(.Results // [])[] | (.Vulnerabilities // [])[]] as $v
+| {image: $image,
+   present: [$v[] | {id: .VulnerabilityID, pkg: .PkgName, version: .InstalledVersion}],
+   accepted: [(.Results // [])[] | (.ExperimentalModifiedFindings // [])[] | .Finding.VulnerabilityID // empty],
+   counts: ([$v[] | .Severity] as $s | ["CRITICAL", "HIGH", "MEDIUM", "LOW"]
+            | map(. as $l | [$s[] | select(. == $l)] | length) | map(tostring) | join("/"))}
+'
+
+# The section of the step summary. $r: the readable reports; $missing: the labels without one;
+# $t: the targets, [{kind, id}].
+# shellcheck disable=SC2016  # deliberate: the $ are jq variables, not shell ones
+SFX_JQ_VERIFY='
+def lit: tostring | gsub("[`|<>\r\n]"; "") | .[0:120] | "`\(.)`";
+def result($kind; $id):
+  if $kind != "IMAGE" then "not checked here: CodeQL analyses this branch"
+  else ([$r[] | .image as $l | .present[] | select(.id == $id) | "\($l) \(.pkg | lit) \(.version | lit)"] | unique) as $where
+  | if ($where | length) > 0 then "**still present**: \($where | join(", "))"
+    elif ($missing | length) > 0 then "unknown: the \($missing | join(", ")) scan did not complete"
+    elif any($r[]; .accepted | index($id)) then "accepted by `.trivyignore.yaml`, not fixed"
+    else "gone" end
+  end;
+"### Targeted findings",
+"",
+"Trivy scan of the images this run built, without any credential and without Yontrack (#2200). Yontrack checks the findings again once the fix is merged into `main`.",
+"",
+(if ($t | length) == 0 then "The head commit names no targeted finding: no `\($trailer)` trailer."
+ else
+   "| Finding | Kind | Result |",
+   "|---|---|---|",
+   ($t[] | "| \(.id | lit) | \(.kind | lit) | \(result(.kind; .id)) |")
+ end),
+"",
+"| Image | Fixable vulnerabilities (critical/high/medium/low) |",
+"|---|---|",
+($labels[] as $l
+ | ([$r[] | select(.image == $l)] | first) as $x
+ | "| \($l) | \(if $x == null then "no report" else ($x.counts | lit) end) |")
+'
+
+# Usage: sfx_verify MESSAGE_FILE LABEL=REPORT...
+sfx_verify() {
+    local message="${1:-}" arg label report reports="[]" one missing=() labels=() targets rc=0 out
+    [ -n "$message" ] && [ -f "$message" ] || { sfx_fail "verify: no commit message at ${message:-<none>}"; return 1; }
+    shift
+    [ $# -gt 0 ] || { sfx_fail "verify: no report to read"; return 1; }
+    for arg in "$@"; do
+        label="${arg%%=*}"
+        report="${arg#*=}"
+        printf '%s' "$label" | grep -Eq '^[a-z][a-z0-9-]{0,31}$' && [ "$label" != "$arg" ] \
+            || { sfx_fail "verify: '$arg' is not LABEL=REPORT, with a lower-case label"; return 1; }
+        labels+=("$label")
+        if [ -f "$report" ] && one="$(jq -c --arg image "$label" "$SFX_JQ_VERIFY_REPORT" "$report" 2>/dev/null)"; then
+            reports="$(jq -c --argjson one "$one" '. + [$one]' <<< "$reports")" || return 1
+        else
+            echo "ERROR: verify: no readable Trivy report for the $label image at $report" >&2
+            missing+=("$label")
+        fi
+    done
+    # Only the trailers `publish` writes, and only plain ids: anything else in the message is ignored.
+    targets="$(sed -nE "s/^$SFX_TRAILER: ([A-Z]+) ([A-Za-z0-9._:\/-]{1,64})[[:space:]]*$/\1 \2/p" "$message" \
+        | awk '!seen[$0]++' | jq -Rnc '[inputs | split(" ") | {kind: .[0], id: .[1]}]')" || return 1
+    out="$(jq -nr --argjson r "$reports" --argjson t "$targets" --arg trailer "$SFX_TRAILER" \
+        --argjson missing "$(printf '%s\n' "${missing[@]}" | jq -Rnc '[inputs | select(. != "")]')" \
+        --argjson labels "$(printf '%s\n' "${labels[@]}" | jq -Rnc '[inputs]')" \
+        "$SFX_JQ_VERIFY")" || { sfx_fail "verify: could not write the summary"; return 1; }
+    printf '%s\n' "$out"
+    if [ "${#missing[@]}" -gt 0 ]; then
+        rc=1
+    elif printf '%s' "$out" | grep -q '\*\*still present\*\*'; then
+        echo "verify: a targeted finding is still present in an image" >&2
+        rc=2
+    fi
+    return "$rc"
+}
+
 sfx_main() {
     local command="${1:-}"
     [ $# -gt 0 ] && shift
@@ -1332,9 +1439,11 @@ sfx_main() {
         publish-check) sfx_publish_check "$@" ;;
         publish) sfx_publish "$@" ;;
         close-loop) sfx_close_loop "$@" ;;
+        verify) sfx_verify "$@" ;;
         *)
             echo "Usage: $0 findings | open-prs | fetch-heads OPEN_PRS_FILE | summary MANIFEST_FILE [FINDINGS_FILE]" >&2
             echo "       | publish-check MANIFEST_FILE FINDINGS_FILE OPEN_PRS_FILE [BUNDLE_FILE] | publish MANIFEST_FILE FINDINGS_FILE | close-loop" >&2
+            echo "       | verify MESSAGE_FILE LABEL=REPORT..." >&2
             return 1
             ;;
     esac

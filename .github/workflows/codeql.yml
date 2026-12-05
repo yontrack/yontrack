@@ -65,7 +65,12 @@ jobs:
           - language: actions
             build-mode: none
     steps:
+      # The Gradle build below may be code nobody has reviewed yet - a pull request, a `security/*`
+      # fix branch (#2200) - so the token is not left in .git/config for it. CodeQL authenticates
+      # through its own `token` input, and nothing here pushes.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Java
         if: matrix.build-mode == 'manual'
@@ -117,9 +122,13 @@ jobs:
   # SECURITY.CODE, on the Yontrack build CI registered for this commit.
   #
   # Only on a push to this repository: pull requests, forks and scheduled runs report nothing,
-  # and neither does Dependabot, which ci.yml registers no build for. After *every* analysis, so
-  # that the alerts API has all three languages processed (`analyze` waits for the processing
-  # of its own upload).
+  # and neither does Dependabot, which ci.yml registers no build for. Nor does a `security/*` fix
+  # branch (#2200): ci.yml registers no build for it either, and its scripts/ - which this job runs
+  # with YONTRACK_TOKEN - were edited by an agent from untrusted scanner output. Its `analyze`
+  # runs as for a pull request, without secrets, and the alerts show on its pull request.
+  #
+  # After *every* analysis, so that the alerts API has all three languages processed (`analyze`
+  # waits for the processing of its own upload).
   report:
     name: Report SECURITY.CODE
     needs: analyze
@@ -127,7 +136,8 @@ jobs:
       ${{ !cancelled()
       && github.event_name == 'push'
       && github.repository == 'yontrack/yontrack'
-      && github.actor != 'dependabot[bot]' }}
+      && github.actor != 'dependabot[bot]'
+      && !startsWith(github.ref, 'refs/heads/security/') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

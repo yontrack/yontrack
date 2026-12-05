@@ -150,6 +150,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       base_version: ${{ steps.version.outputs.base_version }}
       full_run: ${{ steps.params.outputs.full_run }}
+      security_fix: ${{ steps.params.outputs.security_fix }}
       coverage: ${{ steps.params.outputs.coverage }}
       skip_kdsl_acceptance: ${{ steps.params.outputs.skip_kdsl_acceptance }}
       skip_next_ui_tests: ${{ steps.params.outputs.skip_next_ui_tests }}
@@ -160,6 +161,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          # Nothing in this job pushes, and its Gradle build may run code nobody has reviewed yet (#2200).
+          persist-credentials: false
           # findLatestPatchVersion() reads `git tag -l`; without the tags every version
           # computes as `.0`.
           fetch-depth: 0
@@ -217,7 +220,20 @@ jobs:
           #
           # What is left for a pull request is what §6 already described for forks: compile,
           # unit tests, the Docker image build and the credential-free integration tests.
-          if [ "$EVENT_NAME" = "pull_request" ] || [ "$ACTOR" = "dependabot[bot]" ]; then
+          #
+          # A `security/*` branch is treated the same way, whatever the event and whoever pushed
+          # it (#2200). The nightly security-fix workflow pushes them with its GitHub App, and
+          # their code - build files, npm scripts, sources, tests - was edited by an agent working
+          # from scanner output, which is untrusted input: it must never run with a secret before
+          # a human has reviewed it. Instead of registering it in Yontrack, the run checks the fix
+          # without credentials (`security-fix-check`). This decision lives here, in the workflow,
+          # and not in a script: the fix branches may change scripts/, but never .github/
+          # (scripts/security-fix.sh publish-check refuses it).
+          security_fix=false
+          case "$REF" in
+            refs/heads/security/*) security_fix=true ;;
+          esac
+          if [ "$EVENT_NAME" = "pull_request" ] || [ "$ACTOR" = "dependabot[bot]" ] || [ "$security_fix" = "true" ]; then
             full_run=false
           else
             full_run=true
@@ -272,6 +288,7 @@ jobs:
 
           {
             echo "full_run=$full_run"
+            echo "security_fix=$security_fix"
             echo "coverage=$coverage"
             echo "gradle_cache_read_only=$gradle_cache_read_only"
             echo "skip_kdsl_acceptance=$(resolve "$IN_SKIP_KDSL_ACCEPTANCE" false)"
@@ -420,8 +437,11 @@ jobs:
         id: job_start
         run: echo "started=$(date +%s)" >> "$GITHUB_OUTPUT"
 
+      # A run that is not a full one holds no credential (#2200): not even the GITHUB_TOKEN, with
+      # its `packages: write`, is left in .git/config for the code it builds. Nothing here pushes.
       - uses: actions/checkout@v7
         with:
+          persist-credentials: ${{ needs.setup.outputs.full_run == 'true' }}
           fetch-depth: 0
 
       # The nemerosa/ontrack-build image carried a global git identity, and the tests rely on
@@ -594,6 +614,30 @@ jobs:
           docker tag "nemerosa/ontrack:$BASE_VERSION" "$GHCR_ONTRACK:$VERSION"
           docker push "$GHCR_ONTRACK:$VERSION"
 
+      # The credential-free check of a security fix branch (#2200): the image this job has just
+      # built, scanned from the local Docker daemon, with no SARIF upload and no Yontrack. The
+      # `security-fix-check` job reads the report. A scan that fails leaves no report, which that
+      # job reports as such - a scan that did not happen is never a clean image - so the build
+      # itself does not fail on it.
+      - name: Scan the image for the security fix check
+        id: fix_scan
+        if: needs.setup.outputs.security_fix == 'true'
+        continue-on-error: true
+        uses: ./.github/actions/security-image-scan
+        with:
+          image: nemerosa/ontrack:${{ env.BASE_VERSION }}
+          category: trivy-image-backend
+          upload-sarif: "false"
+
+      - name: Upload the report for the security fix check
+        if: needs.setup.outputs.security_fix == 'true' && steps.fix_scan.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: security-fix-trivy-backend
+          path: ${{ steps.fix_scan.outputs.report-dir }}/trivy.json
+          if-no-files-found: error
+          retention-days: 7
+
   # ---------------------------------------------------------------------------------------------
   # Frontend: the Jest suite (`ui-unit`) and the UI Docker image (`build-ui`), beside `build`
   # rather than after it (#1870), and beside each other.
@@ -627,8 +671,11 @@ jobs:
 
       # The full history for the same reason as everywhere else: Gradle configures the versioning
       # plugin, which computes the project version from the tags.
+      # A run that is not a full one holds no credential (#2200): not even the GITHUB_TOKEN, with
+      # its `packages: write`, is left in .git/config for the code it builds. Nothing here pushes.
       - uses: actions/checkout@v7
         with:
+          persist-credentials: ${{ needs.setup.outputs.full_run == 'true' }}
           fetch-depth: 0
 
       # The JDK is for Gradle itself, which drives the node plugin.
@@ -726,7 +773,12 @@ jobs:
       # is what `:ontrack-web-core:dockerBuild` runs too, and its tag is the version `setup`
       # computed. Going through Gradle cost a JDK, the Gradle state and a configuration of the
       # whole build, for one `docker image build`.
+      #
+      # A run that is not a full one holds no credential (#2200): not even the GITHUB_TOKEN, with
+      # its `packages: write`, is left in .git/config for the code it builds. Nothing here pushes.
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: ${{ needs.setup.outputs.full_run == 'true' }}
 
       - uses: docker/setup-buildx-action@v4
 
@@ -780,6 +832,30 @@ jobs:
           docker push "$GHCR_ONTRACK_UI:$RUN_TAG"
           docker tag "nemerosa/ontrack-ui:$BASE_VERSION" "$GHCR_ONTRACK_UI:$VERSION"
           docker push "$GHCR_ONTRACK_UI:$VERSION"
+
+      # The credential-free check of a security fix branch (#2200): the image this job has just
+      # built, scanned from the local Docker daemon, with no SARIF upload and no Yontrack. The
+      # `security-fix-check` job reads the report. A scan that fails leaves no report, which that
+      # job reports as such - a scan that did not happen is never a clean image - so the build
+      # itself does not fail on it.
+      - name: Scan the image for the security fix check
+        id: fix_scan
+        if: needs.setup.outputs.security_fix == 'true'
+        continue-on-error: true
+        uses: ./.github/actions/security-image-scan
+        with:
+          image: nemerosa/ontrack-ui:${{ env.BASE_VERSION }}
+          category: trivy-image-ui
+          upload-sarif: "false"
+
+      - name: Upload the report for the security fix check
+        if: needs.setup.outputs.security_fix == 'true' && steps.fix_scan.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: security-fix-trivy-ui
+          path: ${{ steps.fix_scan.outputs.report-dir }}/trivy.json
+          if-no-files-found: error
+          retention-days: 7
 
   # ---------------------------------------------------------------------------------------------
   # Integration tests, sharded. Each shard brings up its own compose/docker-compose-it.yml stack
@@ -846,6 +922,9 @@ jobs:
               ontrack-extension-recordings
               ontrack-extension-issues
               ontrack-extension-artifactory
+    # The test credentials below reach this job on a full run only. On any other - a pull request,
+    # Dependabot, a `security/*` fix branch (#2200) - every one of them is empty, so the system
+    # tests skip: the job then runs code nobody has reviewed yet, and must hold no secret.
     env:
       # Test coverage (#1821). The suffix names this shard in the session ID of the execution data
       # the agent writes — `integration-3` — so that the merged report's Sessions page shows which
@@ -856,14 +935,14 @@ jobs:
       # Bitbucket Cloud system tests, against the test workspace provisioned by
       # ontrack-extension-bitbucket-cloud/scripts/bitbucket-cloud-test-workspace.sh (see the module's README).
       # The tests skip when no credential is set, and fail when only some are.
-      ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_WORKSPACE: ${{ secrets.ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_WORKSPACE }}
-      ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_PROJECT: ${{ secrets.ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_PROJECT }}
-      ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_REPOSITORY: ${{ secrets.ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_REPOSITORY }}
-      ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_BOT_EMAIL: ${{ secrets.ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_BOT_EMAIL }}
-      ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_BOT_TOKEN: ${{ secrets.ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_BOT_TOKEN }}
-      ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_APPROVER_EMAIL: ${{ secrets.ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_APPROVER_EMAIL }}
-      ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_APPROVER_TOKEN: ${{ secrets.ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_APPROVER_TOKEN }}
-      ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_ACCESS_TOKEN: ${{ secrets.ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_ACCESS_TOKEN }}
+      ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_WORKSPACE: ${{ needs.setup.outputs.full_run == 'true' && secrets.ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_WORKSPACE || '' }}
+      ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_PROJECT: ${{ needs.setup.outputs.full_run == 'true' && secrets.ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_PROJECT || '' }}
+      ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_REPOSITORY: ${{ needs.setup.outputs.full_run == 'true' && secrets.ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_REPOSITORY || '' }}
+      ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_BOT_EMAIL: ${{ needs.setup.outputs.full_run == 'true' && secrets.ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_BOT_EMAIL || '' }}
+      ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_BOT_TOKEN: ${{ needs.setup.outputs.full_run == 'true' && secrets.ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_BOT_TOKEN || '' }}
+      ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_APPROVER_EMAIL: ${{ needs.setup.outputs.full_run == 'true' && secrets.ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_APPROVER_EMAIL || '' }}
+      ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_APPROVER_TOKEN: ${{ needs.setup.outputs.full_run == 'true' && secrets.ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_APPROVER_TOKEN || '' }}
+      ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_ACCESS_TOKEN: ${{ needs.setup.outputs.full_run == 'true' && secrets.ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_ACCESS_TOKEN || '' }}
       ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_TOKENS_EXPIRY: ${{ vars.ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_TOKENS_EXPIRY }}
       ONTRACK_TEST_EXTENSION_BITBUCKET_CLOUD_IGNORE: ${{ needs.setup.outputs.skip_bitbucket_cloud_it }}
       # Real pipeline tests consume build minutes (Free plan: 50 a month), so they never run in this workflow.
@@ -876,9 +955,9 @@ jobs:
       # API-only: nothing here starts a pipeline, so nothing here consumes a compute minute - the
       # pipeline tests get their own workflow (#1835). The tests skip when no credential is set, and
       # fail when only some are.
-      ONTRACK_TEST_EXTENSION_GITLAB_GROUP: ${{ secrets.ONTRACK_TEST_EXTENSION_GITLAB_GROUP }}
-      ONTRACK_TEST_EXTENSION_GITLAB_PROJECT: ${{ secrets.ONTRACK_TEST_EXTENSION_GITLAB_PROJECT }}
-      ONTRACK_TEST_EXTENSION_GITLAB_TOKEN: ${{ secrets.ONTRACK_TEST_EXTENSION_GITLAB_TOKEN }}
+      ONTRACK_TEST_EXTENSION_GITLAB_GROUP: ${{ needs.setup.outputs.full_run == 'true' && secrets.ONTRACK_TEST_EXTENSION_GITLAB_GROUP || '' }}
+      ONTRACK_TEST_EXTENSION_GITLAB_PROJECT: ${{ needs.setup.outputs.full_run == 'true' && secrets.ONTRACK_TEST_EXTENSION_GITLAB_PROJECT || '' }}
+      ONTRACK_TEST_EXTENSION_GITLAB_TOKEN: ${{ needs.setup.outputs.full_run == 'true' && secrets.ONTRACK_TEST_EXTENSION_GITLAB_TOKEN || '' }}
       ONTRACK_TEST_EXTENSION_GITLAB_TOKEN_EXPIRY: ${{ vars.ONTRACK_TEST_EXTENSION_GITLAB_TOKEN_EXPIRY }}
       ONTRACK_TEST_EXTENSION_GITLAB_IGNORE: ${{ needs.setup.outputs.skip_gitlab_it }}
       # Pinned off, exactly as the Bitbucket Cloud switch above: the tests which start a pipeline are the
@@ -888,9 +967,9 @@ jobs:
       ONTRACK_TEST_EXTENSION_GITLAB_PIPELINES: "false"
       # GitHub system tests: credentials first, then the fixture values below, which are plain
       # configuration and deliberately not secrets.
-      ONTRACK_TEST_EXTENSION_GITHUB_USER: ${{ secrets.ONTRACK_TEST_EXTENSION_GITHUB_USER }}
-      ONTRACK_TEST_EXTENSION_GITHUB_TOKEN: ${{ secrets.ONTRACK_TEST_EXTENSION_GITHUB_TOKEN }}
-      ONTRACK_TEST_EXTENSION_GITHUB_APP_PEM: ${{ secrets.ONTRACK_TEST_EXTENSION_GITHUB_APP_PEM }}
+      ONTRACK_TEST_EXTENSION_GITHUB_USER: ${{ needs.setup.outputs.full_run == 'true' && secrets.ONTRACK_TEST_EXTENSION_GITHUB_USER || '' }}
+      ONTRACK_TEST_EXTENSION_GITHUB_TOKEN: ${{ needs.setup.outputs.full_run == 'true' && secrets.ONTRACK_TEST_EXTENSION_GITHUB_TOKEN || '' }}
+      ONTRACK_TEST_EXTENSION_GITHUB_APP_PEM: ${{ needs.setup.outputs.full_run == 'true' && secrets.ONTRACK_TEST_EXTENSION_GITHUB_APP_PEM || '' }}
       ONTRACK_TEST_EXTENSION_GITHUB_IGNORE: ${{ needs.setup.outputs.skip_github_it }}
       ONTRACK_TEST_EXTENSION_GITHUB_ORGANIZATION: nemerosa
       ONTRACK_TEST_EXTENSION_GITHUB_REPOSITORY: ontrack-github-integration-test
@@ -923,8 +1002,11 @@ jobs:
         id: job_start
         run: echo "started=$(date +%s)" >> "$GITHUB_OUTPUT"
 
+      # A run that is not a full one holds no credential (#2200): not even the GITHUB_TOKEN, with
+      # its `packages: write`, is left in .git/config for the code it builds. Nothing here pushes.
       - uses: actions/checkout@v7
         with:
+          persist-credentials: ${{ needs.setup.outputs.full_run == 'true' }}
           fetch-depth: 0
 
       # The nemerosa/ontrack-build image carried a global git identity, and the tests rely on
@@ -2462,6 +2544,62 @@ jobs:
             echo "| backend | \`$BACKEND\` |"
             echo "| UI | \`$UI\` |"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # ---------------------------------------------------------------------------------------------
+  # The check of a security fix branch (#2200), in place of `security-images`.
+  #
+  # A `security/*` branch is pushed by the nightly security-fix workflow, with code an agent
+  # edited from untrusted scanner output, so its run is not a full one (see `setup`): no secret,
+  # no Yontrack build, no GHCR image. `build` and `build-ui` scan their own images from the local
+  # daemon instead, and this job compares those reports with the findings the fix targets - the
+  # `Security-Fix-Finding` trailers that the publishing job wrote in the head commit, so that the
+  # run needs neither the pull request (it may not exist yet when the run starts) nor a token to
+  # read it. Its summary is what the pull request links to. It fails when a targeted finding is
+  # still present, or when a scan did not complete. See scripts/security-fix.sh, `verify`.
+  #
+  # Code findings are left to codeql.yml, which analyses the branch as it does a pull request.
+  # Yontrack verifies the findings for real once the fix is merged and `main` has run.
+  # ---------------------------------------------------------------------------------------------
+
+  security-fix-check:
+    name: Security fix check
+    needs: [setup, build, build-ui]
+    if: ${{ !cancelled() && needs.setup.outputs.security_fix == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # One directory per artefact. A build that failed uploaded nothing, which the check reports.
+      - name: Download the reports
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          pattern: security-fix-trivy-*
+          path: ${{ runner.temp }}/security-fix-check
+
+      - name: Check the targeted findings
+        run: |
+          set -uo pipefail
+          dir="$RUNNER_TEMP/security-fix-check"
+          git log -1 --format=%B "$GITHUB_SHA" > "$RUNNER_TEMP/message.txt"
+          rc=0
+          scripts/security-fix.sh verify "$RUNNER_TEMP/message.txt" \
+            "backend=$dir/security-fix-trivy-backend/trivy.json" \
+            "ui=$dir/security-fix-trivy-ui/trivy.json" \
+            > "$RUNNER_TEMP/security-fix-check.md" || rc=$?
+          cat "$RUNNER_TEMP/security-fix-check.md"
+          cat "$RUNNER_TEMP/security-fix-check.md" >> "$GITHUB_STEP_SUMMARY"
+          case "$rc" in
+            0) ;;
+            2) echo "::error::A finding this fix targets is still present in an image: see the summary." ;;
+            *) echo "::error::A scan did not complete, or the check could not run: see the log." ;;
+          esac
+          exit "$rc"
 
   # ---------------------------------------------------------------------------------------------
   # Documentation.

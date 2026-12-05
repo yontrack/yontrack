@@ -9,8 +9,10 @@
 #
 # The caller must:
 #   * have checked the repository out (the script and .trivyignore.yaml are read from it);
-#   * be logged in to the registry holding the image - Trivy reads the Docker credentials;
-#   * grant `security-events: write` to the job, for the SARIF upload.
+#   * be logged in to the registry holding the image - Trivy reads the Docker credentials - unless
+#     the image is in the local Docker daemon, as for the check of a security fix branch (#2200);
+#   * grant `security-events: write` to the job, for the SARIF upload, unless `upload-sarif` is
+#     "false".
 #
 # Calling it more than once in a job is fine: Trivy and the DB cache are set up by the first
 # call only.

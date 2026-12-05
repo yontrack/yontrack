@@ -914,6 +914,13 @@ assert_eq "#500 Bump msgpack-core to 0.9.11 (CVE-2026-21452, CVE-2026-30001)" "$
 assert_contains "$(git -C "$ORIGIN" log -1 --format=%B "$M_SHA")" "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>" \
     "publish: with the agent's Co-Authored-By trailer"
 assert_not_contains "$(git -C "$ORIGIN" log -1 --format=%B "$M_SHA")" "Pins" "publish: and none of the agent's text"
+# The targets the CI run of the branch verifies (#2200): every finding, as git trailers.
+assert_eq "$(printf 'IMAGE CVE-2026-21452\nIMAGE CVE-2026-30001\nClaude Sonnet 5.5 <noreply@anthropic.com>')" \
+    "$(git -C "$ORIGIN" log -1 --format='%(trailers:key=Security-Fix-Finding,key=Co-Authored-By,valueonly)' "$M_SHA" | sed '/^$/d')" \
+    "publish: names every targeted finding as a trailer, beside Co-Authored-By"
+assert_eq "CODE js/xss" \
+    "$(git -C "$ORIGIN" log -1 --format='%(trailers:key=Security-Fix-Finding,valueonly)' refs/heads/security/code-js-xss-f104 | sed '/^$/d')" \
+    "publish: a code unit's finding too, with its kind"
 assert_eq "$BASE" "$(git -C "$ORIGIN" rev-parse "$M_SHA^")" "publish: one commit on the base"
 assert_eq "$(git -C "$PUB" rev-parse "$C_MSGPACK^{tree}")" "$(git -C "$ORIGIN" rev-parse "$M_SHA^{tree}")" \
     "publish: holding the agent's tree"
@@ -944,8 +951,10 @@ assert_contains "$pr_body" "<!-- security-fix:unit=security/gradle-msgpack-core-
 assert_contains "$pr_body" "Issue: #500." "PR body: names its issue, without closing it"
 assert_contains "$pr_body" '`CVE-2026-21452` ([advisory](https://avd.aquasec.com/nvd/cve-2026-21452)) (Yontrack 101)' \
     "PR body: lists each finding, with its link"
-assert_contains "$pr_body" "(https://yontrack.example.com/display/branch/yontrack/security-gradle-msgpack-core-0.9.11)" \
-    "PR body: links the fix branch in Yontrack"
+assert_contains "$pr_body" "(https://github.com/yontrack/yontrack/actions/workflows/ci.yml?query=branch%3Asecurity%2Fgradle-msgpack-core-0.9.11)" \
+    "PR body: links the CI runs of its branch, whose summary verifies the fix (#2200)"
+assert_contains "$pr_body" "*Targeted findings*" "PR body: and names the section of the summary to read"
+assert_not_contains "$pr_body" "display/branch" "PR body: no longer the fix branch in Yontrack - it is not registered there (#2200)"
 assert_contains "$pr_body" "### Agent notes (untrusted)" "PR body: the agent's text under its own marked section"
 assert_contains "$pr_body" "$AGENT_BODY" "PR body: verbatim"
 assert_contains "$pr_body" 'Local build, as reported by the agent: `./gradlew build`' "PR body: with its build command"
@@ -1328,6 +1337,87 @@ out="$( (PATH="$WORK/clbin:$PATH" GITHUB_REPOSITORY=yontrack/yontrack SECURITY_F
     SECURITY_FIX_ACTIONS_TOKEN='' sfx_close_loop) 2>&1)"; rc=$?
 assert_eq "1" "$rc" "close-loop: needs SECURITY_FIX_ACTIONS_TOKEN"
 assert_contains "$out" "SECURITY_FIX_ACTIONS_TOKEN" "close-loop: and says so"
+
+# ===========================================================================
+# verify - the credential-free check of a fix branch's CI run (#2200)
+# ===========================================================================
+
+mkdir -p "$WORK/verify"
+# A Trivy JSON report. Usage: trivy_report FILE VULNS_JSON [SUPPRESSED_JSON]
+trivy_report() {
+    jq -n --argjson v "$2" --argjson s "${3:-[]}" '{
+        SchemaVersion: 2, ArtifactName: "image",
+        Results: [
+            {Target: "jars", Vulnerabilities: $v, ExperimentalModifiedFindings: $s},
+            {Target: "empty", Vulnerabilities: null}
+        ]}' > "$1"
+}
+vuln() { jq -nc --arg id "$1" --arg pkg "$2" --arg v "$3" --arg sev "$4" \
+    '{VulnerabilityID: $id, PkgName: $pkg, InstalledVersion: $v, Severity: $sev}'; }
+trivy_report "$WORK/verify/backend.json" "[$(vuln CVE-2026-21452 org.msgpack:msgpack-core 0.9.8 CRITICAL),$(vuln CVE-2026-11111 other 1.0 HIGH)]"
+trivy_report "$WORK/verify/ui.json" "[$(vuln CVE-2026-22222 next 16.4.6 MEDIUM)]" \
+    '[{"Type":"vulnerability","Status":"not_affected","Statement":"x","Finding":{"VulnerabilityID":"CVE-2026-33333","PkgName":"semver"}}]'
+cat > "$WORK/verify/message.txt" <<'EOF'
+#500 Bump msgpack-core to 0.9.11 (CVE-2026-21452, CVE-2026-30001)
+
+Fix unit security/gradle-msgpack-core-0.9.11 of the nightly security-fix workflow.
+
+Security-Fix-Finding: IMAGE CVE-2026-21452
+Security-Fix-Finding: IMAGE CVE-2026-30001
+Security-Fix-Finding: IMAGE CVE-2026-33333
+Security-Fix-Finding: CODE js/xss
+Security-Fix-Finding: IMAGE CVE|not-an-id
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+EOF
+verify() { sfx_verify "$WORK/verify/$1" "${@:2}"; }
+
+out="$(verify message.txt "backend=$WORK/verify/backend.json" "ui=$WORK/verify/ui.json" 2>"$WORK/verify/err")"; rc=$?
+assert_eq "2" "$rc" "verify: a targeted finding still in an image fails, as its own exit code"
+assert_contains "$out" "### Targeted findings" "verify: writes its section of the summary"
+assert_contains "$out" '| `CVE-2026-21452` | `IMAGE` | **still present**: backend `org.msgpack:msgpack-core` `0.9.8` |' \
+    "verify: a finding still in an image, with where it is"
+assert_contains "$out" '| `CVE-2026-30001` | `IMAGE` | gone |' "verify: a finding in no image is gone"
+assert_contains "$out" '| `CVE-2026-33333` | `IMAGE` | accepted by `.trivyignore.yaml`, not fixed |' \
+    "verify: a finding the ignore file suppresses is not called gone"
+assert_contains "$out" '| `js/xss` | `CODE` | not checked here: CodeQL analyses this branch |' \
+    "verify: a code finding is left to CodeQL"
+assert_not_contains "$out" "not-an-id" "verify: a trailer that is not a plain id is ignored"
+assert_not_contains "$out" "CVE-2026-11111" "verify: findings nobody targeted are only counted"
+assert_contains "$out" '| backend | `1/1/0/0` |' "verify: the counts of each image (critical/high/medium/low)"
+assert_contains "$out" '| ui | `0/0/1/0` |' "verify: for every image"
+
+# All gone.
+trivy_report "$WORK/verify/backend-fixed.json" "[$(vuln CVE-2026-11111 other 1.0 HIGH)]"
+out="$(verify message.txt "backend=$WORK/verify/backend-fixed.json" "ui=$WORK/verify/ui.json" 2>/dev/null)"; rc=$?
+assert_eq "0" "$rc" "verify: succeeds when every targeted image finding is gone or accepted"
+assert_contains "$out" '| `CVE-2026-21452` | `IMAGE` | gone |' "verify: gone once fixed"
+
+# A scan that did not complete: never "gone".
+out="$(verify message.txt "backend=$WORK/verify/backend-fixed.json" "ui=$WORK/verify/missing.json" 2>"$WORK/verify/err")"; rc=$?
+assert_eq "1" "$rc" "verify: a missing report fails - a scan that did not happen is not a clean image"
+assert_contains "$out" '| `CVE-2026-30001` | `IMAGE` | unknown: the ui scan did not complete |' \
+    "verify: and a finding absent from the other reports is unknown, not gone"
+assert_contains "$out" '| ui | no report |' "verify: and the counts say so"
+assert_contains "$(cat "$WORK/verify/err")" "ui" "verify: and names the image on stderr"
+echo 'not json' > "$WORK/verify/broken.json"
+out="$(verify message.txt "backend=$WORK/verify/backend.json" "ui=$WORK/verify/broken.json" 2>/dev/null)"; rc=$?
+assert_eq "1" "$rc" "verify: an unreadable report is a missing one"
+assert_contains "$out" '| `CVE-2026-21452` | `IMAGE` | **still present**: backend' "verify: a finding seen in a readable report is still present"
+
+# A commit that names no finding: the self-test branch, or a branch pushed by hand.
+printf 'Some commit\n\nNo trailer.\n' > "$WORK/verify/plain.txt"
+out="$(verify plain.txt "backend=$WORK/verify/backend.json" "ui=$WORK/verify/ui.json" 2>/dev/null)"; rc=$?
+assert_eq "0" "$rc" "verify: a commit naming no finding succeeds"
+assert_contains "$out" "names no targeted finding" "verify: and says so"
+assert_contains "$out" '| backend | `1/1/0/0` |' "verify: still with the counts"
+
+# Usage errors.
+out="$(verify missing.txt "backend=$WORK/verify/backend.json" 2>&1)"; rc=$?
+assert_eq "1" "$rc" "verify: needs the commit message"
+out="$(verify message.txt 2>&1)"; rc=$?
+assert_eq "1" "$rc" "verify: needs at least one report"
+out="$(verify message.txt "Back end=$WORK/verify/backend.json" 2>&1)"; rc=$?
+assert_eq "1" "$rc" "verify: refuses a label that is not a plain word"
 
 # --- Entry point -------------------------------------------------------------
 
