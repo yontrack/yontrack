@@ -10,10 +10,28 @@
 # scripts/security-fix-test.sh exercises it against a stubbed GraphQL client.
 #
 # Usage: scripts/security-fix.sh findings
+#        scripts/security-fix.sh open-prs
+#        scripts/security-fix.sh fetch-heads OPEN_PRS_FILE
+#        scripts/security-fix.sh summary MANIFEST_FILE
 #
 #   findings    Writes the JSON array described below to stdout. Logs go to stderr. Exits
 #               non-zero, writing nothing to stdout, on a configuration error, an unknown project,
 #               or any Yontrack error: a failed read must never look like "no finding".
+#   open-prs    Writes the open pull requests the agent has to know about (#2194): those whose
+#               head is a `security/*` branch of this repository, and Dependabot's. The JSON is
+#               `gh pr list --json number,headRefName,author,title`, the input
+#               `SECURITY_FIX_OPEN_PRS` of .claude/skills/security-fix/SKILL.md. Reads with
+#               `gh` and whatever token it is given - the workflow gives it the read-only
+#               GITHUB_TOKEN. Repository: GITHUB_REPOSITORY. Fails, writing nothing, when `gh`
+#               fails: a failed read must never look like "no open PR".
+#   fetch-heads Fetches the head of every PR of OPEN_PRS_FILE as refs/remotes/origin/<head>,
+#               which is where the skill reads it. A head that is no longer there (deleted between
+#               the listing and the fetch) is reported and skipped; the skill then judges that PR
+#               by its title. A head name with characters outside [A-Za-z0-9._/-] is refused.
+#   summary     Checks that MANIFEST_FILE is a manifest the publishing job can read - JSON,
+#               `version` 1, every array of .claude/skills/security-fix/MANIFEST.md present - and
+#               writes its counts as Markdown, for the step summary. Fails on anything else. This
+#               is a shape check only; what the manifest *says* is checked by the publishing job.
 #
 # Environment:
 #   YONTRACK_URL               the instance the findings are read from
@@ -69,7 +87,8 @@
 # statement. Scanner output is untrusted input to an agent, so the query does not even ask for
 # them, and a URL that is not a plain http(s) link is dropped.
 #
-# Requires curl and jq on the PATH. ubuntu-latest carries both.
+# Requires curl and jq on the PATH (and gh and git for open-prs and fetch-heads). ubuntu-latest
+# carries all of them.
 
 set -uo pipefail
 
@@ -297,13 +316,96 @@ sfx_findings() {
     printf '%s\n' "$selected"
 }
 
+# ---------------------------------------------------------------------------------------------
+# Open pull requests
+# ---------------------------------------------------------------------------------------------
+
+# The pure half of `open-prs`: keeps the PRs of the agent's input from the `gh pr list` JSON read
+# from stdin, with the four fields of the skill's contract and no others. A `security/*` head
+# counts only from this repository: a fork's branch of that name is not one of ours.
+sfx_select_prs() {
+    jq -c '
+        map(select(
+            ((.headRefName | startswith("security/")) and (.isCrossRepository | not))
+            or (.author.login == "app/dependabot")
+        ))
+        | map({number, headRefName, author, title})
+        | sort_by(.number)
+    '
+}
+
+sfx_open_prs() {
+    local repo="${GITHUB_REPOSITORY:-}" raw selected
+    [ -n "$repo" ] || { sfx_fail "GITHUB_REPOSITORY is not set."; return 1; }
+    raw="$(gh pr list --repo "$repo" --state open --limit 1000 \
+        --json number,headRefName,author,title,isCrossRepository)" \
+        || { sfx_fail "Could not list the open pull requests of $repo"; return 1; }
+    selected="$(printf '%s' "$raw" | sfx_select_prs)" \
+        || { sfx_fail "Could not read the open pull requests of $repo"; return 1; }
+    echo "$(printf '%s' "$selected" | jq 'length') open security/* or Dependabot pull request(s) in $repo" >&2
+    printf '%s\n' "$selected"
+}
+
+# Usage: sfx_fetch_heads OPEN_PRS_FILE
+sfx_fetch_heads() {
+    local file="${1:-}" heads head fetched=0 missing=0
+    [ -n "$file" ] && [ -f "$file" ] || { sfx_fail "fetch-heads: no such file: ${file:-<none>}"; return 1; }
+    heads="$(jq -r '.[].headRefName' "$file")" || { sfx_fail "fetch-heads: $file is not a PR list"; return 1; }
+    while IFS= read -r head; do
+        [ -n "$head" ] || continue
+        if ! printf '%s' "$head" | grep -Eq '^[A-Za-z0-9._/-]+$' || [[ "$head" == *..* ]] || [[ "$head" == -* ]]; then
+            sfx_fail "fetch-heads: refusing the head name $head"
+            return 1
+        fi
+        if git fetch --no-tags --quiet origin "+refs/heads/$head:refs/remotes/origin/$head"; then
+            fetched=$((fetched + 1))
+        else
+            echo "WARNING: could not fetch $head - left to be judged by its title" >&2
+            missing=$((missing + 1))
+        fi
+    done <<< "$heads"
+    echo "Fetched $fetched PR head(s), $missing missing" >&2
+}
+
+# ---------------------------------------------------------------------------------------------
+# Manifest
+# ---------------------------------------------------------------------------------------------
+
+# Usage: sfx_summary MANIFEST_FILE
+sfx_summary() {
+    local file="${1:-}"
+    [ -n "$file" ] && [ -f "$file" ] || { sfx_fail "summary: no manifest at ${file:-<none>}"; return 1; }
+    jq -e '
+        type == "object" and .version == 1 and (.base | type == "string")
+        and all(.units, .unchanged, .skipped, .waiting, .obsoletePrs, .issues; type == "array")
+    ' "$file" > /dev/null 2>&1 \
+        || { sfx_fail "summary: $file is not a version 1 manifest with all its arrays"; return 1; }
+    jq -r '
+        def n(a): a | length;
+        "| Fix units | Count |",
+        "|---|---|",
+        "| New | \(n([.units[] | select(.status == "new")])) |",
+        "| Refreshed | \(n([.units[] | select(.status == "refresh")])) |",
+        "| Unchanged | \(n(.unchanged)) |",
+        "| Skipped (Dependabot) | \(n(.skipped)) |",
+        "| Waiting | \(n(.waiting)) |",
+        "| Obsolete PRs | \(n(.obsoletePrs)) |",
+        "| Issues | \(n(.issues)) |",
+        "",
+        "Base: `\(.base)`."
+    ' "$file"
+}
+
 sfx_main() {
     local command="${1:-}"
     [ $# -gt 0 ] && shift
     case "$command" in
         findings) sfx_findings "$@" ;;
+        open-prs) sfx_open_prs "$@" ;;
+        fetch-heads) sfx_fetch_heads "$@" ;;
+        summary) sfx_summary "$@" ;;
         *)
-            echo "Usage: $0 findings" >&2
+            echo "Usage: $0 findings | open-prs | fetch-heads OPEN_PRS_FILE | summary MANIFEST_FILE" >&2
             return 1
             ;;
     esac

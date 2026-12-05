@@ -356,6 +356,133 @@ setup_stubs
 out="$(SECURITY_FIX_PROJECT='' sfx_findings 2>&1)"; rc=$?
 assert_eq "1" "$rc" "errors: no project fails"
 
+# ===========================================================================
+# open-prs - against a stubbed gh (#2194)
+# ===========================================================================
+
+# Records its arguments and answers with STUB_GH_BODY, or fails when STUB_GH_FAIL is set.
+cat > "$WORK/bin/gh" <<'SH'
+#!/usr/bin/env bash
+printf '%s\n' "$@" > "$STUB_GH_ARGS"
+[ -n "${STUB_GH_FAIL:-}" ] && { echo "HTTP 401: Bad credentials" >&2; exit 1; }
+printf '%s\n' "$STUB_GH_BODY"
+SH
+chmod +x "$WORK/bin/gh"
+export STUB_GH_ARGS="$WORK/gh-args"
+
+pr() {
+    jq -nc --argjson n "$1" --arg head "$2" --arg login "$3" --argjson cross "$4" '{
+        number: $n, headRefName: $head, author: {login: $login, is_bot: ($login | startswith("app/"))},
+        title: ("PR " + ($n | tostring)), isCrossRepository: $cross
+    }'
+}
+STUB_GH_BODY="$(printf '%s\n' \
+    "$(pr 2301 security/npm-dompurify-3.4.18 app/yontrack-security-fix false)" \
+    "$(pr 2288 dependabot/npm_and_yarn/ontrack-web-core/next-16.4.9 app/dependabot false)" \
+    "$(pr 2290 feature/something dcoraboeuf false)" \
+    "$(pr 2295 security/gradle-evil-1.0 someone-else true)" \
+    | jq -sc .)"
+export STUB_GH_BODY
+
+out="$(PATH="$WORK/bin:$PATH" GITHUB_REPOSITORY=yontrack/yontrack sfx_open_prs 2>/dev/null)"; rc=$?
+assert_eq "0" "$rc" "open-prs: succeeds"
+assert_eq "[2288,2301]" "$(printf '%s' "$out" | jq -c '[.[].number]')" \
+    "open-prs: keeps security/* heads and Dependabot's, drops other PRs and forks"
+assert_eq '["author","headRefName","number","title"]' "$(printf '%s' "$out" | jq -c '.[0] | keys')" \
+    "open-prs: with the four fields of the skill's contract only"
+args="$(cat "$STUB_GH_ARGS")"
+assert_contains "$args" "yontrack/yontrack" "open-prs: lists the PRs of GITHUB_REPOSITORY"
+assert_contains "$args" "open" "open-prs: open ones only"
+
+out="$(PATH="$WORK/bin:$PATH" GITHUB_REPOSITORY=yontrack/yontrack STUB_GH_FAIL=1 sfx_open_prs 2>/dev/null)"; rc=$?
+assert_eq "1" "$rc" "open-prs: a gh failure fails - it must never read as no open PR"
+assert_eq "" "$out" "open-prs: and writes nothing to stdout"
+
+out="$(PATH="$WORK/bin:$PATH" GITHUB_REPOSITORY='' sfx_open_prs 2>&1)"; rc=$?
+assert_eq "1" "$rc" "open-prs: refuses to run without GITHUB_REPOSITORY"
+
+# ===========================================================================
+# fetch-heads - against a stubbed git (#2194)
+# ===========================================================================
+
+# Records each call on one line, and fails for a refspec naming STUB_GIT_MISSING.
+cat > "$WORK/bin/git" <<'SH'
+#!/usr/bin/env bash
+echo "$*" >> "$STUB_GIT_CALLS"
+case "$*" in *"${STUB_GIT_MISSING:-<none>}"*) exit 128 ;; esac
+exit 0
+SH
+chmod +x "$WORK/bin/git"
+export STUB_GIT_CALLS="$WORK/git-calls"
+
+printf '%s' "$STUB_GH_BODY" | sfx_select_prs > "$WORK/open-prs.json"
+
+: > "$STUB_GIT_CALLS"
+out="$(PATH="$WORK/bin:$PATH" sfx_fetch_heads "$WORK/open-prs.json" 2>&1)"; rc=$?
+assert_eq "0" "$rc" "fetch-heads: succeeds"
+calls="$(cat "$STUB_GIT_CALLS")"
+assert_contains "$calls" "+refs/heads/security/npm-dompurify-3.4.18:refs/remotes/origin/security/npm-dompurify-3.4.18" \
+    "fetch-heads: fetches a head as refs/remotes/origin/<head>"
+assert_contains "$calls" "refs/remotes/origin/dependabot/npm_and_yarn/ontrack-web-core/next-16.4.9" \
+    "fetch-heads: Dependabot's heads too"
+assert_eq "2" "$(wc -l < "$STUB_GIT_CALLS" | tr -d ' ')" "fetch-heads: one fetch per PR"
+
+: > "$STUB_GIT_CALLS"
+out="$(PATH="$WORK/bin:$PATH" STUB_GIT_MISSING=dompurify sfx_fetch_heads "$WORK/open-prs.json" 2>&1)"; rc=$?
+assert_eq "0" "$rc" "fetch-heads: a head gone since the listing is not an error"
+assert_contains "$out" "could not fetch security/npm-dompurify-3.4.18" "fetch-heads: but it is reported"
+assert_eq "2" "$(wc -l < "$STUB_GIT_CALLS" | tr -d ' ')" "fetch-heads: and the others are still fetched"
+
+for bad in 'security/a..b' 'security/a b' '-upload-pack=x' 'security/a;rm'; do
+    jq -nc --arg h "$bad" '[{number: 1, headRefName: $h, author: {login: "x"}, title: "t"}]' > "$WORK/bad-prs.json"
+    : > "$STUB_GIT_CALLS"
+    out="$(PATH="$WORK/bin:$PATH" sfx_fetch_heads "$WORK/bad-prs.json" 2>&1)"; rc=$?
+    assert_eq "1" "$rc" "fetch-heads: refuses the head name '$bad'"
+    assert_eq "" "$(cat "$STUB_GIT_CALLS")" "fetch-heads: and fetches nothing for '$bad'"
+done
+
+out="$(PATH="$WORK/bin:$PATH" sfx_fetch_heads "$WORK/no-such-file.json" 2>&1)"; rc=$?
+assert_eq "1" "$rc" "fetch-heads: a missing file fails"
+
+# ===========================================================================
+# summary (#2194)
+# ===========================================================================
+
+manifest() {
+    jq -nc '{
+        version: 1, base: "3a5a42b2",
+        units: [{branch: "security/gradle-a-1", status: "new"}, {branch: "security/npm-b-2", status: "new"},
+                {branch: "security/npm-c-3", status: "refresh"}],
+        unchanged: [{branch: "security/npm-d-4"}], skipped: [], waiting: [{}, {}, {}],
+        obsoletePrs: [], issues: [{}, {}, {}, {}]
+    }'
+}
+manifest > "$WORK/manifest.json"
+out="$(sfx_summary "$WORK/manifest.json" 2>&1)"; rc=$?
+assert_eq "0" "$rc" "summary: a valid manifest passes"
+assert_contains "$out" "| New | 2 |" "summary: counts the new units"
+assert_contains "$out" "| Refreshed | 1 |" "summary: the refreshed ones"
+assert_contains "$out" "| Unchanged | 1 |" "summary: the unchanged PRs"
+assert_contains "$out" "| Skipped (Dependabot) | 0 |" "summary: the skipped units"
+assert_contains "$out" "| Waiting | 3 |" "summary: the waiting units"
+assert_contains "$out" "| Issues | 4 |" "summary: the issues"
+assert_contains "$out" "3a5a42b2" "summary: and names the base"
+
+out="$(sfx_summary "$WORK/no-manifest.json" 2>&1)"; rc=$?
+assert_eq "1" "$rc" "summary: no manifest fails - the agent produced nothing"
+
+echo 'not json' > "$WORK/broken-manifest.json"
+out="$(sfx_summary "$WORK/broken-manifest.json" 2>&1)"; rc=$?
+assert_eq "1" "$rc" "summary: a manifest that is not JSON fails"
+
+manifest | jq -c 'del(.issues)' > "$WORK/partial-manifest.json"
+out="$(sfx_summary "$WORK/partial-manifest.json" 2>&1)"; rc=$?
+assert_eq "1" "$rc" "summary: a manifest missing an array fails"
+
+manifest | jq -c '.version = 2' > "$WORK/v2-manifest.json"
+out="$(sfx_summary "$WORK/v2-manifest.json" 2>&1)"; rc=$?
+assert_eq "1" "$rc" "summary: another version fails"
+
 # --- Entry point -------------------------------------------------------------
 
 out="$(sfx_main 2>&1)"; rc=$?
@@ -366,5 +493,8 @@ setup_stubs
 out="$(sfx_main findings 2>/dev/null)"; rc=$?
 assert_eq "0" "$rc" "main: findings runs the findings"
 assert_eq "[1,4,2,3]" "$(ids "$out")" "main: with the same answer"
+
+out="$(sfx_main summary "$WORK/manifest.json" 2>/dev/null)"; rc=$?
+assert_eq "0" "$rc" "main: summary runs the summary"
 
 report_tests

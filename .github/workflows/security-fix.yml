@@ -1,0 +1,256 @@
+# Nightly security fixes for the open findings stored in Yontrack (#2194).
+#
+# The CRITICAL and HIGH findings of `main` are already in Yontrack, on the SECURITY.* stamps of
+# the `yontrack` project. Every night, this workflow reads them and has an agent turn them into
+# fix branches - one dependency bump, one base-image bump or one code change each - plus a
+# manifest describing them. The decisions are in docs/grilling/2026-12-security-autofix/README.md.
+#
+# This is the agent half only. The agent works in the checkout and commits on local
+# `security/*` branches: it holds no credential that can push, open a pull request or write to
+# Yontrack. What it produced leaves the job as an artifact (a git bundle, the manifest and the
+# findings it was given), for the publishing job of #2195 to check and publish.
+#
+# - scripts/security-fix.sh holds the deterministic part (reading the findings, listing the open
+#   PRs, checking the manifest's shape), so that scripts/security-fix-test.sh exercises it
+#   against stubs.
+# - .claude/skills/security-fix/ is what the agent does, and its input contract: the findings
+#   JSON, the open PRs with their heads fetched, the limits, and the manifest it writes.
+#
+# Authentication to the Claude API is workload identity federation: the job's GitHub OIDC token
+# is exchanged for a short-lived Anthropic token under a federation rule trusting the
+# `security-fix` environment (decision 4a), which only `main` can deploy to. There is no API key
+# anywhere: a static key would take precedence over federation, so ANTHROPIC_API_KEY must never
+# be set in this job.
+#
+# Every action below is pinned by commit SHA, not by tag, like the other security workflows.
+# .github/dependabot.yml keeps the pins up to date.
+name: Security fix
+
+on:
+  schedule:
+    # Nightly, off the hour, and away from security-rescan.yml's 02:41: the two read the same
+    # Yontrack instance and need not run at once.
+    - cron: "23 4 * * *"
+  # For a run on demand - to check this workflow, or after a burst of new findings.
+  workflow_dispatch:
+    inputs:
+      max_new_units:
+        description: "Most new fix units for this run (overrides SECURITY_FIX_MAX_NEW_UNITS; 1 for a cheap test run)"
+        required: false
+        default: ""
+
+# One run at a time. Queue rather than cancel: two runs would build the same units, and a
+# cancelled one leaves nothing behind for the publishing job anyway.
+concurrency:
+  group: security-fix
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  # Each setting below maps one-to-one to a setting of the future Yontrack feature (decision 1).
+  # The Yontrack project whose findings are read.
+  SECURITY_FIX_PROJECT: yontrack
+  # A finding counts only when it is exposed on one of these branches - `main` only for now
+  # (decision 2). Comma-separated.
+  SECURITY_FIX_BRANCHES: main
+  # The maximum severities of the findings to fix. Comma-separated.
+  SECURITY_FIX_SEVERITIES: CRITICAL,HIGH
+  # The kinds of finding which get a fix PR (decision 12). Comma-separated.
+  SECURITY_FIX_PR_KINDS: IMAGE,CODE
+  # The kinds of finding which only ever get a GitHub issue, never a PR. Comma-separated.
+  SECURITY_FIX_ISSUE_KINDS: SECRETS,DAST
+  # The most open security/* PRs at once (decision 15): beyond it, a run only refreshes the
+  # existing ones and reports what is waiting.
+  SECURITY_FIX_MAX_OPEN_PRS: "5"
+  # The most new fix units per run (decision 7). A manual run may lower it through its
+  # `max_new_units` input, which is how the workflow is tested cheaply.
+  SECURITY_FIX_MAX_NEW_UNITS: ${{ inputs.max_new_units || '3' }}
+  # The model of the agent (decision 5). Switch to Opus if CodeQL fixes turn out to need it.
+  SECURITY_FIX_MODEL: claude-sonnet-5-5
+
+jobs:
+
+  agent:
+    name: Fix units
+    # A fork that enabled Actions has neither the environment nor the federation rule.
+    if: github.repository == 'yontrack/yontrack'
+    runs-on: ubuntu-latest
+    # The skill stops starting units after 35 minutes; the rest of the hour is for the unit in
+    # progress, the manifest and the upload.
+    timeout-minutes: 60
+    # The gate of every credential of the process (decision 4a): only `main` deploys to it, and
+    # the federation rule trusts its subject only.
+    environment: security-fix
+    permissions:
+      # Reading the repository and its pull requests: the GITHUB_TOKEN of this job cannot push.
+      contents: read
+      pull-requests: read
+      # The GitHub OIDC token exchanged for the Anthropic one.
+      id-token: write
+    env:
+      # Claude Code strips credentials from the environment of every command the agent runs -
+      # the Actions OIDC request token among them, which could otherwise be exchanged for a
+      # write token of the Claude GitHub App. The agent runs builds, that is, code: this is what
+      # keeps it from reaching anything the job itself holds.
+      CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
+    steps:
+      # Full history: the skill compares the open PRs' heads with the base (`git merge-tree`,
+      # `git diff origin/main...`), and the bundle below needs the base as its prerequisite. No
+      # persisted credential: nothing in this job pushes.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the configuration
+        run: |
+          set -euo pipefail
+          case "$SECURITY_FIX_MAX_NEW_UNITS" in
+            ''|*[!0-9]*) echo "::error::max_new_units must be a whole number, not '$SECURITY_FIX_MAX_NEW_UNITS'"; exit 1 ;;
+          esac
+          # Where the inputs and outputs of the agent live: outside the checkout, so that nothing
+          # of it can end up in a unit's commit.
+          dir="$RUNNER_TEMP/security-fix"
+          mkdir -p "$dir"
+          echo "SECURITY_FIX_DIR=$dir" >> "$GITHUB_ENV"
+          echo "Up to $SECURITY_FIX_MAX_NEW_UNITS new unit(s), $SECURITY_FIX_MAX_OPEN_PRS open PR(s), with $SECURITY_FIX_MODEL"
+
+      # The builds of .claude/skills/security-fix/FIXING.md: Gradle, and Node through Gradle.
+      # Same setup as ci.yml's build job.
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: zulu
+          java-version: "25"
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          # Reads only: the `build` job of ci.yml is the one writer of the Gradle state.
+          cache-read-only: true
+
+      # With the read-only token of the `security-fix[agent]` account (decision 19), never the
+      # CI's YONTRACK_TOKEN. Structured fields only: no scanner free text reaches the agent.
+      - name: Read the open findings
+        env:
+          YONTRACK_URL: ${{ vars.YONTRACK_URL }}
+          YONTRACK_READ_TOKEN: ${{ secrets.YONTRACK_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          scripts/security-fix.sh findings > "$SECURITY_FIX_DIR/findings.json"
+          jq -r '"\(length) finding(s): \(map(select(.route == "pr")) | length) for a PR, \(map(select(.route == "issue")) | length) for an issue"' \
+            "$SECURITY_FIX_DIR/findings.json"
+
+      # The repository is public: its heads are fetched anonymously. The token only lists PRs.
+      - name: List the open security and Dependabot PRs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          scripts/security-fix.sh open-prs > "$SECURITY_FIX_DIR/open-prs.json"
+          scripts/security-fix.sh fetch-heads "$SECURITY_FIX_DIR/open-prs.json"
+
+      # The tools are what the skill needs and nothing more (decision 19): reading and editing
+      # files, the builds of FIXING.md, local git, jq for the manifest, and npm version lookups.
+      # No `git push`, no `gh`, no network tool, no web access. `dontAsk` denies whatever the
+      # list does not allow, rather than leaving it to auto mode's review.
+      #
+      # `github_token` is this job's read-only GITHUB_TOKEN. Without it, the action would
+      # exchange the OIDC token for a token of the Claude GitHub App, which can write.
+      - name: Run the agent
+        id: agent
+        uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1.0.295
+        env:
+          SECURITY_FIX_FINDINGS: ${{ env.SECURITY_FIX_DIR }}/findings.json
+          SECURITY_FIX_OPEN_PRS: ${{ env.SECURITY_FIX_DIR }}/open-prs.json
+          SECURITY_FIX_MANIFEST: ${{ env.SECURITY_FIX_DIR }}/manifest.json
+          # The agent's activity in Yontrack is recorded against this run (decision 21).
+          YONTRACK_AGENT_SESSION: ${{ github.run_id }}
+          YONTRACK_AGENT_SESSION_LINK: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        with:
+          prompt: /security-fix
+          github_token: ${{ github.token }}
+          anthropic_federation_rule_id: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
+          anthropic_organization_id: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+          anthropic_service_account_id: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+          claude_args: >-
+            --model ${{ env.SECURITY_FIX_MODEL }}
+            --max-turns 200
+            --permission-mode dontAsk
+            --add-dir ${{ env.SECURITY_FIX_DIR }}
+            --allowedTools "Read,Glob,Grep,Edit,Write,TodoWrite,Bash(./gradlew:*),Bash(npm view:*),Bash(npm ls:*),Bash(jq:*),Bash(date:*),Bash(grep:*),Bash(sort:*),Bash(ls:*),Bash(wc:*),Bash(head:*),Bash(tail:*),Bash(git status:*),Bash(git rev-parse:*),Bash(git log:*),Bash(git show:*),Bash(git diff:*),Bash(git ls-files:*),Bash(git merge-base:*),Bash(git merge-tree:*),Bash(git for-each-ref:*),Bash(git switch:*),Bash(git branch:*),Bash(git add:*),Bash(git commit:*),Bash(git restore:*),Bash(git reset:*)"
+            --disallowedTools "Bash(git push:*),Bash(git remote:*),Bash(git config:*),Bash(git fetch:*),Bash(git pull:*),Bash(gh:*),Bash(curl:*),Bash(wget:*),WebFetch,WebSearch"
+
+      # A shape check only - what the manifest says is checked by the publishing job (#2195).
+      - name: Check the manifest
+        run: |
+          set -euo pipefail
+          scripts/security-fix.sh summary "$SECURITY_FIX_DIR/manifest.json" > "$SECURITY_FIX_DIR/summary.md"
+          cat "$SECURITY_FIX_DIR/summary.md"
+
+      # The unit branches, as one bundle whose prerequisite is the base: the publishing job
+      # checks out `main` with its history, which contains it. A branch that does not look like
+      # one of the skill's is never handed to git here - #2195 refuses it anyway.
+      - name: Bundle the unit branches
+        run: |
+          set -euo pipefail
+          manifest="$SECURITY_FIX_DIR/manifest.json"
+          base="$(jq -r '.base' "$manifest")"
+          git cat-file -e "$base^{commit}"
+          refs=()
+          while IFS= read -r branch; do
+            [ -n "$branch" ] || continue
+            if ! printf '%s' "$branch" | grep -Eq '^security/(gradle|npm|image|code)-[a-z0-9][a-z0-9.-]*[a-z0-9]$'; then
+              echo "::error::Refusing the unit branch '$branch'"
+              exit 1
+            fi
+            git rev-parse --verify --quiet "refs/heads/$branch" > /dev/null \
+              || { echo "::error::The manifest names $branch, which does not exist"; exit 1; }
+            refs+=("refs/heads/$branch")
+          done < <(jq -r '.units[].branch' "$manifest")
+          if [ "${#refs[@]}" -eq 0 ]; then
+            echo "No unit branch to bundle"
+          else
+            git bundle create "$SECURITY_FIX_DIR/units.bundle" "^$base" "${refs[@]}"
+            git bundle list-heads "$SECURITY_FIX_DIR/units.bundle"
+          fi
+
+      - name: Upload the units
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: security-fix-units
+          path: |
+            ${{ env.SECURITY_FIX_DIR }}/findings.json
+            ${{ env.SECURITY_FIX_DIR }}/open-prs.json
+            ${{ env.SECURITY_FIX_DIR }}/manifest.json
+            ${{ env.SECURITY_FIX_DIR }}/units.bundle
+          if-no-files-found: error
+          # Read by the publishing job of the same run; kept a few days for a look afterwards.
+          retention-days: 5
+
+      # Counts only, from the manifest and from the action's execution file: no agent-written
+      # text reaches the summary.
+      - name: Summarise
+        if: ${{ !cancelled() }}
+        env:
+          EXECUTION_FILE: ${{ steps.agent.outputs.execution_file }}
+          AGENT_OUTCOME: ${{ steps.agent.outcome }}
+        run: |
+          {
+            echo "### Security fix units"
+            echo
+            if [ -f "$SECURITY_FIX_DIR/findings.json" ]; then
+              echo "Findings read: $(jq length "$SECURITY_FIX_DIR/findings.json"). Open PRs considered: $(jq length "$SECURITY_FIX_DIR/open-prs.json" 2>/dev/null || echo '?')."
+              echo
+            fi
+            if [ -f "$SECURITY_FIX_DIR/summary.md" ]; then
+              cat "$SECURITY_FIX_DIR/summary.md"
+            else
+              echo "No valid manifest: the agent step ended in \`${AGENT_OUTCOME:-not run}\`."
+            fi
+            if [ -n "${EXECUTION_FILE:-}" ] && [ -f "$EXECUTION_FILE" ]; then
+              echo
+              jq -r '[.[] | select(.type == "result")] | last // empty
+                | "Agent: \(.num_turns // "?") turn(s), \(((.duration_ms // 0) / 60000 * 10 | round) / 10) min, $\(.total_cost_usd // "?")."' \
+                "$EXECUTION_FILE" 2>/dev/null || true
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
