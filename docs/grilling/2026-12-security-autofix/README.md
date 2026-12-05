@@ -1,0 +1,205 @@
+# Automated fixes for the security findings stored in Yontrack — grilling session
+
+Grilling session of 2026-12-05. Issues: [issues.md](issues.md), initiative
+`initiative: security-autofix`.
+
+## The request
+
+The CRITICAL and HIGH security findings of Yontrack's own pipelines are already stored in Yontrack,
+on the `SECURITY.*` validation stamps of the `yontrack` project (for example on `main`,
+https://self.dev.yontrack.com/branch/3474). We want a process that regularly reads those findings
+from Yontrack and **proposes fixes as one or several pull requests**.
+
+It applies to Yontrack itself first. It is an internal process for now, but it is designed so that
+it can later become a Yontrack feature ("Yontrack proposes fixes for the findings it holds").
+
+## Research
+
+### Findings in Yontrack (`ontrack-extension-findings`)
+
+- A **finding** is scoped to a project and keyed by `(scanner, externalId, location)`. It has a kind
+  (`IMAGE`, `CODE`, `SECRETS`, `DAST`, `DEPENDENCIES`, `OTHER`), a title, a URL, `firstSeen`,
+  `lastSeen`, `resolvedAt` and `maxSeverity`. For a dependency, the location is a purl. See
+  `model/Finding.kt`.
+- An **observation** (`FindingObservation`) records one finding seen by one validation run. It
+  carries the severity, `installedVersion`, `fixedVersion` and the acceptance.
+- An **exposure** (`FindingExposure`) is a `(finding, branch, stamp)` triple: what the latest scan of
+  that stamp on that branch reports. It has `since`, `accepted`, `acceptanceExpiresAt` and
+  `resolvedAt`.
+- The project-level state (`OPEN`, `ACCEPTED`, `RESOLVED`) is computed when read. Disabled branches
+  are ignored.
+- The query surface is GraphQL only. `Project.findings(filter: {severity, state, branch, scanner,
+  kind}, sort)` returns each open finding once, together with its `exposures` and `observations`.
+  `Branch.findingsSummary`, `ValidationRun.findings`, `finding(id)` and `findings(externalId)` are
+  also available. The service is `query/FindingQueryService.kt`.
+- **Acceptance is recorded outside Yontrack, and Yontrack only reads it.** It comes from
+  `.trivyignore.yaml` (read with `--show-suppressed`; `scripts/security-image-scan.sh
+  check-ignorefile` requires a statement and an expiry on each entry), from dismissed CodeQL alerts,
+  from secret-scanning alerts resolved as false positives, and from suppressed ZAP rules.
+  `CONTEXT.md` (*Findings*) defines the vocabulary and says to avoid the word "suppression".
+- Events `security_finding_new` and `security_finding_resolved` exist. Nothing subscribes to them yet.
+
+### Stamps and scanners (`.yontrack/ci.yaml`)
+
+None of these stamps is part of a promotion.
+
+| Stamp | Scanner | When | Fixable by a PR |
+|---|---|---|---|
+| `SECURITY.IMAGE.BACKEND`, `SECURITY.IMAGE.UI` | Trivy (`security-images` job of `ci.yml`, `.github/actions/security-image-scan`), plus the nightly `security-rescan.yml` on released builds | Every full run | Yes: Gradle, npm and base-image bumps |
+| `SECURITY.CODE` | CodeQL (`codeql.yml`, `scripts/security-code-scan.sh`) | Push, PR, weekly | Yes: code changes |
+| `SECURITY.SECRETS` | Secret scanning (`security-rescan.yml`) | Nightly, newest released build | No: the fix is rotating the secret |
+| `SECURITY.DAST`, `SECURITY.DAST.ACTIVE` | ZAP passive and active | After the demo smoke test, and weekly | Rarely: needs a human to judge |
+
+### Neighbouring automation
+
+- **Dependabot** (`.github/dependabot.yml`) runs weekly on Gradle (grouped) and GitHub Actions only,
+  with no npm and no Docker. Its alerts are not reported to Yontrack.
+- **CI** (`ci.yml`): a branch pushed by anyone other than Dependabot gets `full_run=true`. That
+  registers a Yontrack build for the branch and runs `security-images` on it. A `pull_request` event
+  alone gets neither.
+- **A push made with `GITHUB_TOKEN` triggers no workflow.**
+- No Claude workflow exists in `.github/workflows`.
+
+### Claude in GitHub Actions
+
+- `anthropics/claude-code-action` authenticates with `anthropic_api_key`, which is pay-as-you-go
+  billing on the Claude Console organisation, separate from any subscription. It also accepts
+  `claude_code_oauth_token`, which draws on a personal subscription; the docs recommend an API key
+  for an org-wide secret.
+- `/install-github-app` installs its own `@claude` workflows and opens a PR for them. It is not used
+  here.
+
+## Decisions
+
+### Shape
+
+1. **An internal process, built to be promoted later.** Everything specific to Yontrack (the
+   project, branches, kinds, limits) is configuration, so that each setting maps one-to-one to a
+   setting of the future feature.
+2. **Source of the findings**: `Project.findings` with state `OPEN`, filtered to the configured
+   severities. A finding counts only when one of its exposures is on a configured branch. The
+   configuration is **`main` only** for now. The released builds rescanned by
+   `security-rescan.yml` are left out.
+3. **Cadence**: nightly cron, off the hour, plus `workflow_dispatch`. It is not chained to
+   `security-rescan`: that workflow scans released builds only, so it brings nothing for `main`.
+
+### Runtime and configuration
+
+4. **Runtime**: a GitHub Actions workflow, `.github/workflows/security-fix.yml`, using
+   `anthropics/claude-code-action` pinned by commit SHA like the other security workflows. It
+   authenticates with the `ANTHROPIC_API_KEY` repository secret. *Done*: the key exists, in a
+   `yontrack-ci` Console workspace capped at **$20/month**. Revise the cap after checking the first
+   month's actual usage.
+5. **Model**: `claude-sonnet-5-5` by default, set through the workflow `env`. Switch to Opus if
+   CodeQL fixes turn out to need it.
+6. **Configuration** is workflow `env`, following the `security-rescan.yml` convention:
+
+   | Variable | Value |
+   |---|---|
+   | `SECURITY_FIX_PROJECT` | `yontrack` |
+   | `SECURITY_FIX_BRANCHES` | `main` |
+   | `SECURITY_FIX_SEVERITIES` | `CRITICAL,HIGH` |
+   | `SECURITY_FIX_PR_KINDS` | `IMAGE,CODE` |
+   | `SECURITY_FIX_ISSUE_KINDS` | `SECRETS,DAST` |
+   | `SECURITY_FIX_MAX_OPEN_PRS` | `5` |
+   | `SECURITY_FIX_MAX_NEW_UNITS` | `3` |
+   | `SECURITY_FIX_MODEL` | `claude-sonnet-5-5` |
+
+7. **Per-run limits**: at most `SECURITY_FIX_MAX_NEW_UNITS` new fix units per night, a job
+   `timeout-minutes: 60`, and the action's `max_turns`.
+
+### Split between script and agent
+
+8. **A deterministic script**, `scripts/security-fix.sh`, queries Yontrack, applies the
+   configuration, and writes the open findings as JSON. Like `security-rescan.sh`, it is tested
+   against stubs by a `scripts/security-fix-test.sh`. **The agent** groups the findings into fix
+   units and implements each fix. This split is also the seam where the future Yontrack feature
+   replaces the script.
+9. **Agent instructions** are a project skill, `.claude/skills/security-fix/`. `CLAUDE.md` gains one
+   line naming this skill's PR-only flow as the sanctioned exception to *Workflow* step 5 and to
+   "never create a pull request". Without that line, an agent that loads `CLAUDE.md` is told to merge
+   to `main`.
+
+### What gets proposed
+
+10. **One PR per fix unit.** A fix unit is one dependency bump, one base-image bump or one code
+    change, and the PR lists every finding it closes. There is no PR per CVE and no single PR per
+    run.
+11. **PRs target `main` only.** Release branches are out of scope until the configuration says
+    otherwise (decision 2).
+12. **Kinds**: `IMAGE` and `CODE` get fix PRs. `SECRETS` and `DAST` only get a GitHub issue, never a
+    PR.
+13. **Unfixable findings** (no `fixedVersion`, or a fix too invasive, such as a framework major)
+    get one GitHub issue per finding, labelled `security`. The process **never** proposes a
+    `.trivyignore.yaml` acceptance: accepting a risk is a human decision, with a statement and an
+    expiry. The agent may draft a proposed statement in the issue.
+14. **Idempotency**:
+    - each fix unit gets a deterministic branch, `security/<ecosystem>-<package>-<target-version>`;
+    - an existing open PR is updated, not duplicated;
+    - a unit already covered by an open Dependabot PR is skipped;
+    - issues are found again by finding id and updated, not re-created.
+15. **Flood cap**: at most `SECURITY_FIX_MAX_OPEN_PRS` open security-fix PRs. When the cap is
+    reached, a run only refreshes the existing PRs and reports what is waiting, ordered by severity
+    and then by `firstSeen`.
+16. **Issues and commits**: each fix unit gets a GitHub issue, created by the process with the label
+    `security` and `status:wip`, and **no milestone** (never guessed; Damien sets it). The PR's
+    commit is `#N Bump X to Y (CVE-…, CVE-…)`, with the `Co-Authored-By` trailer. This puts the fix
+    into the milestone and release-notes flow.
+
+### Verification and closing the loop
+
+17. **Yontrack verifies the fix.** The fix branch is pushed (decision 19), so it gets a full CI run
+    that registers it in Yontrack with its own `SECURITY.*` stamps. The PR body links that branch in
+    Yontrack and lists each targeted finding as absent from it, or says it is still present. Before
+    pushing, the agent runs the relevant local build (`./gradlew build`, or the web build).
+18. **Closing**: the next nightly run looks at fix PRs merged since the last run. For each one whose
+    merge commit has a green CI run on `main`, and whose findings are no longer `OPEN` in Yontrack,
+    it moves the issue to `status:ready`. It closes the issue only if the issue has a milestone. It
+    also disables the fix branch in Yontrack.
+
+### Security of the process itself
+
+19. **Least privilege, and scanner output treated as untrusted input**:
+    - The agent receives only the structured fields of each finding: id, kind, severity,
+      package/purl, installed and fixed versions, location, URL. Free text (titles, descriptions,
+      ZAP evidence) is left out.
+    - The agent holds **neither the GitHub App token nor a Yontrack write token**. It edits and
+      commits in the checkout, then writes a manifest of its fix units.
+    - A separate step, run after the agent finishes, checks the manifest against deterministic
+      rules (branch name pattern, files touched, caps). Only then does it push, open or update the
+      PRs and issues, and write the step summary.
+    - Yontrack is read with a separate read-only token, `YONTRACK_READ_TOKEN`, not the CI's
+      `YONTRACK_TOKEN`.
+    - The agent's tools are limited to editing, building, and package-manager version lookups.
+
+    A prompt injection planted in a scanner report then reaches at most a diff in a PR that a human
+    reviews.
+20. **Pushing**: the publishing step pushes with a **GitHub App** token (`contents:write`,
+    `pull-requests:write`, `issues:write`), so that CI runs on the fix branches. A push with
+    `GITHUB_TOKEN` would trigger no CI. Creating the App and its secrets is a human setup step.
+21. **Traceability**: the workflow sets `YONTRACK_AGENT_SESSION` and `YONTRACK_AGENT_SESSION_LINK`
+    to the Actions run, so that Yontrack records the agent's activity.
+22. **Notifications**: GitHub's own PR and issue notifications plus the job's step summary. No
+    Slack in v1. A digest would later come from Yontrack subscribing to `security_finding_new`,
+    which is part of the promotion path.
+
+### Demo, mobile, delivery
+
+23. **Demo seed and mobile UI**: neither is needed, because the process adds no Yontrack feature,
+    only a workflow, a script and a skill in the repository. Both are revisited when the process is
+    promoted to a feature.
+24. **Delivery**: initiative `initiative: security-autofix`, base `main`. The issues in
+    [issues.md](issues.md) are published as `status:todo` + `ready-for-agent` once Damien has
+    reviewed this brief.
+
+## Towards a Yontrack feature
+
+These are not decided, and are recorded here so that v1 does not close the door on them:
+
+- the script's query becomes a server-side selection of open findings per project, configured by
+  the settings of decision 6;
+- the nightly cron becomes a Yontrack job, or a subscription on `security_finding_new`;
+- the agent run goes through `ontrack-extension-agents`;
+- the PR creation reuses the SCM extensions (GitHub, GitLab, Bitbucket), as auto-versioning already
+  does;
+- a finding links to the PR proposed for it.
