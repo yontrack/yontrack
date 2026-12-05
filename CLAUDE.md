@@ -119,6 +119,9 @@ Every change follows this lifecycle, end to end — don't stop after step 2:
    status labels* below)
 
 - **Never** create a pull request — work lands by merging into `main` and pushing directly
+- **The one exception** is the `security-fix` skill, run by the nightly security-fix workflow: its
+  agent leaves local `security/*` branches and a manifest, and the workflow's publishing job opens
+  them as pull requests — that PR-only flow replaces step 5 and the rule above, for that skill only
 - **Never** close the GitHub issue at any other point — closing belongs to step 7 and nowhere else
 - If the merge is not a clean fast-forward, stop and ask before creating a merge commit or rebasing
 
