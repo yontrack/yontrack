@@ -249,7 +249,7 @@ jobs:
                 "Refused tool calls: \((.permission_denials // []) | length)",
                 ((.permission_denials // [])[] | "  - \(.tool_name): \(.tool_input | (.command // .file_path // tostring) | tostring | .[0:300])"),
                 "Final message:",
-                (.result // "none" | tostring | .[0:3000])' \
+                (.result // "none" | tostring | .[0:500])' \
               "$EXECUTION_FILE" || true
           else
             echo "No execution file."
