@@ -66,6 +66,19 @@ None of these stamps is part of a promotion.
   billing on the Claude Console organisation, separate from any subscription. It also accepts
   `claude_code_oauth_token`, which draws on a personal subscription; the docs recommend an API key
   for an org-wide secret.
+- It also supports **workload identity federation**. The job's GitHub OIDC token (`id-token: write`)
+  is exchanged for a short-lived Anthropic token under a federation rule (`fdrl_…`), set up in the
+  Console under *Workload identity* by an Admin. The rule matches the token's `sub` and its claims,
+  and targets one workspace, "the same as an API key" for billing, rate limits and spend limits.
+  The action takes `anthropic_federation_rule_id`, `anthropic_organization_id`, and optionally
+  `anthropic_service_account_id` and `anthropic_workspace_id`.
+- Some limits of federation:
+  - `ANTHROPIC_API_KEY` takes precedence over federation, so it must not be set anywhere in the job.
+  - The documented claims include `workflow` (the workflow's name) but not `job_workflow_ref`, so a
+    rule can't pin a workflow file.
+  - Token exchange for `schedule` and `workflow_dispatch` runs isn't documented specifically.
+  - Sources: https://code.claude.com/docs/en/github-actions,
+    https://platform.claude.com/docs/en/manage-claude/wif-providers/github-actions.
 - `/install-github-app` installs its own `@claude` workflows and opens a PR for them. It is not used
   here.
 
@@ -87,9 +100,23 @@ None of these stamps is part of a promotion.
 
 4. **Runtime**: a GitHub Actions workflow, `.github/workflows/security-fix.yml`, using
    `anthropics/claude-code-action` pinned by commit SHA like the other security workflows. It
-   authenticates with the `ANTHROPIC_API_KEY` repository secret. *Done*: the key exists, in a
-   `yontrack-ci` Console workspace capped at **$20/month**. Revise the cap after checking the first
-   month's actual usage.
+   authenticates through **workload identity federation**, with no static API key:
+   - The federation rule targets the `yontrack-ci` Console workspace, capped at **$20/month**.
+     Revise the cap after checking the first month's actual usage.
+   - The rule ID, organisation ID and service-account ID are variables of the `security-fix`
+     environment (decision 4a): `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID`,
+     `ANTHROPIC_SERVICE_ACCOUNT_ID`.
+   - The token lifetime is about 3600 s, to cover the 60-minute job.
+   - **Transition**: an `ANTHROPIC_API_KEY` repository secret was created during the session. Once
+     the first `workflow_dispatch` run has exchanged a federated token, the secret is deleted from
+     the repository and the key is deleted in the Console. Deleting the secret alone does not revoke
+     the key, and while the secret is still set it takes precedence over federation.
+4a. **A GitHub environment, `security-fix`, restricted to the `main` branch.** The federation rule
+    trusts its subject, `repo:yontrack/yontrack:environment:security-fix`, with audience
+    `https://api.anthropic.com`, so only a job that declares this environment can mint a token. The
+    GitHub App secrets of decision 20 live in the same environment, so all of the process's
+    credentials sit behind one gate. A subject on `refs/heads/main` plus the `workflow` claim was
+    rejected: any workflow on `main` with the same name could match it.
 5. **Model**: `claude-sonnet-5-5` by default, set through the workflow `env`. Switch to Opus if
    CodeQL fixes turn out to need it.
 6. **Configuration** is workflow `env`, following the `security-rescan.yml` convention:
@@ -176,7 +203,8 @@ None of these stamps is part of a promotion.
     reviews.
 20. **Pushing**: the publishing step pushes with a **GitHub App** token (`contents:write`,
     `pull-requests:write`, `issues:write`), so that CI runs on the fix branches. A push with
-    `GITHUB_TOKEN` would trigger no CI. Creating the App and its secrets is a human setup step.
+    `GITHUB_TOKEN` would trigger no CI. Creating the App and storing its secrets in the
+    `security-fix` environment is a human setup step.
 21. **Traceability**: the workflow sets `YONTRACK_AGENT_SESSION` and `YONTRACK_AGENT_SESSION_LINK`
     to the Actions run, so that Yontrack records the agent's activity.
 22. **Notifications**: GitHub's own PR and issue notifications plus the job's step summary. No
