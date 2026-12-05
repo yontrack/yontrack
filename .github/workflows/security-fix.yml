@@ -35,10 +35,13 @@
 name: Security fix
 
 on:
-  schedule:
-    # Nightly, off the hour, and away from security-rescan.yml's 02:41: the two read the same
-    # Yontrack instance and need not run at once.
-    - cron: "23 4 * * *"
+  # The nightly schedule is DISABLED until #2200 lands: a pushed security/* branch still gets a
+  # full CI run with secrets, on code the agent edited from untrusted scanner output. #2200 makes
+  # those branches run like pull requests, without secrets, and re-enables this schedule.
+  # schedule:
+  #   # Nightly, off the hour, and away from security-rescan.yml's 02:41: the two read the same
+  #   # Yontrack instance and need not run at once.
+  #   - cron: "23 4 * * *"
   # For a run on demand - to check this workflow, or after a burst of new findings.
   workflow_dispatch:
     inputs:
