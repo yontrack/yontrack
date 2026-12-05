@@ -91,8 +91,9 @@ jobs:
     env:
       # Claude Code strips credentials from the environment of every command the agent runs -
       # the Actions OIDC request token among them, which could otherwise be exchanged for a
-      # write token of the Claude GitHub App. The agent runs builds, that is, code: this is what
-      # keeps it from reaching anything the job itself holds.
+      # write token of the Claude GitHub App - and runs each command in a sandbox of its own
+      # (bubblewrap, a separate PID namespace, network through a proxy). The agent runs builds,
+      # that is, code: this is what keeps it from reaching anything the job itself holds.
       CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
     steps:
       # Full history: the skill compares the open PRs' heads with the base (`git merge-tree`,
@@ -127,6 +128,23 @@ jobs:
         with:
           # Reads only: the `build` job of ci.yml is the one writer of the Gradle state.
           cache-read-only: true
+
+      # What the sandbox of CLAUDE_CODE_SUBPROCESS_ENV_SCRUB needs on Linux - without it, every
+      # command of the agent is refused. The same installation as claude-code-action's own for
+      # `allowed_non_write_users`; it fails the job rather than leave the agent unsandboxed.
+      - name: Install the agent's sandbox
+        run: |
+          set -euo pipefail
+          for i in 1 2 3; do
+            sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends bubblewrap socat && break
+            echo "apt-get attempt $i failed, retrying..."
+            sleep 5
+          done
+          command -v bwrap && command -v socat
+          # Ubuntu 24.04+ restricts unprivileged user namespaces through AppArmor.
+          if [ -f /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
 
       # With the read-only token of the `security-fix[agent]` account (decision 19), never the
       # CI's YONTRACK_TOKEN. Structured fields only: no scanner free text reaches the agent.
@@ -183,6 +201,27 @@ jobs:
             `scripts/security-fix.sh summary <manifest path> <findings path>`, which makes the same
             check and names the finding ids at fault.
           github_token: ${{ github.token }}
+          # The sandbox of the agent's commands: the builds of FIXING.md reach the package
+          # registries (Maven Central, the Gradle plugin portal and distributions, Node and npm)
+          # and write their caches; nothing else is opened. The checkout's `.github` and `.claude`
+          # stay write-protected by the sandbox itself.
+          settings: |
+            {
+              "sandbox": {
+                "network": {
+                  "allowLocalBinding": true,
+                  "allowedDomains": [
+                    "repo.maven.apache.org", "repo1.maven.org",
+                    "plugins.gradle.org", "plugins-artifacts.gradle.org",
+                    "services.gradle.org", "downloads.gradle.org",
+                    "nodejs.org", "registry.npmjs.org"
+                  ]
+                },
+                "filesystem": {
+                  "allowWrite": ["~/.gradle", "~/.npm", "~/.cache", "/home/runner/.gradle", "/home/runner/.npm", "/home/runner/.cache"]
+                }
+              }
+            }
           anthropic_federation_rule_id: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
           anthropic_organization_id: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
           anthropic_service_account_id: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
