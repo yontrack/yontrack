@@ -15,7 +15,7 @@ of each body.
 | S2 | [#2193](https://github.com/yontrack/yontrack/issues/2193) | Skill `.claude/skills/security-fix/` and the `CLAUDE.md` exception line: grouping into fix units, fixing, local build, writing the manifest | 9, 10, 12, 13, 14, 16, 17 | S1 |
 | S3 | [#2194](https://github.com/yontrack/yontrack/issues/2194) | Workflow `.github/workflows/security-fix.yml`, agent part: schedule, configuration, limits, `claude-code-action` through workload identity federation (environment `security-fix`, `id-token: write`, no `ANTHROPIC_API_KEY` anywhere), restricted tools, read-only token, agent session. Done when a `workflow_dispatch` run has exchanged a federated token; then delete the `ANTHROPIC_API_KEY` secret and the Console key, and check that a scheduled run succeeds | 3, 4, 4a, 5, 6, 7, 19, 21 | S0, S1, S2 |
 | S4 | [#2195](https://github.com/yontrack/yontrack/issues/2195) | Publishing step, in the `security-fix` environment: check the manifest, push with the App token, open or update PRs and issues, skip units covered by Dependabot, apply the cap, write the step summary | 4a, 12–16, 19, 20, 22 | S0, S3 |
-| S5 | [#2196](https://github.com/yontrack/yontrack/issues/2196) | Closing the loop: merged fix PRs → green CI on `main` + findings no longer `OPEN` → `status:ready`, closed only with a milestone, fix branch disabled in Yontrack | 18 | S4 |
+| S5 | [#2196](https://github.com/yontrack/yontrack/issues/2196) | Closing the loop: merged fix PRs → green CI on `main` + findings no longer `OPEN` → `status:ready`, closed only with a milestone; the fix branch is left to stale-branch handling | 18 | S4 |
 
 S0 is done, so S1 can start at once. S2 touches only `.claude/skills/` and `CLAUDE.md`, so its commit is
 `[skip ci]`.

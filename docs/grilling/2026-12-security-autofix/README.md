@@ -181,8 +181,12 @@ None of these stamps is part of a promotion.
     pushing, the agent runs the relevant local build (`./gradlew build`, or the web build).
 18. **Closing**: the next nightly run looks at fix PRs merged since the last run. For each one whose
     merge commit has a green CI run on `main`, and whose findings are no longer `OPEN` in Yontrack,
-    it moves the issue to `status:ready`. It closes the issue only if the issue has a milestone. It
-    also disables the fix branch in Yontrack.
+    it moves the issue to `status:ready`. It closes the issue only if the issue has a milestone.
+    **The process never disables the fix branch in Yontrack**, so that it never needs a Yontrack
+    write token. The stale-branch handling of the `yontrack` project does it instead: disabled after
+    90 days without a build, deleted after 240. Known consequence: until then, a fix branch's
+    exposures count in the project-level finding state and the scorecard's security readings. The
+    process itself is unaffected, because its query is scoped to `SECURITY_FIX_BRANCHES`.
 
 ### Security of the process itself
 
