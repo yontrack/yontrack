@@ -225,9 +225,8 @@ None of these stamps is part of a promotion.
 23. **Demo seed and mobile UI**: neither is needed, because the process adds no Yontrack feature,
     only a workflow, a script and a skill in the repository. Both are revisited when the process is
     promoted to a feature.
-24. **Delivery**: initiative `initiative: security-autofix`, base `main`. The issues in
-    [issues.md](issues.md) are published as `status:todo` + `ready-for-agent` once Damien has
-    reviewed this brief.
+24. **Delivery**: initiative `initiative: security-autofix`, milestone **6.0**, base `main`. The issues in
+    [issues.md](issues.md) are published as `status:todo` + `ready-for-agent` (#2192–#2196).
 
 ## Towards a Yontrack feature
 
