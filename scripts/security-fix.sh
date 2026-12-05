@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #
-# Nightly security fixes: the open findings to propose fixes for (#2192).
+# Nightly security fixes: the open findings to propose fixes for (#2192), and the checks and
+# writes of the publishing job (#2195).
 #
 # The deterministic half of the security-fix process (docs/grilling/2026-12-security-autofix,
 # decision 8): it reads the open findings of a project from Yontrack, applies the configuration,
@@ -13,6 +14,8 @@
 #        scripts/security-fix.sh open-prs
 #        scripts/security-fix.sh fetch-heads OPEN_PRS_FILE
 #        scripts/security-fix.sh summary MANIFEST_FILE [FINDINGS_FILE]
+#        scripts/security-fix.sh publish-check MANIFEST_FILE FINDINGS_FILE OPEN_PRS_FILE [BUNDLE_FILE]
+#        scripts/security-fix.sh publish MANIFEST_FILE FINDINGS_FILE
 #
 #   findings    Writes the JSON array described below to stdout. Logs go to stderr. Exits
 #               non-zero, writing nothing to stdout, on a configuration error, an unknown project,
@@ -36,6 +39,36 @@
 #               command because its session cannot run `jq --slurpfile` nor expand variables.
 #               Fails on anything else, naming the ids at fault. What the manifest *says* beyond
 #               that is checked by the publishing job.
+#   publish-check The gate of the publishing job (#2195), run before any write credential exists.
+#               Trusts nothing of the manifest: FINDINGS_FILE and OPEN_PRS_FILE are the inputs the
+#               agent was given, saved before it ran. Refuses, naming every problem: a ref not
+#               matching SFX_REF_PATTERN, or not the normalisation of its ecosystem, package and
+#               target; a unit commit that is not exactly one commit on `base`, or that touches
+#               `.github/`, `.claude/`, `.trivyignore.yaml`, `.gitmodules`, a symbolic link or a
+#               submodule; a `base` that is not the checked-out commit; more new units than
+#               SECURITY_FIX_MAX_NEW_UNITS, or more open security/* PRs plus new units than
+#               SECURITY_FIX_MAX_OPEN_PRS; a finding id unknown, duplicated or missing; a refresh
+#               or obsolete PR that is not the open PR of its branch; agent-written text over its
+#               length (4000 for a `body`, 500 for a `proposedStatement`), or holding HTML, an
+#               @mention, an issue-closing keyword or a control character. On success, imports
+#               each unit branch of BUNDLE_FILE as refs/security-fix/units/<branch>.
+#   publish     Run after publish-check, in the same checkout, with GH_TOKEN the App token. Per
+#               unit: finds (by a marker in its body) or opens its issue (`security`,
+#               `status:wip`, `initiative: security-autofix`, no milestone); rewrites the unit's
+#               commit as `#N Bump <package> to <target> (<CVEs>)` or `#N Fix <rule> in <path>`
+#               with the Co-Authored-By trailer of SECURITY_FIX_MODEL; pushes the branch -
+#               new: only if it does not exist; refresh: forced over the head of the App's own
+#               open PR only; and opens or updates its PR. Comments on each obsolete PR once per
+#               reason, never closes it. Finds or opens one issue (`security`) per issue-only
+#               finding, never a PR. Writes the step summary to stdout. Every title, subject and
+#               header is rendered from structured fields; the agent's `body` and
+#               `proposedStatement` only go into a PR or issue body, under "Agent notes
+#               (untrusted)", through files. Fails at the end when anything failed.
+#               Needs GITHUB_REPOSITORY, SECURITY_FIX_APP_SLUG, SECURITY_FIX_GIT_NAME and
+#               SECURITY_FIX_GIT_EMAIL; reads SECURITY_FIX_MODEL, SECURITY_FIX_PROJECT,
+#               YONTRACK_URL (the link to the fix branch), GITHUB_SERVER_URL, GITHUB_RUN_ID,
+#               SECURITY_FIX_PR_BASE (default main) and SECURITY_FIX_PUSH_URL (default the
+#               repository on GitHub; authentication is the caller's, through git configuration).
 #
 # Environment:
 #   YONTRACK_URL               the instance the findings are read from
@@ -414,6 +447,621 @@ sfx_summary() {
     ' "$file"
 }
 
+# ---------------------------------------------------------------------------------------------
+# Publishing (#2195)
+# ---------------------------------------------------------------------------------------------
+
+# The only refs the publishing job ever pushes. Anything else - `main` first of all - is refused:
+# the App's `contents: write` cannot be scoped to branches, so this check is what keeps it off them.
+SFX_REF_PATTERN='^security/(gradle|npm|image|code)-[a-z0-9][a-z0-9.-]*[a-z0-9]$'
+# Where publish-check imports the unit branches of the bundle, out of refs/heads.
+SFX_UNIT_NS='refs/security-fix/units'
+
+# jq definitions shared by the check and the rendering.
+# shellcheck disable=SC2016  # deliberate: the $ are jq variables, not shell ones
+SFX_JQ_DEFS='
+def norm: ascii_downcase | gsub("[^a-z0-9.]"; "-") | gsub("-+"; "-") | gsub("^[-.]+|[-.]+$"; "");
+def normpkg: norm | .[0:60] | gsub("[-.]+$"; "");
+def rank: {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "UNKNOWN": 4}[.] // 5;
+def isapp($slug): (.author.login // "") as $l | $l == "app/\($slug)" or $l == $slug or $l == "\($slug)[bot]";
+# A scanner-given value, rendered literally: in a code span, without what could end it or a cell.
+def lit: if . == null or . == "" then "-" else tostring | gsub("[`|<>\r\n]"; "") | .[0:120] | "`\(.)`" end;
+# A scanner-given id in a title or a commit subject: plain characters only, or nothing.
+def plainid: if type == "string" and test("^[A-Za-z0-9._:/-]{1,64}$") then . else empty end;
+def link: if type == "string" and test("^https?://[^\\s()<>`]+$") then . else null end;
+# The problems of an agent-written text: MANIFEST.md, "Agent-written text".
+def textproblems($what; $max):
+  if . == null then empty
+  elif type != "string" then "\($what) is not a string"
+  else
+    (gsub("\\\\`"; "") | gsub("```[\\s\\S]*?```"; "") | gsub("`[^`\n]*`"; "")) as $plain
+    | (if length > $max then "\($what) is longer than \($max) characters" else empty end),
+      (if gsub("[\n\r\t]"; "") | test("[[:cntrl:]]") then "\($what) holds a control character" else empty end),
+      (if $plain | test("<[A-Za-z!/?]") then "\($what) holds HTML" else empty end),
+      (if $plain | test("(^|[^A-Za-z0-9_])@[A-Za-z0-9]") then "\($what) holds an @mention" else empty end),
+      (if test("\\b(close[sd]?|fix(e[sd])?|resolve[sd]?)\\b\\s*:?\\s*([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+|#[0-9]+|https?://github\\.com/\\S+/(issues|pull)/[0-9]+)"; "i")
+       then "\($what) holds an issue-closing keyword" else empty end)
+  end;
+'
+
+# The rules of MANIFEST.md, "Rules the publishing job checks", plus those on agent-written text.
+# Reads the manifest; writes one line per problem, nothing when it passes.
+# shellcheck disable=SC2016  # deliberate: the $ are jq variables, not shell ones
+SFX_JQ_CHECK='
+($f[0] | map({key: (.id | tostring), value: .}) | from_entries) as $F
+| ($p[0] | map(select((.headRefName // "") | startswith("security/")))) as $sprs
+| def refok: type == "string" and test($re);
+  def shown: tojson | .[0:100];
+  def prof($branch): . as $n | ($n | type == "number") and ($sprs | any(.number == $n and .headRefName == $branch));
+  def idsok($w):
+    if (type == "array" and length > 0 and all(.[]; type == "number")) | not then "\($w): findingIds must be a non-empty array of ids"
+    else (.[] | select($F[tostring] == null) | "\($w): unknown finding id \(.)") end;
+  def finding: $F[tostring];
+. as $m
+| [ (if .version == 1 then empty else "the manifest is not version 1" end),
+    (if (.base | type == "string" and test("^[0-9a-f]{40}$")) then empty else "base is not a commit SHA" end),
+    ("units", "unchanged", "skipped", "waiting", "obsoletePrs", "issues"
+     | select(($m[.] | type) != "array") | "\(.) is not an array") ] as $shape
+| if ($shape | length) > 0 then $shape[] else
+    ( .units | to_entries[] | .key as $i | .value as $u | "units[\($i)]" as $w
+      | ($u.findingIds | if type == "array" then . else [] end) as $ids
+      | (if ($u.branch | refok) then empty else "\($w): refusing the ref \($u.branch | shown)" end),
+        (if (["gradle", "npm", "image", "code"] | index([$u.ecosystem])) then empty
+         else "\($w): unknown ecosystem \($u.ecosystem | shown)" end),
+        ($u.findingIds | idsok($w)),
+        ($ids[] | select(finding != null and finding.route != "pr") | "\($w): finding \(.) is not one for a PR"),
+        (if ($u.package | type == "string" and test("^[A-Za-z0-9@/._+-]{1,100}$")) then empty
+         else "\($w): package \($u.package | shown) is not a package name" end),
+        (if ($u.commit | type == "string" and test("^[0-9a-f]{40}$")) then empty else "\($w): commit is not a commit SHA" end),
+        (if $u.ecosystem == "code" then
+            ($ids[0] | finding) as $c
+            | (if ($ids | length) == 1 then empty else "\($w): a code unit closes exactly one finding" end),
+              (if $c == null then empty else
+                (if $c.kind == "CODE" then empty else "\($w): a code unit for a finding of kind \($c.kind | shown)" end),
+                (if $u.package == $c.externalId then empty else "\($w): package is not the rule of finding \($ids[0])" end),
+                (if $u.path == $c.location then empty else "\($w): path is not the location of finding \($ids[0])" end)
+              end),
+              (if ($u.path | type == "string" and test("^[A-Za-z0-9@/._+-]{1,200}$") and (test("\\.\\.") | not)) then empty
+               else "\($w): path \($u.path | shown) is not a plain path" end),
+              (if $u.fromVersion == null and $u.targetVersion == null then empty
+               else "\($w): a code unit has no versions" end),
+              (if ($ids[0] | type) == "number" and $u.branch == "security/code-\($u.package | tostring | normpkg)-f\($ids[0])"
+               then empty else "\($w): the branch is not the one of its rule and finding" end)
+         else
+              ($ids[] | finding | select(. != null and .kind == "CODE") | "\($w): a \($u.ecosystem) unit for a CODE finding"),
+              (if ($u.targetVersion | type == "string" and test("^[A-Za-z0-9._+-]{1,64}$")) then empty
+               else "\($w): targetVersion \($u.targetVersion | shown) is not a version" end),
+              (if $u.fromVersion == null or ($u.fromVersion | type == "string" and test("^[A-Za-z0-9._+-]{1,64}$")) then empty
+               else "\($w): fromVersion \($u.fromVersion | shown) is not a version" end),
+              (if $u.path == null then empty else "\($w): only a code unit has a path" end),
+              (if $u.branch == "security/\($u.ecosystem)-\($u.package | tostring | normpkg)-\($u.targetVersion | tostring | norm)"
+               then empty else "\($w): the branch is not the one of its ecosystem, package and target" end)
+         end),
+        (if $u.status == "new" then
+            (if $u.prNumber == null then empty else "\($w): a new unit has no PR" end),
+            (if ($p[0] | any(.headRefName == $u.branch)) then "\($w): a new unit whose branch already has an open PR" else empty end)
+         elif $u.status == "refresh" then
+            (if ($u.prNumber | prof($u.branch)) then empty else "\($w): the PR of a refresh unit is not the open PR of its branch" end)
+         else "\($w): unknown status \($u.status | shown)" end),
+        ($u.body | textproblems("\($w).body"; 4000)),
+        ($u.build.command? | textproblems("\($w).build.command"; 300))
+    ),
+    ( .unchanged | to_entries[] | .key as $i | .value as $u | "unchanged[\($i)]" as $w
+      | (if ($u.branch | refok) then empty else "\($w): refusing the ref \($u.branch | shown)" end),
+        (if ($u.prNumber | prof($u.branch)) then empty else "\($w): not the open PR of its branch" end),
+        ($u.findingIds | idsok($w)) ),
+    ( .skipped | to_entries[] | .key as $i | .value as $u | "skipped[\($i)]" as $w
+      | (if ($u.branch | refok) then empty else "\($w): refusing the ref \($u.branch | shown)" end),
+        (if ($u.dependabotPr | type) == "number" then empty else "\($w): dependabotPr is not a PR number" end),
+        ($u.findingIds | idsok($w)) ),
+    ( .waiting | to_entries[] | .key as $i | .value as $u | "waiting[\($i)]" as $w
+      | (if ($u.branch | refok) then empty else "\($w): refusing the ref \($u.branch | shown)" end),
+        ($u.findingIds | idsok($w)) ),
+    ( .obsoletePrs | to_entries[] | .key as $i | .value as $u | "obsoletePrs[\($i)]" as $w
+      | (if ($u.branch | refok) then empty else "\($w): refusing the ref \($u.branch | shown)" end),
+        (if ($u.prNumber | prof($u.branch)) then empty else "\($w): not the open PR of its branch" end),
+        (if (["resolved", "superseded", "dependabot"] | index([$u.reason])) then empty
+         else "\($w): unknown reason \($u.reason | shown)" end),
+        (if $u.supersededBy == null or ($u.supersededBy | refok) then empty
+         else "\($w): refusing the ref \($u.supersededBy | shown)" end) ),
+    ( .issues | to_entries[] | .key as $i | .value as $u | "issues[\($i)]" as $w
+      | (if ($u.findingId | type) == "number" and $F[$u.findingId | tostring] != null then
+            (if $F[$u.findingId | tostring].kind == $u.kind then empty else "\($w): kind is not the kind of finding \($u.findingId)" end)
+         else "\($w): unknown finding id \($u.findingId | shown)" end),
+        (if (["issue-kind", "no-fix", "too-invasive", "base-image", "not-in-repo", "needs-judgement", "build-failure"]
+             | index([$u.reason])) then empty else "\($w): unknown reason \($u.reason | shown)" end),
+        ($u.body | textproblems("\($w).body"; 4000)),
+        ($u.proposedStatement | textproblems("\($w).proposedStatement"; 500)),
+        (if $u.proposedExpiresAt == null then empty
+         elif ($u.proposedExpiresAt | type == "string" and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$"))
+              and $u.proposedExpiresAt >= $today and $u.proposedExpiresAt <= $limit then empty
+         else "\($w): proposedExpiresAt must be a date between \($today) and \($limit)" end),
+        (if ($u.proposedStatement == null) == ($u.proposedExpiresAt == null) then empty
+         else "\($w): a proposed statement goes with a proposed expiry, and the other way round" end) ),
+    ( [.units[].branch] | group_by(.)[] | select(length > 1) | "units: the branch \(.[0] | shown) is there twice" ),
+    ( ([.units[], .unchanged[], .skipped[], .waiting[] | .findingIds | arrays | .[]] + [.issues[].findingId]) as $all
+      | ([$all[] | select(type == "number")] | group_by(.)[] | select(length > 1) | "finding \(.[0]) appears more than once"),
+        ([$F | keys[] | tonumber] - $all | .[] | "finding \(.) appears nowhere") ),
+    ( [.units[] | select(.status == "new")] | length | . as $new
+      | (if $new > $maxNew then "\($new) new unit(s), more than SECURITY_FIX_MAX_NEW_UNITS (\($maxNew))" else empty end),
+        (if ($sprs | length) + $new > $maxOpen
+         then "\($sprs | length) open security PR(s) and \($new) new unit(s), more than SECURITY_FIX_MAX_OPEN_PRS (\($maxOpen))"
+         else empty end) )
+  end
+'
+
+# The git half of the check: the bundle holds exactly the units' branches, each one commit on the
+# base, touching nothing it must not. Imports each branch as SFX_UNIT_NS/<branch>, where the
+# publishing reads it. Run in the checkout of the base.
+# Usage: sfx_check_units MANIFEST_FILE BUNDLE_FILE
+sfx_check_units() {
+    local manifest="$1" bundle="$2" base head units heads expected branch commit got parents meta path problems=0 changes
+    base="$(jq -r '.base' "$manifest")"
+    head="$(git rev-parse --verify --quiet 'HEAD^{commit}')"
+    [ "$base" = "$head" ] \
+        || { sfx_fail "publish-check: the base $base is not the commit this job checked out (${head:-none})"; return 1; }
+    units="$(jq -r '.units[] | "\(.branch) \(.commit)"' "$manifest")"
+    if [ -z "$units" ]; then
+        if [ -n "$bundle" ] && [ -e "$bundle" ]; then
+            sfx_fail "publish-check: a bundle of branches, and no unit in the manifest"
+            return 1
+        fi
+        return 0
+    fi
+    [ -n "$bundle" ] && [ -f "$bundle" ] || { sfx_fail "publish-check: the manifest has units, and there is no bundle"; return 1; }
+    git bundle verify --quiet "$bundle" > /dev/null 2>&1 \
+        || { sfx_fail "publish-check: the bundle cannot be read on top of this checkout"; return 1; }
+    heads="$(git bundle list-heads "$bundle" | awk '{print $2}' | LC_ALL=C sort)"
+    expected="$(jq -r '.units[] | "refs/heads/\(.branch)"' "$manifest" | LC_ALL=C sort)"
+    [ "$heads" = "$expected" ] \
+        || { sfx_fail "publish-check: the refs of the bundle are not the branches of the units"; return 1; }
+
+    while read -r branch commit; do
+        git fetch --quiet --no-tags --no-write-fetch-head "$bundle" "+refs/heads/$branch:$SFX_UNIT_NS/$branch" \
+            || { sfx_fail "publish-check: could not import $branch"; return 1; }
+        got="$(git rev-parse --verify --quiet "$SFX_UNIT_NS/$branch^{commit}")"
+        if [ "$got" != "$commit" ]; then
+            echo "ERROR: $branch: its head is ${got:-none}, not the commit $commit of the manifest" >&2
+            problems=$((problems + 1))
+            continue
+        fi
+        parents="$(git rev-list --parents -n 1 "$commit")"
+        if [ "$parents" != "$commit $base" ]; then
+            echo "ERROR: $branch: its commit must have one parent, the base" >&2
+            problems=$((problems + 1))
+            continue
+        fi
+        changes=0
+        while IFS= read -r -d '' meta && IFS= read -r -d '' path; do
+            changes=$((changes + 1))
+            case "$path" in
+                .github/*|.claude/*|.trivyignore.yaml|*/.trivyignore.yaml|.gitmodules)
+                    echo "ERROR: $branch: refusing a change to $(jq -nr --arg p "$path" '$p | tojson | .[0:200]')" >&2
+                    problems=$((problems + 1))
+                    ;;
+            esac
+            case "$meta" in
+                :120000*|:160000*|:??????\ 120000*|:??????\ 160000*)
+                    echo "ERROR: $branch: refusing a symbolic link or a submodule at $(jq -nr --arg p "$path" '$p | tojson | .[0:200]')" >&2
+                    problems=$((problems + 1))
+                    ;;
+            esac
+        done < <(git diff-tree -r --no-renames --no-commit-id --raw -z "$base" "$commit")
+        if [ "$changes" -eq 0 ]; then
+            echo "ERROR: $branch: its commit changes nothing" >&2
+            problems=$((problems + 1))
+        fi
+    done <<< "$units"
+    [ "$problems" -eq 0 ] || { sfx_fail "publish-check: $problems problem(s) in the unit branches"; return 1; }
+}
+
+# Usage: sfx_publish_check MANIFEST_FILE FINDINGS_FILE OPEN_PRS_FILE [BUNDLE_FILE]
+sfx_publish_check() {
+    local manifest="${1:-}" findings="${2:-}" prs="${3:-}" bundle="${4:-}" file max_new max_open today limit problems
+    for file in "$manifest" "$findings" "$prs"; do
+        [ -n "$file" ] && [ -f "$file" ] || { sfx_fail "publish-check: no such file: ${file:-<none>}"; return 1; }
+        jq -se 'length == 1' "$file" > /dev/null 2>&1 || { sfx_fail "publish-check: $file is not one JSON document"; return 1; }
+    done
+    jq -e 'type == "array" and all(.[]; (.id | type) == "number")' "$findings" > /dev/null \
+        || { sfx_fail "publish-check: $findings is not a findings array"; return 1; }
+    jq -e 'type == "array"' "$prs" > /dev/null || { sfx_fail "publish-check: $prs is not a PR list"; return 1; }
+    jq -e 'type == "object"' "$manifest" > /dev/null || { sfx_fail "publish-check: $manifest is not a manifest"; return 1; }
+    max_new="${SECURITY_FIX_MAX_NEW_UNITS:-}"
+    max_open="${SECURITY_FIX_MAX_OPEN_PRS:-}"
+    case "$max_new" in ''|*[!0-9]*) sfx_fail "publish-check: SECURITY_FIX_MAX_NEW_UNITS is not a number"; return 1 ;; esac
+    case "$max_open" in ''|*[!0-9]*) sfx_fail "publish-check: SECURITY_FIX_MAX_OPEN_PRS is not a number"; return 1 ;; esac
+    today="${SECURITY_FIX_TODAY:-$(date -u +%Y-%m-%d)}"
+    limit="$(jq -nr --arg t "$today" '($t + "T00:00:00Z" | fromdateiso8601) + 90 * 86400 | strftime("%Y-%m-%d")')" \
+        || { sfx_fail "publish-check: $today is not a date"; return 1; }
+
+    problems="$(jq -r --slurpfile f "$findings" --slurpfile p "$prs" --arg re "$SFX_REF_PATTERN" \
+        --argjson maxNew "$max_new" --argjson maxOpen "$max_open" --arg today "$today" --arg limit "$limit" \
+        "$SFX_JQ_DEFS $SFX_JQ_CHECK" "$manifest")" \
+        || { sfx_fail "publish-check: could not check $manifest"; return 1; }
+    if [ -n "$problems" ]; then
+        printf '%s\n' "$problems" | sed 's/^/ERROR: /' >&2
+        sfx_fail "publish-check: the manifest is refused, nothing is published"
+        return 1
+    fi
+    sfx_check_units "$manifest" "$bundle" \
+        || { sfx_fail "publish-check: the manifest is refused, nothing is published"; return 1; }
+    echo "publish-check: the manifest passes: $(jq -r '"\(.units | length) unit(s), \(.issues | length) issue(s)"' "$manifest")" >&2
+}
+
+# ---------------------------------------------------------------------------------------------
+# Rendering - every title, subject and header from structured fields; agent text only in bodies
+# ---------------------------------------------------------------------------------------------
+
+# shellcheck disable=SC2016  # deliberate: the $ are jq variables, not shell ones
+SFX_JQ_RENDER='
+($f[0] | map({key: (.id | tostring), value: .}) | from_entries) as $F
+| def fs($ids): [$ids[] | $F[tostring] | select(. != null)];
+  def cves($ids): [fs($ids)[] | .externalId | plainid] | unique
+    | if length > 5 then (.[0:5] + ["+\(length - 5) more"]) else . end | join(", ");
+  def subject($u):
+    if $u.ecosystem == "code" then "Fix \($u.package) in \($u.path)"
+    else "Bump \($u.package) to \($u.targetVersion)" + (cves($u.findingIds) | if . == "" then "" else " (\(.))" end) end;
+  def edit($u):
+    if $u.ecosystem == "code" then "fixes \($u.package | lit) in \($u.path | lit)"
+    elif $u.fromVersion != null then "bumps \($u.package | lit) from \($u.fromVersion | lit) to \($u.targetVersion | lit)"
+    else "bumps \($u.package | lit) to \($u.targetVersion | lit)" end;
+  def table($ids):
+    "| Finding | Kind | Severity | Location | Installed | Fixed | Exposed on |",
+    "|---|---|---|---|---|---|---|",
+    (fs($ids) | sort_by((.severity | rank), .firstSeen, .id)[]
+     | "| \(.externalId | lit)\(if (.url | link) != null then " ([advisory](\(.url | link)))" else "" end) (Yontrack \(.id))"
+       + " | \(.kind | lit) | \(.severity | lit) | \(.location | lit) | \(.installedVersion | lit) | \(.fixedVersion | lit)"
+       + " | \([.exposures[]? | "\(.branch | lit) \(.stamp | lit)"] | join(", ")) |");
+  def yontrackbranch($b): ($b | gsub("/"; "-")) as $name
+    | if $yontrack == "" then "`\($name)`" else "[`\($name)`](\($yontrack)/display/branch/\($project)/\($name))" end;
+  def run: if $run == "" then "the nightly security-fix workflow" else "[a run of the nightly security-fix workflow](\($run))" end;
+  def notes($text):
+    "### Agent notes (untrusted)",
+    "",
+    "> Written by the agent, from untrusted inputs. The publishing job only checked its length and that it holds no HTML, mention or closing keyword: read it as a claim, and check the diff.",
+    "",
+    ($text // "_None._");
+  def reason:
+    {"issue-kind": "findings of this kind are never fixed by a pull request",
+     "no-fix": "no fixed version is known",
+     "too-invasive": "the fix is too invasive for an automated pull request",
+     "base-image": "the fix needs a new base image",
+     "not-in-repo": "the vulnerable component is not declared in this repository",
+     "needs-judgement": "it needs a human judgement",
+     "build-failure": "the fix did not build"}[.] // "-";
+  def obsolete:
+    {"resolved": "every finding it fixes is gone from Yontrack",
+     "superseded": "another fix unit now holds its findings",
+     "dependabot": "a Dependabot pull request covers it"}[.] // "-";
+  def marker($kind; $value): "<!-- security-fix:\($kind)=\($value) -->";
+
+if $what == "unit-subject" then .units[$i] | subject(.)
+elif $what == "unit-body" then .units[$i] as $u
+  | "Fix unit \($u.branch) of the nightly security-fix workflow: it closes the Yontrack finding(s) \($u.findingIds | map(tostring) | join(", ")).",
+    (if $run == "" then empty else "", "Run: \($run)" end)
+elif $what == "unit-issue" then .units[$i] as $u
+  | marker("unit"; $u.branch),
+    "Fix unit `\($u.branch)`: \(edit($u)), for the open security finding(s) below, which Yontrack reports on the configured branches.",
+    "",
+    table($u.findingIds),
+    "",
+    "Opened by \(run). Its pull request carries this issue number in its commit. No milestone is set: a human sets it."
+elif $what == "unit-pr" then .units[$i] as $u
+  | marker("unit"; $u.branch),
+    "This pull request \(edit($u)). Issue: #\($issue).",
+    "",
+    table($u.findingIds),
+    "",
+    "**Check it in Yontrack**: once CI has run on this branch, Yontrack shows its `SECURITY.*` stamps on \(yontrackbranch($u.branch)). Each finding above should be absent from them.",
+    "",
+    "Proposed by \(run). The publishing job checked the branch (one commit on `main`, nothing under `.github/` or `.claude/`) and wrote the commit message; the edit itself is the agent'"'"'s.",
+    "",
+    "---",
+    "",
+    notes(
+      (if ($u.build.command? | type) == "string" then "Local build, as reported by the agent: `\($u.build.command | gsub("[`\r\n]"; ""))`\n\n" else "" end)
+      + ($u.body // "")
+    )
+elif $what == "finding-title" then .issues[$i] as $u | $F[$u.findingId | tostring] as $x
+  | "Security finding \($x.externalId | plainid // "#\($x.id)") (\($x.severity | plainid // "?")) in \($x.location | plainid // "?")"
+    | .[0:200]
+elif $what == "finding-issue" then .issues[$i] as $u | $F[$u.findingId | tostring] as $x
+  | marker("finding"; $x.id),
+    "Open security finding \($x.externalId | lit) (Yontrack \($x.id)). No pull request is proposed: \($u.reason | reason).",
+    "",
+    table([$x.id]),
+    "",
+    (if $u.proposedStatement != null then
+      "### Proposed acceptance (a draft)",
+      "",
+      "Accepting a risk is a human decision, recorded in `.trivyignore.yaml` with a statement and an expiry. Nothing has been accepted: below is the agent'"'"'s draft, untrusted like its notes.",
+      "",
+      ($u.proposedStatement | split("\n") | map("> " + .) | join("\n")),
+      "",
+      "Proposed expiry: \($u.proposedExpiresAt | lit)",
+      ""
+     else empty end),
+    "Opened by \(run). No milestone is set: a human sets it.",
+    "",
+    "---",
+    "",
+    notes($u.body)
+elif $what == "obsolete-comment" then .obsoletePrs[$i] as $u
+  | marker("obsolete"; "\($u.reason)\(if $u.supersededBy != null then ":\($u.supersededBy)" else "" end)"),
+    "The nightly security-fix workflow no longer matches this pull request to a fix unit: \($u.reason | obsolete)"
+    + (if $u.supersededBy != null then " (`\($u.supersededBy)`)" else "" end) + ".",
+    "",
+    "It is left open for a human to close."
+elif $what == "obsolete-marker" then .obsoletePrs[$i] as $u
+  | marker("obsolete"; "\($u.reason)\(if $u.supersededBy != null then ":\($u.supersededBy)" else "" end)")
+else error("unknown rendering \($what)") end
+'
+
+# Usage: sfx_render WHAT INDEX [ISSUE_NUMBER]
+# Reads SFX_P_MANIFEST and SFX_P_FINDINGS.
+sfx_render() {
+    jq -r --slurpfile f "$SFX_P_FINDINGS" --arg what "$1" --argjson i "$2" --arg issue "${3:-}" \
+        --arg run "${SFX_P_RUN_URL:-}" --arg yontrack "${YONTRACK_URL:-}" --arg project "${SECURITY_FIX_PROJECT:-yontrack}" \
+        "$SFX_JQ_DEFS $SFX_JQ_RENDER" "$SFX_P_MANIFEST"
+}
+
+# The Co-Authored-By name of the agent's model: claude-sonnet-5-5 -> Claude Sonnet 5.5.
+# Usage: sfx_model_name MODEL
+sfx_model_name() {
+    local model="$1" family version
+    if printf '%s' "$model" | grep -Eq '^claude-[a-z]+-[0-9]+(-[0-9]+)*$'; then
+        model="${model#claude-}"
+        family="${model%%-*}"
+        version="${model#*-}"
+        echo "Claude $(printf '%s' "${family:0:1}" | tr '[:lower:]' '[:upper:]')${family:1} ${version//-/.}"
+    else
+        echo "Claude"
+    fi
+}
+
+# ---------------------------------------------------------------------------------------------
+# Publishing - with the App token, after publish-check
+# ---------------------------------------------------------------------------------------------
+
+# One line of the step summary: SECTION<TAB>TEXT.
+sfx_record() { printf '%s\t%s\n' "$1" "$2" >> "$SFX_P_WORK/results"; }
+
+# The issue holding MARKER, opened by the App, as "NUMBER STATE"; nothing when there is none.
+sfx_find_issue() {
+    jq -r --arg m "$1" --arg slug "$SFX_P_SLUG" "$SFX_JQ_DEFS"'
+        map(select(isapp($slug) and ((.body // "") | contains($m)))) | sort_by(.number) | last // empty
+        | "\(.number) \(.state)"' "$SFX_P_WORK/issues.json"
+}
+
+# Finds the issue of MARKER, or creates it; an open one is updated when its title or body changed,
+# a closed one is left as it is. Echoes "NUMBER ACTION", ACTION one of created, updated,
+# unchanged, closed.
+# Usage: sfx_upsert_issue MARKER TITLE BODY_FILE LABEL...
+sfx_upsert_issue() {
+    local marker="$1" title="$2" body="$3" found number state url same label args=()
+    shift 3
+    found="$(sfx_find_issue "$marker")" || return 1
+    if [ -z "$found" ]; then
+        for label in "$@"; do args+=(--label "$label"); done
+        url="$(gh issue create --repo "$SFX_P_REPO" --title "$title" --body-file "$body" "${args[@]}")" || return 1
+        number="${url##*/}"
+        case "$number" in ''|*[!0-9]*) sfx_fail "Unexpected answer from gh issue create: $url"; return 1 ;; esac
+        echo "$number created"
+        return 0
+    fi
+    number="${found% *}"
+    state="${found#* }"
+    if [ "$state" != "OPEN" ]; then
+        echo "$number closed"
+        return 0
+    fi
+    same="$(jq -r --argjson n "$number" --arg t "$title" --rawfile b "$body" '
+        def clean: gsub("\r"; "") | sub("\\s+$"; "");
+        .[] | select(.number == $n) | (.title == $t and ((.body // "") | clean) == ($b | clean))' "$SFX_P_WORK/issues.json")"
+    if [ "$same" = "true" ]; then
+        echo "$number unchanged"
+        return 0
+    fi
+    gh issue edit "$number" --repo "$SFX_P_REPO" --title "$title" --body-file "$body" > /dev/null || return 1
+    echo "$number updated"
+}
+
+# Usage: sfx_publish_unit INDEX
+sfx_publish_unit() {
+    local i="$1" branch status pr commit imported info lease head_oid title upsert issue action sha url number name
+    branch="$(jq -r --argjson i "$i" '.units[$i].branch' "$SFX_P_MANIFEST")"
+    status="$(jq -r --argjson i "$i" '.units[$i].status' "$SFX_P_MANIFEST")"
+    pr="$(jq -r --argjson i "$i" '.units[$i].prNumber // ""' "$SFX_P_MANIFEST")"
+    commit="$(jq -r --argjson i "$i" '.units[$i].commit' "$SFX_P_MANIFEST")"
+    # Defence in depth: publish-check refused any other ref, and imported the branch.
+    printf '%s' "$branch" | grep -Eq "$SFX_REF_PATTERN" || { sfx_fail "Refusing the ref $branch"; return 1; }
+    imported="$(git rev-parse --verify --quiet "$SFX_UNIT_NS/$branch^{commit}")"
+    [ "$imported" = "$commit" ] || { sfx_fail "$branch was not imported by publish-check"; return 1; }
+
+    # A refresh is a forced push, allowed only on the App's own open PR, and only over the head
+    # that PR has now.
+    lease="refs/heads/$branch:"
+    if [ "$status" = "refresh" ]; then
+        info="$(gh pr view "$pr" --repo "$SFX_P_REPO" --json state,headRefName,headRefOid,author,isCrossRepository)" \
+            || { sfx_fail "$branch: could not read PR #$pr"; return 1; }
+        head_oid="$(printf '%s' "$info" | jq -r --arg b "$branch" --arg slug "$SFX_P_SLUG" "$SFX_JQ_DEFS"'
+            if .state == "OPEN" and .headRefName == $b and (.isCrossRepository | not) and isapp($slug)
+            then .headRefOid else empty end')"
+        printf '%s' "$head_oid" | grep -Eq '^[0-9a-f]{40}$' \
+            || { sfx_fail "$branch: PR #$pr is not an open PR of the App on this branch any more"; return 1; }
+        lease="refs/heads/$branch:$head_oid"
+    fi
+
+    title="$(sfx_render unit-subject "$i")" || return 1
+    sfx_render unit-issue "$i" > "$SFX_P_WORK/issue.md" || return 1
+    upsert="$(sfx_upsert_issue "<!-- security-fix:unit=$branch -->" "$title" "$SFX_P_WORK/issue.md" \
+        security status:wip "initiative: security-autofix")" || { sfx_fail "$branch: could not open its issue"; return 1; }
+    issue="${upsert% *}"
+    action="${upsert#* }"
+
+    # The commit: the agent's tree on the base, with a message rendered here.
+    name="$(sfx_model_name "${SECURITY_FIX_MODEL:-}")"
+    {
+        echo "#$issue $title"
+        echo
+        sfx_render unit-body "$i"
+        echo
+        echo "Co-Authored-By: $name <noreply@anthropic.com>"
+    } > "$SFX_P_WORK/message.txt"
+    sha="$(GIT_AUTHOR_NAME="$SECURITY_FIX_GIT_NAME" GIT_AUTHOR_EMAIL="$SECURITY_FIX_GIT_EMAIL" \
+        GIT_COMMITTER_NAME="$SECURITY_FIX_GIT_NAME" GIT_COMMITTER_EMAIL="$SECURITY_FIX_GIT_EMAIL" \
+        git commit-tree "$commit^{tree}" -p "$(jq -r '.base' "$SFX_P_MANIFEST")" -F "$SFX_P_WORK/message.txt")" \
+        || { sfx_fail "$branch: could not write its commit"; return 1; }
+
+    git push --quiet --force-with-lease="$lease" "$SFX_P_PUSH_URL" "$sha:refs/heads/$branch" \
+        || { sfx_fail "$branch: the push was refused"; return 1; }
+
+    sfx_render unit-pr "$i" "$issue" > "$SFX_P_WORK/pr.md" || return 1
+    if [ "$status" = "new" ]; then
+        url="$(gh pr create --repo "$SFX_P_REPO" --base "$SFX_P_BASE" --head "$branch" \
+            --title "#$issue $title" --body-file "$SFX_P_WORK/pr.md" --label security)" \
+            || { sfx_fail "$branch: could not open its PR"; return 1; }
+        number="${url##*/}"
+        sfx_record opened "PR #$number \`$branch\`, issue #$issue ($action)"
+    else
+        gh pr edit "$pr" --repo "$SFX_P_REPO" --title "#$issue $title" --body-file "$SFX_P_WORK/pr.md" > /dev/null \
+            || { sfx_fail "$branch: could not update PR #$pr"; return 1; }
+        sfx_record refreshed "PR #$pr \`$branch\`, issue #$issue ($action)"
+    fi
+}
+
+# Usage: sfx_publish_obsolete INDEX
+sfx_publish_obsolete() {
+    local i="$1" branch pr info marker ok
+    branch="$(jq -r --argjson i "$i" '.obsoletePrs[$i].branch' "$SFX_P_MANIFEST")"
+    pr="$(jq -r --argjson i "$i" '.obsoletePrs[$i].prNumber' "$SFX_P_MANIFEST")"
+    marker="$(sfx_render obsolete-marker "$i")" || return 1
+    info="$(gh pr view "$pr" --repo "$SFX_P_REPO" --json state,headRefName,author,comments)" \
+        || { sfx_fail "$branch: could not read PR #$pr"; return 1; }
+    ok="$(printf '%s' "$info" | jq -r --arg b "$branch" --arg slug "$SFX_P_SLUG" --arg m "$marker" "$SFX_JQ_DEFS"'
+        if .state != "OPEN" or .headRefName != $b or (isapp($slug) | not) then "foreign"
+        elif any(.comments[]?; (.body // "") | contains($m)) then "done"
+        else "comment" end')"
+    case "$ok" in
+        done) sfx_record obsolete "PR #$pr \`$branch\`: already commented" ;;
+        comment)
+            sfx_render obsolete-comment "$i" > "$SFX_P_WORK/comment.md" || return 1
+            gh pr comment "$pr" --repo "$SFX_P_REPO" --body-file "$SFX_P_WORK/comment.md" > /dev/null \
+                || { sfx_fail "$branch: could not comment PR #$pr"; return 1; }
+            sfx_record obsolete "PR #$pr \`$branch\`: commented, left open"
+            ;;
+        *) sfx_record obsolete "PR #$pr \`$branch\`: not an open PR of the App any more, left alone" ;;
+    esac
+}
+
+# Usage: sfx_publish_finding INDEX
+sfx_publish_finding() {
+    local i="$1" id title upsert
+    id="$(jq -r --argjson i "$i" '.issues[$i].findingId' "$SFX_P_MANIFEST")"
+    title="$(sfx_render finding-title "$i")" || return 1
+    sfx_render finding-issue "$i" > "$SFX_P_WORK/finding.md" || return 1
+    upsert="$(sfx_upsert_issue "<!-- security-fix:finding=$id -->" "$title" "$SFX_P_WORK/finding.md" security)" \
+        || { sfx_fail "finding $id: could not open its issue"; return 1; }
+    sfx_record issues "Issue #${upsert% *} for finding $id: ${upsert#* }"
+}
+
+# The step summary, as Markdown, from the results and the manifest.
+sfx_publish_summary() {
+    local results="$SFX_P_WORK/results"
+    count() { awk -F '\t' -v s="$1" '$1 == s' "$results" | wc -l | tr -d ' '; }
+    count_action() { awk -F '\t' -v a="$1" '$1 == "issues" && $2 ~ (": " a "$")' "$results" | wc -l | tr -d ' '; }
+    echo "### Security fix publishing"
+    echo
+    echo "| | Count |"
+    echo "|---|---|"
+    echo "| Units opened | $(count opened) |"
+    echo "| Units refreshed | $(count refreshed) |"
+    echo "| Units unchanged | $(jq '.unchanged | length' "$SFX_P_MANIFEST") |"
+    echo "| Units skipped (Dependabot) | $(jq '.skipped | length' "$SFX_P_MANIFEST") |"
+    echo "| Units waiting | $(jq '.waiting | length' "$SFX_P_MANIFEST") |"
+    echo "| Obsolete PRs | $(count obsolete) |"
+    echo "| Issues opened | $(count_action created) |"
+    echo "| Issues updated | $(count_action updated) |"
+    echo "| Failures | $(count failed) |"
+    for section in opened refreshed obsolete issues failed; do
+        if [ "$(count "$section")" -gt 0 ]; then
+            echo
+            echo "**$section**"
+            echo
+            awk -F '\t' -v s="$section" '$1 == s { print "- " $2 }' "$results"
+        fi
+    done
+    jq -r --slurpfile f "$SFX_P_FINDINGS" "$SFX_JQ_DEFS"'
+        ($f[0] | map({key: (.id | tostring), value: .}) | from_entries) as $F
+        | def ids: [.findingIds[]? | $F[tostring] | select(. != null)];
+        (if (.skipped | length) > 0 then
+            "", "**skipped**", "",
+            (.skipped[] | "- `\(.branch)`: Dependabot PR #\(.dependabotPr)")
+         else empty end),
+        (if (.unchanged | length) > 0 then
+            "", "**unchanged**", "",
+            (.unchanged[] | "- PR #\(.prNumber) `\(.branch)`")
+         else empty end),
+        (if (.waiting | length) > 0 then
+            "", "**waiting** (by severity, then first seen)", "",
+            (.waiting
+             | map(. as $w | ids as $x | {branch: $w.branch, reason: ($w.reason // "-"),
+                   rank: ([$x[].severity | rank] | min // 5),
+                   severity: ([$x[] | {s: .severity, r: (.severity | rank)}] | min_by(.r) | .s // "-"),
+                   firstSeen: ([$x[].firstSeen | strings] | min // "-"),
+                   ids: [$x[].externalId | plainid]})
+             | sort_by(.rank, .firstSeen, .branch)[]
+             | "- `\(.branch)`: \(.severity | lit), first seen \(.firstSeen | lit), \(.ids | join(", ")) (\(if (.reason | IN("cap", "time")) then .reason else "-" end))")
+         else empty end)
+    ' "$SFX_P_MANIFEST"
+}
+
+# Usage: sfx_publish MANIFEST_FILE FINDINGS_FILE
+sfx_publish() {
+    local manifest="${1:-}" findings="${2:-}" var failures=0 n i
+    [ -n "$manifest" ] && [ -f "$manifest" ] || { sfx_fail "publish: no manifest at ${manifest:-<none>}"; return 1; }
+    [ -n "$findings" ] && [ -f "$findings" ] || { sfx_fail "publish: no findings at ${findings:-<none>}"; return 1; }
+    for var in GITHUB_REPOSITORY SECURITY_FIX_APP_SLUG SECURITY_FIX_GIT_NAME SECURITY_FIX_GIT_EMAIL; do
+        [ -n "${!var:-}" ] || { sfx_fail "publish: $var is not set."; return 1; }
+    done
+    SFX_P_MANIFEST="$manifest"
+    SFX_P_FINDINGS="$findings"
+    SFX_P_REPO="$GITHUB_REPOSITORY"
+    SFX_P_SLUG="$SECURITY_FIX_APP_SLUG"
+    SFX_P_BASE="${SECURITY_FIX_PR_BASE:-main}"
+    SFX_P_PUSH_URL="${SECURITY_FIX_PUSH_URL:-${GITHUB_SERVER_URL:-https://github.com}/$GITHUB_REPOSITORY.git}"
+    SFX_P_RUN_URL=""
+    if [ -n "${GITHUB_RUN_ID:-}" ]; then
+        SFX_P_RUN_URL="${GITHUB_SERVER_URL:-https://github.com}/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+    fi
+    SFX_P_WORK="$(mktemp -d "${TMPDIR:-/tmp}/security-fix-publish.XXXXXX")" || return 1
+    : > "$SFX_P_WORK/results"
+
+    gh issue list --repo "$SFX_P_REPO" --label security --state all --limit 1000 \
+        --json number,title,body,state,author > "$SFX_P_WORK/issues.json" \
+        || { sfx_fail "publish: could not list the security issues"; rm -rf "$SFX_P_WORK"; return 1; }
+
+    n="$(jq '.units | length' "$manifest")"
+    for ((i = 0; i < n; i++)); do
+        sfx_publish_unit "$i" \
+            || { failures=$((failures + 1)); sfx_record failed "unit $(jq -r --argjson i "$i" '.units[$i].branch' "$manifest")"; }
+    done
+    n="$(jq '.obsoletePrs | length' "$manifest")"
+    for ((i = 0; i < n; i++)); do
+        sfx_publish_obsolete "$i" \
+            || { failures=$((failures + 1)); sfx_record failed "obsolete PR #$(jq -r --argjson i "$i" '.obsoletePrs[$i].prNumber' "$manifest")"; }
+    done
+    n="$(jq '.issues | length' "$manifest")"
+    for ((i = 0; i < n; i++)); do
+        sfx_publish_finding "$i" \
+            || { failures=$((failures + 1)); sfx_record failed "issue of finding $(jq -r --argjson i "$i" '.issues[$i].findingId' "$manifest")"; }
+    done
+
+    sfx_publish_summary
+    rm -rf "$SFX_P_WORK"
+    [ "$failures" -eq 0 ] || { sfx_fail "publish: $failures failure(s)"; return 1; }
+}
+
 sfx_main() {
     local command="${1:-}"
     [ $# -gt 0 ] && shift
@@ -422,8 +1070,11 @@ sfx_main() {
         open-prs) sfx_open_prs "$@" ;;
         fetch-heads) sfx_fetch_heads "$@" ;;
         summary) sfx_summary "$@" ;;
+        publish-check) sfx_publish_check "$@" ;;
+        publish) sfx_publish "$@" ;;
         *)
             echo "Usage: $0 findings | open-prs | fetch-heads OPEN_PRS_FILE | summary MANIFEST_FILE [FINDINGS_FILE]" >&2
+            echo "       | publish-check MANIFEST_FILE FINDINGS_FILE OPEN_PRS_FILE [BUNDLE_FILE] | publish MANIFEST_FILE FINDINGS_FILE" >&2
             return 1
             ;;
     esac

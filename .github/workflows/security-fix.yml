@@ -5,13 +5,21 @@
 # fix branches - one dependency bump, one base-image bump or one code change each - plus a
 # manifest describing them. The decisions are in docs/grilling/2026-12-security-autofix/README.md.
 #
-# This is the agent half only. The agent works in the checkout and commits on local
-# `security/*` branches: it holds no credential that can push, open a pull request or write to
-# Yontrack. What it produced leaves the job as an artifact (a git bundle, the manifest and the
-# findings it was given), for the publishing job of #2195 to check and publish.
+# Two jobs:
+#
+# - `agent` (#2194). The agent works in the checkout and commits on local `security/*` branches:
+#   it holds no credential that can push, open a pull request or write to Yontrack. Its inputs
+#   leave the job as one artifact, uploaded before it starts, and what it produced as another
+#   (a git bundle and the manifest).
+# - `publish` (#2195). The only holder of a write credential, a token of the GitHub App
+#   `yontrack-security-fix`, minted only once the manifest has passed its checks. It trusts
+#   nothing the agent produced without checking it: refs, files touched, commits, caps, finding
+#   ids, and the length and form of the agent's text. Then it opens or updates the issues and the
+#   PRs, pushing with the App token so that CI runs on the fix branches - a push made with
+#   GITHUB_TOKEN triggers no workflow.
 #
 # - scripts/security-fix.sh holds the deterministic part (reading the findings, listing the open
-#   PRs, checking the manifest's shape), so that scripts/security-fix-test.sh exercises it
+#   PRs, checking the manifest, publishing), so that scripts/security-fix-test.sh exercises it
 #   against stubs.
 # - .claude/skills/security-fix/ is what the agent does, and its input contract: the findings
 #   JSON, the open PRs with their heads fetched, the limits, and the manifest it writes.
@@ -167,11 +175,28 @@ jobs:
           scripts/security-fix.sh open-prs > "$SECURITY_FIX_DIR/open-prs.json"
           scripts/security-fix.sh fetch-heads "$SECURITY_FIX_DIR/open-prs.json"
 
+      # The inputs leave the job before the agent starts: the agent can write in SECURITY_FIX_DIR,
+      # so the publishing job checks the manifest against these copies, never against the ones
+      # still there after it ran.
+      - name: Upload the inputs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: security-fix-inputs
+          path: |
+            ${{ env.SECURITY_FIX_DIR }}/findings.json
+            ${{ env.SECURITY_FIX_DIR }}/open-prs.json
+          if-no-files-found: error
+          retention-days: 5
+
       # The tools are what the skill needs and nothing more (decision 19): reading and editing
       # files, the builds of FIXING.md, local git, jq, the manifest check of
       # scripts/security-fix.sh, and npm version lookups.
       # No `git push`, no `gh`, no network tool, no web access. `dontAsk` denies whatever the
       # list does not allow, rather than leaving it to auto mode's review.
+      # `git -C <dir>` stays refused - a prefix rule cannot tell `git -C x diff` from
+      # `git -C x push` - and so is `cd <dir>; git ...`, which Claude Code refuses on its own;
+      # the prompt tells the agent to run everything from the checkout with relative paths. The
+      # manifest check is allowed under its absolute path too.
       #
       # `github_token` is this job's read-only GITHUB_TOKEN. Without it, the action would
       # exchange the OIDC token for a token of the Claude GitHub App, which can write.
@@ -200,6 +225,9 @@ jobs:
             too: for the check of step 7, run
             `scripts/security-fix.sh summary <manifest path> <findings path>`, which makes the same
             check and names the finding ids at fault.
+            Your working directory is the checkout: run every command from there, as it is, with
+            paths relative to it - `git diff ...`, `scripts/security-fix.sh ...`. Never `cd` before
+            a command and never `git -C <dir>`: both are refused in this session.
           github_token: ${{ github.token }}
           # The sandbox of the agent's commands: the builds of FIXING.md reach the package
           # registries (Maven Central, the Gradle plugin portal and distributions, Node and npm)
@@ -230,7 +258,7 @@ jobs:
             --max-turns 200
             --permission-mode dontAsk
             --add-dir ${{ env.SECURITY_FIX_DIR }}
-            --allowedTools "Read,Glob,Grep,Edit,Write,TodoWrite,Bash(./gradlew:*),Bash(scripts/security-fix.sh summary:*),Bash(npm view:*),Bash(npm ls:*),Bash(jq:*),Bash(cd:*),Bash(date:*),Bash(grep:*),Bash(sort:*),Bash(ls:*),Bash(wc:*),Bash(head:*),Bash(tail:*),Bash(git status:*),Bash(git rev-parse:*),Bash(git log:*),Bash(git show:*),Bash(git diff:*),Bash(git ls-files:*),Bash(git merge-base:*),Bash(git merge-tree:*),Bash(git for-each-ref:*),Bash(git switch:*),Bash(git branch:*),Bash(git add:*),Bash(git commit:*),Bash(git restore:*),Bash(git checkout:*),Bash(git reset:*)"
+            --allowedTools "Read,Glob,Grep,Edit,Write,TodoWrite,Bash(./gradlew:*),Bash(scripts/security-fix.sh summary:*),Bash(${{ github.workspace }}/scripts/security-fix.sh summary:*),Bash(npm view:*),Bash(npm ls:*),Bash(jq:*),Bash(cd:*),Bash(date:*),Bash(grep:*),Bash(sort:*),Bash(ls:*),Bash(wc:*),Bash(head:*),Bash(tail:*),Bash(git status:*),Bash(git rev-parse:*),Bash(git log:*),Bash(git show:*),Bash(git diff:*),Bash(git ls-files:*),Bash(git merge-base:*),Bash(git merge-tree:*),Bash(git for-each-ref:*),Bash(git switch:*),Bash(git branch:*),Bash(git add:*),Bash(git commit:*),Bash(git restore:*),Bash(git checkout:*),Bash(git reset:*)"
             --disallowedTools "Bash(git push:*),Bash(git remote:*),Bash(git config:*),Bash(git fetch:*),Bash(git pull:*),Bash(gh:*),Bash(curl:*),Bash(wget:*),WebFetch,WebSearch"
 
       # The action keeps the session out of the log (`show_full_output` would print every tool
@@ -256,7 +284,7 @@ jobs:
           fi
 
       # Its shape, and every finding exactly once. What the manifest says beyond that is checked
-      # by the publishing job (#2195).
+      # by the publishing job.
       - name: Check the manifest
         run: |
           set -euo pipefail
@@ -266,7 +294,7 @@ jobs:
 
       # The unit branches, as one bundle whose prerequisite is the base: the publishing job
       # checks out `main` with its history, which contains it. A branch that does not look like
-      # one of the skill's is never handed to git here - #2195 refuses it anyway.
+      # one of the skill's is never handed to git here - the publishing job refuses it anyway.
       - name: Bundle the unit branches
         run: |
           set -euo pipefail
@@ -295,9 +323,8 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: security-fix-units
+          # The bundle is absent when there is no unit.
           path: |
-            ${{ env.SECURITY_FIX_DIR }}/findings.json
-            ${{ env.SECURITY_FIX_DIR }}/open-prs.json
             ${{ env.SECURITY_FIX_DIR }}/manifest.json
             ${{ env.SECURITY_FIX_DIR }}/units.bundle
           if-no-files-found: error
@@ -331,3 +358,97 @@ jobs:
                 "$EXECUTION_FILE" 2>/dev/null || true
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    name: Publish
+    needs: agent
+    if: github.repository == 'yontrack/yontrack'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # The App's credentials live in this environment, behind the same `main`-only gate as the
+    # agent's (decision 4a).
+    environment: security-fix
+    # Reading only: every write goes through the App token, minted below once the check passed.
+    permissions:
+      contents: read
+    steps:
+      # The base, with the history the bundle needs. No persisted credential: the push below
+      # authenticates with the App token, for that one command.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Prepare
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/security-fix"
+          mkdir -p "$dir/inputs" "$dir/units"
+          echo "SECURITY_FIX_DIR=$dir" >> "$GITHUB_ENV"
+
+      # As uploaded before the agent ran.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: security-fix-inputs
+          path: ${{ env.SECURITY_FIX_DIR }}/inputs
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: security-fix-units
+          path: ${{ env.SECURITY_FIX_DIR }}/units
+
+      # The gate: refs, files, commits, caps, finding ids and the agent's text (the header of
+      # scripts/security-fix.sh lists every rule). A refused manifest publishes nothing and fails
+      # the job, before any write credential exists. It also imports the unit branches.
+      - name: Check the manifest
+        run: |
+          set -euo pipefail
+          scripts/security-fix.sh publish-check \
+            "$SECURITY_FIX_DIR/units/manifest.json" \
+            "$SECURITY_FIX_DIR/inputs/findings.json" \
+            "$SECURITY_FIX_DIR/inputs/open-prs.json" \
+            "$SECURITY_FIX_DIR/units/units.bundle"
+
+      # Scoped to this repository - with no `owner`, the action scopes the token to the current
+      # one - and to the three permissions the publishing needs. The App has no `workflows`
+      # permission at all.
+      - name: Mint the App token
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.SECURITY_FIX_APP_CLIENT_ID }}
+          private-key: ${{ secrets.SECURITY_FIX_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+
+      # Closing the loop on the PRs merged since the previous run (#2196) goes here: before the
+      # new work, with the same token.
+
+      # Every title, commit subject and header is rendered from structured fields; the agent's
+      # text only reaches PR and issue bodies, through files. The summary is written even when
+      # a unit failed, and the step then fails.
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          SECURITY_FIX_APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          YONTRACK_URL: ${{ vars.YONTRACK_URL }}
+        run: |
+          set -euo pipefail
+          # The App's bot account, as the author of the rewritten commits.
+          user_id="$(gh api "/users/${SECURITY_FIX_APP_SLUG}%5Bbot%5D" --jq .id)"
+          export SECURITY_FIX_GIT_NAME="${SECURITY_FIX_APP_SLUG}[bot]"
+          export SECURITY_FIX_GIT_EMAIL="${user_id}+${SECURITY_FIX_APP_SLUG}[bot]@users.noreply.github.com"
+          # The push authenticates through the environment, never on a command line.
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"
+          rc=0
+          scripts/security-fix.sh publish \
+            "$SECURITY_FIX_DIR/units/manifest.json" \
+            "$SECURITY_FIX_DIR/inputs/findings.json" \
+            > "$SECURITY_FIX_DIR/publish.md" || rc=$?
+          cat "$SECURITY_FIX_DIR/publish.md" >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"

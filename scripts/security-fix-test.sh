@@ -1,11 +1,17 @@
 #!/usr/bin/env bash
 #
-# Tests for security-fix.sh (#2192). `curl` is stubbed on the PATH for the GraphQL client itself,
+# Tests for security-fix.sh (#2192, #2194, #2195). `curl` is stubbed on the PATH for the GraphQL client itself,
 # and `sfx_graphql` is then replaced by a recording stub answering from canned JSON, keyed by the
 # severity and the offset it is asked for - so nothing here calls a Yontrack instance. `jq` is
-# the real one: it is what is being tested.
+# the real one: it is what is being tested. The publishing checks (#2195) run against real git
+# repositories in the temporary directory - a local `origin` stands for GitHub - with a stubbed
+# `gh`.
 #
 # Usage: scripts/security-fix-test.sh
+
+# Deliberate throughout: jq programs, Markdown with backticks, and agent text that must stay
+# literal are single-quoted.
+# shellcheck disable=SC2016
 
 set -uo pipefail
 
@@ -509,6 +515,523 @@ assert_eq "1" "$rc" "summary: a manifest missing an array fails"
 manifest | jq -c '.version = 2' > "$WORK/v2-manifest.json"
 out="$(sfx_summary "$WORK/v2-manifest.json" 2>&1)"; rc=$?
 assert_eq "1" "$rc" "summary: another version fails"
+
+# ===========================================================================
+# publish-check (#2195) - against real git repositories
+# ===========================================================================
+
+# An `origin` holding `main` at BASE; an agent clone where the units are committed and bundled,
+# as the agent job does; a publisher clone where they are checked and published.
+G() { git -c user.name=Test -c user.email=test@example.com -c init.defaultBranch=main "$@"; }
+ORIGIN="$WORK/origin.git"
+AGENT="$WORK/agent"
+PUB="$WORK/pub"
+G init -q --bare "$ORIGIN"
+G clone -q "$ORIGIN" "$AGENT" 2>/dev/null
+mkdir -p "$AGENT/ontrack-web-core/components/common" "$AGENT/.github/workflows"
+echo 'versionConstraints' > "$AGENT/build.gradle.kts"
+echo '{"dependencies": {"semver": "7.5.0"}}' > "$AGENT/ontrack-web-core/package.json"
+echo 'export default function Markdown() {}' > "$AGENT/ontrack-web-core/components/common/Markdown.js"
+echo 'name: CI' > "$AGENT/.github/workflows/ci.yml"
+G -C "$AGENT" add -A
+G -C "$AGENT" commit -q -m "Base"
+G -C "$AGENT" push -q origin HEAD:refs/heads/main 2>/dev/null
+BASE="$(git -C "$AGENT" rev-parse HEAD)"
+G clone -q "$ORIGIN" "$PUB" 2>/dev/null
+
+# An older head of the open PR 2310, on the remote, for the refresh unit.
+G -C "$AGENT" switch -q -c old-semver "$BASE"
+echo '{"dependencies": {"semver": "7.5.1"}}' > "$AGENT/ontrack-web-core/package.json"
+G -C "$AGENT" commit -q -am "Bump semver to 7.5.1"
+OLD_SEMVER="$(git -C "$AGENT" rev-parse HEAD)"
+G -C "$AGENT" push -q origin "$OLD_SEMVER:refs/heads/security/npm-semver-7.5.2" 2>/dev/null
+G -C "$AGENT" switch -q --detach "$BASE"
+
+# A unit commit on the base. Usage: unit_commit FILE CONTENT [PARENT]
+unit_commit() {
+    local file="$1" content="$2" parent="${3:-$BASE}"
+    G -C "$AGENT" switch -q --detach "$parent"
+    mkdir -p "$(dirname "$AGENT/$file")"
+    printf '%s\n' "$content" > "$AGENT/$file"
+    G -C "$AGENT" add -A
+    G -C "$AGENT" commit -q -m "Agent commit"
+    git -C "$AGENT" rev-parse HEAD
+    G -C "$AGENT" switch -q --detach "$BASE"
+}
+C_MSGPACK="$(unit_commit build.gradle.kts 'versionConstraints msgpack-core:0.9.11')"
+C_XSS="$(unit_commit ontrack-web-core/components/common/Markdown.js 'export default function Markdown() { /* sanitised */ }')"
+C_SEMVER="$(unit_commit ontrack-web-core/package.json '{"dependencies": {"semver": "7.5.2"}}')"
+
+# Usage: bundle_units MANIFEST_FILE BUNDLE_FILE [EXTRA_REF]
+bundle_units() {
+    local refs=() branch commit
+    while read -r branch commit; do
+        [ -n "$branch" ] || continue
+        git -C "$AGENT" update-ref "refs/heads/$branch" "$commit"
+        refs+=("refs/heads/$branch")
+    done < <(jq -r '.units[] | "\(.branch) \(.commit)"' "$1")
+    [ -n "${3:-}" ] && refs+=("$3")
+    rm -f "$2"
+    git -C "$AGENT" bundle create "$2" "^$BASE" "${refs[@]}" > /dev/null 2>&1
+}
+
+# Drops what publish-check imported, so that each case starts from a clean publisher clone.
+reset_pub() {
+    git -C "$PUB" for-each-ref --format='%(refname)' refs/security-fix | while read -r ref; do
+        git -C "$PUB" update-ref -d "$ref"
+    done
+}
+imported() { git -C "$PUB" for-each-ref --format='%(refname)' refs/security-fix | wc -l | tr -d ' '; }
+
+# The findings of MANIFEST.md's example, plus a refresh unit and a second waiting one.
+# Usage: pfinding ID EXTERNAL KIND SEVERITY LOCATION INSTALLED FIXED FIRST_SEEN ROUTE
+pfinding() {
+    jq -nc --argjson id "$1" --arg ext "$2" --arg kind "$3" --arg sev "$4" --arg loc "$5" \
+        --arg inst "$6" --arg fixed "$7" --arg first "$8" --arg route "$9" '{
+        id: $id, externalId: $ext, kind: $kind, scanner: "trivy", severity: $sev, location: $loc,
+        installedVersion: (if $inst == "" then null else $inst end),
+        fixedVersion: (if $fixed == "" then null else $fixed end),
+        firstSeen: $first, url: "https://avd.aquasec.com/nvd/\($ext | ascii_downcase)", route: $route,
+        exposures: [{branch: "main", stamp: "SECURITY.IMAGE.BACKEND", since: $first}]
+    }'
+}
+printf '%s\n' \
+    "$(pfinding 101 CVE-2026-21452 IMAGE CRITICAL pkg:maven/org.msgpack/msgpack-core 0.9.8 0.9.11 2026-11-01T10:00:00 pr)" \
+    "$(pfinding 102 CVE-2026-30001 IMAGE HIGH pkg:maven/org.msgpack/msgpack-core 0.9.8 0.9.10 2026-11-03T10:00:00 pr)" \
+    "$(pfinding 103 CVE-2026-40002 IMAGE HIGH pkg:apk/alpine/busybox 1.37.0-r12 '' 2026-11-05T10:00:00 pr)" \
+    "$(pfinding 104 js/xss CODE HIGH ontrack-web-core/components/common/Markdown.js '' '' 2026-11-10T10:00:00 pr)" \
+    "$(pfinding 105 github-pat SECRETS HIGH docs/example.md '' '' 2026-11-12T10:00:00 issue)" \
+    "$(pfinding 106 CVE-2026-50003 IMAGE HIGH pkg:npm/next 16.4.6 16.4.9 2026-11-15T10:00:00 pr)" \
+    "$(pfinding 107 CVE-2026-60004 IMAGE HIGH pkg:maven/org.jsoup/jsoup 1.23.2 1.23.4 2026-11-20T08:00:00 pr)" \
+    "$(pfinding 108 CVE-2026-70005 IMAGE HIGH pkg:npm/dompurify 3.4.17 3.4.18 2026-11-02T10:00:00 pr)" \
+    "$(pfinding 109 CVE-2026-80006 IMAGE CRITICAL pkg:maven/org.example/late 1.0.0 1.0.1 2026-11-25T10:00:00 pr)" \
+    "$(pfinding 110 CVE-2026-90007 IMAGE HIGH pkg:npm/semver 7.5.0 7.5.2 2026-11-04T10:00:00 pr)" \
+    | jq -sc . > "$WORK/p-findings.json"
+
+jq -nc '[
+  {number: 2288, headRefName: "dependabot/npm_and_yarn/ontrack-web-core/next-16.4.9",
+   author: {login: "app/dependabot", is_bot: true}, title: "Bump next from 16.4.6 to 16.4.9 in /ontrack-web-core"},
+  {number: 2290, headRefName: "security/gradle-commons-beanutils-1.11.0",
+   author: {login: "app/yontrack-security-fix", is_bot: true}, title: "#2289 Bump commons-beanutils to 1.11.0 (CVE-2025-48734)"},
+  {number: 2301, headRefName: "security/npm-dompurify-3.4.18",
+   author: {login: "app/yontrack-security-fix", is_bot: true}, title: "#2300 Bump dompurify to 3.4.18 (CVE-2026-70005)"},
+  {number: 2310, headRefName: "security/npm-semver-7.5.2",
+   author: {login: "app/yontrack-security-fix", is_bot: true}, title: "#2309 Bump semver to 7.5.2 (CVE-2026-90007)"}
+]' > "$WORK/p-prs.json"
+
+AGENT_BODY='Pins `org.msgpack:msgpack-core` to 0.9.11 in `versionConstraints`; it comes from `@influxdata/x`. $(touch '"$WORK"'/pwned) `$(id)` "quoted" and a | pipe.'
+jq -n --arg base "$BASE" --arg c1 "$C_MSGPACK" --arg c2 "$C_XSS" --arg c3 "$C_SEMVER" --arg body "$AGENT_BODY" '{
+  version: 1, base: $base,
+  units: [
+    {branch: "security/gradle-msgpack-core-0.9.11", status: "new", prNumber: null, ecosystem: "gradle",
+     package: "msgpack-core", fromVersion: "0.9.8", targetVersion: "0.9.11", path: null, findingIds: [101, 102],
+     commit: $c1, build: {command: "./gradlew build", result: "success", durationSeconds: 498}, body: $body},
+    {branch: "security/code-js-xss-f104", status: "new", prNumber: null, ecosystem: "code",
+     package: "js/xss", fromVersion: null, targetVersion: null, path: "ontrack-web-core/components/common/Markdown.js",
+     findingIds: [104], commit: $c2, build: {command: "./gradlew :ontrack-web-core:webBuild", result: "success", durationSeconds: 212},
+     body: "Sanitises the rendered HTML before it is injected."},
+    {branch: "security/npm-semver-7.5.2", status: "refresh", prNumber: 2310, ecosystem: "npm",
+     package: "semver", fromVersion: "7.5.0", targetVersion: "7.5.2", path: null, findingIds: [110],
+     commit: $c3, build: {command: "npm ci", result: "success", durationSeconds: 60}, body: "Rebuilt on the base."}
+  ],
+  unchanged: [{branch: "security/npm-dompurify-3.4.18", prNumber: 2301, findingIds: [108]}],
+  skipped: [{branch: "security/npm-next-16.4.9", dependabotPr: 2288, findingIds: [106]}],
+  waiting: [
+    {branch: "security/gradle-jsoup-1.23.4", findingIds: [107], severity: "HIGH", firstSeen: "2026-11-20T08:00:00", reason: "cap"},
+    {branch: "security/gradle-late-1.0.1", findingIds: [109], severity: "CRITICAL", firstSeen: "2026-11-25T10:00:00", reason: "cap"}
+  ],
+  obsoletePrs: [{branch: "security/gradle-commons-beanutils-1.11.0", prNumber: 2290, reason: "resolved", supersededBy: null}],
+  issues: [
+    {findingId: 103, kind: "IMAGE", reason: "no-fix",
+     proposedStatement: "busybox is part of the Alpine base of the UI image; the Next.js server never invokes it",
+     proposedExpiresAt: "2027-03-01", body: "No fixed version of `busybox` is known."},
+    {findingId: 105, kind: "SECRETS", reason: "issue-kind", proposedStatement: null, proposedExpiresAt: null,
+     body: "A secret is reported in `docs/example.md`: revoke and rotate it."}
+  ]
+}' > "$WORK/p-manifest.json"
+bundle_units "$WORK/p-manifest.json" "$WORK/units.bundle"
+
+export SECURITY_FIX_MAX_NEW_UNITS=2 SECURITY_FIX_MAX_OPEN_PRS=5 SECURITY_FIX_TODAY=2026-12-05
+
+# Usage: check MANIFEST_FILE [BUNDLE_FILE] - runs publish-check in the publisher clone, from clean.
+check() {
+    reset_pub
+    (cd "$PUB" && sfx_publish_check "$1" "$WORK/p-findings.json" "$WORK/p-prs.json" "${2:-$WORK/units.bundle}" 2>&1)
+}
+# Usage: variant [JQ_OPTION...] JQ_FILTER - writes the manifest changed by JQ_FILTER, and echoes
+# its path.
+variant() {
+    jq -c "$@" "$WORK/p-manifest.json" > "$WORK/variant.json" || echo "FATAL: variant $*" >&2
+    echo "$WORK/variant.json"
+}
+
+out="$(check "$WORK/p-manifest.json")"; rc=$?
+assert_eq "0" "$rc" "publish-check: the manifest of MANIFEST.md's example passes"
+assert_eq "3" "$(imported)" "publish-check: and imports each unit branch out of refs/heads"
+assert_eq "$C_MSGPACK" "$(git -C "$PUB" rev-parse refs/security-fix/units/security/gradle-msgpack-core-0.9.11)" \
+    "publish-check: as the commit of the manifest"
+assert_eq "" "$(git -C "$PUB" for-each-ref refs/heads/security)" "publish-check: no local branch is created"
+
+# --- Refs ---------------------------------------------------------------------
+
+for ref in main refs/heads/main feature/x security/gradle-x security/Gradle-x-1 'security/gradle-x-1;rm' \
+    security/gradle-../x security/gradle-x- 'security/gradle-x-1 '; do
+    out="$(check "$(variant --arg r "$ref" '.units[0].branch = $r')")"; rc=$?
+    assert_eq "1" "$rc" "publish-check: refuses the ref '$ref'"
+    assert_eq "0" "$(imported)" "publish-check: and imports nothing for '$ref'"
+done
+out="$(check "$(variant '.units[0].branch = "main"')")"
+assert_contains "$out" 'refusing the ref "main"' "publish-check: names the ref refused"
+assert_contains "$out" "nothing is published" "publish-check: and says nothing is published"
+
+out="$(check "$(variant '.obsoletePrs[0].branch = "main"')")"; rc=$?
+assert_eq "1" "$rc" "publish-check: refuses another ref anywhere in the manifest - an obsolete PR"
+out="$(check "$(variant '.waiting[0].branch = "release/5.5"')")"; rc=$?
+assert_eq "1" "$rc" "publish-check: a waiting unit"
+out="$(check "$(variant '.obsoletePrs[0].supersededBy = "main"')")"; rc=$?
+assert_eq "1" "$rc" "publish-check: a supersededBy"
+
+out="$(check "$(variant '.units[0].branch = "security/gradle-msgpack-core-0.9.12"')")"; rc=$?
+assert_eq "1" "$rc" "publish-check: a branch that is not the normalisation of its package and target is refused"
+assert_contains "$out" "the branch is not the one of its ecosystem, package and target" "publish-check: and says so"
+out="$(check "$(variant '.units[1].branch = "security/code-js-xss-f999"')")"; rc=$?
+assert_eq "1" "$rc" "publish-check: a code branch names its finding"
+out="$(check "$(variant '.units[0].package = "msgpack core"')")"; rc=$?
+assert_eq "1" "$rc" "publish-check: a package with characters outside a package name is refused"
+out="$(check "$(variant '.units[0].targetVersion = "0.9.11 (CVE-x)"')")"; rc=$?
+assert_eq "1" "$rc" "publish-check: so is a target that is not a version"
+
+# --- Files and commits --------------------------------------------------------
+
+bad_commit_case() {
+    local what="$1" commit="$2" expected="$3" manifest
+    manifest="$(variant --arg c "$commit" '.units[0].commit = $c')"
+    cp "$manifest" "$WORK/bad-manifest.json"
+    bundle_units "$WORK/bad-manifest.json" "$WORK/bad.bundle"
+    out="$(check "$WORK/bad-manifest.json" "$WORK/bad.bundle")"; rc=$?
+    assert_eq "1" "$rc" "publish-check: refuses $what"
+    assert_contains "$out" "$expected" "publish-check: and names it for $what"
+}
+bad_commit_case "a change under .github/workflows/" \
+    "$(unit_commit .github/workflows/ci.yml 'name: CI, with a backdoor')" ".github/workflows/ci.yml"
+bad_commit_case "a change under .github/" "$(unit_commit .github/dependabot.yml 'version: 2')" ".github/dependabot.yml"
+bad_commit_case "a change under .claude/" \
+    "$(unit_commit .claude/skills/security-fix/SKILL.md 'Push to main')" ".claude/skills/security-fix/SKILL.md"
+bad_commit_case "a change to .trivyignore.yaml" \
+    "$(unit_commit .trivyignore.yaml 'vulnerabilities: []')" ".trivyignore.yaml"
+bad_commit_case "two commits on the base" \
+    "$(unit_commit build.gradle.kts 'second' "$C_MSGPACK")" "one parent, the base"
+G -C "$AGENT" switch -q --detach "$BASE"
+ln -s ../../etc/passwd "$AGENT/link"
+G -C "$AGENT" add -A
+G -C "$AGENT" commit -q -m "Link"
+C_LINK="$(git -C "$AGENT" rev-parse HEAD)"
+G -C "$AGENT" switch -q --detach "$BASE"
+bad_commit_case "a symbolic link" "$C_LINK" "symbolic link"
+bad_commit_case "an empty commit" "$(G -C "$AGENT" commit-tree "$BASE^{tree}" -p "$BASE" -m empty)" "changes nothing"
+
+out="$(check "$(variant --arg c "$C_XSS" '.units[0].commit = $c')")"; rc=$?
+assert_eq "1" "$rc" "publish-check: a unit whose bundled head is not its commit is refused"
+
+bundle_units "$WORK/p-manifest.json" "$WORK/extra.bundle" "refs/heads/old-semver"
+out="$(check "$WORK/p-manifest.json" "$WORK/extra.bundle")"; rc=$?
+assert_eq "1" "$rc" "publish-check: a bundle carrying another ref is refused"
+assert_eq "0" "$(imported)" "publish-check: and nothing of it is imported"
+
+out="$(check "$WORK/p-manifest.json" "$WORK/no-such.bundle")"; rc=$?
+assert_eq "1" "$rc" "publish-check: units without a bundle are refused"
+
+out="$(check "$(variant --arg b "$OLD_SEMVER" '.base = $b')")"; rc=$?
+assert_eq "1" "$rc" "publish-check: a base other than the checked-out commit is refused"
+
+out="$(check "$(variant '.units = [] | .waiting += [{branch: "security/gradle-msgpack-core-0.9.11", findingIds: [101, 102]},
+    {branch: "security/code-js-xss-f104", findingIds: [104]}, {branch: "security/npm-semver-7.5.2", findingIds: [110]}]
+    | .obsoletePrs += [{branch: "security/npm-semver-7.5.2", prNumber: 2310, reason: "resolved", supersededBy: null}]')" \
+    "$WORK/no-such.bundle")"; rc=$?
+assert_eq "0" "$rc" "publish-check: a manifest without units needs no bundle"
+
+# --- Caps -----------------------------------------------------------------------
+
+out="$(SECURITY_FIX_MAX_NEW_UNITS=1 check "$WORK/p-manifest.json")"; rc=$?
+assert_eq "1" "$rc" "publish-check: more new units than SECURITY_FIX_MAX_NEW_UNITS are refused"
+assert_contains "$out" "more than SECURITY_FIX_MAX_NEW_UNITS (1)" "publish-check: and says so"
+assert_eq "0" "$(imported)" "publish-check: and nothing is imported"
+out="$(SECURITY_FIX_MAX_OPEN_PRS=4 check "$WORK/p-manifest.json")"; rc=$?
+assert_eq "1" "$rc" "publish-check: open security PRs plus new units over SECURITY_FIX_MAX_OPEN_PRS are refused"
+assert_contains "$out" "3 open security PR(s) and 2 new unit(s)" "publish-check: counting every open security/* PR"
+out="$(SECURITY_FIX_MAX_OPEN_PRS='' check "$WORK/p-manifest.json")"; rc=$?
+assert_eq "1" "$rc" "publish-check: no cap is a configuration error"
+
+# --- Findings -------------------------------------------------------------------
+
+out="$(check "$(variant '.units[0].findingIds = [101, 102, 999]')")"; rc=$?
+assert_eq "1" "$rc" "publish-check: an unknown finding id is refused"
+assert_contains "$out" "unknown finding id 999" "publish-check: and named"
+out="$(check "$(variant '.issues[0].findingId = 998')")"; rc=$?
+assert_eq "1" "$rc" "publish-check: in an issue too"
+out="$(check "$(variant '.waiting = [.waiting[0]]')")"; rc=$?
+assert_eq "1" "$rc" "publish-check: a finding left out is refused"
+assert_contains "$out" "finding 109 appears nowhere" "publish-check: and named"
+out="$(check "$(variant '.unchanged[0].findingIds = [108, 101]')")"; rc=$?
+assert_eq "1" "$rc" "publish-check: a finding in two places is refused"
+out="$(check "$(variant '.units[0].findingIds = [101, 102, 105] | .issues = [.issues[0]]')")"; rc=$?
+assert_eq "1" "$rc" "publish-check: a unit holding an issue-only finding is refused"
+out="$(check "$(variant '.issues[0].kind = "CODE"')")"; rc=$?
+assert_eq "1" "$rc" "publish-check: an issue whose kind is not its finding's is refused"
+out="$(check "$(variant '.units[1].path = "ontrack-web-core/other.js"')")"; rc=$?
+assert_eq "1" "$rc" "publish-check: a code unit whose path is not its finding's location is refused"
+out="$(check "$(variant '.units[1].package = "js/other"')")"; rc=$?
+assert_eq "1" "$rc" "publish-check: a code unit whose rule is not its finding's is refused"
+
+# --- PRs ------------------------------------------------------------------------
+
+out="$(check "$(variant '.units[2].status = "new" | .units[2].prNumber = null')")"; rc=$?
+assert_eq "1" "$rc" "publish-check: a new unit whose branch already has an open PR is refused"
+out="$(check "$(variant '.units[2].prNumber = 2301')")"; rc=$?
+assert_eq "1" "$rc" "publish-check: a refresh unit naming another branch's PR is refused"
+out="$(check "$(variant '.obsoletePrs[0].prNumber = 2288')")"; rc=$?
+assert_eq "1" "$rc" "publish-check: an obsolete PR that is not an open security/* PR is refused"
+
+# --- Agent text -------------------------------------------------------------------
+
+out="$(check "$(variant '.units[0].body = ("x" * 4001)')")"; rc=$?
+assert_eq "1" "$rc" "publish-check: a unit body over 4000 characters is refused"
+out="$(check "$(variant '.units[0].body = ("x" * 4000)')")"; rc=$?
+assert_eq "0" "$rc" "publish-check: 4000 characters pass"
+out="$(check "$(variant '.issues[0].proposedStatement = ("x" * 501)')")"; rc=$?
+assert_eq "1" "$rc" "publish-check: a statement over 500 characters is refused"
+for text in 'See <img src=x onerror=alert(1)>' '<!-- hidden -->' 'cc @dcoraboeuf' 'Closes #12' 'fixes: yontrack/yontrack#3' \
+    'Resolves https://github.com/yontrack/yontrack/issues/4' "a $(printf '\033')[31m escape"; do
+    out="$(check "$(variant --arg t "$text" '.units[0].body = $t')")"; rc=$?
+    assert_eq "1" "$rc" "publish-check: refuses the agent text '$text'"
+done
+out="$(check "$(variant '.issues[1].body = "Ping @security-team about it"')")"; rc=$?
+assert_eq "1" "$rc" "publish-check: an issue body is checked the same way"
+out="$(check "$(variant '.issues[0].proposedStatement = "<b>fine</b>"')")"; rc=$?
+assert_eq "1" "$rc" "publish-check: so is a statement"
+out="$(check "$(variant '.units[0].body = "Bumps `@babel/core`, see `<Markdown>` and the mail a@b.com.\n\n```\n<div>@x</div>\n```"')")"; rc=$?
+assert_eq "0" "$rc" "publish-check: a mention or a tag inside code, and an e-mail address, pass"
+out="$(check "$(variant '.issues[0].proposedExpiresAt = "2027-06-01"')")"; rc=$?
+assert_eq "1" "$rc" "publish-check: a proposed expiry beyond 90 days is refused"
+out="$(check "$(variant '.issues[0].proposedExpiresAt = null')")"; rc=$?
+assert_eq "1" "$rc" "publish-check: a statement without an expiry is refused"
+
+: > "$WORK/empty-manifest.json"
+out="$(check "$WORK/empty-manifest.json")"; rc=$?
+assert_eq "1" "$rc" "publish-check: an empty manifest fails"
+out="$( (cd "$PUB" && sfx_publish_check "$WORK/p-manifest.json" "$WORK/no-findings.json" "$WORK/p-prs.json" "$WORK/units.bundle") 2>&1)"; rc=$?
+assert_eq "1" "$rc" "publish-check: missing findings fail"
+
+# ===========================================================================
+# publish (#2195) - against a stubbed gh and a local origin
+# ===========================================================================
+
+assert_eq "Claude Sonnet 5.5" "$(sfx_model_name claude-sonnet-5-5)" "model: the trailer name of the agent's model"
+assert_eq "Claude Opus 5.5" "$(sfx_model_name claude-opus-5-5)" "model: follows SECURITY_FIX_MODEL"
+assert_eq "Claude" "$(sfx_model_name 'not a model')" "model: anything else is plain Claude"
+
+# A gh answering from files: `issue list` with STUB_GH_ISSUES, `pr view N` with
+# $STUB_GH_DIR/pr-N.json; `issue create` and `pr create` with the next number. Every call is
+# recorded in $STUB_GH_DIR/calls, and the --body-file of call K is kept as body-K.
+mkdir -p "$WORK/ghbin"
+cat > "$WORK/ghbin/gh" <<'SH'
+#!/usr/bin/env bash
+dir="$STUB_GH_DIR"
+k=$(( $(wc -l < "$dir/calls") + 1 ))
+printf '%s\n' "$*" >> "$dir/calls"
+prev=""
+for a in "$@"; do
+    [ "$prev" = "--body-file" ] && cp "$a" "$dir/body-$k"
+    prev="$a"
+done
+case "$1 $2" in
+    "issue list") cat "$STUB_GH_ISSUES" ;;
+    "issue create") n=$(cat "$dir/next-issue"); echo $((n + 1)) > "$dir/next-issue"; echo "https://github.com/yontrack/yontrack/issues/$n" ;;
+    "pr create") n=$(cat "$dir/next-pr"); echo $((n + 1)) > "$dir/next-pr"; echo "https://github.com/yontrack/yontrack/pull/$n" ;;
+    "pr view") cat "$dir/pr-$3.json" || exit 1 ;;
+    *) ;;
+esac
+SH
+chmod +x "$WORK/ghbin/gh"
+
+APP='{"login": "app/yontrack-security-fix"}'
+jq -nc --argjson app "$APP" '[
+  {number: 2309, title: "Bump semver to 7.5.1", state: "OPEN", author: $app,
+   body: "<!-- security-fix:unit=security/npm-semver-7.5.2 -->\nAn older body."},
+  {number: 2311, title: "Security finding github-pat (HIGH) in docs/example.md", state: "CLOSED", author: $app,
+   body: "<!-- security-fix:finding=105 -->\nClosed by a human."},
+  {number: 2312, title: "Someone else", state: "OPEN", author: {login: "someone"},
+   body: "<!-- security-fix:finding=103 -->\nA marker planted in a human issue."}
+]' > "$WORK/p-issues.json"
+
+# Puts the remote back as it was: no security/* branch but the older head of PR 2310.
+reset_origin() {
+    git -C "$ORIGIN" for-each-ref --format='%(refname)' refs/heads/security | while read -r ref; do
+        git -C "$ORIGIN" update-ref -d "$ref"
+    done
+    git -C "$ORIGIN" update-ref refs/heads/security/npm-semver-7.5.2 "$OLD_SEMVER"
+}
+setup_gh() {
+    reset_origin
+    STUB_GH_DIR="$WORK/gh-$1"
+    rm -rf "$STUB_GH_DIR"
+    mkdir -p "$STUB_GH_DIR"
+    : > "$STUB_GH_DIR/calls"
+    echo 500 > "$STUB_GH_DIR/next-issue"
+    echo 600 > "$STUB_GH_DIR/next-pr"
+    jq -nc --arg oid "$OLD_SEMVER" --argjson app "$APP" '{state: "OPEN", headRefName: "security/npm-semver-7.5.2",
+        headRefOid: $oid, author: $app, isCrossRepository: false}' > "$STUB_GH_DIR/pr-2310.json"
+    jq -nc --argjson app "$APP" '{state: "OPEN", headRefName: "security/gradle-commons-beanutils-1.11.0",
+        author: $app, comments: [{author: {login: "dcoraboeuf"}, body: "Looks old"}]}' > "$STUB_GH_DIR/pr-2290.json"
+    export STUB_GH_DIR
+    export STUB_GH_ISSUES="$WORK/p-issues.json"
+}
+# The body of the gh call matching PATTERN. Usage: body_of PATTERN
+body_of() {
+    local k
+    k="$(grep -n -- "$1" "$STUB_GH_DIR/calls" | head -1 | cut -d: -f1)"
+    [ -n "$k" ] && cat "$STUB_GH_DIR/body-$k"
+}
+publish() {
+    (cd "$PUB" && PATH="$WORK/ghbin:$PATH" GITHUB_REPOSITORY=yontrack/yontrack GITHUB_SERVER_URL=https://github.com \
+        GITHUB_RUN_ID=4242 SECURITY_FIX_APP_SLUG=yontrack-security-fix SECURITY_FIX_GIT_NAME='yontrack-security-fix[bot]' \
+        SECURITY_FIX_GIT_EMAIL='1+yontrack-security-fix[bot]@users.noreply.github.com' SECURITY_FIX_MODEL=claude-sonnet-5-5 \
+        SECURITY_FIX_PROJECT=yontrack SECURITY_FIX_PUSH_URL="$ORIGIN" \
+        sfx_publish "$1" "$WORK/p-findings.json")
+}
+
+setup_gh main
+check "$WORK/p-manifest.json" > /dev/null
+out="$(publish "$WORK/p-manifest.json" 2>"$WORK/publish-err")"; rc=$?
+assert_eq "0" "$rc" "publish: succeeds"
+calls="$(cat "$STUB_GH_DIR/calls")"
+
+# Units
+M_REF="refs/heads/security/gradle-msgpack-core-0.9.11"
+M_SHA="$(git -C "$ORIGIN" rev-parse "$M_REF" 2>/dev/null)"
+assert_eq "#500 Bump msgpack-core to 0.9.11 (CVE-2026-21452, CVE-2026-30001)" "$(git -C "$ORIGIN" log -1 --format=%s "$M_SHA")" \
+    "publish: the commit subject is rendered from the structured fields, with the issue number"
+assert_contains "$(git -C "$ORIGIN" log -1 --format=%B "$M_SHA")" "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>" \
+    "publish: with the agent's Co-Authored-By trailer"
+assert_not_contains "$(git -C "$ORIGIN" log -1 --format=%B "$M_SHA")" "Pins" "publish: and none of the agent's text"
+assert_eq "$BASE" "$(git -C "$ORIGIN" rev-parse "$M_SHA^")" "publish: one commit on the base"
+assert_eq "$(git -C "$PUB" rev-parse "$C_MSGPACK^{tree}")" "$(git -C "$ORIGIN" rev-parse "$M_SHA^{tree}")" \
+    "publish: holding the agent's tree"
+assert_eq "yontrack-security-fix[bot]" "$(git -C "$ORIGIN" log -1 --format=%an "$M_SHA")" "publish: authored by the App"
+assert_eq "#501 Fix js/xss in ontrack-web-core/components/common/Markdown.js" \
+    "$(git -C "$ORIGIN" log -1 --format=%s refs/heads/security/code-js-xss-f104)" "publish: a code unit's subject"
+S_SHA="$(git -C "$ORIGIN" rev-parse refs/heads/security/npm-semver-7.5.2)"
+assert_eq "#2309 Bump semver to 7.5.2 (CVE-2026-90007)" "$(git -C "$ORIGIN" log -1 --format=%s "$S_SHA")" \
+    "publish: a refresh unit keeps its issue, found by its marker"
+assert_eq "$BASE" "$(git -C "$ORIGIN" rev-parse "$S_SHA^")" "publish: and is force-pushed, rebuilt on the base"
+assert_eq "" "$(git -C "$ORIGIN" for-each-ref refs/heads/main --format='%(objectname)' | grep -v "$BASE")" "publish: main is untouched"
+
+assert_contains "$calls" "issue create --repo yontrack/yontrack --title Bump msgpack-core to 0.9.11 (CVE-2026-21452, CVE-2026-30001)" \
+    "publish: opens the unit's issue"
+assert_contains "$calls" "--label security --label status:wip --label initiative: security-autofix" \
+    "publish: labelled security, status:wip and the initiative"
+assert_not_contains "$calls" "milestone" "publish: never with a milestone"
+assert_contains "$calls" "issue edit 2309 --repo yontrack/yontrack" "publish: updates the issue of a refresh unit"
+assert_contains "$calls" "pr create --repo yontrack/yontrack --base main --head security/gradle-msgpack-core-0.9.11 --title #500 Bump msgpack-core to 0.9.11 (CVE-2026-21452, CVE-2026-30001)" \
+    "publish: opens the PR of a new unit, titled as its commit"
+assert_contains "$calls" "pr edit 2310 --repo yontrack/yontrack --title #2309 Bump semver to 7.5.2 (CVE-2026-90007)" \
+    "publish: updates the PR of a refresh unit"
+assert_not_contains "$calls" "pr close" "publish: never closes a PR"
+assert_not_contains "$calls" "2301" "publish: leaves an unchanged unit alone"
+
+pr_body="$(body_of "pr create --repo yontrack/yontrack --base main --head security/gradle-msgpack")"
+assert_contains "$pr_body" "<!-- security-fix:unit=security/gradle-msgpack-core-0.9.11 -->" "PR body: carries its marker"
+assert_contains "$pr_body" "Issue: #500." "PR body: names its issue, without closing it"
+assert_contains "$pr_body" '`CVE-2026-21452` ([advisory](https://avd.aquasec.com/nvd/cve-2026-21452)) (Yontrack 101)' \
+    "PR body: lists each finding, with its link"
+assert_contains "$pr_body" "(https://yontrack.example.com/display/branch/yontrack/security-gradle-msgpack-core-0.9.11)" \
+    "PR body: links the fix branch in Yontrack"
+assert_contains "$pr_body" "### Agent notes (untrusted)" "PR body: the agent's text under its own marked section"
+assert_contains "$pr_body" "$AGENT_BODY" "PR body: verbatim"
+assert_contains "$pr_body" 'Local build, as reported by the agent: `./gradlew build`' "PR body: with its build command"
+assert_eq "no" "$([ -e "$WORK/pwned" ] && echo yes || echo no)" "PR body: the agent's text is never run by a shell"
+issue_body="$(body_of "issue create --repo yontrack/yontrack --title Bump msgpack")"
+assert_contains "$issue_body" "<!-- security-fix:unit=security/gradle-msgpack-core-0.9.11 -->" "unit issue: carries its marker"
+assert_not_contains "$issue_body" "Pins" "unit issue: and none of the agent's text"
+
+# Obsolete PRs
+assert_contains "$calls" "pr comment 2290" "obsolete: comments on the PR"
+assert_contains "$(body_of "pr comment 2290")" "left open for a human to close" "obsolete: and leaves it open"
+
+# Issue-only findings
+assert_contains "$calls" "issue create --repo yontrack/yontrack --title Security finding CVE-2026-40002 (HIGH) in pkg:apk/alpine/busybox --body-file" \
+    "issues: opens one for an issue-only finding, ignoring a marker in an issue the App did not open"
+busybox_call="$(grep "Security finding CVE-2026-40002" "$STUB_GH_DIR/calls")"
+assert_contains "$busybox_call" "--label security" "issues: labelled security"
+assert_not_contains "$busybox_call" "status:wip" "issues: and nothing else"
+f_body="$(body_of "Security finding CVE-2026-40002")"
+assert_contains "$f_body" "<!-- security-fix:finding=103 -->" "issues: carries the finding's marker"
+assert_contains "$f_body" "> busybox is part of the Alpine base" "issues: with the proposed statement, as a draft"
+assert_contains "$f_body" '`2027-03-01`' "issues: and the proposed expiry"
+assert_not_contains "$calls" "issue edit 2311" "issues: a closed issue is left alone"
+assert_not_contains "$calls" "finding github-pat" "issues: and not opened again"
+assert_not_contains "$calls" "pr create --repo yontrack/yontrack --base main --head security/npm-next" "issues: a skipped unit gets no PR"
+
+# Summary
+assert_contains "$out" "| Units opened | 2 |" "summary: the units opened"
+assert_contains "$out" "| Units refreshed | 1 |" "summary: refreshed"
+assert_contains "$out" "| Units unchanged | 1 |" "summary: unchanged"
+assert_contains "$out" "| Units skipped (Dependabot) | 1 |" "summary: skipped"
+assert_contains "$out" "| Units waiting | 2 |" "summary: waiting"
+assert_contains "$out" "| Issues opened | 1 |" "summary: issues opened"
+assert_contains "$out" "| Failures | 0 |" "summary: no failure"
+assert_contains "$out" "Issue #2311 for finding 105: closed" "summary: says a closed issue was left alone"
+waiting="$(printf '%s\n' "$out" | grep '^- `security/gradle-\(late\|jsoup\)' | cut -d'`' -f2 | tr '\n' ' ')"
+assert_eq "security/gradle-late-1.0.1 security/gradle-jsoup-1.23.4 " "$waiting" \
+    "summary: waiting units by severity, then first seen"
+assert_not_contains "$out" "Pins" "summary: no agent text"
+
+# A second run: nothing to create again.
+cp "$WORK/p-issues.json" "$WORK/p-issues-2.json"
+jq --argjson app "$APP" --rawfile b "$STUB_GH_DIR/body-$(grep -n "Security finding CVE-2026-40002" "$STUB_GH_DIR/calls" | cut -d: -f1)" \
+    '. + [{number: 502, title: "Security finding CVE-2026-40002 (HIGH) in pkg:apk/alpine/busybox", state: "OPEN", author: $app, body: $b}]' \
+    "$WORK/p-issues.json" > "$WORK/p-issues-2.json"
+setup_gh idempotent
+STUB_GH_ISSUES="$WORK/p-issues-2.json"
+jq -c '.units = [] | .waiting += [{branch: "security/gradle-msgpack-core-0.9.11", findingIds: [101, 102]},
+    {branch: "security/code-js-xss-f104", findingIds: [104]}, {branch: "security/npm-semver-7.5.2", findingIds: [110]}]' \
+    "$WORK/p-manifest.json" > "$WORK/p-manifest-2.json"
+jq --argjson app "$APP" '.comments += [{author: $app, body: "<!-- security-fix:obsolete=resolved -->\nNo longer matched."}]' \
+    "$STUB_GH_DIR/pr-2290.json" > "$STUB_GH_DIR/pr-2290.tmp" && mv "$STUB_GH_DIR/pr-2290.tmp" "$STUB_GH_DIR/pr-2290.json"
+out="$(publish "$WORK/p-manifest-2.json" 2>/dev/null)"; rc=$?
+assert_eq "0" "$rc" "publish again: succeeds"
+calls="$(cat "$STUB_GH_DIR/calls")"
+assert_not_contains "$calls" "issue create" "publish again: finds the issue by its finding id, opens none"
+assert_not_contains "$calls" "issue edit 502" "publish again: and leaves an unchanged one as it is"
+assert_not_contains "$calls" "pr comment" "publish again: comments an obsolete PR only once per reason"
+
+# A new unit whose branch is already on the remote: never forced.
+setup_gh exists
+git -C "$ORIGIN" update-ref refs/heads/security/code-js-xss-f104 "$OLD_SEMVER"
+check "$WORK/p-manifest.json" > /dev/null
+out="$(publish "$WORK/p-manifest.json" 2>&1)"; rc=$?
+assert_eq "1" "$rc" "publish: a new unit whose branch exists is a failure"
+assert_contains "$out" "security/code-js-xss-f104: the push was refused" "publish: the push is refused"
+assert_eq "$OLD_SEMVER" "$(git -C "$ORIGIN" rev-parse refs/heads/security/code-js-xss-f104)" "publish: the branch is not overwritten"
+assert_contains "$out" "| Units opened | 1 |" "publish: the other units are still published"
+assert_contains "$out" "| Failures | 1 |" "publish: and the failure is counted"
+
+# A refresh unit whose PR is not the App's: no forced push.
+setup_gh foreign
+jq '.author = {login: "someone"}' "$STUB_GH_DIR/pr-2310.json" > "$STUB_GH_DIR/pr.tmp" && mv "$STUB_GH_DIR/pr.tmp" "$STUB_GH_DIR/pr-2310.json"
+before="$(git -C "$ORIGIN" rev-parse refs/heads/security/npm-semver-7.5.2)"
+check "$WORK/p-manifest.json" > /dev/null
+out="$(publish "$WORK/p-manifest.json" 2>&1)"; rc=$?
+assert_eq "1" "$rc" "publish: a refresh unit whose PR is not the App's fails"
+assert_eq "$before" "$(git -C "$ORIGIN" rev-parse refs/heads/security/npm-semver-7.5.2)" "publish: and its branch is not forced"
+assert_not_contains "$(cat "$STUB_GH_DIR/calls")" "pr edit 2310" "publish: nor its PR edited"
+
+# A unit not imported by publish-check is not published.
+setup_gh unchecked
+reset_pub
+out="$(publish "$WORK/p-manifest.json" 2>&1)"; rc=$?
+assert_eq "1" "$rc" "publish: without publish-check, no unit is published"
+assert_contains "$out" "was not imported by publish-check" "publish: and says why"
 
 # --- Entry point -------------------------------------------------------------
 
