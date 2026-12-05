@@ -199,7 +199,8 @@ None of these stamps is part of a promotion.
       `.github/workflows/`**. The App's `contents:write` can't be scoped to branches, so this check
       is what keeps the App off `main`. Workflow files are covered by Dependabot, and the App
       deliberately lacks the `workflows` permission, so a push touching them would fail anyway.
-    - Yontrack is read with a separate read-only token, `YONTRACK_READ_TOKEN`, not the CI's
+    - Yontrack is read with a separate read-only token, `YONTRACK_READ_TOKEN` (a secret of the
+      `security-fix` environment, belonging to the registered agent `security-fix[agent]`), not the CI's
       `YONTRACK_TOKEN`.
     - The agent's tools are limited to editing, building, and package-manager version lookups.
 
