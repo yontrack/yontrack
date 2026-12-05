@@ -122,11 +122,19 @@ class ScmCommitSearchExtension(
                 logger.isDebugEnabled
 
     /**
-     * Full scan of the commits of all the projects.
+     * Full scan of the commits of all the enabled projects.
+     *
+     * The documents of a disabled project are deleted by the rebuild, since they are not
+     * provided: its last indexed commit goes with them, so that the first incremental scan after
+     * the project is enabled again is a full one.
      */
     override fun indexAll(processor: (SearchDocument) -> Unit) {
         logger.debug("[search][indexation][scm-commits] Indexing all SCM commits")
         structureService.projectList.forEach { project ->
+            if (project.isDisabled) {
+                storageService.delete(STORE, project.id.toString())
+                return@forEach
+            }
             try {
                 scanProject(project, incremental = false, processor)
             } catch (any: Exception) {
@@ -139,12 +147,13 @@ class ScmCommitSearchExtension(
     }
 
     /**
-     * Incremental scan of the commits of all the projects.
+     * Incremental scan of the commits of all the enabled projects. A disabled project keeps its
+     * last indexed commit, so that its scan resumes there once it is enabled again.
      *
      * @return Number of scanned commits
      */
     fun indexNewCommits(): Int = securityService.asAdmin {
-        structureService.projectList.sumOf { project ->
+        structureService.projectList.filterNot { it.isDisabled }.sumOf { project ->
             try {
                 indexNewCommits(project)
             } catch (any: Exception) {

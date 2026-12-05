@@ -263,6 +263,61 @@ class ScmCommitSearchExtensionIT : AbstractDSLTestSupport() {
         assertTrue(isFound(commit, project1))
     }
 
+    @Test
+    fun `The hourly scan skips the disabled projects and resumes where it stopped once they are enabled`() {
+        mockSCMTester.withMockSCMRepository {
+            project {
+                val build = mockBranch(this).build()
+                val commit1 = build.withRepositoryCommit("Commit 1", property = false)
+                assertEquals(1, indexNewCommits(this))
+                asAdmin { structureService.disableProject(this) }
+                val commit2 = build.withRepositoryCommit("Commit 2", property = false)
+
+                asAdmin { scmCommitSearchExtension.indexNewCommits() }
+
+                assertTrue(isFound(commit1, this), "Commits already indexed stay")
+                assertFalse(isFound(commit2, this), "Disabled project not scanned")
+                // Once enabled, the scan goes on after its last indexed commit
+                asAdmin { structureService.enableProject(this) }
+                assertEquals(1, indexNewCommits(this))
+                assertTrue(isFound(commit2, this))
+            }
+        }
+    }
+
+    /**
+     * The full scan is the rebuild of the type, which runs in its own transactions: the data of
+     * the test must be committed.
+     */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    fun `The weekly full scan skips the disabled projects, which are fully scanned again once enabled`() {
+        mockSCMTester.withMockSCMRepository {
+            val project = project {}
+            try {
+                val build = mockBranch(project).build()
+                val commit1 = build.withRepositoryCommit("Commit 1", property = false)
+                val commit2 = build.withRepositoryCommit("Commit 2", property = false)
+                assertEquals(2, indexNewCommits(project))
+                asAdmin { structureService.disableProject(project) }
+
+                searchService.reindex(ScmCommitSearchExtension.SCM_COMMIT_SEARCH_RESULT_TYPE)
+
+                assertFalse(isFound(commit1, project), "Disabled project not provided by the rebuild")
+                assertFalse(isFound(commit2, project), "Disabled project not provided by the rebuild")
+                // Once enabled, the next hourly scan is a full one
+                asAdmin { structureService.enableProject(project) }
+                val commit3 = build.withRepositoryCommit("Commit 3", property = false)
+                assertEquals(3, indexNewCommits(project))
+                listOf(commit1, commit2, commit3).forEach { commit ->
+                    assertTrue(isFound(commit, project), "$commit is searchable")
+                }
+            } finally {
+                asAdmin { structureService.deleteProject(project.id) }
+            }
+        }
+    }
+
     /**
      * The full scan is the rebuild of the type, which runs in its own transactions: the data of
      * the test must be committed.
