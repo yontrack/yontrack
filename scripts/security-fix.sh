@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Nightly security fixes: the open findings to propose fixes for (#2192), and the checks and
-# writes of the publishing job (#2195).
+# Nightly security fixes: the open findings to propose fixes for (#2192), the checks and
+# writes of the publishing job (#2195), and closing the loop on the merged fix PRs (#2196).
 #
 # The deterministic half of the security-fix process (docs/grilling/2026-12-security-autofix,
 # decision 8): it reads the open findings of a project from Yontrack, applies the configuration,
@@ -16,6 +16,7 @@
 #        scripts/security-fix.sh summary MANIFEST_FILE [FINDINGS_FILE]
 #        scripts/security-fix.sh publish-check MANIFEST_FILE FINDINGS_FILE OPEN_PRS_FILE [BUNDLE_FILE]
 #        scripts/security-fix.sh publish MANIFEST_FILE FINDINGS_FILE
+#        scripts/security-fix.sh close-loop
 #
 #   findings    Writes the JSON array described below to stdout. Logs go to stderr. Exits
 #               non-zero, writing nothing to stdout, on a configuration error, an unknown project,
@@ -69,6 +70,27 @@
 #               YONTRACK_URL (the link to the fix branch), GITHUB_SERVER_URL, GITHUB_RUN_ID,
 #               SECURITY_FIX_PR_BASE (default main) and SECURITY_FIX_PUSH_URL (default the
 #               repository on GitHub; authentication is the caller's, through git configuration).
+#   close-loop  Closes the loop on the merged fix PRs (#2196, decision 18), with GH_TOKEN the App
+#               token, before `publish`. Looks at every open `security` issue still `status:wip`
+#               that the App opened with a unit marker - no state is kept between runs, so a run
+#               picks up whatever an earlier one left, and an issue leaves the list once ready.
+#               For the App's PR of the unit's branch into SECURITY_FIX_PR_BASE (default main):
+#               * merged, the CI run (SECURITY_FIX_CI_WORKFLOW, default ci.yml) on the base for
+#                 the merge commit's own SHA `success` - a later run containing it does not count;
+#                 not run, cancelled or not finished: left for the next night - and none of the
+#                 findings listed in the issue `OPEN` in Yontrack (read with YONTRACK_READ_TOKEN;
+#                 a finding it cannot read is never taken as fixed): `status:wip` -> `status:ready`
+#                 in one edit, then closed as completed when the issue has a milestone ("Merged
+#                 into `main`, ships with <milestone>."), else left open with a comment that a
+#                 milestone is needed. Never sets a milestone;
+#               * merged, CI red: left unchanged;
+#               * merged, findings still OPEN: one comment per set of open findings, stays wip;
+#               * closed without merge: one comment, left for a human;
+#               * open, or none: nothing yet.
+#               The CI runs are read with SECURITY_FIX_ACTIONS_TOKEN (the job's GITHUB_TOKEN with
+#               `actions: read`: the App has no `actions` permission). Comments go through files.
+#               Writes the step summary to stdout; fails at the end when anything failed. Needs
+#               GITHUB_REPOSITORY, SECURITY_FIX_APP_SLUG and SECURITY_FIX_ACTIONS_TOKEN.
 #
 # Environment:
 #   YONTRACK_URL               the instance the findings are read from
@@ -1062,6 +1084,243 @@ sfx_publish() {
     [ "$failures" -eq 0 ] || { sfx_fail "publish: $failures failure(s)"; return 1; }
 }
 
+# ---------------------------------------------------------------------------------------------
+# Closing the loop (#2196) - with the App token, before the publishing
+# ---------------------------------------------------------------------------------------------
+
+# One line of the close-loop summary: SECTION<TAB>TEXT.
+sfx_cl_record() { printf '%s\t%s\n' "$1" "$2" >> "$SFX_CL_WORK/results"; }
+
+# The state of each finding of IDS (a JSON array of numbers) in Yontrack, as a JSON object
+# {"<id>": STATE}: OPEN, RESOLVED or ACCEPTED; NONE when Yontrack gives it no state (exposed on
+# disabled branches only); UNKNOWN when the finding cannot be read - which never counts as fixed.
+# Usage: sfx_finding_states IDS_JSON
+sfx_finding_states() {
+    local ids="$1" fields answer
+    fields="$(jq -nr --argjson ids "$ids" '[$ids[] | numbers | "f\(.): finding(id: \(.)) { id state }"] | join(" ")')" || return 1
+    answer="$(sfx_graphql "query SecurityFixFindingStates { $fields }")" || return 1
+    printf '%s' "$answer" | jq -c --argjson ids "$ids" '
+        .data as $d
+        | [$ids[] | {key: tostring, value: ($d["f\(.)"] as $f
+            | if ($f | type) != "object" then "UNKNOWN" else ($f.state // "NONE") end)}]
+        | from_entries'
+}
+
+# The verdict on the ci.yml runs on `main` for exactly SHA, read with SECURITY_FIX_ACTIONS_TOKEN
+# (the App has no `actions` permission): success when one of them succeeded, pending while one is
+# not completed, none when there is no run of that commit, else the conclusion of the latest one.
+# A later run of a later commit never stands in for it.
+# Usage: sfx_cl_ci SHA
+sfx_cl_ci() {
+    local sha="$1" runs
+    runs="$(GH_TOKEN="$SFX_CL_ACTIONS_TOKEN" gh api \
+        "repos/$SFX_CL_REPO/actions/workflows/$SFX_CL_WORKFLOW/runs?head_sha=$sha&branch=$SFX_CL_BASE&event=push&per_page=100")" \
+        || { sfx_fail "could not read the CI runs of $sha"; return 1; }
+    printf '%s' "$runs" | jq -r --arg sha "$sha" '
+        [(.workflow_runs // [])[] | select(.head_sha == $sha)] as $r
+        | if ($r | length) == 0 then "none"
+          elif any($r[]; .conclusion == "success") then "success"
+          elif any($r[]; .status != "completed") then "pending"
+          else ($r | max_by(.id) | .conclusion // "unknown") end'
+}
+
+# Comments ISSUE once with BODY_FILE, whose first line is MARKER: not when a comment of the App
+# already holds it. Echoes "commented" or "already".
+# Usage: sfx_cl_comment_once ISSUE MARKER BODY_FILE
+sfx_cl_comment_once() {
+    local issue="$1" marker="$2" body="$3" seen
+    seen="$(jq -r --argjson n "$issue" --arg m "$marker" --arg slug "$SFX_CL_SLUG" "$SFX_JQ_DEFS"'
+        .[] | select(.number == $n) | any(.comments[]?; isapp($slug) and ((.body // "") | contains($m)))' \
+        "$SFX_CL_WORK/issues.json")"
+    if [ "$seen" = "true" ]; then
+        echo already
+        return 0
+    fi
+    gh issue comment "$issue" --repo "$SFX_CL_REPO" --body-file "$body" > /dev/null || return 1
+    echo commented
+}
+
+# Usage: sfx_cl_issue NUMBER
+sfx_cl_issue() {
+    local n="$1" branch prs choice pr sha ci ids states open unknown milestone marker result
+    branch="$(jq -r --argjson n "$n" '.[] | select(.number == $n) | .body // ""
+        | capture("<!-- security-fix:unit=(?<b>[^ >]+) -->").b // empty' "$SFX_CL_WORK/issues.json")"
+    if ! printf '%s' "$branch" | grep -Eq "$SFX_REF_PATTERN"; then
+        sfx_cl_record ignored "#$n: its marker names no fix branch"
+        return 0
+    fi
+
+    prs="$(gh pr list --repo "$SFX_CL_REPO" --head "$branch" --state all --limit 100 \
+        --json number,state,headRefName,baseRefName,mergeCommit,author,isCrossRepository)" \
+        || { sfx_fail "#$n: could not list the PRs of $branch"; return 1; }
+    # The App's PRs of that branch into the base: a merged one first, then an open one, then a
+    # closed one.
+    choice="$(printf '%s' "$prs" | jq -r --arg b "$branch" --arg base "$SFX_CL_BASE" --arg slug "$SFX_CL_SLUG" "$SFX_JQ_DEFS"'
+        [.[] | select(.headRefName == $b and .baseRefName == $base and (.isCrossRepository | not) and isapp($slug))] as $p
+        | ([$p[] | select(.state == "MERGED")] | max_by(.number)) as $merged
+        | ([$p[] | select(.state == "OPEN")] | max_by(.number)) as $open
+        | ([$p[] | select(.state == "CLOSED")] | max_by(.number)) as $closed
+        | if $merged != null then "merged \($merged.number) \($merged.mergeCommit.oid // "")"
+          elif $open != null then "open \($open.number)"
+          elif $closed != null then "closed \($closed.number)"
+          else "none" end')" || { sfx_fail "#$n: could not read the PRs of $branch"; return 1; }
+    read -r choice pr sha <<< "$choice"
+
+    case "$choice" in
+        none)
+            sfx_cl_record waiting "#$n \`$branch\`: no PR of the App"
+            return 0
+            ;;
+        open)
+            sfx_cl_record waiting "#$n \`$branch\`: PR #$pr still open"
+            return 0
+            ;;
+        closed)
+            marker="<!-- security-fix:closed-unmerged=$pr -->"
+            {
+                echo "$marker"
+                echo "Its pull request #$pr was closed without being merged. The nightly security-fix workflow leaves this issue to a human: close it, or let a new fix unit take it up."
+            } > "$SFX_CL_WORK/comment.md"
+            result="$(sfx_cl_comment_once "$n" "$marker" "$SFX_CL_WORK/comment.md")" \
+                || { sfx_fail "#$n: could not comment"; return 1; }
+            sfx_cl_record human "#$n \`$branch\`: PR #$pr closed without merge, left for a human ($result)"
+            return 0
+            ;;
+    esac
+
+    printf '%s' "$sha" | grep -Eq '^[0-9a-f]{40}$' || { sfx_fail "#$n: PR #$pr has no merge commit"; return 1; }
+    ci="$(sfx_cl_ci "$sha")" || return 1
+    case "$ci" in
+        success) ;;
+        none)
+            sfx_cl_record waiting "#$n \`$branch\`: PR #$pr merged as \`${sha:0:10}\`, which has no CI run on \`$SFX_CL_BASE\` (cancelled or superseded?) - left for the next night"
+            return 0
+            ;;
+        pending)
+            sfx_cl_record waiting "#$n \`$branch\`: PR #$pr merged as \`${sha:0:10}\`, whose CI run is not finished - left for the next night"
+            return 0
+            ;;
+        cancelled|skipped|stale)
+            sfx_cl_record waiting "#$n \`$branch\`: PR #$pr merged as \`${sha:0:10}\`, whose CI run was $ci - re-run it; left for the next night"
+            return 0
+            ;;
+        *)
+            sfx_cl_record unchanged "#$n \`$branch\`: PR #$pr merged as \`${sha:0:10}\`, whose CI run ended in $ci - left unchanged"
+            return 0
+            ;;
+    esac
+
+    # The findings, as listed by the publishing job in the issue it wrote: `(Yontrack N)`.
+    ids="$(jq -c --argjson n "$n" '.[] | select(.number == $n) | [(.body // "") | scan("\\(Yontrack ([0-9]+)\\)") | .[0] | tonumber] | unique' \
+        "$SFX_CL_WORK/issues.json")"
+    if [ "$(printf '%s' "$ids" | jq 'length')" -eq 0 ]; then
+        sfx_cl_record unchanged "#$n \`$branch\`: no finding listed in the issue - left unchanged"
+        return 0
+    fi
+    states="$(sfx_finding_states "$ids")" || { sfx_fail "#$n: could not read its findings in Yontrack"; return 1; }
+    unknown="$(printf '%s' "$states" | jq -r '[to_entries[] | select(.value == "UNKNOWN") | .key] | join(", ")')"
+    open="$(printf '%s' "$states" | jq -r '[to_entries[] | select(.value == "OPEN") | .key | tonumber] | sort | map(tostring) | join(", ")')"
+    if [ -n "$unknown" ]; then
+        sfx_cl_record unchanged "#$n \`$branch\`: finding(s) $unknown cannot be read in Yontrack - left unchanged"
+        return 0
+    fi
+    if [ -n "$open" ]; then
+        marker="<!-- security-fix:still-open=${open//, /,} -->"
+        {
+            echo "$marker"
+            echo "Pull request #$pr is merged into \`$SFX_CL_BASE\` (\`$sha\`) and its CI run is green, but Yontrack still reports the finding(s) $open as open. This issue stays \`status:wip\`: the nightly security-fix workflow checks it again."
+        } > "$SFX_CL_WORK/comment.md"
+        result="$(sfx_cl_comment_once "$n" "$marker" "$SFX_CL_WORK/comment.md")" \
+            || { sfx_fail "#$n: could not comment"; return 1; }
+        sfx_cl_record open "#$n \`$branch\`: finding(s) $open still open in Yontrack ($result)"
+        return 0
+    fi
+
+    # Ready. The comment comes first, once: a failure after it is retried on the next night,
+    # since the issue is still status:wip, without commenting again.
+    milestone="$(jq -r --argjson n "$n" '.[] | select(.number == $n) | .milestone.title // "" | gsub("[`<>@\r\n\\[\\]]"; "") | .[0:100]' \
+        "$SFX_CL_WORK/issues.json")"
+    if [ -n "$milestone" ]; then
+        marker="<!-- security-fix:shipped -->"
+        { echo "$marker"; echo "Merged into \`$SFX_CL_BASE\`, ships with $milestone."; } > "$SFX_CL_WORK/comment.md"
+    else
+        marker="<!-- security-fix:milestone-needed -->"
+        {
+            echo "$marker"
+            echo "Pull request #$pr is merged into \`$SFX_CL_BASE\`, its CI run is green, and Yontrack no longer reports its findings as open: this issue is \`status:ready\`. It has no milestone, so it is left open: a human sets the milestone and closes it."
+        } > "$SFX_CL_WORK/comment.md"
+    fi
+    sfx_cl_comment_once "$n" "$marker" "$SFX_CL_WORK/comment.md" > /dev/null || { sfx_fail "#$n: could not comment"; return 1; }
+    gh issue edit "$n" --repo "$SFX_CL_REPO" --add-label status:ready --remove-label status:wip > /dev/null \
+        || { sfx_fail "#$n: could not move it to status:ready"; return 1; }
+    if [ -n "$milestone" ]; then
+        gh issue close "$n" --repo "$SFX_CL_REPO" --reason completed > /dev/null \
+            || { sfx_fail "#$n: could not close it"; return 1; }
+        sfx_cl_record closed "#$n \`$branch\`: PR #$pr, ready and closed ($milestone)"
+    else
+        sfx_cl_record ready "#$n \`$branch\`: PR #$pr, ready, left open - no milestone"
+    fi
+}
+
+sfx_close_loop_summary() {
+    local results="$SFX_CL_WORK/results" section
+    count() { awk -F '\t' -v s="$1" '$1 == s' "$results" | wc -l | tr -d ' '; }
+    echo "### Closing the loop"
+    echo
+    echo "Open \`status:wip\` issues of fix units looked at: $(jq 'length' "$SFX_CL_WORK/candidates.json")."
+    echo
+    echo "| | Count |"
+    echo "|---|---|"
+    echo "| Ready, closed | $(count closed) |"
+    echo "| Ready, open (no milestone) | $(count ready) |"
+    echo "| Findings still open | $(count open) |"
+    echo "| Unchanged | $(count unchanged) |"
+    echo "| Waiting | $(count waiting) |"
+    echo "| Closed without merge | $(count human) |"
+    echo "| Failures | $(count failed) |"
+    for section in closed ready open unchanged waiting human ignored failed; do
+        if [ "$(count "$section")" -gt 0 ]; then
+            echo
+            echo "**$section**"
+            echo
+            awk -F '\t' -v s="$section" '$1 == s { print "- " $2 }' "$results"
+        fi
+    done
+}
+
+# Usage: sfx_close_loop
+sfx_close_loop() {
+    local var failures=0 n
+    for var in GITHUB_REPOSITORY SECURITY_FIX_APP_SLUG SECURITY_FIX_ACTIONS_TOKEN; do
+        [ -n "${!var:-}" ] || { sfx_fail "close-loop: $var is not set."; return 1; }
+    done
+    SFX_CL_REPO="$GITHUB_REPOSITORY"
+    SFX_CL_SLUG="$SECURITY_FIX_APP_SLUG"
+    SFX_CL_ACTIONS_TOKEN="$SECURITY_FIX_ACTIONS_TOKEN"
+    SFX_CL_BASE="${SECURITY_FIX_PR_BASE:-main}"
+    SFX_CL_WORKFLOW="${SECURITY_FIX_CI_WORKFLOW:-ci.yml}"
+    SFX_CL_WORK="$(mktemp -d "${TMPDIR:-/tmp}/security-fix-close-loop.XXXXXX")" || return 1
+    : > "$SFX_CL_WORK/results"
+
+    # Every open issue still `status:wip`: idempotent, with no state kept between runs - an issue
+    # leaves the list once it is ready, and one left for the next night stays in it.
+    gh issue list --repo "$SFX_CL_REPO" --label security --label status:wip --state open --limit 1000 \
+        --json number,body,state,author,milestone,labels,comments > "$SFX_CL_WORK/issues.json" \
+        || { sfx_fail "close-loop: could not list the status:wip security issues"; rm -rf "$SFX_CL_WORK"; return 1; }
+    jq -c --arg slug "$SFX_CL_SLUG" "$SFX_JQ_DEFS"'
+        [.[] | select(isapp($slug) and ((.body // "") | contains("<!-- security-fix:unit="))) | .number] | sort' \
+        "$SFX_CL_WORK/issues.json" > "$SFX_CL_WORK/candidates.json" \
+        || { sfx_fail "close-loop: could not read the issues"; rm -rf "$SFX_CL_WORK"; return 1; }
+
+    for n in $(jq -r '.[]' "$SFX_CL_WORK/candidates.json"); do
+        sfx_cl_issue "$n" || { failures=$((failures + 1)); sfx_cl_record failed "#$n"; }
+    done
+
+    sfx_close_loop_summary
+    rm -rf "$SFX_CL_WORK"
+    [ "$failures" -eq 0 ] || { sfx_fail "close-loop: $failures failure(s)"; return 1; }
+}
+
 sfx_main() {
     local command="${1:-}"
     [ $# -gt 0 ] && shift
@@ -1072,9 +1331,10 @@ sfx_main() {
         summary) sfx_summary "$@" ;;
         publish-check) sfx_publish_check "$@" ;;
         publish) sfx_publish "$@" ;;
+        close-loop) sfx_close_loop "$@" ;;
         *)
             echo "Usage: $0 findings | open-prs | fetch-heads OPEN_PRS_FILE | summary MANIFEST_FILE [FINDINGS_FILE]" >&2
-            echo "       | publish-check MANIFEST_FILE FINDINGS_FILE OPEN_PRS_FILE [BUNDLE_FILE] | publish MANIFEST_FILE FINDINGS_FILE" >&2
+            echo "       | publish-check MANIFEST_FILE FINDINGS_FILE OPEN_PRS_FILE [BUNDLE_FILE] | publish MANIFEST_FILE FINDINGS_FILE | close-loop" >&2
             return 1
             ;;
     esac

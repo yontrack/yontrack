@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Tests for security-fix.sh (#2192, #2194, #2195). `curl` is stubbed on the PATH for the GraphQL client itself,
+# Tests for security-fix.sh (#2192, #2194, #2195, #2196). `curl` is stubbed on the PATH for the GraphQL client itself,
 # and `sfx_graphql` is then replaced by a recording stub answering from canned JSON, keyed by the
 # severity and the offset it is asked for - so nothing here calls a Yontrack instance. `jq` is
 # the real one: it is what is being tested. The publishing checks (#2195) run against real git
@@ -1032,6 +1032,302 @@ reset_pub
 out="$(publish "$WORK/p-manifest.json" 2>&1)"; rc=$?
 assert_eq "1" "$rc" "publish: without publish-check, no unit is published"
 assert_contains "$out" "was not imported by publish-check" "publish: and says why"
+
+# ===========================================================================
+# close-loop (#2196) - against a stubbed gh and a stubbed sfx_graphql
+# ===========================================================================
+
+# Records every call with the token it was given, and answers from STUB_CL_DIR: issues.json for
+# `issue list`, prs-<head with / as _>.json for `pr list --head`, runs-<sha>.json for the runs of
+# a commit. Fails a call whose arguments match STUB_CL_FAIL.
+mkdir -p "$WORK/clbin"
+cat > "$WORK/clbin/gh" <<'SH'
+#!/usr/bin/env bash
+dir="$STUB_CL_DIR"
+k=$(( $(wc -l < "$dir/calls") + 1 ))
+printf '%s\n' "$*" >> "$dir/calls"
+printf '%s %s\n' "$GH_TOKEN" "$1 $2" >> "$dir/tokens"
+prev=""
+for a in "$@"; do
+    [ "$prev" = "--body-file" ] && cp "$a" "$dir/body-$k"
+    prev="$a"
+done
+if [ -n "${STUB_CL_FAIL:-}" ] && printf '%s' "$*" | grep -q -- "$STUB_CL_FAIL"; then
+    echo "gh: failed" >&2
+    exit 1
+fi
+case "$1 $2" in
+    "issue list") cat "$dir/issues.json" ;;
+    "pr list")
+        head=""; prev=""
+        for a in "$@"; do [ "$prev" = "--head" ] && head="$a"; prev="$a"; done
+        f="$dir/prs-${head//\//_}.json"
+        if [ -f "$f" ]; then cat "$f"; else echo '[]'; fi
+        ;;
+    *) ;;
+esac
+case "$1" in
+    api)
+        sha="$(printf '%s' "$2" | sed -n 's/.*head_sha=\([0-9a-f]*\).*/\1/p')"
+        f="$dir/runs-$sha.json"
+        if [ -f "$f" ]; then cat "$f"; else echo '{"total_count": 0, "workflow_runs": []}'; fi
+        ;;
+esac
+SH
+chmod +x "$WORK/clbin/gh"
+
+SHA_GREEN="1111111111111111111111111111111111111111"
+SHA_NOMS="2222222222222222222222222222222222222222"
+SHA_RED="3333333333333333333333333333333333333333"
+SHA_OPEN="4444444444444444444444444444444444444444"
+SHA_NORUN="5555555555555555555555555555555555555555"
+SHA_CANCEL="6666666666666666666666666666666666666666"
+SHA_RUNNING="7777777777777777777777777777777777777777"
+
+# An open unit issue of the App, `status:wip`, listing its findings as the publishing renders them.
+# Usage: cl_issue NUMBER BRANCH IDS_JSON [MILESTONE]
+cl_issue() {
+    jq -nc --argjson n "$1" --arg b "$2" --argjson ids "$3" --arg m "${4:-}" --argjson app "$APP" '{
+        number: $n, state: "OPEN", author: $app,
+        title: "Bump something",
+        body: ("<!-- security-fix:unit=\($b) -->\nFix unit `\($b)`.\n\n| Finding | Kind |\n|---|---|\n"
+               + ([$ids[] | "| `CVE-2026-\(.)` (Yontrack \(.)) | `IMAGE` |"] | join("\n"))),
+        labels: [{name: "security"}, {name: "status:wip"}, {name: "initiative: security-autofix"}],
+        milestone: (if $m == "" then null else {title: $m} end),
+        comments: []
+    }'
+}
+# A PR of BRANCH. Usage: cl_pr NUMBER BRANCH STATE [MERGE_SHA] [AUTHOR_JSON]
+cl_pr() {
+    jq -nc --argjson n "$1" --arg b "$2" --arg s "$3" --arg sha "${4:-}" --argjson author "${5:-$APP}" '{
+        number: $n, state: $s, headRefName: $b, baseRefName: "main", isCrossRepository: false, author: $author,
+        mergeCommit: (if $sha == "" then null else {oid: $sha} end)
+    }'
+}
+# The runs of ci.yml for SHA. Usage: cl_runs SHA (STATUS:CONCLUSION)...
+cl_runs() {
+    local sha="$1" runs='[]' sc id=100
+    shift
+    for sc in "$@"; do
+        id=$((id + 1))
+        runs="$(jq -c --argjson runs "$runs" --argjson id "$id" --arg sha "$sha" --arg s "${sc%%:*}" --arg c "${sc#*:}" -n '
+            $runs + [{id: $id, head_sha: $sha, head_branch: "main", event: "push", status: $s,
+                      conclusion: (if $c == "" then null else $c end),
+                      html_url: "https://github.com/yontrack/yontrack/actions/runs/\($id)"}]')"
+    done
+    jq -nc --argjson runs "$runs" '{total_count: ($runs | length), workflow_runs: $runs}' > "$STUB_CL_DIR/runs-$sha.json"
+}
+cl_prs() { local head="$1"; shift; jq -sc '.' <<< "$*" > "$STUB_CL_DIR/prs-${head//\//_}.json"; }
+
+setup_cl() {
+    STUB_CL_DIR="$WORK/cl-$1"
+    rm -rf "$STUB_CL_DIR"
+    mkdir -p "$STUB_CL_DIR"
+    : > "$STUB_CL_DIR/calls"
+    : > "$STUB_CL_DIR/tokens"
+    export STUB_CL_DIR
+    STUB_CL_FAIL=""
+    export STUB_CL_FAIL
+    setup_stubs
+}
+close_loop() {
+    (PATH="$WORK/clbin:$PATH" GITHUB_REPOSITORY=yontrack/yontrack SECURITY_FIX_APP_SLUG=yontrack-security-fix \
+        GH_TOKEN=app-token SECURITY_FIX_ACTIONS_TOKEN=actions-token sfx_close_loop)
+}
+cl_body_of() {
+    local k
+    k="$(grep -n -- "$1" "$STUB_CL_DIR/calls" | head -1 | cut -d: -f1)"
+    [ -n "$k" ] && cat "$STUB_CL_DIR/body-$k"
+}
+
+# The Yontrack states of the findings: 201 and 202 resolved, 203 accepted, 211 null (exposed on
+# disabled branches only), 301 still OPEN, 401 unreadable.
+jq -nc '{data: {
+    f201: {id: 201, state: "RESOLVED"}, f202: {id: 202, state: "RESOLVED"}, f203: {id: 203, state: "ACCEPTED"},
+    f211: {id: 211, state: null}, f221: {id: 221, state: "RESOLVED"},
+    f301: {id: 301, state: "OPEN"}, f302: {id: 302, state: "RESOLVED"},
+    f401: null, f501: {id: 501, state: "RESOLVED"}, f601: {id: 601, state: "RESOLVED"}, f701: {id: 701, state: "RESOLVED"}
+}}' > "$WORK/cl-states.json"
+
+setup_cl main
+STUB_GRAPHQL_ANSWER="$WORK/cl-states.json"
+{
+    cl_issue 700 security/gradle-green-1.0.1 '[201, 202]' "6.0"
+    cl_issue 701 security/gradle-nomilestone-2.0.0 '[211, 203]'
+    cl_issue 702 security/gradle-red-1.0.0 '[221]' "6.0"
+    cl_issue 703 security/npm-stillopen-1.2.3 '[301, 302]' "6.0"
+    cl_issue 704 security/image-closed-1.0.0 '[501]' "6.0"
+    cl_issue 705 security/code-js-xss-f601 '[601]' "6.0"
+    cl_issue 706 security/gradle-norun-1.0.0 '[701]' "6.0"
+    cl_issue 707 security/gradle-cancelled-1.0.0 '[201]' "6.0"
+    cl_issue 708 security/gradle-running-1.0.0 '[201]' "6.0"
+    cl_issue 709 security/gradle-unknown-1.0.0 '[401]' "6.0"
+    # Not the App's: never touched, whatever it says.
+    jq -c '.author = {login: "someone"}' <<< "$(cl_issue 710 security/gradle-planted-1.0.0 '[201]' "6.0")"
+    # A marker that is not a ref of the process.
+    cl_issue 711 'main' '[201]' "6.0"
+} | jq -sc '.' > "$STUB_CL_DIR/issues.json"
+cl_prs security/gradle-green-1.0.1 "$(cl_pr 800 security/gradle-green-1.0.1 CLOSED)" "$(cl_pr 801 security/gradle-green-1.0.1 MERGED "$SHA_GREEN")"
+cl_prs security/gradle-nomilestone-2.0.0 "$(cl_pr 802 security/gradle-nomilestone-2.0.0 MERGED "$SHA_NOMS")"
+cl_prs security/gradle-red-1.0.0 "$(cl_pr 803 security/gradle-red-1.0.0 MERGED "$SHA_RED")"
+cl_prs security/npm-stillopen-1.2.3 "$(cl_pr 804 security/npm-stillopen-1.2.3 MERGED "$SHA_OPEN")"
+cl_prs security/image-closed-1.0.0 "$(cl_pr 805 security/image-closed-1.0.0 CLOSED)"
+cl_prs security/code-js-xss-f601 "$(cl_pr 806 security/code-js-xss-f601 OPEN)"
+cl_prs security/gradle-norun-1.0.0 "$(cl_pr 807 security/gradle-norun-1.0.0 MERGED "$SHA_NORUN")"
+cl_prs security/gradle-cancelled-1.0.0 "$(cl_pr 808 security/gradle-cancelled-1.0.0 MERGED "$SHA_CANCEL")"
+cl_prs security/gradle-running-1.0.0 "$(cl_pr 809 security/gradle-running-1.0.0 MERGED "$SHA_RUNNING")"
+cl_prs security/gradle-unknown-1.0.0 "$(cl_pr 810 security/gradle-unknown-1.0.0 MERGED "$SHA_GREEN")"
+cl_prs security/gradle-planted-1.0.0 "$(cl_pr 811 security/gradle-planted-1.0.0 MERGED "$SHA_GREEN")"
+cl_runs "$SHA_GREEN" completed:success
+cl_runs "$SHA_NOMS" completed:failure completed:success
+cl_runs "$SHA_RED" completed:failure
+cl_runs "$SHA_OPEN" completed:success
+cl_runs "$SHA_CANCEL" completed:cancelled
+cl_runs "$SHA_RUNNING" in_progress:
+
+out="$(close_loop 2>"$WORK/cl-err")"; rc=$?
+assert_eq "0" "$rc" "close-loop: succeeds"
+calls="$(cat "$STUB_CL_DIR/calls")"
+assert_contains "$calls" "issue list --repo yontrack/yontrack --label security --label status:wip --state open" \
+    "close-loop: looks at the open status:wip security issues - which is what makes it idempotent"
+
+# Green CI, findings resolved, a milestone: ready, and closed.
+assert_contains "$calls" "issue edit 700 --repo yontrack/yontrack --add-label status:ready --remove-label status:wip" \
+    "ready: moves the issue from status:wip to status:ready in one edit"
+assert_contains "$calls" "issue close 700 --repo yontrack/yontrack --reason completed" "ready: closes it, as completed, with a milestone"
+assert_eq "Merged into \`main\`, ships with 6.0." "$(cl_body_of "issue comment 700" | grep -v '^<!--')" \
+    "ready: saying the milestone it ships with"
+assert_contains "$calls" "head_sha=$SHA_GREEN" "ready: the CI run of the merge commit of the merged PR"
+assert_contains "$calls" "actions/workflows/ci.yml/runs?head_sha=$SHA_GREEN&branch=main&event=push" \
+    "ready: ci.yml, on main, for that exact SHA"
+assert_contains "$(cat "$STUB_CL_DIR/tokens")" "actions-token api" "runs: read with the job's token, which has actions: read"
+assert_not_contains "$(grep -v '^actions-token api' "$STUB_CL_DIR/tokens")" "actions-token" "runs: and nothing else with it"
+assert_contains "$(queries)" "f201: finding(id: 201)" "ready: reads each finding of the issue in Yontrack"
+assert_contains "$(queries)" "f202: finding(id: 202)" "ready: all of them"
+
+# Green, resolved (accepted, or only on disabled branches), no milestone: ready, left open.
+assert_contains "$calls" "issue edit 701 --repo yontrack/yontrack --add-label status:ready --remove-label status:wip" \
+    "no milestone: ready all the same - a later green run of a commit counts, accepted and null states are not OPEN"
+assert_not_contains "$calls" "issue close 701" "no milestone: never closed"
+assert_contains "$(cl_body_of "issue comment 701")" "no milestone" "no milestone: says a milestone is needed"
+assert_not_contains "$calls" "milestone 6" "no milestone: never guesses one"
+assert_not_contains "$calls" "--milestone" "no milestone: never sets one"
+
+# Red CI: unchanged.
+assert_not_contains "$calls" "issue edit 702" "red CI: the issue is unchanged"
+assert_not_contains "$calls" "issue comment 702" "red CI: without a comment"
+assert_contains "$out" "#702" "red CI: in the summary"
+assert_contains "$(printf '%s\n' "$out" | grep '#702')" "failure" "red CI: with the conclusion"
+
+# Still OPEN in Yontrack: one comment, stays status:wip.
+assert_not_contains "$calls" "issue edit 703" "still open: stays status:wip"
+assert_contains "$(cl_body_of "issue comment 703")" "301" "still open: comments, naming the finding still OPEN"
+assert_not_contains "$(cl_body_of "issue comment 703")" "302" "still open: and only that one"
+
+# Closed without merge: one comment, left for a human.
+assert_contains "$(cl_body_of "issue comment 704")" "closed without being merged" "closed: comments on the issue"
+assert_not_contains "$calls" "issue edit 704" "closed: and leaves it for a human"
+assert_not_contains "$calls" "issue close 704" "closed: never closes it"
+
+# An open PR: nothing yet.
+assert_not_contains "$calls" "issue edit 705" "open PR: nothing to do yet"
+assert_not_contains "$calls" "issue comment 705" "open PR: no comment"
+
+# No run, a cancelled run, a run in progress: left for the next night, said in the summary.
+for n in 706 707 708; do
+    assert_not_contains "$calls" "issue edit $n" "no green run of the merge commit itself: issue #$n is left"
+done
+assert_contains "$(printf '%s\n' "$out" | grep '#706')" "next night" "no run: left for the next night"
+assert_contains "$(printf '%s\n' "$out" | grep '#707')" "cancelled" "cancelled run: says so"
+assert_contains "$(printf '%s\n' "$out" | grep '#708')" "next night" "running: left for the next night"
+
+# A finding Yontrack does not show: never taken as resolved.
+assert_not_contains "$calls" "issue edit 709" "unreadable finding: left"
+assert_contains "$(printf '%s\n' "$out" | grep '#709')" "401" "unreadable finding: named in the summary"
+
+# Planted markers.
+assert_not_contains "$calls" "710" "close-loop: ignores an issue the App did not open"
+assert_not_contains "$calls" "issue edit 711" "close-loop: ignores a marker that is not a security/* ref"
+assert_not_contains "$calls" "--head main" "close-loop: and never looks it up"
+
+# Untrusted text only through files.
+assert_not_contains "$calls" "--body " "close-loop: every body through --body-file"
+assert_not_contains "$calls" "--comment" "close-loop: even the closing comment"
+
+assert_contains "$out" "### Closing the loop" "summary: its own section"
+assert_contains "$out" "| Ready, closed | 1 |" "summary: ready and closed"
+assert_contains "$out" "| Ready, open (no milestone) | 1 |" "summary: ready without a milestone"
+assert_contains "$out" "| Failures | 0 |" "summary: no failure"
+
+# A second run, as GitHub would answer it: the ready issues are no longer status:wip, the
+# comments are there. Nothing is written again.
+jq -c --slurpfile c3 <(cl_body_of "issue comment 703" | jq -Rs .) --slurpfile c4 <(cl_body_of "issue comment 704" | jq -Rs .) \
+    --argjson app '{"login": "yontrack-security-fix"}' '
+    map(select(.number != 700 and .number != 701))
+    | map(if .number == 703 then .comments = [{author: $app, body: $c3[0]}]
+          elif .number == 704 then .comments = [{author: $app, body: $c4[0]}] else . end)' \
+    "$STUB_CL_DIR/issues.json" > "$WORK/cl-issues-2.json"
+cp "$WORK/cl-issues-2.json" "$STUB_CL_DIR/issues.json"
+: > "$STUB_CL_DIR/calls"
+out="$(close_loop 2>/dev/null)"; rc=$?
+assert_eq "0" "$rc" "close-loop again: succeeds"
+calls="$(cat "$STUB_CL_DIR/calls")"
+assert_not_contains "$calls" "issue comment" "close-loop again: comments only once per state"
+assert_not_contains "$calls" "issue edit" "close-loop again: changes nothing"
+
+# The still-open findings change: a new comment.
+jq -c '.data.f302.state = "OPEN"' "$WORK/cl-states.json" > "$WORK/cl-states-2.json"
+STUB_GRAPHQL_ANSWER="$WORK/cl-states-2.json"
+: > "$STUB_CL_DIR/calls"
+close_loop > /dev/null 2>&1
+assert_contains "$(cat "$STUB_CL_DIR/calls")" "issue comment 703" "still open: comments again when the open findings change"
+assert_contains "$(cl_body_of "issue comment 703")" "301, 302" "still open: naming them"
+
+# A comment planted by someone else does not silence the App.
+setup_cl planted
+STUB_GRAPHQL_ANSWER="$WORK/cl-states.json"
+cl_issue 704 security/image-closed-1.0.0 '[501]' "6.0" \
+    | jq -c '.comments = [{author: {login: "someone"}, body: "<!-- security-fix:closed-unmerged=805 -->"}]' | jq -sc . \
+    > "$STUB_CL_DIR/issues.json"
+cl_prs security/image-closed-1.0.0 "$(cl_pr 805 security/image-closed-1.0.0 CLOSED)"
+close_loop > /dev/null 2>&1
+assert_contains "$(cat "$STUB_CL_DIR/calls")" "issue comment 704" "closed: a marker in someone else's comment does not count"
+
+# A merged PR that is not the App's is not a fix PR of the process.
+setup_cl foreign-pr
+STUB_GRAPHQL_ANSWER="$WORK/cl-states.json"
+cl_issue 700 security/gradle-green-1.0.1 '[201]' "6.0" | jq -sc . > "$STUB_CL_DIR/issues.json"
+cl_prs security/gradle-green-1.0.1 "$(cl_pr 801 security/gradle-green-1.0.1 MERGED "$SHA_GREEN" '{"login": "someone"}')"
+cl_runs "$SHA_GREEN" completed:success
+close_loop > /dev/null 2>&1
+assert_not_contains "$(cat "$STUB_CL_DIR/calls")" "issue edit 700" "foreign PR: a merged PR of someone else closes nothing"
+
+# Failures: Yontrack unreachable, an edit refused. Counted, the rest goes on, the command fails.
+setup_cl failures
+STUB_GRAPHQL_ANSWER="$WORK/cl-states.json"
+{ cl_issue 700 security/gradle-green-1.0.1 '[201]' "6.0"; cl_issue 712 security/gradle-other-1.0.0 '[202]' "6.0"; } \
+    | jq -sc . > "$STUB_CL_DIR/issues.json"
+cl_prs security/gradle-green-1.0.1 "$(cl_pr 801 security/gradle-green-1.0.1 MERGED "$SHA_GREEN")"
+cl_prs security/gradle-other-1.0.0 "$(cl_pr 812 security/gradle-other-1.0.0 MERGED "$SHA_GREEN")"
+cl_runs "$SHA_GREEN" completed:success
+STUB_CL_FAIL="issue edit 700"
+out="$(close_loop 2>&1)"; rc=$?
+assert_eq "1" "$rc" "failure: the command fails"
+assert_contains "$out" "| Failures | 1 |" "failure: counted in the summary"
+assert_contains "$(cat "$STUB_CL_DIR/calls")" "issue edit 712" "failure: the other issues are still handled"
+setup_cl yontrack-down
+STUB_GRAPHQL_FAIL=1
+cl_issue 700 security/gradle-green-1.0.1 '[201]' "6.0" | jq -sc . > "$STUB_CL_DIR/issues.json"
+cl_prs security/gradle-green-1.0.1 "$(cl_pr 801 security/gradle-green-1.0.1 MERGED "$SHA_GREEN")"
+cl_runs "$SHA_GREEN" completed:success
+out="$(close_loop 2>&1)"; rc=$?
+assert_eq "1" "$rc" "Yontrack down: a failed read is a failure"
+assert_not_contains "$(cat "$STUB_CL_DIR/calls")" "issue edit" "Yontrack down: never taken as resolved"
+setup_cl no-token
+out="$( (PATH="$WORK/clbin:$PATH" GITHUB_REPOSITORY=yontrack/yontrack SECURITY_FIX_APP_SLUG=yontrack-security-fix \
+    SECURITY_FIX_ACTIONS_TOKEN='' sfx_close_loop) 2>&1)"; rc=$?
+assert_eq "1" "$rc" "close-loop: needs SECURITY_FIX_ACTIONS_TOKEN"
+assert_contains "$out" "SECURITY_FIX_ACTIONS_TOKEN" "close-loop: and says so"
 
 # --- Entry point -------------------------------------------------------------
 

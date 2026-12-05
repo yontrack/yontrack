@@ -16,7 +16,8 @@
 #   nothing the agent produced without checking it: refs, files touched, commits, caps, finding
 #   ids, and the length and form of the agent's text. Then it opens or updates the issues and the
 #   PRs, pushing with the App token so that CI runs on the fix branches - a push made with
-#   GITHUB_TOKEN triggers no workflow.
+#   GITHUB_TOKEN triggers no workflow. Before that, it closes the loop on the fix PRs merged
+#   since (#2196).
 #
 # - scripts/security-fix.sh holds the deterministic part (reading the findings, listing the open
 #   PRs, checking the manifest, publishing), so that scripts/security-fix-test.sh exercises it
@@ -372,8 +373,11 @@ jobs:
     # agent's (decision 4a).
     environment: security-fix
     # Reading only: every write goes through the App token, minted below once the check passed.
+    # `actions: read` is for closing the loop: the App has no `actions` permission, so the CI runs
+    # of the merge commits are read with this job's token.
     permissions:
       contents: read
+      actions: read
     steps:
       # The base, with the history the bundle needs. No persisted credential: the push below
       # authenticates with the App token, for that one command.
@@ -425,13 +429,31 @@ jobs:
           permission-pull-requests: write
           permission-issues: write
 
-      # Closing the loop on the PRs merged since the previous run (#2196) goes here: before the
-      # new work, with the same token.
+      # Closing the loop on the merged fix PRs (#2196), before the new work, with the same token:
+      # an issue still `status:wip` whose PR is merged, with a green CI run of its merge commit
+      # on `main` and no finding OPEN any more in Yontrack, moves to `status:ready`, and is
+      # closed when it has a milestone. The header of scripts/security-fix.sh has every rule.
+      # A failure here fails the job, but still lets the publishing below run.
+      - name: Close the loop
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          SECURITY_FIX_APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          # Reads the CI runs only (`actions: read` above).
+          SECURITY_FIX_ACTIONS_TOKEN: ${{ github.token }}
+          YONTRACK_URL: ${{ vars.YONTRACK_URL }}
+          YONTRACK_READ_TOKEN: ${{ secrets.YONTRACK_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          rc=0
+          scripts/security-fix.sh close-loop > "$SECURITY_FIX_DIR/close-loop.md" || rc=$?
+          cat "$SECURITY_FIX_DIR/close-loop.md" >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
 
       # Every title, commit subject and header is rendered from structured fields; the agent's
       # text only reaches PR and issue bodies, through files. The summary is written even when
       # a unit failed, and the step then fails.
       - name: Publish
+        if: ${{ !cancelled() && steps.app.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           SECURITY_FIX_APP_SLUG: ${{ steps.app.outputs.app-slug }}
