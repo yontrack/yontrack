@@ -12,7 +12,7 @@
 # Usage: scripts/security-fix.sh findings
 #        scripts/security-fix.sh open-prs
 #        scripts/security-fix.sh fetch-heads OPEN_PRS_FILE
-#        scripts/security-fix.sh summary MANIFEST_FILE
+#        scripts/security-fix.sh summary MANIFEST_FILE [FINDINGS_FILE]
 #
 #   findings    Writes the JSON array described below to stdout. Logs go to stderr. Exits
 #               non-zero, writing nothing to stdout, on a configuration error, an unknown project,
@@ -30,8 +30,12 @@
 #               by its title. A head name with characters outside [A-Za-z0-9._/-] is refused.
 #   summary     Checks that MANIFEST_FILE is a manifest the publishing job can read - JSON,
 #               `version` 1, every array of .claude/skills/security-fix/MANIFEST.md present - and
-#               writes its counts as Markdown, for the step summary. Fails on anything else. This
-#               is a shape check only; what the manifest *says* is checked by the publishing job.
+#               writes its counts as Markdown, for the step summary. Given FINDINGS_FILE, it also
+#               checks that every finding id of it appears exactly once in the manifest, and no
+#               other id: the check of the skill's step 7, which the agent runs through this
+#               command because its session cannot run `jq --slurpfile` nor expand variables.
+#               Fails on anything else, naming the ids at fault. What the manifest *says* beyond
+#               that is checked by the publishing job.
 #
 # Environment:
 #   YONTRACK_URL               the instance the findings are read from
@@ -371,15 +375,29 @@ sfx_fetch_heads() {
 # Manifest
 # ---------------------------------------------------------------------------------------------
 
-# Usage: sfx_summary MANIFEST_FILE
+# Usage: sfx_summary MANIFEST_FILE [FINDINGS_FILE]
 sfx_summary() {
-    local file="${1:-}"
+    local file="${1:-}" findings="${2:-}" coverage
     [ -n "$file" ] && [ -f "$file" ] || { sfx_fail "summary: no manifest at ${file:-<none>}"; return 1; }
     jq -e '
         type == "object" and .version == 1 and (.base | type == "string")
         and all(.units, .unchanged, .skipped, .waiting, .obsoletePrs, .issues; type == "array")
     ' "$file" > /dev/null 2>&1 \
         || { sfx_fail "summary: $file is not a version 1 manifest with all its arrays"; return 1; }
+    if [ -n "$findings" ]; then
+        [ -f "$findings" ] || { sfx_fail "summary: no findings at $findings"; return 1; }
+        coverage="$(jq -r --slurpfile f "$findings" '
+            ([.units[], .unchanged[], .skipped[], .waiting[] | .findingIds[]] + [.issues[].findingId]) as $ids
+            | [$f[0][].id] as $all
+            | [($all - $ids)[] | "missing \(.)"]
+              + [($ids - $all)[] | "unknown \(.)"]
+              + [$ids | group_by(.)[] | select(length > 1) | "duplicated \(.[0])"]
+            | join(", ")
+        ' "$file" 2>/dev/null)" \
+            || { sfx_fail "summary: could not compare $file with $findings"; return 1; }
+        [ -z "$coverage" ] \
+            || { sfx_fail "summary: every finding id must appear exactly once: $coverage"; return 1; }
+    fi
     jq -r '
         def n(a): a | length;
         "| Fix units | Count |",
@@ -405,7 +423,7 @@ sfx_main() {
         fetch-heads) sfx_fetch_heads "$@" ;;
         summary) sfx_summary "$@" ;;
         *)
-            echo "Usage: $0 findings | open-prs | fetch-heads OPEN_PRS_FILE | summary MANIFEST_FILE" >&2
+            echo "Usage: $0 findings | open-prs | fetch-heads OPEN_PRS_FILE | summary MANIFEST_FILE [FINDINGS_FILE]" >&2
             return 1
             ;;
     esac

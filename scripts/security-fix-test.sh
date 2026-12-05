@@ -468,6 +468,33 @@ assert_contains "$out" "| Waiting | 3 |" "summary: the waiting units"
 assert_contains "$out" "| Issues | 4 |" "summary: the issues"
 assert_contains "$out" "3a5a42b2" "summary: and names the base"
 
+# The findings of the manifest above: ids 1 to 4 in units and unchanged, 5 to 7 waiting, 8 to 11
+# in issues.
+manifest_ids() {
+    jq -c '.units[0].findingIds = [1] | .units[1].findingIds = [2] | .units[2].findingIds = [3]
+        | .unchanged[0].findingIds = [4]
+        | .waiting = [{findingIds: [5]}, {findingIds: [6]}, {findingIds: [7]}]
+        | .issues = [{findingId: 8}, {findingId: 9}, {findingId: 10}, {findingId: 11}]' "$WORK/manifest.json"
+}
+manifest_ids > "$WORK/manifest-ids.json"
+jq -nc '[range(1; 12) | {id: ., kind: "IMAGE"}]' > "$WORK/summary-findings.json"
+out="$(sfx_summary "$WORK/manifest-ids.json" "$WORK/summary-findings.json" 2>&1)"; rc=$?
+assert_eq "0" "$rc" "summary: every finding exactly once passes"
+
+jq -nc '[range(1; 13) | {id: ., kind: "IMAGE"}]' > "$WORK/summary-findings-more.json"
+out="$(sfx_summary "$WORK/manifest-ids.json" "$WORK/summary-findings-more.json" 2>&1)"; rc=$?
+assert_eq "1" "$rc" "summary: a finding left out fails"
+assert_contains "$out" "missing 12" "summary: and names it"
+
+manifest_ids | jq -c '.issues += [{findingId: 99}, {findingId: 1}]' > "$WORK/manifest-extra.json"
+out="$(sfx_summary "$WORK/manifest-extra.json" "$WORK/summary-findings.json" 2>&1)"; rc=$?
+assert_eq "1" "$rc" "summary: an unknown or duplicated finding fails"
+assert_contains "$out" "unknown 99" "summary: names the unknown id"
+assert_contains "$out" "duplicated 1" "summary: and the duplicated one"
+
+out="$(sfx_summary "$WORK/manifest-ids.json" "$WORK/no-findings.json" 2>&1)"; rc=$?
+assert_eq "1" "$rc" "summary: findings that are not there fail"
+
 out="$(sfx_summary "$WORK/no-manifest.json" 2>&1)"; rc=$?
 assert_eq "1" "$rc" "summary: no manifest fails - the agent produced nothing"
 

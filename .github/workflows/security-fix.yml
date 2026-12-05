@@ -150,7 +150,8 @@ jobs:
           scripts/security-fix.sh fetch-heads "$SECURITY_FIX_DIR/open-prs.json"
 
       # The tools are what the skill needs and nothing more (decision 19): reading and editing
-      # files, the builds of FIXING.md, local git, jq for the manifest, and npm version lookups.
+      # files, the builds of FIXING.md, local git, jq, the manifest check of
+      # scripts/security-fix.sh, and npm version lookups.
       # No `git push`, no `gh`, no network tool, no web access. `dontAsk` denies whatever the
       # list does not allow, rather than leaving it to auto mode's review.
       #
@@ -167,7 +168,20 @@ jobs:
           YONTRACK_AGENT_SESSION: ${{ github.run_id }}
           YONTRACK_AGENT_SESSION_LINK: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         with:
-          prompt: /security-fix
+          # The skill's inputs are also given as its arguments, with their values: in this session
+          # a command that expands a shell variable is refused, so the agent writes them out.
+          prompt: >-
+            /security-fix
+            SECURITY_FIX_FINDINGS=${{ env.SECURITY_FIX_DIR }}/findings.json
+            SECURITY_FIX_OPEN_PRS=${{ env.SECURITY_FIX_DIR }}/open-prs.json
+            SECURITY_FIX_MANIFEST=${{ env.SECURITY_FIX_DIR }}/manifest.json
+            SECURITY_FIX_MAX_OPEN_PRS=${{ env.SECURITY_FIX_MAX_OPEN_PRS }}
+            SECURITY_FIX_MAX_NEW_UNITS=${{ env.SECURITY_FIX_MAX_NEW_UNITS }}
+            - these are the values of the skill's inputs. Commands that expand a shell variable are
+            refused in this session, so write these values out literally. `jq --slurpfile` is refused
+            too: for the check of step 7, run
+            `scripts/security-fix.sh summary <manifest path> <findings path>`, which makes the same
+            check and names the finding ids at fault.
           github_token: ${{ github.token }}
           anthropic_federation_rule_id: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
           anthropic_organization_id: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
@@ -177,29 +191,38 @@ jobs:
             --max-turns 200
             --permission-mode dontAsk
             --add-dir ${{ env.SECURITY_FIX_DIR }}
-            --allowedTools "Read,Glob,Grep,Edit,Write,TodoWrite,Bash(./gradlew:*),Bash(npm view:*),Bash(npm ls:*),Bash(jq:*),Bash(date:*),Bash(grep:*),Bash(sort:*),Bash(ls:*),Bash(wc:*),Bash(head:*),Bash(tail:*),Bash(git status:*),Bash(git rev-parse:*),Bash(git log:*),Bash(git show:*),Bash(git diff:*),Bash(git ls-files:*),Bash(git merge-base:*),Bash(git merge-tree:*),Bash(git for-each-ref:*),Bash(git switch:*),Bash(git branch:*),Bash(git add:*),Bash(git commit:*),Bash(git restore:*),Bash(git reset:*)"
+            --allowedTools "Read,Glob,Grep,Edit,Write,TodoWrite,Bash(./gradlew:*),Bash(scripts/security-fix.sh summary:*),Bash(npm view:*),Bash(npm ls:*),Bash(jq:*),Bash(cd:*),Bash(date:*),Bash(grep:*),Bash(sort:*),Bash(ls:*),Bash(wc:*),Bash(head:*),Bash(tail:*),Bash(git status:*),Bash(git rev-parse:*),Bash(git log:*),Bash(git show:*),Bash(git diff:*),Bash(git ls-files:*),Bash(git merge-base:*),Bash(git merge-tree:*),Bash(git for-each-ref:*),Bash(git switch:*),Bash(git branch:*),Bash(git add:*),Bash(git commit:*),Bash(git restore:*),Bash(git checkout:*),Bash(git reset:*)"
             --disallowedTools "Bash(git push:*),Bash(git remote:*),Bash(git config:*),Bash(git fetch:*),Bash(git pull:*),Bash(gh:*),Bash(curl:*),Bash(wget:*),WebFetch,WebSearch"
 
-      # The action keeps the session's final message out of the log (`show_full_output` would
-      # print every tool result too). When the session failed, that message is the reason - an
-      # authentication error, an unknown model - so it goes to the log, never to the summary.
-      - name: Report the agent's error
-        if: ${{ failure() && steps.agent.outcome == 'failure' }}
+      # The action keeps the session out of the log (`show_full_output` would print every tool
+      # result too). What is needed to see why a run went wrong goes to the log, on every run:
+      # the turns, the cost, the tool calls refused, and the session's final message. Never to
+      # the summary. The findings the agent saw carry no free text (decision 19), so neither can
+      # this.
+      - name: Report the agent's session
+        if: ${{ !cancelled() && steps.agent.outcome != 'skipped' }}
         env:
           EXECUTION_FILE: ${{ steps.agent.outputs.execution_file }}
         run: |
           if [ -n "${EXECUTION_FILE:-}" ] && [ -f "$EXECUTION_FILE" ]; then
-            jq -r '[.[] | select(.type == "result")] | last // {} | .result // "no result message" | tostring | .[0:2000]' \
+            jq -r '[.[] | select(.type == "result")] | last // {}
+              | "Turns: \(.num_turns // "?"), cost: $\(.total_cost_usd // "?"), error: \(.is_error // "?")",
+                "Refused tool calls: \((.permission_denials // []) | length)",
+                ((.permission_denials // [])[] | "  - \(.tool_name): \(.tool_input | (.command // .file_path // tostring) | tostring | .[0:300])"),
+                "Final message:",
+                (.result // "none" | tostring | .[0:3000])' \
               "$EXECUTION_FILE" || true
           else
             echo "No execution file."
           fi
 
-      # A shape check only - what the manifest says is checked by the publishing job (#2195).
+      # Its shape, and every finding exactly once. What the manifest says beyond that is checked
+      # by the publishing job (#2195).
       - name: Check the manifest
         run: |
           set -euo pipefail
-          scripts/security-fix.sh summary "$SECURITY_FIX_DIR/manifest.json" > "$SECURITY_FIX_DIR/summary.md"
+          scripts/security-fix.sh summary "$SECURITY_FIX_DIR/manifest.json" "$SECURITY_FIX_DIR/findings.json" \
+            > "$SECURITY_FIX_DIR/summary.md"
           cat "$SECURITY_FIX_DIR/summary.md"
 
       # The unit branches, as one bundle whose prerequisite is the base: the publishing job
