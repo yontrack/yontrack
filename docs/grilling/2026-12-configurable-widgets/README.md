@@ -2,8 +2,8 @@
 
 Grilling session of 2026-12-06 on two linked features for Yontrack 7.0: dashboard widgets that a user
 defines on the fly (a GraphQL query plus a way to render its result), and the first use of an AI model
-in Yontrack, as the assistant that helps author them. No issue exists yet; this document is the input
-for creating them.
+in Yontrack, as the assistant that helps author them. The breakdown into issues is drafted in
+[issues.md](issues.md); the issues themselves are not created yet.
 
 ## The request
 
