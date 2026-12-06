@@ -1053,9 +1053,8 @@ macOS, use `shasum -a 256 -c -`.
 
 ### Test vectors
 
-The reference vectors of the hash format, the endorsements and the exports are in the Yontrack
-repository, under
-[`ontrack-extension-audit-trail/src/test/resources/audit-trail/test-vectors/`](https://github.com/yontrack/yontrack/tree/main/ontrack-extension-audit-trail/src/test/resources/audit-trail/test-vectors).
+The reference vectors of the hash format, the endorsements and the exports are published with this
+documentation, as [`audit-trail-test-vectors.zip`](audit-trail-test-vectors.zip).
 An implementation of the verification should pass all of them:
 
 | File                                   | Holds                                                                                              |

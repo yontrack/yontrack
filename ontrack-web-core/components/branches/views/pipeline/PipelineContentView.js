@@ -135,10 +135,10 @@ export default function PipelineContentView({branch}) {
                     // who dismisses a permanent gap here.
                     <Typography.Text data-testid="pipeline-experimental-alert">
                         The Pipeline view is experimental and still being refined. Your feedback
-                        is welcome — tell us what works and what does not in{' '}
-                        <a href="https://github.com/yontrack/yontrack/discussions"
+                        is welcome — tell us what works and what does not through{' '}
+                        <a href="https://yontrack.com"
                            target="_blank" rel="noreferrer">
-                            GitHub Discussions
+                            yontrack.com
                         </a>.
                     </Typography.Text>
                 }

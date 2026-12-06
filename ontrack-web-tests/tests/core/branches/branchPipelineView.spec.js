@@ -352,8 +352,8 @@ test('the pipeline view says it is experimental and invites feedback', async ({p
     await pipelinePage.checkExperimentalAlert()
     await expect(pipelinePage.experimentalAlert()).toContainText("experimental")
     // The invitation is the point of the alert, so the link is part of what is checked
-    await expect(pipelinePage.experimentalAlert().getByRole('link', {name: "GitHub Discussions"}))
-        .toHaveAttribute('href', 'https://github.com/yontrack/yontrack/discussions')
+    await expect(pipelinePage.experimentalAlert().getByRole('link', {name: "yontrack.com"}))
+        .toHaveAttribute('href', 'https://yontrack.com')
 })
 
 test('the experimental alert stays dismissed once dismissed', async ({page, ontrack}) => {

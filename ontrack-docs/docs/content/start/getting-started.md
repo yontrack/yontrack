@@ -53,9 +53,8 @@ send and how to allow other sites to embed its pages.
 Security fixes ship in the next Yontrack release and are not backported to older ones: keep your
 installation on the latest release to receive them.
 
-To report a vulnerability, do not open a public issue — follow the
-[security policy](https://github.com/yontrack/yontrack/security/policy), which uses GitHub's
-private vulnerability reporting.
+To report a vulnerability, write to
+[info@yontrack.com](mailto:info@yontrack.com).
 
 ## Configuration
 

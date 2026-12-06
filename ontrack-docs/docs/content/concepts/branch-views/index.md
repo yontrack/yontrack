@@ -64,8 +64,8 @@ comparing validation results across many builds, or selecting two builds for a
 
     The Pipeline view is experimental and still being refined. It is marked as such in the product,
     with a flask icon next to its entry in the View menu and a dismissible banner on the view
-    itself. Feedback is welcome in
-    [GitHub Discussions](https://github.com/yontrack/yontrack/discussions).
+    itself. Feedback is welcome through
+    [yontrack.com](https://yontrack.com).
 
     ![The experimental banner of the Pipeline view](branch-pipeline-experimental-alert.png)
 
@@ -139,8 +139,8 @@ When no build is named, the most recent one is selected.
 
     The Delivery map view is experimental and still being refined. It is marked as such in the
     product, with a flask icon next to its entry in the View menu and a dismissible banner on the
-    view itself. Feedback is welcome in
-    [GitHub Discussions](https://github.com/yontrack/yontrack/discussions).
+    view itself. Feedback is welcome through
+    [yontrack.com](https://yontrack.com).
 
 The Delivery map answers a third question: *what does a build on this branch still have to pass
 through on its way to an environment, and what depends on what*.

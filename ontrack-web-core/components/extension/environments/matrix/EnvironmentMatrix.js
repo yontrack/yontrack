@@ -24,12 +24,12 @@ import {
 /**
  * Where a reader with no environment at all is sent to find out what they are.
  *
- * The user documentation lives in mkdocs under `ontrack-docs/docs/content/`, and the rendered site
- * is not served from the instance, so the link points at the source page on GitHub - which is
- * reachable from any instance and cannot go stale against a version this UI does not know.
+ * The user documentation is not served from the instance, so the link points at the published
+ * documentation of the latest version - reachable from any instance, and it cannot go stale against
+ * a version this UI does not know.
  */
 export const ENVIRONMENTS_DOC_URI =
-    "https://github.com/yontrack/yontrack/blob/main/ontrack-docs/docs/content/integrations/environments/environments.md"
+    "https://docs.yontrack.com/yontrack/ref/latest/content/integrations/environments/environments.html"
 
 /**
  * The Environments matrix, with its own data.

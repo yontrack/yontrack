@@ -119,10 +119,10 @@ function DeliveryMapContent({branch}) {
                 message={
                     <Typography.Text data-testid="delivery-map-experimental-alert">
                         The Delivery map view is experimental and still being refined. Your feedback
-                        is welcome — tell us what works and what does not in{' '}
-                        <a href="https://github.com/yontrack/yontrack/discussions"
+                        is welcome — tell us what works and what does not through{' '}
+                        <a href="https://yontrack.com"
                            target="_blank" rel="noreferrer">
-                            GitHub Discussions
+                            yontrack.com
                         </a>.
                     </Typography.Text>
                 }

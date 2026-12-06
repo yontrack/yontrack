@@ -451,7 +451,7 @@ metadata:
 spec:
   project: yontrack-production-eu
   sources:
-    - repoURL: https://github.com/yontrack/yontrack
+    - repoURL: https://github.com/my-org/my-gitops
       targetRevision: main
       ref: values
     - repoURL: registry/yontrack
@@ -469,7 +469,7 @@ targetProperty: '$.spec.sources[1].targetRevision'
 !!! warning "TOML files"
 
     Support for TOML files is not available yet. See
-    issue [#1156](https://github.com/yontrack/yontrack/issues/1156).
+    issue #1156.
 
 ### Additional paths
 

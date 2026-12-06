@@ -20,6 +20,18 @@ dependencies {
 
 // ===== Mkdocs
 
+// The audit-trail test vectors are published with the docs, as a ZIP linked from the audit trail page.
+// The ZIP is generated next to that page, and git-ignored.
+val auditTrailTestVectors = tasks.register<Zip>("auditTrailTestVectors") {
+    group = "documentation"
+    description = "Package the audit-trail test vectors for the documentation"
+
+    from(rootProject.file("ontrack-extension-audit-trail/src/test/resources/audit-trail/test-vectors"))
+    into("test-vectors")
+    archiveFileName.set("audit-trail-test-vectors.zip")
+    destinationDirectory.set(file("docs/content/audit-trail"))
+}
+
 val venvDir = file(".venv")
 val venvPython = file("$venvDir/bin/python")
 val venvMkdocs = file("$venvDir/bin/mkdocs")
@@ -74,11 +86,11 @@ tasks.register<Exec>("buildDocs") {
     mustRunAfter("integrationTest")
 
     dependsOn("installDeps")
+    dependsOn(auditTrailTestVectors)
 
     workingDir = projectDir
     environment("YONTRACK_VERSION", project.version.toString())
     environment("YONTRACK_DOCS_TITLE", "Yontrack ${project.version} documentation")
-    // YONTRACK_DOCS_EDIT is set at build level
     commandLine(
         venvMkdocs.absolutePath, "build",
     )

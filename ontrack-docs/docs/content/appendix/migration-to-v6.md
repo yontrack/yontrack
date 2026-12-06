@@ -231,7 +231,7 @@ The information Yontrack reads about a pull request — its title, status, sourc
 now cached, as the `ontrack.config.extension.git.pull-requests.cache.*` properties always said it
 was. Yontrack 5 had the condition inverted: with the cache enabled, the default, every lookup went
 to the SCM, and disabling the cache turned it on
-([#1934](https://github.com/yontrack/yontrack/issues/1934)).
+(#1934).
 
 This only concerns an instance with pull requests enabled
 (`ontrack.config.extension.git.pull-requests.enabled: true`, off by default).
@@ -439,7 +439,7 @@ The GraphQL API now limits the cost of a query: its number of aliases, of direct
 location, its depth and its complexity. A query going over one of them is rejected with one
 `ExecutionAborted` error, and none of it runs. See
 [GraphQL query limits](../security/graphql-limits.md)
-([#2046](https://github.com/yontrack/yontrack/issues/2046)).
+(#2046).
 
 #### For API clients
 
@@ -466,7 +466,7 @@ order, one at a time. Their RabbitMQ queues are now declared with a single activ
 whatever the number of backends, and hands over to another backend when it goes away. Before, each
 backend added its own consumer, and the events of one repository could be processed concurrently,
 and out of order, while two backends ran side by side
-([#2082](https://github.com/yontrack/yontrack/issues/2082)).
+(#2082).
 
 #### For deployers
 
@@ -525,10 +525,10 @@ In Yontrack 5, an account or a group held at most one global role, and at most o
 project: saving a role replaced the one it had. In Yontrack 6, an account or a group may hold
 **several global roles** and **several roles on a project**, and may do the union of what they
 allow - as it already could through the several groups it belongs to. No role excludes another. See
-[Roles](../security/roles.md) ([#2161](https://github.com/yontrack/yontrack/issues/2161),
-[#2162](https://github.com/yontrack/yontrack/issues/2162),
-[#2163](https://github.com/yontrack/yontrack/issues/2163),
-[#2165](https://github.com/yontrack/yontrack/issues/2165)).
+[Roles](../security/roles.md) (#2161,
+#2162,
+#2163,
+#2165).
 
 The *Global permissions* page lists every account and group with all its global roles: adding a
 role to an account or a group keeps the roles it holds, and each role is removed on its own.
@@ -551,7 +551,7 @@ role to an account or a group keeps the roles it holds, and each role is removed
   `AccountManagement` and the groups to the holders of `AccountGroupManagement`, and is refused to
   anybody holding neither - in Yontrack 5, any signed-in user could list them all. The deprecated
   `GET /rest/accounts/permissions/globals` follows the same rule
-  ([#2170](https://github.com/yontrack/yontrack/issues/2170)).
+  (#2170).
 * **New GraphQL mutations** grant one project role, keeping the others, and revoke one project role,
   keeping the others: `grantProjectRoleToAccount`, `grantProjectRoleToAccountGroup`,
   `revokeProjectRoleFromAccount` and `revokeProjectRoleFromAccountGroup`. They take the ID of the
@@ -566,12 +566,12 @@ role to an account or a group keeps the roles it holds, and each role is removed
   account or the group held, and deleting one removes all of them - so a client still calling them
   wipes the roles granted through GraphQL, CasC or the UI. Move to the GraphQL queries and mutations
   above. Saving an unknown role is refused and leaves the roles in place
-  ([#2170](https://github.com/yontrack/yontrack/issues/2170)).
+  (#2170).
 
 #### For configuration as code
 
 The format does not change: two roles for a group, or for a group on a project, are two entries.
-What changes is what an entry does ([#2163](https://github.com/yontrack/yontrack/issues/2163)):
+What changes is what an entry does (#2163):
 
 * **`admin.group-permissions`**: every group listed gets **exactly** the listed global roles - the
   missing ones are granted, the others revoked. In Yontrack 5, a group got the role of its last
@@ -622,7 +622,7 @@ all the audit entries. Yontrack 6 checks the operations below - the operations o
 See [Permissions](../integrations/auto-versioning/auto-versioning.md#permissions).
 
 * **Rescheduling a request** needs the view of its target project and a new project function,
-    `AutoVersioningReschedule` ([#2166](https://github.com/yontrack/yontrack/issues/2166)). It is held
+    `AutoVersioningReschedule` (#2166). It is held
     by:
     * the new project role **`AUTO_VERSIONING_CONTROLLER`** (_Auto-versioning controller_), which
       only views the project and reschedules its requests;
@@ -637,19 +637,19 @@ See [Permissions](../integrations/auto-versioning/auto-versioning.md#permissions
 * **Running an auto-versioning check** on a build - the `checkAutoVersioning` mutation, the
     `POST /extension/auto-versioning/build/{buildId}/check` endpoint and the `autoVersioningCheck`
     CI configuration - needs `ValidationRunCreate` on the project of the build, checked before
-    anything else ([#2167](https://github.com/yontrack/yontrack/issues/2167)). In Yontrack 5, only
+    anything else (#2167). In Yontrack 5, only
     the creation of the validation run checked it, so a check with nothing to validate went through.
     It is held by the global roles `CONTROLLER` and `AUTOMATION`, the project roles `OWNER`,
     `PROJECT_MANAGER` and `VALIDATION_MANAGER`, and the administrators.
 * **Scheduling the due requests on demand** (`scheduleAutoVersioning`), **cleaning up the audit
     entries** (`cleanupAutoVersioningAuditEntries`) and **purging them all**
     (`purgeAutoVersioningAuditEntries`) need the global `ApplicationManagement` function, that is
-    the administrators ([#2167](https://github.com/yontrack/yontrack/issues/2167)). The background
+    the administrators (#2167). The background
     jobs which schedule the due requests and clean up the audit entries run as before.
 * **Reading the requests** - the auto-versioning audit pages, the `autoVersioningAuditEntries` and
     `autoVersioningAuditEntry` queries and `GET /extension/auto-versioning/stats` - shows only the
     requests whose **target** project the user can see
-    ([#2168](https://github.com/yontrack/yontrack/issues/2168)). In Yontrack 5, every user saw the
+    (#2168). In Yontrack 5, every user saw the
     requests of all the projects. A user who sees all the projects - the administrators, a global
     role such as `READ_ONLY`, or everybody when the view of all the projects is granted to all -
     sees no change.
@@ -784,7 +784,7 @@ fields, `display` and `email`.
 
 Yontrack 5 accepted short aliases for eight parameters of an
 [auto-versioning configuration](../integrations/auto-versioning/auto-versioning.md#configuration),
-kept for the old Jenkins pipeline library ([#1515](https://github.com/yontrack/yontrack/issues/1515)).
+kept for the old Jenkins pipeline library (#1515).
 Yontrack 6 accepts only the full names:
 
 | Removed         | Use instead           | Counted by 5.5.x as (`surface="ci-config"`)   |
@@ -904,7 +904,7 @@ entities are no longer readable by non-administrators.
 The `/rest/accounts/permissions` endpoints keep their Yontrack 5 semantics: saving a permission
 replaces all the roles of the account or the group, deleting one removes all of them, while the
 GraphQL mutations grant or revoke one role and keep the others - see
-[Roles add up](#roles-add-up) ([#2165](https://github.com/yontrack/yontrack/issues/2165)).
+[Roles add up](#roles-add-up) (#2165).
 
 Each call to one of these endpoints is counted under its item, with `surface="rest"`.
 

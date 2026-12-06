@@ -125,8 +125,6 @@ env:
   GHCR_ONTRACK: ghcr.io/${{ github.repository }}/ontrack
   GHCR_ONTRACK_UI: ghcr.io/${{ github.repository }}/ontrack-ui
   RUN_TAG: run-${{ github.run_id }}
-  # See ontrack-docs/build.gradle.kts
-  YONTRACK_DOCS_EDIT: edit/${{ github.ref_name }}/ontrack-docs/docs
 
 jobs:
 

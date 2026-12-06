@@ -270,7 +270,7 @@ There is deliberately **no merge strategy** setting as there is for Bitbucket Cl
 
 Yontrack honours the standard JVM proxy settings — `http.proxyHost`, `http.proxyPort`, `https.proxyHost`,
 `https.proxyPort` and `http.nonProxyHosts` — when calling GitLab, as it does for GitHub
-([issue #588](https://github.com/yontrack/yontrack/issues/588)).
+(issue #588).
 
 ## Self-managed instances
 
