@@ -54,7 +54,12 @@ group = "net.nemerosa.ontrack"
 
 allprojects {
     repositories {
-        mavenCentral()
+        mavenCentral {
+            // Node.js is not on Maven Central: the node plugin downloads it from nodejs.org through
+            // a repository of its own (#2201). Unfiltered, Central is asked first for `org.nodejs`
+            // on every resolution, and a 429 on that request fails the build.
+            content { excludeGroup("org.nodejs") }
+        }
     }
 
     // STRICT dependency locking of every configuration, and the resolveAndLockAll task (#1752).
