@@ -240,12 +240,12 @@ configuration:
         DOCKER.HUB: {}
         GITHUB.RELEASE: {}
         DOCUMENTATION: {}
-        # A check rather than a publication: the release page is hand-written end-user prose in
-        # the wiki, produced before GOLD is granted (#1670), and this records that it is there
-        # and reachable from the index. The GitHub release links to it. Reported for every
-        # release, a pre-release included, whose page is its stage's - `Release-6.0.0-Beta`
-        # (#2070).
-        WIKI: {}
+        # A check rather than a publication: the release page is hand-written end-user prose,
+        # written in yontrack/doc.yontrack.com and produced before GOLD is granted (#1670), and
+        # this records that it is published on docs.yontrack.com and reachable from the index
+        # (#2210). The GitHub release links to it. Reported for every release, a pre-release
+        # included, whose page is its stage's - `6.0.0-beta` (#2070).
+        RELEASE_NOTES: {}
       promotions:
         # DOCS sits here so that a docs build breaking is seen on the commit that broke it,
         # rather than at release time when it blocks the release. It costs BRONZE nothing:
@@ -322,7 +322,7 @@ configuration:
             - DOCKER.HUB
             - GITHUB.RELEASE
             - DOCUMENTATION
-            - WIKI
+            - RELEASE_NOTES
       workflows:
         # Granting GOLD is what publishes. The build name cannot be passed - `${build}` renders
         # the display name, which is the `release` property, and no templating source exposes
@@ -498,13 +498,13 @@ configuration:
         branch:
           notificationsConfig:
             notifications:
-            # The wiki link reads the `wiki-page` meta-info item, which release.yml records next to
-            # the release property rewrite, before the last stamp: the page is named for the stage,
-            # `Release-6.0.0-Beta` for every beta, and no template rebuilds that from the version.
-            # The WIKI stamp that RELEASE requires has checked that the page exists - the same URL
-            # release.sh puts in the GitHub release. `error=true`: a build released before the
-            # item existed renders a templating error rather than a link to a page that is not
-            # there.
+            # The release notes link reads the `release-notes-page` meta-info item, which
+            # release.yml records next to the release property rewrite, before the last stamp: the
+            # page is named for the stage, `6.0.0-beta` for every beta, and no template rebuilds
+            # that from the version. The RELEASE_NOTES stamp that RELEASE requires has checked that
+            # the page is published - the same URL release.sh puts in the GitHub release.
+            # `error=true`: a build released before the item existed renders a templating error
+            # rather than a link to a page that is not there.
             - name: On RELEASE
               promotion: RELEASE
               events:
@@ -516,7 +516,7 @@ configuration:
               contentTemplate: |
                 Yontrack ${build} has been released.
 
-                📝 Release notes: https://github.com/yontrack/yontrack/wiki/${build.meta?name=wiki-page&error=true}
+                📝 Release notes: https://docs.yontrack.com/yontrack/release-notes/${build.meta?name=release-notes-page&error=true}.html
 
                 ${promotionRun.changelog?title=true&commitsOption=OPTIONAL}
 

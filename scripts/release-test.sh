@@ -59,6 +59,18 @@ done
 echo "$url <- $body" >> "$REL_STUB_DIR/calls.log"
 
 case "$url" in
+    https://docs.yontrack.com/yontrack/release-notes/*)
+        # The published release notes, one file per page in notes/, as the site serves them:
+        # the page, or a failure - `-f` turns the site's 404 into exit 22.
+        page="${url##*/release-notes/}"
+        page="${page%%\?*}"
+        if [ -f "$REL_STUB_DIR/notes/$page" ]; then
+            cat "$REL_STUB_DIR/notes/$page"
+            exit 0
+        fi
+        echo "curl: (22) The requested URL returned error: 404" >&2
+        exit 22
+        ;;
     *hub.docker.com*)
         # One file per published repository:tag. Absent means 404, which is the case that
         # lets a release through.
@@ -209,7 +221,8 @@ PATH="$STUB_ROOT/bin:$PATH"
 export PATH
 
 # Resets the stubs to a healthy default: 5.3.0-rc-100 is build 100, its CI run is 42, nothing
-# is published under 5.3.0 yet, the docs artefact is there, and the wiki page is written.
+# is published under 5.3.0 yet, the docs artefact is there, and the release notes page is
+# published.
 #
 # `$1` is the Yontrack branch the build lives on, `main` unless a case says otherwise.
 setup_stub() {
@@ -251,22 +264,22 @@ MD
 * #1701 Fix the thing (abc1234)
 MD
 
-    # The wiki, as the workflow leaves it: a plain clone in a directory.
-    REL_WIKI_DIR="$REL_STUB_DIR/wiki"
-    export REL_WIKI_DIR
-    mkdir -p "$REL_WIKI_DIR"
-    echo "# Yontrack 5.3.0" > "$REL_WIKI_DIR/Release-5.3.0.md"
-    cat > "$REL_WIKI_DIR/Home.md" <<'MD'
-# Release notes
-
-## Releases
-
-* [5.3.0](Release-5.3.0)
-
-## Archive
-
-* [v5](v5-release-notes)
-MD
+    # The release notes, as docs.yontrack.com serves them: the pages mkdocs renders, links in
+    # `href` attributes.
+    REL_NOTES_DIR="$REL_STUB_DIR/notes"
+    mkdir -p "$REL_NOTES_DIR"
+    echo "<h1>Release 5.3.0</h1>" > "$REL_NOTES_DIR/5.3.0.html"
+    cat > "$REL_NOTES_DIR/index.html" <<'HTML'
+<h1>Release notes</h1>
+<h2>Releases</h2>
+<ul><li><a href="5.3.0.html">5.3.0</a></li></ul>
+<h2>Archive</h2>
+<ul><li><a href="v5.html">v5</a></li></ul>
+HTML
+    # One look, no wait: a missing page fails at once.
+    REL_NOTES_ATTEMPTS=1
+    REL_NOTES_DELAY=0
+    export REL_NOTES_ATTEMPTS REL_NOTES_DELAY
 
     RELEASE_PROJECT=yontrack
     RELEASE_BRANCH="${1:-main}"
@@ -487,68 +500,88 @@ assert_eq "1" "$rc" "resolve: fails when the build records no CI run"
 assert_contains "$out" "run" "resolve: says the CI run is missing"
 
 # ===========================================================================
-# wiki: a check, not a publication step
+# notes: a check, not a publication step
 # ===========================================================================
 
 setup_stub
-out="$(REL_VERSION=5.3.0 rel_wiki 2>&1)"; rc=$?
-assert_eq "0" "$rc" "wiki: passes when the page exists and is linked"
+out="$(REL_VERSION=5.3.0 rel_notes 2>&1)"; rc=$?
+assert_eq "0" "$rc" "notes: passes when the page is published and linked"
+
+# The published site is what is checked, past the CDN's copy.
+assert_contains "$(calls)" "https://docs.yontrack.com/yontrack/release-notes/5.3.0.html?nocache=" \
+    "notes: asks the site for the page, past the CDN's copy"
+assert_contains "$(calls)" "https://docs.yontrack.com/yontrack/release-notes/index.html?nocache=" \
+    "notes: asks the site for the index, past the CDN's copy"
 
 setup_stub
-rm "$REL_WIKI_DIR/Release-5.3.0.md"
-out="$(REL_VERSION=5.3.0 rel_wiki 2>&1)"; rc=$?
-assert_eq "1" "$rc" "wiki: fails when the release page is missing"
-assert_contains "$out" "Release-5.3.0.md" "wiki: names the page it expected"
+rm "$REL_NOTES_DIR/5.3.0.html"
+out="$(REL_VERSION=5.3.0 rel_notes 2>&1)"; rc=$?
+assert_eq "1" "$rc" "notes: fails when the release page is not published"
+assert_contains "$out" "release-notes/5.3.0.html is not published" "notes: names the page it expected"
+assert_contains "$out" "src/doc/docs/yontrack/release-notes/5.3.0.md" "notes: says where to write it"
+
+setup_stub
+rm "$REL_NOTES_DIR/index.html"
+out="$(REL_VERSION=5.3.0 rel_notes 2>&1)"; rc=$?
+assert_eq "1" "$rc" "notes: fails when the index is not published"
 
 # A page nobody can reach from the index is a page nobody reads, and the GitHub release links
 # to it: an unreachable page makes the release notes a dead end.
 setup_stub
-cat > "$REL_WIKI_DIR/Home.md" <<'MD'
-# Release notes
-
-## Releases
-
-## Archive
-
-* [v5](v5-release-notes)
-MD
-out="$(REL_VERSION=5.3.0 rel_wiki 2>&1)"; rc=$?
-assert_eq "1" "$rc" "wiki: fails when the page is not linked from the index"
-assert_contains "$out" "Home.md" "wiki: names the index"
+cat > "$REL_NOTES_DIR/index.html" <<'HTML'
+<h1>Release notes</h1>
+<h2>Archive</h2>
+<ul><li><a href="v5.html">v5</a></li></ul>
+HTML
+out="$(REL_VERSION=5.3.0 rel_notes 2>&1)"; rc=$?
+assert_eq "1" "$rc" "notes: fails when the page is not linked from the index"
+assert_contains "$out" "not linked from https://docs.yontrack.com/yontrack/release-notes/index.html" "notes: names the index"
 
 # The archive pages mention versions in prose. Matching on the version alone would pass on
-# `v5-release-notes` naming 5.3.0 in a sentence, so the link target is what is matched.
+# a sentence naming 5.3.0, so the link target is what is matched.
 setup_stub
-cat > "$REL_WIKI_DIR/Home.md" <<'MD'
-# Release notes
+cat > "$REL_NOTES_DIR/index.html" <<'HTML'
+<h1>Release notes</h1>
+<p>Nothing here yet, but 5.3.0 is coming.</p>
+<ul><li><a href="v5.html">v5</a></li></ul>
+HTML
+out="$(REL_VERSION=5.3.0 rel_notes 2>&1)"; rc=$?
+assert_eq "1" "$rc" "notes: a version mentioned in prose is not a link"
 
-## Releases
+# The site is published a few minutes after the push, and the CDN keeps its pages for five: the
+# check looks again before failing, and passes as soon as the page shows up.
+setup_stub
+rm "$REL_NOTES_DIR/5.3.0.html"
+out="$(REL_VERSION=5.3.0 REL_NOTES_ATTEMPTS=3 rel_notes 2>&1)"; rc=$?
+assert_eq "1" "$rc" "notes: fails once every look has failed"
+assert_eq "3" "$(grep -c 'release-notes/5.3.0.html' "$REL_STUB_DIR/calls.log")" "notes: looks as many times as it is told"
+assert_contains "$out" "Looking again" "notes: says it looks again"
 
-Nothing here yet, but 5.3.0 is coming.
-
-## Archive
-
-* [v5](v5-release-notes)
-MD
-out="$(REL_VERSION=5.3.0 rel_wiki 2>&1)"; rc=$?
-assert_eq "1" "$rc" "wiki: a version mentioned in prose is not a link"
+setup_stub
+rm "$REL_NOTES_DIR/5.3.0.html"
+# The page is published while the check waits: `sleep` is where it shows up.
+# shellcheck disable=SC2329  # invoked by rel_notes, which this overrides it for
+sleep() { echo "<h1>Release 5.3.0</h1>" > "$REL_NOTES_DIR/5.3.0.html"; }
+out="$(REL_VERSION=5.3.0 REL_NOTES_ATTEMPTS=3 rel_notes 2>&1)"; rc=$?
+unset -f sleep
+assert_eq "0" "$rc" "notes: passes once the page is published"
 
 # ===========================================================================
-# body: the wiki link first, the changelog second
+# body: the release notes link first, the changelog second
 # ===========================================================================
 
-# End-user prose lives in the wiki, internals in the release where developers look for them,
+# End-user prose lives in the release notes, internals in the release where developers look for them,
 # and neither is duplicated. The order is the whole convention: whoever opens the release sees
 # the readable page first.
 
 setup_stub
 body="$(REL_VERSION=5.3.0 REL_BUILD_ID=100 rel_body 2>/dev/null)"; rc=$?
 assert_eq "0" "$rc" "body: succeeds"
-assert_contains "$body" "wiki/Release-5.3.0" "body: links the wiki page"
+assert_contains "$body" "https://docs.yontrack.com/yontrack/release-notes/5.3.0.html" "body: links the release notes page"
 assert_contains "$body" "#1672" "body: carries the commit changelog"
 
-wiki_at="${body%%wiki/Release-5.3.0*}"
-assert_not_contains "$wiki_at" "#1672" "body: puts the wiki link before the changelog"
+notes_at="${body%%release-notes/5.3.0.html*}"
+assert_not_contains "$notes_at" "#1672" "body: puts the release notes link before the changelog"
 
 assert_contains "$(calls)" "--from-promotion RELEASE" \
     "body: takes the changelog since the last released build"
@@ -558,13 +591,13 @@ assert_contains "$(calls)" "--from-promotion RELEASE" \
 assert_contains "$(calls)" "--to 100" "body: measures the changelog to the build being released"
 
 # The first release after this pipeline lands has no previous RELEASE build to compare against,
-# and a changelog that cannot be computed must not sink the release: the wiki page is the part
+# and a changelog that cannot be computed must not sink the release: the release notes page is the part
 # a human wrote, and it is still there.
 setup_stub
 touch "$REL_STUB_DIR/changelog_fails"
 body="$(REL_VERSION=5.3.0 REL_BUILD_ID=100 rel_body 2>/dev/null)"; rc=$?
 assert_eq "0" "$rc" "body: survives a changelog that cannot be computed"
-assert_contains "$body" "wiki/Release-5.3.0" "body: still links the wiki page"
+assert_contains "$body" "release-notes/5.3.0.html" "body: still links the release notes page"
 
 # ===========================================================================
 # Versions: which one is highest, and what came before it
@@ -719,7 +752,7 @@ touch "$REL_STUB_DIR/changelog_fails"
 body="$(REL_VERSION=5.3.0 REL_BUILD_ID=100 REL_SHA=abc1234def5678 rel_body 2>/dev/null)"; rc=$?
 assert_eq "0" "$rc" "body: survives having no previous release to measure from"
 assert_contains "$body" "No changelog available" "body: says so rather than showing nothing"
-assert_contains "$body" "wiki/Release-5.3.0" "body: still links the wiki page"
+assert_contains "$body" "release-notes/5.3.0.html" "body: still links the release notes page"
 
 setup_stub
 echo "5.3.1" > "$REL_STUB_DIR/tags"
@@ -739,7 +772,7 @@ assert_contains "$body" "No changelog available" "body: falls all the way back t
 #
 # A pre-release goes through GOLD like any other release (#2070). What differs is decided by
 # the version alone: GitHub marks it as a pre-release and never as Latest, its notes start at the
-# previous pre-release, and its wiki page is the page of its stage - see the last section.
+# previous pre-release, and its release notes page is the page of its stage - see the last section.
 
 is_prerelease() { yes_no rel_is_prerelease "$1"; }
 is_valid() { yes_no rel_valid_version "$1"; }
@@ -1013,7 +1046,7 @@ assert_eq "5.5.8" "$(rel_previous_version 5.5.9)" \
 # ===========================================================================
 
 # Two kinds of build: development builds, and builds granted GOLD on `main` or a release branch.
-# A pre-release is published by the same steps as a GA - wiki page, WIKI, RELEASE, one body
+# A pre-release is published by the same steps as a GA - release notes page, RELEASE_NOTES, RELEASE, one body
 # shape - and only the stage cells differ: the page's name, and the GitHub pre-release flag.
 
 # resolve: only `main` and a release branch are released, in both spellings of the release branch
@@ -1044,74 +1077,73 @@ for branch in main release/6.0 release-6.0 release-5.5; do
     assert_eq "0" "$rc" "resolve: accepts the branch $branch"
 done
 
-# The page name: the version with the pre-release number removed and the stage capitalised, the
-# convention the wiki already follows for `Release-6.0.0-Beta`.
-assert_eq "Release-6.0.0-Alpha" "$(rel_wiki_page 6.0.0-alpha.3)" "rel_wiki_page: an alpha's page is its stage's"
-assert_eq "Release-6.0.0-Alpha" "$(rel_wiki_page 6.0.0-alpha.0)" "rel_wiki_page: every alpha shares it"
-assert_eq "Release-6.0.0-Beta" "$(rel_wiki_page 6.0.0-beta.6)" "rel_wiki_page: a beta's page is its stage's"
-assert_eq "Release-6.0.0-Beta" "$(rel_wiki_page 6.0.0-beta.12)" "rel_wiki_page: a two-digit beta too"
-assert_eq "Release-6.0.0" "$(rel_wiki_page 6.0.0)" "rel_wiki_page: a GA's page is its version"
-assert_eq "Release-6.0.1" "$(rel_wiki_page 6.0.1)" "rel_wiki_page: a patch's page is its version"
-assert_eq "Release-5.5.9" "$(rel_wiki_page 5.5.9)" "rel_wiki_page: a 5.5 patch's page is unchanged"
-assert_eq "no" "$(yes_no rel_wiki_page 6.0.1-rc.7)" "rel_wiki_page: a candidate has no page"
+# The page name: the version with the pre-release number removed, one page per stage.
+assert_eq "6.0.0-alpha" "$(rel_notes_page 6.0.0-alpha.3)" "rel_notes_page: an alpha's page is its stage's"
+assert_eq "6.0.0-alpha" "$(rel_notes_page 6.0.0-alpha.0)" "rel_notes_page: every alpha shares it"
+assert_eq "6.0.0-beta" "$(rel_notes_page 6.0.0-beta.6)" "rel_notes_page: a beta's page is its stage's"
+assert_eq "6.0.0-beta" "$(rel_notes_page 6.0.0-beta.12)" "rel_notes_page: a two-digit beta too"
+assert_eq "6.0.0" "$(rel_notes_page 6.0.0)" "rel_notes_page: a GA's page is its version"
+assert_eq "6.0.1" "$(rel_notes_page 6.0.1)" "rel_notes_page: a patch's page is its version"
+assert_eq "5.5.9" "$(rel_notes_page 5.5.9)" "rel_notes_page: a 5.5 patch's page is its version"
+assert_eq "no" "$(yes_no rel_notes_page 6.0.1-rc.7)" "rel_notes_page: a candidate has no page"
 
 stub_rc_build 6.0.0-beta.6.rc.700 700 "$TAGS_6_0"
 out="$(RELEASE_BUILD_VERSION=6.0.0-beta.6.rc.700 rel_resolve 2>&1)"; rc=$?
-assert_contains "$(outputs)" "wiki_page=Release-6.0.0-Beta" "resolve: names the page a beta is checked against"
+assert_contains "$(outputs)" "notes_page=6.0.0-beta" "resolve: names the page a beta is checked against"
 
 setup_stub
 out="$(rel_resolve 2>&1)"; rc=$?
-assert_contains "$(outputs)" "wiki_page=Release-5.3.0" "resolve: names the page a GA is checked against"
+assert_contains "$(outputs)" "notes_page=5.3.0" "resolve: names the page a GA is checked against"
 
-# A page in the stub wiki, linked from the index as the wiki links them.
-add_wiki_page() {
-    echo "# $1" > "$REL_WIKI_DIR/$1.md"
-    echo "* [$1]($1)" >> "$REL_WIKI_DIR/Home.md"
+# A page on the stub site, linked from the index as mkdocs renders the links.
+add_notes_page() {
+    echo "<h1>$1</h1>" > "$REL_NOTES_DIR/$1.html"
+    echo "<ul><li><a href=\"$1.html\">$1</a></li></ul>" >> "$REL_NOTES_DIR/index.html"
 }
 
-# wiki: checked for every release, with no `report=false` way out - WIKI is reported for an
-# alpha, a beta and a GA alike, so RELEASE follows for all three.
-for stage in "6.0.0-alpha.3 Release-6.0.0-Alpha" "6.0.0-beta.6 Release-6.0.0-Beta" "6.0.0 Release-6.0.0"; do
+# notes: checked for every release, with no `report=false` way out - RELEASE_NOTES is reported
+# for an alpha, a beta and a GA alike, so RELEASE follows for all three.
+for stage in "6.0.0-alpha.3 6.0.0-alpha" "6.0.0-beta.6 6.0.0-beta" "6.0.0 6.0.0"; do
     read -r version page <<< "$stage"
 
     setup_stub
-    add_wiki_page "$page"
-    out="$(REL_VERSION=$version rel_wiki 2>&1)"; rc=$?
-    assert_eq "0" "$rc" "wiki: $version passes with $page"
-    assert_not_contains "$(outputs)" "report=false" "wiki: $version is not let off WIKI"
+    add_notes_page "$page"
+    out="$(REL_VERSION=$version rel_notes 2>&1)"; rc=$?
+    assert_eq "0" "$rc" "notes: $version passes with $page"
+    assert_not_contains "$(outputs)" "report=false" "notes: $version is not let off RELEASE_NOTES"
 
     setup_stub
-    out="$(REL_VERSION=$version rel_wiki 2>&1)"; rc=$?
-    assert_eq "1" "$rc" "wiki: $version fails with no $page"
-    assert_contains "$out" "$page.md" "wiki: names the page $version needs"
+    out="$(REL_VERSION=$version rel_notes 2>&1)"; rc=$?
+    assert_eq "1" "$rc" "notes: $version fails with no $page"
+    assert_contains "$out" "$page.html" "notes: names the page $version needs"
 
     setup_stub
-    echo "# $page" > "$REL_WIKI_DIR/$page.md"
-    out="$(REL_VERSION=$version rel_wiki 2>&1)"; rc=$?
-    assert_eq "1" "$rc" "wiki: $version fails when $page is not linked from the index"
+    echo "<h1>$page</h1>" > "$REL_NOTES_DIR/$page.html"
+    out="$(REL_VERSION=$version rel_notes 2>&1)"; rc=$?
+    assert_eq "1" "$rc" "notes: $version fails when $page is not linked from the index"
 done
 
 # The page is renamed from stage to stage: the alpha's page does not do for a beta.
 setup_stub
-add_wiki_page Release-6.0.0-Alpha
-out="$(REL_VERSION=6.0.0-beta.0 rel_wiki 2>&1)"; rc=$?
-assert_eq "1" "$rc" "wiki: the alpha's page does not do for the first beta"
-assert_contains "$out" "Release-6.0.0-Beta.md" "wiki: names the beta's page"
+add_notes_page 6.0.0-alpha
+out="$(REL_VERSION=6.0.0-beta.0 rel_notes 2>&1)"; rc=$?
+assert_eq "1" "$rc" "notes: the alpha's page does not do for the first beta"
+assert_contains "$out" "6.0.0-beta.html" "notes: names the beta's page"
 
 # body: one shape for the three stages - the release notes link, then the changes. Only the page
 # differs, so with the page masked the three bodies are the same text.
 first_shape=""
-for stage in "6.0.0-alpha.3 Release-6.0.0-Alpha" "6.0.0-beta.6 Release-6.0.0-Beta" "6.0.0 Release-6.0.0"; do
+for stage in "6.0.0-alpha.3 6.0.0-alpha" "6.0.0-beta.6 6.0.0-beta" "6.0.0 6.0.0"; do
     read -r version page <<< "$stage"
     setup_stub
     body="$(REL_VERSION=$version REL_BUILD_ID=700 REL_SHA=abc1234def5678 rel_body 2>/dev/null)"; rc=$?
     assert_eq "0" "$rc" "body: succeeds for $version"
     assert_contains "$body" "## Release notes" "body: $version opens on the release notes"
-    assert_contains "$body" "https://github.com/yontrack/yontrack/wiki/$page" "body: $version links $page"
+    assert_contains "$body" "https://docs.yontrack.com/yontrack/release-notes/$page.html" "body: $version links $page"
     assert_contains "$body" "## Changes" "body: $version carries the changes"
     assert_contains "$body" "#1672" "body: $version carries Yontrack's changelog"
     assert_not_contains "$body" "Pre-release" "body: $version has no pre-release section"
-    shape="$(printf '%s' "$body" | sed -E 's#/wiki/Release-[A-Za-z0-9.-]+#/wiki/PAGE#')"
+    shape="$(printf '%s' "$body" | sed -E 's#/release-notes/[A-Za-z0-9.-]+\.html#/release-notes/PAGE#')"
     [ -n "$first_shape" ] || first_shape="$shape"
     assert_eq "$first_shape" "$shape" "body: $version has the same shape as an alpha"
 done
@@ -1152,7 +1184,7 @@ assert_not_contains "$(calls)" "--from-promotion" "body: not from the last RELEA
 assert_contains "$(calls)" "buildProjectFilter" "body: looks the previous GA up across the project"
 assert_contains "$(calls)" "5.5.8" "body: by its version"
 assert_contains "$body" "#1672" "body: carries Yontrack's changelog from there"
-assert_contains "$body" "wiki/Release-6.0.0" "body: and links the GA's page"
+assert_contains "$body" "release-notes/6.0.0.html" "body: and links the GA's page"
 
 # Legacy pre-releases count as the GA's pre-releases too: `6.0-beta.5` is `6.0.0-beta.5`.
 setup_stub
@@ -1189,7 +1221,7 @@ publish 6.0.0-alpha.3; rc=$?
 assert_eq "0" "$rc" "publish: succeeds for an alpha"
 assert_contains "$(calls)" "release create 6.0.0-alpha.3 --title 6.0.0-alpha.3 --target abc1234def5678 --latest=false --prerelease" \
     "publish: an alpha is a pre-release, never Latest"
-assert_contains "$(cat "$REL_STUB_DIR/release_notes.md")" "wiki/Release-6.0.0-Alpha" "publish: an alpha's notes are the body"
+assert_contains "$(cat "$REL_STUB_DIR/release_notes.md")" "release-notes/6.0.0-alpha.html" "publish: an alpha's notes are the body"
 
 setup_stub
 printf '%s\n' "$TAGS_6_0" > "$REL_STUB_DIR/tags"
@@ -1220,8 +1252,8 @@ out="$(REL_BUILD_ID=700 REL_VERSION=6.0.0-beta.6 rel_meta 2>&1)"; rc=$?
 assert_eq "0" "$rc" "meta: records the page"
 assert_contains "$(calls)" "MetaInfoPropertyById" "meta: as a meta-info item"
 assert_contains "$(calls)" "id: 700" "meta: on the build being released"
-assert_contains "$(calls)" "wiki-page" "meta: under the name the CI config reads"
-assert_contains "$(calls)" "Release-6.0.0-Beta" "meta: with the stage's page"
+assert_contains "$(calls)" "release-notes-page" "meta: under the name the CI config reads"
+assert_contains "$(calls)" "value: \\\"6.0.0-beta\\\"" "meta: with the stage's page"
 assert_contains "$(calls)" "append: true" "meta: next to the build's other items"
 
 setup_stub
@@ -1235,20 +1267,20 @@ out="$(REL_VERSION=6.0.0-beta.6 rel_meta 2>&1)"; rc=$?
 assert_eq "1" "$rc" "meta: refuses to run with no build"
 
 # 5.5, unchanged: a `5.5.N-rc-R` from release/5.5 goes through the GA path it always took -
-# `Release-5.5.N`, the changelog since the last RELEASE, a GA on GitHub.
+# `5.5.N`, the changelog since the last RELEASE, a GA on GitHub.
 stub_rc_build 5.5.9-rc-41 41 "$TAGS_6_0
 6.0.0-beta.6" release-5.5
 out="$(RELEASE_BUILD_VERSION=5.5.9-rc-41 rel_resolve 2>&1)"; rc=$?
 assert_eq "0" "$rc" "5.5: resolve accepts the candidate on release-5.5"
 assert_contains "$(outputs)" "version=5.5.9" "5.5: published under its base version"
-assert_contains "$(outputs)" "wiki_page=Release-5.5.9" "5.5: checked against Release-5.5.9"
+assert_contains "$(outputs)" "notes_page=5.5.9" "5.5: checked against 5.5.9"
 assert_contains "$(outputs)" "prerelease=false" "5.5: not a pre-release"
-add_wiki_page Release-5.5.9
-out="$(REL_VERSION=5.5.9 rel_wiki 2>&1)"; rc=$?
-assert_eq "0" "$rc" "5.5: the wiki check passes on Release-5.5.9"
+add_notes_page 5.5.9
+out="$(REL_VERSION=5.5.9 rel_notes 2>&1)"; rc=$?
+assert_eq "0" "$rc" "5.5: the release notes check passes on 5.5.9"
 : > "$REL_STUB_DIR/calls.log"
 body="$(REL_VERSION=5.5.9 REL_BUILD_ID=41 REL_SHA=abc1234def5678 rel_body 2>/dev/null)"
-assert_contains "$body" "wiki/Release-5.5.9" "5.5: the body links Release-5.5.9"
+assert_contains "$body" "release-notes/5.5.9.html" "5.5: the body links 5.5.9"
 assert_contains "$(calls)" "--to 41 --from-promotion RELEASE" "5.5: the changelog runs from the last RELEASE"
 assert_not_contains "$(calls)" "buildProjectFilter" "5.5: no previous-GA lookup"
 : > "$REL_STUB_DIR/calls.log"

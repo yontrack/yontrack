@@ -22,9 +22,9 @@ name: Release
 #
 # One process for every release, alpha, beta and GA alike (#2070): `6.0.0-alpha.N`,
 # `6.0.0-beta.N` and `6.0.0` go through the same steps, report the same four validations, and are
-# all granted RELEASE. Only two things depend on the stage, and the version decides both: the wiki
-# page checked and linked - `Release-6.0.0-Alpha`, `Release-6.0.0-Beta`, `Release-6.0.0` - and the
-# GitHub pre-release flag. Only `main` and a release branch are released: `resolve` refuses a
+# all granted RELEASE. Only two things depend on the stage, and the version decides both: the
+# release notes page checked and linked - `6.0.0-alpha`, `6.0.0-beta`, `6.0.0` - and the GitHub
+# pre-release flag. Only `main` and a release branch are released: `resolve` refuses a
 # `v<N>` major branch, whose builds are development builds.
 
 on:
@@ -84,7 +84,6 @@ env:
   RELEASE_REPOSITORY: ${{ github.repository }}
   RELEASE_BUILD_VERSION: ${{ inputs.version }}
   RELEASE_VERSION: ${{ inputs.release_version }}
-  REL_WIKI_DIR: wiki
   GHCR_ONTRACK: ghcr.io/${{ github.repository }}/ontrack
   GHCR_ONTRACK_UI: ghcr.io/${{ github.repository }}/ontrack-ui
   # Run info reported with every validation, spelled out because the Go CLI sends `runInfo: null`
@@ -173,31 +172,28 @@ jobs:
           REL_SHA: ${{ steps.resolve.outputs.sha }}
         run: scripts/release.sh docs
 
-      # The wiki is a repository of its own with no Actions integration, so a plain clone. It is
-      # public, so no credential is needed to read it.
-      - name: Check out the wiki
-        run: git clone --depth 1 "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.wiki.git" wiki
-
       # Checked here rather than after the publication the issue lists it under: the GitHub
       # release body links this page, so a missing one would make the release a dead end, and
-      # every other step is easier to not-do than to undo. WIKI stays a check, not a publication
-      # step - the page is written by a human before GOLD is granted.
+      # every other step is easier to not-do than to undo. RELEASE_NOTES stays a check, not a
+      # publication step - the page is written by a human, in yontrack/doc.yontrack.com, before
+      # GOLD is granted. What is checked is the page as published on docs.yontrack.com (#2210),
+      # looked at again for up to ten minutes while that repository's `doc` workflow publishes it.
       #
-      # The page is the stage's for a pre-release, `Release-6.0.0-Beta`: `resolve` names it.
-      - name: Check the wiki release page
-        id: wiki
+      # The page is the stage's for a pre-release, `6.0.0-beta`: `resolve` names it.
+      - name: Check the release notes page
+        id: notes
         env:
           REL_VERSION: ${{ steps.resolve.outputs.version }}
-        run: scripts/release.sh wiki
+        run: scripts/release.sh notes
 
-      # For every release, a pre-release included: RELEASE requires WIKI (#2070).
-      - name: Validate WIKI
+      # For every release, a pre-release included: RELEASE requires RELEASE_NOTES (#2070).
+      - name: Validate RELEASE_NOTES
         if: >-
           ${{ !cancelled()
             && steps.resolve.outputs.build != ''
-            && (steps.wiki.outcome == 'success' || steps.wiki.outcome == 'failure') }}
+            && (steps.notes.outcome == 'success' || steps.notes.outcome == 'failure') }}
         env:
-          WIKI_OUTCOME: ${{ steps.wiki.outcome }}
+          NOTES_OUTCOME: ${{ steps.notes.outcome }}
           STARTED: ${{ steps.job_start.outputs.started }}
           BUILD: ${{ steps.resolve.outputs.build }}
         run: |
@@ -206,11 +202,11 @@ jobs:
           if [ -n "${STARTED:-}" ]; then
             run_time_flag="--run-time $(( $(date +%s) - STARTED ))"
           fi
-          if [ "$WIKI_OUTCOME" = "success" ]; then status=PASSED; else status=FAILED; fi
+          if [ "$NOTES_OUTCOME" = "success" ]; then status=PASSED; else status=FAILED; fi
           # shellcheck disable=SC2086  # deliberate: see YONTRACK_RUN_INFO
           yontrack validate \
             --project "$RELEASE_PROJECT" --branch "$RELEASE_BRANCH" --build "$BUILD" \
-            --validation WIKI --status "$status" \
+            --validation RELEASE_NOTES --status "$status" \
             $run_time_flag $YONTRACK_RUN_INFO
 
       # ------------------------------------------------------------------------------------
@@ -335,7 +331,7 @@ jobs:
             --validation DOCUMENTATION --status "$status" \
             $run_time_flag $YONTRACK_RUN_INFO
 
-      # The body is the same shape for every release: the wiki page, then the changelog. The
+      # The body is the same shape for every release: the release notes page, then the changelog. The
       # flags come from the version: `--prerelease --latest=false` for an alpha or a beta,
       # `--latest` only for the highest GA (#1702, #1987). See `rel_publish`.
       #
@@ -362,8 +358,8 @@ jobs:
       # display name, which is the `release` property: `6.0.1-rc.100` until here, `6.0.1` from
       # now on, matching every artefact just published. See docs/adr/0006.
       #
-      # Next to it, the wiki page goes on the build as the `wiki-page` meta-info item: the
-      # `#releases` announcement links `Release-6.0.0-Beta` for a beta, a name no template can
+      # Next to it, the release notes page goes on the build as the `release-notes-page` meta-info
+      # item: the `#releases` announcement links `6.0.0-beta` for a beta, a name no template can
       # rebuild from the version (#2070).
       #
       # This sits *before* `Validate GITHUB.RELEASE` and not after, which matters more than it
@@ -394,7 +390,7 @@ jobs:
           scripts/release.sh meta
 
       # Not stamped at all when the identity could not be written: GITHUB.RELEASE is the last of
-      # the RELEASE needs, and RELEASE granted on a build with no `wiki-page`, or still named as
+      # the RELEASE needs, and RELEASE granted on a build with no `release-notes-page`, or still named as
       # its rc, would announce and deploy the wrong thing. Skipped - because the GitHub release
       # failed - is still stamped, FAILED.
 
@@ -426,8 +422,8 @@ jobs:
         env:
           VERSION: ${{ steps.resolve.outputs.version }}
           RC_VERSION: ${{ steps.resolve.outputs.rc_version }}
-          WIKI_PAGE: ${{ steps.resolve.outputs.wiki_page }}
-          WIKI: ${{ steps.wiki.outcome }}
+          NOTES_PAGE: ${{ steps.resolve.outputs.notes_page }}
+          NOTES: ${{ steps.notes.outcome }}
           PUSH: ${{ steps.push.outcome }}
           UPLOAD: ${{ steps.upload.outcome }}
           RELEASED: ${{ steps.release.outcome }}
@@ -437,7 +433,7 @@ jobs:
             echo
             echo "| Step | Outcome |"
             echo "|---|---|"
-            echo "| Wiki release page (\`$WIKI_PAGE\`) | ${WIKI:-skipped} |"
+            echo "| Release notes page (\`$NOTES_PAGE\`) | ${NOTES:-skipped} |"
             echo "| Docker Hub | ${PUSH:-skipped} |"
             echo "| Documentation | ${UPLOAD:-skipped} |"
             echo "| GitHub release | ${RELEASED:-skipped} |"

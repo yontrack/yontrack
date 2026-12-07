@@ -1,12 +1,12 @@
 name: Demo screenshots
 
-# Captures the screenshots the wiki release notes use, from the demo.
+# Captures the screenshots the release notes use, from the demo.
 #
 # On demand only. The demo runs the exact build being released against a seeded, reproducible
 # dataset, which makes it the natural source of these images - but this is a second system and
 # it deliberately gates nothing: no validation stamp, no promotion, nothing dispatches it. It
 # is run by whoever is writing the release notes, and the images come back as an artifact for
-# them to drop into the wiki.
+# them to drop into the release notes, in yontrack/doc.yontrack.com.
 #
 # It does not seed. `demo-smoke.yml` already resets and seeds the demo deterministically on the
 # way to SILVER, and one system owning the demo's state is worth more than a guarantee here. If
@@ -21,7 +21,7 @@ on:
       # Two versions, because at the moment release notes are written these differ. A build
       # holds `6.0.1-rc.41` from BRONZE and is rewritten to `6.0.1` only at GOLD, and the notes
       # are authored *before* GOLD is granted. So the demo answers with the rc version while the
-      # wiki page - and therefore the images - must be named for the base version.
+      # release notes page - and therefore the images - must be named for the base version.
       version:
         description: 'Version the demo is running, and must report (e.g. 6.0.1-rc.41)'
         required: true

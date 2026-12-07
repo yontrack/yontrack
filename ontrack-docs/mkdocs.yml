@@ -180,4 +180,7 @@ nav:
       - JSON schemas: content/appendix/json-schemas.md
       - Migration from V4: content/appendix/migration-from-v4.md
       - Migration to V6: content/appendix/migration-to-v6.md
+      # Unversioned, published by yontrack/doc.yontrack.com: a version's documentation is built
+      # before its release notes are written (#2210).
+      - Release notes: https://docs.yontrack.com/yontrack/release-notes/index.html
       - Licensing: content/appendix/licensing.md

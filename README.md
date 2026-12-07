@@ -13,6 +13,7 @@
 [![Slack chat](https://img.shields.io/badge/slack-yontrack-brightgreen.svg?logo=slack)](https://ontrack-run.slack.com/)
 
 [Documentation](https://docs.yontrack.com) ·
+[Release notes](https://docs.yontrack.com/yontrack/release-notes/index.html) ·
 [Quick start](#quick-start) ·
 [Website](https://yontrack.com) ·
 [Contributing](CONTRIBUTING.md)

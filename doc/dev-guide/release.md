@@ -16,7 +16,7 @@ under its base version — see
 | `BRONZE`  | `BUILD`, `UI_UNIT`, `INTEGRATION`, `KDSL.ACCEPTANCE`, `KDSL.HA`, `KDSL.KUBERNETES`, `PLAYWRIGHT`, `DOCS` | The build is green |
 | `SILVER`  | `BRONZE` + `DEMO.SMOKE` on `main` and `release/5.5`; `BRONZE` alone on another release branch | Deployed to the demo (v5.dev on `release/5.5`) and verified — or, on another release branch, green |
 | `GOLD`    | `SILVER`, granted **by hand**                                | A human tested the demo (v5.dev on `release/5.5`) and approved the release |
-| `RELEASE` | `GOLD` + `DOCKER.HUB`, `GITHUB.RELEASE`, `DOCUMENTATION`, `WIKI` | Publication completed — alpha, beta or GA |
+| `RELEASE` | `GOLD` + `DOCKER.HUB`, `GITHUB.RELEASE`, `DOCUMENTATION`, `RELEASE_NOTES` | Publication completed — alpha, beta or GA |
 
 `GOLD` *triggers* publication; `RELEASE` *records* that it succeeded. A promotion whose validations
 were its own triggers would be circular, which is why both levels exist. `RELEASE` is a receipt.
@@ -38,13 +38,18 @@ versions only, see [Major branch](major-branch.md).
 
 1. Watch for the `SILVER` message in `#notifications`. It carries the demo URL and the version.
 2. Look at the demo. It is running that exact build against a seeded dataset.
-3. Write the release notes of the build's stage in the wiki — `/release-notes <version>` in the
-   wiki checkout — and push them. The page is named for the stage, not the build:
-   `Release-6.0.0-Alpha` for every alpha, `Release-6.0.0-Beta` for every beta, `Release-6.0.0` for
-   the GA, then `Release-6.0.1`, … When the stage moves on, the page is **renamed** to the new
-   stage's name, with a "Moved to …" stub left at the old name, and linked from `Home.md` under
-   its new name. This happens **before** `GOLD`, not after: it is the only ordering in which the
-   GitHub release can link to a page worth reading the moment it is published.
+3. Write the release notes of the build's stage — `/release-notes <version>` in a checkout of
+   `yontrack/doc.yontrack.com` — and push them to its `main`, which publishes them at
+   <https://docs.yontrack.com/yontrack/release-notes/index.html> within a few minutes. The page is
+   named for the stage, not the build: `6.0.0-alpha` for every alpha, `6.0.0-beta` for every beta,
+   `6.0.0` for the GA, then `6.0.1`, … When the stage moves on, the page is **renamed** to the new
+   stage's name, the old name redirecting to it, and linked from the index under its new name.
+   This happens **before** `GOLD`, not after: it is the only ordering in which the GitHub release
+   can link to a page worth reading the moment it is published. The conventions are in that
+   repository's `docs/agents/release-notes.md`.
+
+   They are not in `ontrack-docs`: that documentation is archived by CI when the build runs, before
+   the notes are written, so a version's documentation could never carry its own notes (#2210).
 4. Grant `GOLD` on the build.
 5. Optionally, once `release.yml` has finished and the build is granted `RELEASE`: start the
    self.dev candidate when you want the release there. A beta or a GA becomes eligible for the
@@ -77,18 +82,18 @@ Docker Hub. `dependsOn` gives the intended shape: manual only, and still refused
 |---|------|-------|
 | 1 | Refuse any branch but `main` and a release branch; resolve the build, work out the version, refuse to publish over anything that exists | |
 | 2 | Check the docs artefact is still on the CI run | |
-| 3 | Check the stage's wiki page exists and is linked from the index | `WIKI` |
+| 3 | Check the stage's release notes page is published and linked from the published index | `RELEASE_NOTES` |
 | 4 | Re-tag GHCR → Docker Hub, both organisations | `DOCKER.HUB` |
 | 5 | Upload the docs artefact to S3 under the released version | `DOCUMENTATION` |
 | 6 | Create the GitHub release | `GITHUB.RELEASE` |
-| 7 | Rewrite the `release` property to the final version, and record the wiki page as the `wiki-page` meta-info item | |
+| 7 | Rewrite the `release` property to the final version, and record the release notes page as the `release-notes-page` meta-info item | |
 
 Step 7 runs before the `GITHUB.RELEASE` stamp, the last `RELEASE` needs: everything keyed off
 `RELEASE` reads the build as it is at that instant — the self.dev slot its version, the `#releases`
 announcement its page.
 
 Steps 1 to 3 are the ones that can refuse, and they all run before step 4 — the first step that
-cannot be undone. An expired docs artefact or a missing wiki page costs a re-run, not a half-done
+cannot be undone. An expired docs artefact or a missing release notes page costs a re-run, not a half-done
 release.
 
 The logic lives in `scripts/release.sh`, exercised by `scripts/release-test.sh` against stubbed
@@ -148,7 +153,7 @@ the comparison — see [Pre-releases](#pre-releases).
 ### The changelog
 
 The release body is the same for every release: `## Release notes` with the link to the stage's
-wiki page, then `## Changes`. The changes are Yontrack's changelog from:
+release notes page, then `## Changes`. The changes are Yontrack's changelog from:
 
 * the previous `RELEASE` build of the branch, for a pre-release and for a GA following a GA —
   `6.0.0-beta.6` from `6.0.0-beta.5`, `6.0.1` from `6.0.0`;
@@ -179,11 +184,11 @@ Every release goes through the same steps. Only the cells marked *stage* differ:
 |---|---|---|---|
 | Candidates deployed to | demo.dev, every green build of `main` | same | same; none for a patch |
 | `GOLD` | by hand, `main` or `release/*` only | same | same |
-| Wiki page, required before `GOLD` | *stage*: `Release-6.0.0-Alpha` | *stage*: the same page renamed `Release-6.0.0-Beta` | *stage*: renamed `Release-6.0.0`; then `Release-6.0.1`, … |
+| Release notes page, published before `GOLD` | *stage*: `6.0.0-alpha` | *stage*: the same page renamed `6.0.0-beta` | *stage*: renamed `6.0.0`; then `6.0.1`, … |
 | Git tag, Docker Hub, S3 docs, GitHub release | one per version: `6.0.0-alpha.N` | `6.0.0-beta.N` | `6.0.0` |
-| GitHub release body | wiki link + Yontrack changelog | same | same |
+| GitHub release body | release notes link + Yontrack changelog | same | same |
 | GitHub release flags | *stage*: pre-release, never Latest | *stage*: same | Latest when the highest GA |
-| Validations reported | `WIKI`, `DOCKER.HUB`, `DOCUMENTATION`, `GITHUB.RELEASE` | same | same |
+| Validations reported | `RELEASE_NOTES`, `DOCKER.HUB`, `DOCUMENTATION`, `GITHUB.RELEASE` | same | same |
 | `RELEASE` | ✓ | ✓ | ✓ |
 | Slack `#internal-releases`, `#releases` | ✓ | ✓ | ✓ |
 | docs.yontrack.com rebuilt | on `RELEASE` | same | same |
@@ -192,10 +197,11 @@ Every release goes through the same steps. Only the cells marked *stage* differ:
 **Ordering:** `6.0.0-alpha.N` < `6.0.0-beta.M` < `6.0.0`, and `5.5.7` < `6.0.0-alpha.0`. A legacy
 pre-release is patch 0: `6.0-beta.6` < `6.0.0-beta.7`.
 
-**The wiki page** is the version with the pre-release number removed and the stage capitalised:
-`6.0.0-alpha.3` → `Release-6.0.0-Alpha`, `6.0.0-beta.6` → `Release-6.0.0-Beta`, `6.0.1` →
-`Release-6.0.1`. `release.yml` records it on the build as the `wiki-page` meta-info item, which the
-`#releases` announcement links.
+**The release notes page** is the version with the pre-release number removed:
+`6.0.0-alpha.3` → `6.0.0-alpha`, `6.0.0-beta.6` → `6.0.0-beta`, `6.0.1` → `6.0.1`, published as
+`https://docs.yontrack.com/yontrack/release-notes/<page>.html`. `release.yml` records it on the build
+as the `release-notes-page` meta-info item, which the `#releases` announcement links. Builds
+released before #2210 carry a `wiki-page` item instead, naming a page of the former GitHub wiki.
 
 **Keeping an alpha off self.dev:** every release is granted `RELEASE`, so the self.dev slot tells
 the stages apart by the version, with a `versionPattern` admission rule admitting `X.Y.Z` and
@@ -211,13 +217,13 @@ site shows — one entry per stage, `6.0.0 Alpha`, then `6.0.0 Beta`, replaced b
 in `yontrack/doc.yontrack.com`.
 
 **Legacy pre-releases** (`6.0-alpha.N`, `6.0-beta.N`) were published before this process, with no
-wiki page and no `RELEASE`. They cannot be re-released, and are left as they are.
+release notes page and no `RELEASE`. They cannot be re-released, and are left as they are.
 
 **Cutting one:**
 
 1. Set `VERSION` to `X.Y-alpha` (later `X.Y-beta`, then `X.Y`) on `main` and push.
 2. Wait for the build to reach `SILVER`, as for any release.
-3. Write or rename the stage's wiki page, as in [Releasing a build](#releasing-a-build).
+3. Write or rename the stage's release notes page, as in [Releasing a build](#releasing-a-build).
 4. Grant `GOLD`.
 5. `/release-milestone X.Y X.Y.0-alpha.N` to mark the milestone's ready issues as released in it.
 
@@ -226,9 +232,8 @@ carries `RELEASE`, and the latest `RELEASE` of a minor is its latest GA.
 
 ### From alpha to GA
 
-Each move also renames the stage's wiki page before the next `GOLD`: `Release-X.Y.0-Alpha` becomes
-`Release-X.Y.0-Beta`, which becomes `Release-X.Y.0`, each time with a "Moved to …" stub at the old
-name.
+Each move also renames the stage's release notes page before the next `GOLD`: `X.Y.0-alpha` becomes
+`X.Y.0-beta`, which becomes `X.Y.0`, each time with a redirect from the old name.
 
 The stage moves on a change of `VERSION`, against these criteria:
 

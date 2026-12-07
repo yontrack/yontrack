@@ -8,27 +8,28 @@
 # because most of what this file does is refuse to run, which is exactly the part worth
 # testing.
 #
-# Usage: scripts/release.sh resolve|docs|wiki|body|publish|meta
+# Usage: scripts/release.sh resolve|docs|notes|body|publish|meta
 #
 # One process for every release, alpha, beta and GA alike (#2070): the version decides the stage
-# cells - the name of the wiki page and the GitHub pre-release flag - and nothing else.
+# cells - the name of the release notes page and the GitHub pre-release flag - and nothing else.
 #
 #   resolve  Refuses any branch but `main` and a release branch, finds the build the version
 #            names, works out the version to publish, and refuses to publish over anything that
 #            already exists. Outputs `version`, `rc_version`, `build`, `build_id`, `run_id`,
-#            `sha` and `wiki_page`, which drive every later step, and `latest` and `prerelease`,
+#            `sha` and `notes_page`, which drive every later step, and `latest` and `prerelease`,
 #            for the log: `publish` decides those two again from the version.
 #   docs     Finds the docs artefact on the CI run recorded on the build, before anything is
 #            published. Outputs `artifact_id`.
-#   wiki     Checks the release page of the version's stage exists in the wiki and is reachable
-#            from the index. A check, not a publication step - the page is written by a human
-#            before GOLD.
-#   body     Composes the GitHub release body: the wiki link first, the changelog second. Falls
+#   notes    Checks the release notes page of the version's stage is published on
+#            docs.yontrack.com and linked from the published index. A check, not a publication
+#            step - the page is written by a human, in yontrack/doc.yontrack.com, before GOLD.
+#   body     Composes the GitHub release body: the release notes link first, the changelog second. Falls
 #            back to the git range when Yontrack has no changelog to give, which is the normal
 #            case on a freshly cut release branch.
 #   publish  Creates the GitHub release with that body: a pre-release for an alpha or a beta,
 #            Latest only for the highest GA.
-#   meta     Records the wiki page on the build, as the `wiki-page` meta-info item.
+#   meta     Records the release notes page on the build, as the `release-notes-page` meta-info
+#            item.
 #
 # Environment:
 #   YONTRACK_URL           Yontrack instance
@@ -39,7 +40,10 @@
 #   RELEASE_PROJECT        Yontrack project (default: yontrack)
 #   RELEASE_BRANCH         Yontrack branch (default: main); `main` or a release branch
 #   RELEASE_REPOSITORY     GitHub repository (default: yontrack/yontrack)
-#   REL_WIKI_DIR           checkout of the wiki (default: wiki)
+#   REL_NOTES_URL          where the release notes are published
+#                          (default: https://docs.yontrack.com/yontrack/release-notes)
+#   REL_NOTES_ATTEMPTS     how many times `notes` looks before giving up (default: 20)
+#   REL_NOTES_DELAY        seconds between two looks (default: 30)
 #   REL_VERSION            version being published, for the steps after `resolve`
 #   REL_RC_VERSION         the rc version, i.e. the GHCR tag to re-tag from
 #   REL_BUILD_ID           Yontrack build id, for the changelog boundary and the meta-info item
@@ -121,7 +125,7 @@ rel_valid_version() {
 
 # A pre-release: `X.Y.0-alpha.N` or `X.Y.0-beta.N`, what `VersionCalculator` builds from a
 # `VERSION` of `X.Y-alpha` or `X.Y-beta` (#2068), or the legacy `X.Y-alpha.N` and `X.Y-beta.N` it
-# built before (#1987). Released like a GA - wiki page, WIKI, RELEASE - but as a GitHub
+# built before (#1987). Released like a GA - release notes page, RELEASE_NOTES, RELEASE - but as a GitHub
 # pre-release, never Latest (#2070).
 rel_is_prerelease() {
     local key
@@ -134,21 +138,28 @@ rel_major_minor() {
     rel_version_key "$1" | cut -d' ' -f1,2
 }
 
-# The wiki page a version's release notes live on, without its `.md`: the version with the
-# pre-release number removed and the stage capitalised - the convention the wiki already follows.
-# One page per stage, renamed from stage to stage by whoever writes the notes:
-# `6.0.0-alpha.3` -> `Release-6.0.0-Alpha`, `6.0.0-beta.6` -> `Release-6.0.0-Beta`,
-# `6.0.0` -> `Release-6.0.0`. Fails on anything that is not a version.
-rel_wiki_page() {
+# Where the release notes are published: an unversioned section of docs.yontrack.com, built by
+# yontrack/doc.yontrack.com from its `src/doc/docs/yontrack/release-notes/` (#2210). Every URL of
+# that site ends in `.html` - the CDN serves no index for a directory.
+REL_NOTES_URL="${REL_NOTES_URL:-https://docs.yontrack.com/yontrack/release-notes}"
+
+# The release notes page of a version, without its `.html`: the version with the pre-release
+# number removed. One page per stage, renamed from stage to stage by whoever writes the notes,
+# the old name redirecting to the new one: `6.0.0-alpha.3` -> `6.0.0-alpha`,
+# `6.0.0-beta.6` -> `6.0.0-beta`, `6.0.0` -> `6.0.0`. Fails on anything that is not a version.
+rel_notes_page() {
     local v="$1"
     rel_valid_version "$v" || return 1
-    if [[ "$v" =~ ^(.+)-alpha\.[0-9]+$ ]]; then
-        printf 'Release-%s-Alpha' "${BASH_REMATCH[1]}"
-    elif [[ "$v" =~ ^(.+)-beta\.[0-9]+$ ]]; then
-        printf 'Release-%s-Beta' "${BASH_REMATCH[1]}"
+    if [[ "$v" =~ ^(.+)-(alpha|beta)\.[0-9]+$ ]]; then
+        printf '%s-%s' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
     else
-        printf 'Release-%s' "$v"
+        printf '%s' "$v"
     fi
+}
+
+# The public URL of a release notes page.
+rel_notes_url() {
+    printf '%s/%s.html' "$REL_NOTES_URL" "$1"
 }
 
 # Whether a Yontrack branch is one a release is published from: `main`, or a release branch in
@@ -453,13 +464,13 @@ rel_resolve() {
     rel_is_latest "$version" && latest=true
     local prerelease=false
     rel_is_prerelease "$version" && prerelease=true
-    local wiki_page
-    wiki_page="$(rel_wiki_page "$version")"
+    local notes_page
+    notes_page="$(rel_notes_page "$version")"
 
     rel_log "Releasing $rc_version (build $build_name) as $version, from CI run $run_id on $sha."
     rel_log "Latest release: $latest."
     rel_log "Pre-release: $prerelease."
-    rel_log "Release notes: $wiki_page."
+    rel_log "Release notes: $(rel_notes_url "$notes_page")."
     rel_output version "$version"
     rel_output rc_version "$rc_version"
     rel_output build "$build_name"
@@ -468,7 +479,7 @@ rel_resolve() {
     rel_output sha "$sha"
     rel_output latest "$latest"
     rel_output prerelease "$prerelease"
-    rel_output wiki_page "$wiki_page"
+    rel_output notes_page "$notes_page"
     rel_summary "Releasing \`$rc_version\` as \`$version\` from [CI run $run_id](${GITHUB_SERVER_URL:-https://github.com}/$REL_REPOSITORY/actions/runs/$run_id)."
     return 0
 }
@@ -503,34 +514,65 @@ rel_docs() {
     return 0
 }
 
-# The wiki release page: written by a human before GOLD, checked here.
+# The release notes page: written by a human before GOLD, checked here.
 #
-# `WIKI` is a validation on the build like the other three, but it records a check rather than a
-# publication - the page is what makes the GitHub release worth opening, and the release links
-# to it, so a missing or unreachable page makes the release a dead end.
+# `RELEASE_NOTES` is a validation on the build like the other three, but it records a check
+# rather than a publication - the page is what makes the GitHub release worth opening, and the
+# release links to it, so a missing or unreachable page makes the release a dead end.
+#
+# What is checked is the **published** site, not the sources in yontrack/doc.yontrack.com: a page
+# committed but not yet published - its `doc` workflow still running, or failed - is a dead link
+# all the same. That workflow takes a few minutes after a push, and the CDN keeps a page for five,
+# so the check looks again for a while before failing, asking past the CDN's copy each time.
 #
 # Checked for every release, a pre-release included (#2070): its page is its stage's,
-# `Release-6.0.0-Beta`, renamed from `Release-6.0.0-Alpha` when the betas start. WIKI is reported
+# `6.0.0-beta`, renamed from `6.0.0-alpha` when the betas start. RELEASE_NOTES is reported
 # whatever the stage, so RELEASE follows, and so does everything keyed off it - self.dev keeps an
 # alpha out with an admission rule of its own. See `.yontrack/ci.yaml`.
-rel_wiki() {
-    local version="${REL_VERSION:-}" dir="${REL_WIKI_DIR:-wiki}" page
+rel_notes() {
+    local version="${REL_VERSION:-}" page url index
+    local attempts="${REL_NOTES_ATTEMPTS:-20}" delay="${REL_NOTES_DELAY:-30}" attempt=1 problem
     [ -n "$version" ] || { rel_fail "REL_VERSION is not set: no page to look for."; return 1; }
-    page="$(rel_wiki_page "$version")" || { rel_fail "'$version' is not a version: no page to look for."; return 1; }
+    page="$(rel_notes_page "$version")" || { rel_fail "'$version' is not a version: no page to look for."; return 1; }
+    url="$(rel_notes_url "$page")"
+    index="$(rel_notes_url index)"
 
-    [ -f "$dir/$page.md" ] || {
-        rel_fail "The wiki has no $page.md. Write the release notes - or rename the previous stage's page - before granting GOLD."
+    while :; do
+        problem="$(rel_notes_problem "$page" "$url" "$index")" && {
+            rel_log "$url is published and linked from $index."
+            return 0
+        }
+        [ "$attempt" -ge "$attempts" ] && break
+        rel_log "$problem Looking again in ${delay}s ($attempt/$attempts)."
+        sleep "$delay"
+        attempt=$((attempt + 1))
+    done
+    rel_fail "$problem"
+    return 1
+}
+
+# What is wrong with the published release notes of `page`, on stdout, failing; nothing when the
+# page is there and linked from the index.
+rel_notes_problem() {
+    local page="$1" url="$2" index="$3" bust content
+    # A query string the CDN has never seen, so that it asks the space rather than answer from
+    # its copy - which can be a 404 cached before the page was pushed.
+    bust="nocache=$(date +%s)"
+
+    curl -fsSL -o /dev/null "$url?$bust" 2>/dev/null || {
+        echo "$url is not published. Write the release notes - or rename the previous stage's page - in yontrack/doc.yontrack.com (src/doc/docs/yontrack/release-notes/$page.md), push them, and wait for its doc workflow, before granting GOLD."
         return 1
     }
-
+    content="$(curl -fsSL "$index?$bust" 2>/dev/null)" || {
+        echo "$index is not published."
+        return 1
+    }
     # The link target, not the version: the archive pages name versions in prose, so matching
     # the version alone would pass on a sentence mentioning it.
-    grep -qF "]($page)" "$dir/Home.md" || {
-        rel_fail "$page.md is not linked from Home.md: a page nobody can reach from the index is a page nobody reads."
+    grep -qF "href=\"$page.html\"" <<< "$content" || {
+        echo "$url is not linked from $index: a page nobody can reach from the index is a page nobody reads."
         return 1
     }
-
-    rel_log "The wiki has $page.md and links it from the index."
     return 0
 }
 
@@ -580,20 +622,20 @@ rel_git_changelog() {
     rel_git_log "$previous" "$sha"
 }
 
-# The GitHub release body: the wiki link first, the changelog second.
+# The GitHub release body: the release notes link first, the changelog second.
 #
-# End-user prose lives in the wiki, internals live in the release where developers look for
+# End-user prose lives in the release notes, internals live in the release where developers look for
 # them, and neither is duplicated. The order is the convention: whoever opens the release sees
 # the readable page first. One shape for every release, alpha, beta and GA alike (#2070): only
 # the page differs.
 rel_body() {
     local version="${REL_VERSION:-}" page changelog
     [ -n "$version" ] || { rel_fail "REL_VERSION is not set: nothing to describe."; return 1; }
-    page="$(rel_wiki_page "$version")" || { rel_fail "'$version' is not a version: nothing to describe."; return 1; }
+    page="$(rel_notes_page "$version")" || { rel_fail "'$version' is not a version: nothing to describe."; return 1; }
 
     # A changelog that cannot be computed must not sink the release. The first release after
     # this pipeline lands has no previous RELEASE build to measure from, and the part a human
-    # wrote - the wiki page - is there either way.
+    # wrote - the release notes page - is there either way.
     #
     # Yontrack's changelog is preferred whenever it says anything: it carries the issue links and
     # the semantic sections, which a raw git log does not. Only when it comes back empty - or
@@ -604,7 +646,7 @@ rel_body() {
     fi
 
     printf '## Release notes\n\n'
-    printf '%s/%s/wiki/%s\n\n' "${GITHUB_SERVER_URL:-https://github.com}" "$REL_REPOSITORY" "$page"
+    printf '%s\n\n' "$(rel_notes_url "$page")"
     rel_body_changes "$changelog"
     return 0
 }
@@ -650,25 +692,25 @@ rel_publish() {
         --notes-file -
 }
 
-# The wiki page recorded on the build, as the `wiki-page` meta-info item: what the `#releases`
-# announcement links, `Release-6.0.0-Beta` for a beta, rather than a page name rebuilt from the
-# version in a template. `append` keeps the build's other items - `rc-version` among them.
+# The release notes page recorded on the build, as the `release-notes-page` meta-info item: what
+# the `#releases` announcement links, `6.0.0-beta` for a beta, rather than a page name rebuilt
+# from the version in a template. `append` keeps the build's other items - `rc-version` among them.
 rel_meta() {
     local build_id="${REL_BUILD_ID:-}" version="${REL_VERSION:-}" page answer errors
     [ -n "$build_id" ] || { rel_fail "REL_BUILD_ID is not set: no build to record the page on."; return 1; }
-    page="$(rel_wiki_page "$version")" || { rel_fail "'$version' is not a version: no page to record."; return 1; }
+    page="$(rel_notes_page "$version")" || { rel_fail "'$version' is not a version: no page to record."; return 1; }
 
     answer="$(rel_graphql "mutation {
         setBuildMetaInfoPropertyById(input: {
             id: $build_id,
             append: true,
-            items: [{name: \"wiki-page\", value: \"$page\"}]
+            items: [{name: \"release-notes-page\", value: \"$page\"}]
         }) { errors { message } }
     }")" || return 1
     errors="$(echo "$answer" | jq -r '(.data.setBuildMetaInfoPropertyById.errors // []) | map(.message) | join("; ")')"
-    [ -n "$errors" ] && { rel_fail "Could not record the wiki page on build $build_id: $errors"; return 1; }
+    [ -n "$errors" ] && { rel_fail "Could not record the release notes page on build $build_id: $errors"; return 1; }
 
-    rel_log "Recorded wiki-page=$page on build $build_id."
+    rel_log "Recorded release-notes-page=$page on build $build_id."
     return 0
 }
 
@@ -676,12 +718,12 @@ rel_main() {
     case "${1:-}" in
         resolve) rel_resolve ;;
         docs) rel_docs ;;
-        wiki) rel_wiki ;;
+        notes) rel_notes ;;
         body) rel_body ;;
         publish) rel_publish ;;
         meta) rel_meta ;;
         *)
-            rel_fail "Usage: $0 resolve|docs|wiki|body|publish|meta"
+            rel_fail "Usage: $0 resolve|docs|notes|body|publish|meta"
             return 1
             ;;
     esac
