@@ -12,6 +12,13 @@ The Yontrack Helm chart is available as an OCI Helm chart in Docker Hub.
 helm install yontrack oci://registry-1.docker.io/yontrack/yontrack-chart
 ```
 
+### Licence key
+
+Yontrack does not start without a licence key. The free edition (up to 10 projects) needs a
+personal key: request one with your email address at <https://yontrack.com/free>, then pass it
+through the `ONTRACK_CONFIG_LICENSE_KEY` environment variable — see
+[Free licence key](../appendix/licensing.md#free-licence-key).
+
 This installs the following services:
 
 * Yontrack itself (backend & frontend)

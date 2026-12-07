@@ -18,9 +18,14 @@ class ProductionLicenseServiceTest {
             },
             licenseKeyPath = "/testing/keys/embedded.key"
         )
-        assertFailsWith<SignatureLicenseException> {
+        val ex = assertFailsWith<SignatureLicenseException> {
             service.license
         }
+        assertEquals(
+            "No licence key has been provided. Get a free licence key at https://yontrack.com/free " +
+                    "and set it in ONTRACK_CONFIG_LICENSE_KEY.",
+            ex.message
+        )
     }
 
     @Test

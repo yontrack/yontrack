@@ -26,7 +26,7 @@ working, byte for byte.
 the repository, and `~/.yontrack/dev-license.key` on the maintainer's machine. It reaches an
 instance through a variable of its own - `scripts/dev-stack.sh`, `DevLicenseKey` in `buildSrc` for
 the KDSL and Playwright stacks, the DAST stack - never through `ONTRACK_CONFIG_LICENSE_KEY` in a
-shell, which would replace the evaluation key of the public `compose/docker-compose.yml`. It is
+shell, which would replace the evaluation key of the public `compose/docker-compose.yml`[^compose]. It is
 valid for a year; the `LICENSE.DEV` stamp warns on Slack 30 days before its end.
 
 **The integration tests need no key.** Their contexts run `dev`; the IT fixtures
@@ -49,3 +49,9 @@ minute.
   secret and the local file. `DEVELOPMENT.md` says how.
 - This closes the door to someone using the released image as it is. Someone rebuilding Yontrack
   from its source can remove the check; that is for the licence of the source, not for the code.
+
+[^compose]: 2026-12-07, yontrack/yontrack#2211: the public `compose/docker-compose.yml` no longer
+    carries an evaluation key. `ONTRACK_CONFIG_LICENSE_KEY` is mandatory there, and the free edition
+    needs a personal key from <https://yontrack.com/free>. The reason for a variable of its own
+    stands: a development key in `ONTRACK_CONFIG_LICENSE_KEY` would reach a production instance,
+    which refuses it.

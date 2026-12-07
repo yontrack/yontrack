@@ -11,8 +11,8 @@ import java.io.File
  * files in [VARIABLE], which they hand to Yontrack as `ONTRACK_CONFIG_LICENSE_KEY`.
  *
  * A variable of its own, rather than `ONTRACK_CONFIG_LICENSE_KEY`, so that a development key in a
- * shell never replaces the evaluation key of `compose/docker-compose.yml`, which a production
- * instance would then refuse.
+ * shell never reaches a production instance - such as one started from `compose/docker-compose.yml`,
+ * which takes its key from `ONTRACK_CONFIG_LICENSE_KEY` - which would then refuse it.
  *
  * Never written to an `instance.env`: the key is a secret, and those files are read by anything.
  */

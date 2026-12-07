@@ -27,6 +27,24 @@ feature, whether it is enabled. Through the API, the same is in `licenseInfo` in
 }
 ```
 
+## Free licence key
+
+Yontrack does not start without a licence key. The free edition - up to 10 projects, no licensed
+features - needs a personal key, a **free licence key**:
+
+* request it with your email address at <https://yontrack.com/free>;
+* it is valid at most 2 months, and renewable on request - ask for a new one before it ends.
+
+The key is given to Yontrack through the `ONTRACK_CONFIG_LICENSE_KEY` environment variable (the
+`ontrack.config.license.key` property). The Docker Compose file of the repository,
+`compose/docker-compose.yml`, ships no key and refuses to start without this variable:
+
+```bash
+ONTRACK_CONFIG_LICENSE_KEY=<key> docker compose up -d
+```
+
+An instance started without a key stops at once, and its log says where to get one.
+
 ## Licensed features
 
 | ID                                  | Name                                | What it gates |

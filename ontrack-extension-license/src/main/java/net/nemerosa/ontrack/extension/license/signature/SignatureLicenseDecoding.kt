@@ -33,7 +33,10 @@ fun decodeSignatureLicense(encodedLicense: String?, licenseKeyPath: String): Sig
         ?.toString(Charsets.UTF_8)
         ?.parseAsJson()
         ?.parse<LicenseData>()
-        ?: throw SignatureLicenseException("No license content has been provided")
+        ?: throw SignatureLicenseException(
+            "No licence key has been provided. Get a free licence key at https://yontrack.com/free " +
+                    "and set it in ONTRACK_CONFIG_LICENSE_KEY."
+        )
 
     // Decoded license data
     val decodedLicenseData = Base64.decode(licenseData.data)
