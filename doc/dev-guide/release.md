@@ -15,7 +15,7 @@ under its base version — see
 | `BRONZE`  | `BUILD`, `UI_UNIT`, `INTEGRATION`, `KDSL.ACCEPTANCE`, `PLAYWRIGHT`, `DOCS` | The build is green    |
 | `SILVER`  | `BRONZE` + `DEMO.SMOKE` on `main` and `release/5.5`; `BRONZE` alone on another release branch | Deployed to the demo (v5 on `release/5.5`) and verified — or, on another release branch, green |
 | `GOLD`    | `SILVER`, granted **by hand**                                | A human tested the demo and approved the release |
-| `RELEASE` | `GOLD` + `DOCKER.HUB`, `GITHUB.RELEASE`, `DOCUMENTATION`, `WIKI` | Publication completed          |
+| `RELEASE` | `GOLD` + `DOCKER.HUB`, `GITHUB.RELEASE`, `DOCUMENTATION`, `RELEASE_NOTES` | Publication completed          |
 
 `GOLD` *triggers* publication; `RELEASE` *records* that it succeeded. A promotion whose validations
 were its own triggers would be circular, which is why both levels exist. `RELEASE` is a receipt.
@@ -33,8 +33,10 @@ the other way round.
 
 1. Watch for the `SILVER` message in `#notifications`. It carries the demo URL and the version.
 2. Look at the demo. It is running that exact build against a seeded dataset.
-3. Write the release notes in the wiki — `/release-notes <version>` in the wiki checkout — and
-   push them. This happens **before** `GOLD`, not after: it is the only ordering in which the
+3. Write the release notes — `/release-notes <version>` in a checkout of
+   `yontrack/doc.yontrack.com` — and push them to its `main`, which publishes them at
+   `https://docs.yontrack.com/yontrack/release-notes/<version>.html` within a few minutes (#2210).
+   This happens **before** `GOLD`, not after: it is the only ordering in which the
    GitHub release can link to a page worth reading the moment it is published.
 4. Grant `GOLD` on the build.
 
@@ -63,14 +65,14 @@ Docker Hub. `dependsOn` gives the intended shape: manual only, and still refused
 |---|------|-------|
 | 1 | Resolve the build, work out the version, refuse to publish over anything that exists | |
 | 2 | Check the docs artefact is still on the CI run | |
-| 3 | Check the wiki release page exists and is linked from the index | `WIKI` |
+| 3 | Check the release notes page is published and linked from the published index | `RELEASE_NOTES` |
 | 4 | Re-tag GHCR → Docker Hub, both organisations | `DOCKER.HUB` |
 | 5 | Upload the docs artefact to S3 under the released version | `DOCUMENTATION` |
 | 6 | Create the GitHub release | `GITHUB.RELEASE` |
 | 7 | Rewrite the `release` property to the final version | |
 
 Steps 1 to 3 are the ones that can refuse, and they all run before step 4 — the first step that
-cannot be undone. An expired docs artefact or a missing wiki page costs a re-run, not a half-done
+cannot be undone. An expired docs artefact or a missing release notes page costs a re-run, not a half-done
 release.
 
 The logic lives in `scripts/release.sh`, exercised by `scripts/release-test.sh` against stubbed

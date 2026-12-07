@@ -77,7 +77,6 @@ env:
   RELEASE_REPOSITORY: ${{ github.repository }}
   RELEASE_BUILD_VERSION: ${{ inputs.version }}
   RELEASE_VERSION: ${{ inputs.release_version }}
-  REL_WIKI_DIR: wiki
   GHCR_ONTRACK: ghcr.io/${{ github.repository }}/ontrack
   GHCR_ONTRACK_UI: ghcr.io/${{ github.repository }}/ontrack-ui
   # Run info reported with every validation, spelled out because the Go CLI sends `runInfo: null`
@@ -165,28 +164,25 @@ jobs:
           REL_SHA: ${{ steps.resolve.outputs.sha }}
         run: scripts/release.sh docs
 
-      # The wiki is a repository of its own with no Actions integration, so a plain clone. It is
-      # public, so no credential is needed to read it.
-      - name: Check out the wiki
-        run: git clone --depth 1 "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.wiki.git" wiki
-
       # Checked here rather than after the publication the issue lists it under: the GitHub
       # release body links this page, so a missing one would make the release a dead end, and
-      # every other step is easier to not-do than to undo. WIKI stays a check, not a publication
-      # step - the page is written by a human before GOLD is granted.
-      - name: Check the wiki release page
-        id: wiki
+      # every other step is easier to not-do than to undo. RELEASE_NOTES stays a check, not a
+      # publication step - the page is written by a human, in yontrack/doc.yontrack.com, before
+      # GOLD is granted. What is checked is the page as published on docs.yontrack.com (#2210),
+      # looked at again for up to ten minutes while that repository's `doc` workflow publishes it.
+      - name: Check the release notes page
+        id: notes
         env:
           REL_VERSION: ${{ steps.resolve.outputs.version }}
-        run: scripts/release.sh wiki
+        run: scripts/release.sh notes
 
-      - name: Validate WIKI
+      - name: Validate RELEASE_NOTES
         if: >-
           ${{ !cancelled()
             && steps.resolve.outputs.build != ''
-            && (steps.wiki.outcome == 'success' || steps.wiki.outcome == 'failure') }}
+            && (steps.notes.outcome == 'success' || steps.notes.outcome == 'failure') }}
         env:
-          WIKI_OUTCOME: ${{ steps.wiki.outcome }}
+          NOTES_OUTCOME: ${{ steps.notes.outcome }}
           STARTED: ${{ steps.job_start.outputs.started }}
           BUILD: ${{ steps.resolve.outputs.build }}
         run: |
@@ -195,11 +191,11 @@ jobs:
           if [ -n "${STARTED:-}" ]; then
             run_time_flag="--run-time $(( $(date +%s) - STARTED ))"
           fi
-          if [ "$WIKI_OUTCOME" = "success" ]; then status=PASSED; else status=FAILED; fi
+          if [ "$NOTES_OUTCOME" = "success" ]; then status=PASSED; else status=FAILED; fi
           # shellcheck disable=SC2086  # deliberate: see YONTRACK_RUN_INFO
           yontrack validate \
             --project "$RELEASE_PROJECT" --branch "$RELEASE_BRANCH" --build "$BUILD" \
-            --validation WIKI --status "$status" \
+            --validation RELEASE_NOTES --status "$status" \
             $run_time_flag $YONTRACK_RUN_INFO
 
       # ------------------------------------------------------------------------------------
@@ -411,7 +407,7 @@ jobs:
         env:
           VERSION: ${{ steps.resolve.outputs.version }}
           RC_VERSION: ${{ steps.resolve.outputs.rc_version }}
-          WIKI: ${{ steps.wiki.outcome }}
+          NOTES: ${{ steps.notes.outcome }}
           PUSH: ${{ steps.push.outcome }}
           UPLOAD: ${{ steps.upload.outcome }}
           RELEASED: ${{ steps.release.outcome }}
@@ -421,7 +417,7 @@ jobs:
             echo
             echo "| Step | Outcome |"
             echo "|---|---|"
-            echo "| Wiki release page | ${WIKI:-skipped} |"
+            echo "| Release notes page | ${NOTES:-skipped} |"
             echo "| Docker Hub | ${PUSH:-skipped} |"
             echo "| Documentation | ${UPLOAD:-skipped} |"
             echo "| GitHub release | ${RELEASED:-skipped} |"

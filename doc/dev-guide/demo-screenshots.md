@@ -1,6 +1,6 @@
 # Demo screenshots
 
-The wiki release notes are hand-written end-user prose, and they lean on screenshots. The demo
+The release notes are hand-written end-user prose, and they lean on screenshots. The demo
 runs the exact build being released against a seeded, reproducible dataset, so it is the
 natural place to take them: `.github/workflows/demo-screenshots.yml` drives it with Playwright
 and hands back a set of images named the way the release-notes convention expects.
@@ -40,13 +40,14 @@ the files after:
 gh workflow run demo-screenshots.yml -f version=5.3.0-rc-41 -f release=5.3.0
 ```
 
-Download the `demo-screenshots-<release>` artifact and drop the images into the wiki.
+Download the `demo-screenshots-<release>` artifact and drop the images next to the release notes, in
+`src/doc/docs/yontrack/release-notes/` of `yontrack/doc.yontrack.com`.
 
 Two versions, because at this point in the pipeline they differ. A build holds `5.3.0-rc-41`
 from `BRONZE` and is rewritten to `5.3.0` only at `GOLD`, and the release notes are authored
 *before* `GOLD` is granted - that ordering is deliberate, so the GitHub release can link to a
-page worth reading the moment it is published. So the demo answers `5.3.0-rc-41` while the wiki
-page, and therefore the images, must be named `5.3.0`. Omit `release` and it falls back to
+page worth reading the moment it is published. So the demo answers `5.3.0-rc-41` while the release
+notes page, and therefore the images, must be named `5.3.0`. Omit `release` and it falls back to
 `version`, which is what you want once the two have converged.
 
 `version` is checked, not trusted: the first thing the workflow does is confirm that it is the
@@ -57,7 +58,7 @@ whatever happened to be deployed.
 ## What comes out
 
 One PNG per catalogue entry, named `<version>-<slug>.png` - the convention the release-notes
-agent in the wiki checkout uses:
+agent in the `doc.yontrack.com` checkout uses:
 
 ```
 5.3.0-dashboard.png

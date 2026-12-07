@@ -49,7 +49,7 @@ module.exports = defineConfig({
             testMatch: /capture\.spec\.js/,
             dependencies: ['guard'],
             // A fixed viewport rather than the `Desktop Chrome` default, and no
-            // `deviceScaleFactor`: the images land in the wiki beside hand-taken ones, so they
+            // `deviceScaleFactor`: the images land in the release notes beside hand-taken ones, so they
             // should not be twice their size.
             use: {
                 ...devices['Desktop Chrome'],

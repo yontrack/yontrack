@@ -16,7 +16,7 @@ const {catalogue} = require('./catalogue')
 
 test.describe('file naming', () => {
 
-    test('builds the <version>-<slug>.png name the wiki expects', () => {
+    test('builds the <version>-<slug>.png name the release notes expect', () => {
         expect(screenshotFileName('5.3.0', 'dashboard')).toBe('5.3.0-dashboard.png')
     })
 

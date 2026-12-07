@@ -96,8 +96,9 @@ not a bug: leave it, and grant `GOLD` on the build that carries the fix.
 
 ### 5. Write the release notes
 
-Same as any release, and **before** `GOLD`: `rel_wiki` hard-fails on a missing `Release-5.3.2.md` or
-a missing `](Release-5.3.2)` link in `Home.md`, before anything is published.
+Same as any release, and **before** `GOLD`: `rel_notes` hard-fails when
+`https://docs.yontrack.com/yontrack/release-notes/5.3.2.html` is not published, or the published index
+does not link it, before anything is published. The notes are written in `yontrack/doc.yontrack.com`.
 
 ### 6. Grant `GOLD`
 

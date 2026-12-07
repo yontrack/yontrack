@@ -1,7 +1,7 @@
 /**
- * The `<version>-<slug>.png` file naming the wiki release notes expect.
+ * The `<version>-<slug>.png` file naming the release notes expect.
  *
- * The convention is defined by the release-notes agent in the wiki checkout (issue #1670);
+ * The convention is defined by the release-notes agent in yontrack/doc.yontrack.com (issues #1670, #2210);
  * this is the half that produces files matching it.
  */
 

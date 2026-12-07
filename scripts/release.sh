@@ -8,7 +8,7 @@
 # because most of what this file does is refuse to run, which is exactly the part worth
 # testing.
 #
-# Usage: scripts/release.sh resolve|docs|wiki|body
+# Usage: scripts/release.sh resolve|docs|notes|body
 #
 #   resolve  Finds the build the version names, works out the version to publish, and refuses
 #            to publish over anything that already exists. Outputs `version`, `rc_version`,
@@ -16,9 +16,10 @@
 #            those.
 #   docs     Finds the docs artefact on the CI run recorded on the build, before anything is
 #            published. Outputs `artifact_id`.
-#   wiki     Checks the release page exists in the wiki and is reachable from the index. A
-#            check, not a publication step - the page is written by a human before GOLD.
-#   body     Composes the GitHub release body: the wiki link first, the changelog second. Falls
+#   notes    Checks the release notes page is published on docs.yontrack.com and linked from the
+#            published index. A check, not a publication step - the page is written by a human,
+#            in yontrack/doc.yontrack.com, before GOLD.
+#   body     Composes the GitHub release body: the release notes link first, the changelog second. Falls
 #            back to the git range when Yontrack has no changelog to give, which is the normal
 #            case on a freshly cut release branch.
 #
@@ -31,7 +32,10 @@
 #   RELEASE_PROJECT        Yontrack project (default: yontrack)
 #   RELEASE_BRANCH         Yontrack branch (default: main)
 #   RELEASE_REPOSITORY     GitHub repository (default: yontrack/yontrack)
-#   REL_WIKI_DIR           checkout of the wiki (default: wiki)
+#   REL_NOTES_URL          where the release notes are published
+#                          (default: https://docs.yontrack.com/yontrack/release-notes)
+#   REL_NOTES_ATTEMPTS     how many times `notes` looks before giving up (default: 20)
+#   REL_NOTES_DELAY        seconds between two looks (default: 30)
 #   REL_VERSION            version being published, for the steps after `resolve`
 #   REL_RC_VERSION         the rc version, i.e. the GHCR tag to re-tag from
 #   REL_BUILD_ID           Yontrack build id, for the changelog boundary
@@ -368,29 +372,70 @@ rel_docs() {
     return 0
 }
 
-# The wiki release page: written by a human before GOLD, checked here.
-#
-# `WIKI` is a validation on the build like the other three, but it records a check rather than a
-# publication - the page is what makes the GitHub release worth opening, and the release links
-# to it, so a missing or unreachable page makes the release a dead end.
-rel_wiki() {
-    local version="${REL_VERSION:-}" dir="${REL_WIKI_DIR:-wiki}"
-    [ -n "$version" ] || { rel_fail "REL_VERSION is not set: no page to look for."; return 1; }
+# Where the release notes are published: an unversioned section of docs.yontrack.com, built by
+# yontrack/doc.yontrack.com from its `src/doc/docs/yontrack/release-notes/` (#2210). Every URL of
+# that site ends in `.html` - the CDN serves no index for a directory. A page is named after its
+# version: `5.5.14` -> `5.5.14.html`.
+REL_NOTES_URL="${REL_NOTES_URL:-https://docs.yontrack.com/yontrack/release-notes}"
 
-    local page="Release-$version.md"
-    [ -f "$dir/$page" ] || {
-        rel_fail "The wiki has no $page. Write the release notes before granting GOLD."
+# The public URL of a release notes page.
+rel_notes_url() {
+    printf '%s/%s.html' "$REL_NOTES_URL" "$1"
+}
+
+# The release notes page: written by a human before GOLD, checked here.
+#
+# `RELEASE_NOTES` is a validation on the build like the other three, but it records a check
+# rather than a publication - the page is what makes the GitHub release worth opening, and the
+# release links to it, so a missing or unreachable page makes the release a dead end.
+#
+# What is checked is the **published** site, not the sources in yontrack/doc.yontrack.com: a page
+# committed but not yet published - its `doc` workflow still running, or failed - is a dead link
+# all the same. That workflow takes a few minutes after a push, and the CDN keeps a page for five,
+# so the check looks again for a while before failing, asking past the CDN's copy each time.
+rel_notes() {
+    local version="${REL_VERSION:-}" url index
+    local attempts="${REL_NOTES_ATTEMPTS:-20}" delay="${REL_NOTES_DELAY:-30}" attempt=1 problem
+    [ -n "$version" ] || { rel_fail "REL_VERSION is not set: no page to look for."; return 1; }
+    url="$(rel_notes_url "$version")"
+    index="$(rel_notes_url index)"
+
+    while :; do
+        problem="$(rel_notes_problem "$version" "$url" "$index")" && {
+            rel_log "$url is published and linked from $index."
+            return 0
+        }
+        [ "$attempt" -ge "$attempts" ] && break
+        rel_log "$problem Looking again in ${delay}s ($attempt/$attempts)."
+        sleep "$delay"
+        attempt=$((attempt + 1))
+    done
+    rel_fail "$problem"
+    return 1
+}
+
+# What is wrong with the published release notes of `page`, on stdout, failing; nothing when the
+# page is there and linked from the index.
+rel_notes_problem() {
+    local page="$1" url="$2" index="$3" bust content
+    # A query string the CDN has never seen, so that it asks the space rather than answer from
+    # its copy - which can be a 404 cached before the page was pushed.
+    bust="nocache=$(date +%s)"
+
+    curl -fsSL -o /dev/null "$url?$bust" 2>/dev/null || {
+        echo "$url is not published. Write the release notes in yontrack/doc.yontrack.com (src/doc/docs/yontrack/release-notes/$page.md), push them, and wait for its doc workflow, before granting GOLD."
         return 1
     }
-
+    content="$(curl -fsSL "$index?$bust" 2>/dev/null)" || {
+        echo "$index is not published."
+        return 1
+    }
     # The link target, not the version: the archive pages name versions in prose, so matching
     # the version alone would pass on a sentence mentioning it.
-    grep -qF "](Release-$version)" "$dir/Home.md" || {
-        rel_fail "$page is not linked from Home.md: a page nobody can reach from the index is a page nobody reads."
+    grep -qF "href=\"$page.html\"" <<< "$content" || {
+        echo "$url is not linked from $index: a page nobody can reach from the index is a page nobody reads."
         return 1
     }
-
-    rel_log "The wiki has $page and links it from the index."
     return 0
 }
 
@@ -424,9 +469,9 @@ rel_git_changelog() {
     rel_git_log "$previous" "$sha"
 }
 
-# The GitHub release body: the wiki link first, the changelog second.
+# The GitHub release body: the release notes link first, the changelog second.
 #
-# End-user prose lives in the wiki, internals live in the release where developers look for
+# End-user prose lives in the release notes, internals live in the release where developers look for
 # them, and neither is duplicated. The order is the convention: whoever opens the release sees
 # the readable page first.
 rel_body() {
@@ -435,7 +480,7 @@ rel_body() {
 
     # A changelog that cannot be computed must not sink the release. The first release after
     # this pipeline lands has no previous RELEASE build to measure from, and the part a human
-    # wrote - the wiki page - is there either way.
+    # wrote - the release notes page - is there either way.
     #
     # Yontrack's changelog is preferred whenever it says anything: it carries the issue links and
     # the semantic sections, which a raw git log does not. Only when it comes back empty - or
@@ -446,7 +491,7 @@ rel_body() {
     fi
 
     printf '## Release notes\n\n'
-    printf '%s/%s/wiki/Release-%s\n\n' "${GITHUB_SERVER_URL:-https://github.com}" "$REL_REPOSITORY" "$version"
+    printf '%s\n\n' "$(rel_notes_url "$version")"
     printf '## Changes\n\n'
     if [ -n "$changelog" ]; then
         printf '%s\n' "$changelog"
@@ -460,10 +505,10 @@ rel_main() {
     case "${1:-}" in
         resolve) rel_resolve ;;
         docs) rel_docs ;;
-        wiki) rel_wiki ;;
+        notes) rel_notes ;;
         body) rel_body ;;
         *)
-            rel_fail "Usage: $0 resolve|docs|wiki|body"
+            rel_fail "Usage: $0 resolve|docs|notes|body"
             return 1
             ;;
     esac
