@@ -8,10 +8,17 @@ Read the section of the finding's ecosystem, given by its `location`:
 | `IMAGE` | `pkg:maven/…` | Gradle |
 | `IMAGE` | `pkg:npm/…` | npm |
 | `IMAGE` | `pkg:apk/…`, `pkg:deb/…`, anything else | Base images |
+| `DEPENDENCIES` | `pkg:maven/…` | Gradle |
+| `DEPENDENCIES` | `pkg:npm/…` | npm |
+| `DEPENDENCIES` | anything else (`pkg:pypi/…`) | an issue, reason `needs-judgement` |
 | `CODE` | a file path; `externalId` is the CodeQL rule | Code |
 
 The stamp of the exposure says which image: `SECURITY.IMAGE.BACKEND` is the backend (a Jib image of
-`ontrack-ui`), `SECURITY.IMAGE.UI` the Next.js image of `ontrack-web-core`.
+`ontrack-ui`), `SECURITY.IMAGE.UI` the Next.js image of `ontrack-web-core`. `SECURITY.DEPENDENCIES`
+is the scan of every lockfile of the repository (#2212): such a finding may be a build or test
+dependency which no image ships. The edit is the same; where the version sits may differ, as each
+section says. A finding both scans see is one finding, of the kind of the scan which reported it
+last — whatever its kind, it is fixed the same way.
 
 Issue reasons used below: `too-invasive`, `base-image`, `not-in-repo`, `needs-judgement`.
 
@@ -30,6 +37,11 @@ grep -rh "^<group>:<artifact>:" --include=gradle.lockfile . | sort -u
 
 `ontrack-ui`'s `runtimeClasspath` is what the backend image ships. Nothing in the lockfiles →
 issue, reason `not-in-repo`.
+
+A `DEPENDENCIES` finding may sit in another module or configuration (a test classpath): run
+`dependencyInsight` on the module and configuration of the lockfile line instead. Found only in a
+`buildscript-gradle.lockfile` → it is on the classpath of a Gradle plugin, which
+`versionConstraints` does not reach → issue, reason `needs-judgement`.
 
 **The edit**, first match wins:
 
@@ -82,6 +94,12 @@ jq -r --arg n "<name>" '.packages | to_entries[]
 
 Absent from the lockfile → the package comes from the base image (Node's own `npm` and its
 dependencies, which the UI `Dockerfile` already removes): see *Base images*.
+
+A `DEPENDENCIES` finding may come from `ontrack-web-tests/package-lock.json` (Playwright) as well:
+run the `jq` above on it too. The edit, the lockfile and the build are then those of
+`ontrack-web-tests` — its `package.json`, `./gradlew :ontrack-web-tests:npmInstall`, and no build
+beyond that install, its tests needing a running stack. A package resolved in one lockfile only is
+fixed there only.
 
 **The edit**:
 

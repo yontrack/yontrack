@@ -101,12 +101,13 @@
 #               head commit, whose `Security-Fix-Finding` trailers `publish` wrote - the targets
 #               travel with the commit, so the run needs neither the PR (which may not exist yet
 #               when it starts) nor a token to read it. Each REPORT is the Trivy JSON report of
-#               one image this run built, LABEL its name (`backend`, `ui`). Writes the
-#               *Targeted findings* section of the step summary to stdout: per target, an IMAGE
-#               finding is **still present** (in a report, with where), `unknown` (in no
-#               readable report, and a report is missing), accepted by `.trivyignore.yaml`, or
-#               `gone`; any other kind is left to CodeQL, which analyses the branch. Then the
-#               fixable counts per image. Exits 1 when a report is missing or unreadable - a scan
+#               one image this run built, or of its lockfiles (#2214), LABEL its name (`backend`,
+#               `ui`, `dependencies`). Writes the *Targeted findings* section of the step summary
+#               to stdout: per target, an IMAGE or DEPENDENCIES finding is **still present** (in
+#               a report, with where - any report: a finding both scans see is one finding),
+#               `unknown` (in no readable report, and a report is missing), accepted by
+#               `.trivyignore.yaml`, or `gone`; any other kind is left to CodeQL, which analyses
+#               the branch. Then the fixable counts per scan. Exits 1 when a report is missing or unreadable - a scan
 #               that did not happen is never a clean image - 2 when a targeted finding is still
 #               present, 0 otherwise, including a commit that names no target.
 #
@@ -120,7 +121,8 @@
 #                              exposed on one of them (default: main)
 #   SECURITY_FIX_SEVERITIES    comma-separated severities, matched against the maximum severity of
 #                              the finding (default: CRITICAL,HIGH)
-#   SECURITY_FIX_PR_KINDS      comma-separated finding kinds which get a fix PR (default: IMAGE,CODE)
+#   SECURITY_FIX_PR_KINDS      comma-separated finding kinds which get a fix PR
+#                              (default: IMAGE,CODE,DEPENDENCIES)
 #   SECURITY_FIX_ISSUE_KINDS   comma-separated finding kinds which only get a GitHub issue
 #                              (default: SECRETS,DAST)
 #
@@ -371,7 +373,7 @@ sfx_findings() {
     [ -n "$project" ] || { sfx_fail "SECURITY_FIX_PROJECT is not set."; return 1; }
     branches="$(sfx_list "${SECURITY_FIX_BRANCHES:-main}")" || return 1
     severities="$(sfx_list "${SECURITY_FIX_SEVERITIES:-CRITICAL,HIGH}")" || return 1
-    pr="$(sfx_list "${SECURITY_FIX_PR_KINDS:-IMAGE,CODE}")" || return 1
+    pr="$(sfx_list "${SECURITY_FIX_PR_KINDS:-IMAGE,CODE,DEPENDENCIES}")" || return 1
     issue="$(sfx_list "${SECURITY_FIX_ISSUE_KINDS:-SECRETS,DAST}")" || return 1
 
     [ "$(jq -n --argjson b "$branches" '$b | length')" -gt 0 ] \
@@ -1367,7 +1369,7 @@ if type != "object" then error("not a Trivy report") else . end
 SFX_JQ_VERIFY='
 def lit: tostring | gsub("[`|<>\r\n]"; "") | .[0:120] | "`\(.)`";
 def result($kind; $id):
-  if $kind != "IMAGE" then "not checked here: CodeQL analyses this branch"
+  if ($kind | IN("IMAGE", "DEPENDENCIES") | not) then "not checked here: CodeQL analyses this branch"
   else ([$r[] | .image as $l | .present[] | select(.id == $id) | "\($l) \(.pkg | lit) \(.version | lit)"] | unique) as $where
   | if ($where | length) > 0 then "**still present**: \($where | join(", "))"
     elif ($missing | length) > 0 then "unknown: the \($missing | join(", ")) scan did not complete"
@@ -1376,7 +1378,7 @@ def result($kind; $id):
   end;
 "### Targeted findings",
 "",
-"Trivy scan of the images this run built, without any credential and without Yontrack (#2200). Yontrack checks the findings again once the fix is merged into `main`.",
+"Trivy scan of the images this run built and of its lockfiles, without any credential and without Yontrack (#2200). Yontrack checks the findings again once the fix is merged into `main`.",
 "",
 (if ($t | length) == 0 then "The head commit names no targeted finding: no `\($trailer)` trailer."
  else
@@ -1385,7 +1387,7 @@ def result($kind; $id):
    ($t[] | "| \(.id | lit) | \(.kind | lit) | \(result(.kind; .id)) |")
  end),
 "",
-"| Image | Fixable vulnerabilities (critical/high/medium/low) |",
+"| Scan | Fixable vulnerabilities (critical/high/medium/low) |",
 "|---|---|",
 ($labels[] as $l
  | ([$r[] | select(.image == $l)] | first) as $x
@@ -1407,7 +1409,7 @@ sfx_verify() {
         if [ -f "$report" ] && one="$(jq -c --arg image "$label" "$SFX_JQ_VERIFY_REPORT" "$report" 2>/dev/null)"; then
             reports="$(jq -c --argjson one "$one" '. + [$one]' <<< "$reports")" || return 1
         else
-            echo "ERROR: verify: no readable Trivy report for the $label image at $report" >&2
+            echo "ERROR: verify: no readable Trivy report for the $label scan at $report" >&2
             missing+=("$label")
         fi
     done
@@ -1422,7 +1424,7 @@ sfx_verify() {
     if [ "${#missing[@]}" -gt 0 ]; then
         rc=1
     elif printf '%s' "$out" | grep -q '\*\*still present\*\*'; then
-        echo "verify: a targeted finding is still present in an image" >&2
+        echo "verify: a targeted finding is still present in a scan" >&2
         rc=2
     fi
     return "$rc"

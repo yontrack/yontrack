@@ -217,7 +217,7 @@ setup_stubs
 out="$(sfx_findings 2>"$WORK/stderr")"; rc=$?
 assert_eq "0" "$rc" "findings: succeeds"
 assert_eq "true" "$(printf '%s' "$out" | jq 'type == "array"')" "findings: writes a JSON array"
-assert_eq "[1,4,2,3]" "$(ids "$out")" \
+assert_eq "[1,4,5,2,3]" "$(ids "$out")" \
     "findings: keeps the CRITICAL and HIGH findings of the PR and issue kinds exposed on main, most severe first, then the oldest"
 
 assert_contains "$(queries)" '"state":"OPEN"' "findings: asks for the open findings only"
@@ -241,7 +241,7 @@ assert_eq '[{"branch":"main","stamp":"SECURITY.IMAGE.BACKEND","since":"2026-11-0
 setup_stubs
 out="$(SECURITY_FIX_BRANCHES="main, release/5.5" sfx_findings 2>/dev/null)"; rc=$?
 assert_eq "0" "$rc" "branches: several branches, comma-separated"
-assert_eq "[1,4,7,2,3,6]" "$(ids "$out")" "branches: a finding on any of them is kept"
+assert_eq "[1,4,5,7,2,3,6]" "$(ids "$out")" "branches: a finding on any of them is kept"
 assert_eq "2" "$(printf '%s' "$out" | jq '.[] | select(.id == 1) | .exposures | length')" \
     "branches: with each of its exposures on them"
 
@@ -254,12 +254,12 @@ assert_eq "[1,7,6]" "$(ids "$out")" "branches: main is only the default"
 setup_stubs
 out="$(SECURITY_FIX_SEVERITIES="CRITICAL" sfx_findings 2>/dev/null)"; rc=$?
 assert_eq "0" "$rc" "severities: one severity"
-assert_eq "[1,4]" "$(ids "$out")" "severities: keeps that severity only"
+assert_eq "[1,4,5]" "$(ids "$out")" "severities: keeps that severity only"
 assert_not_contains "$(queries)" '"severity":"HIGH"' "severities: and asks for no other"
 
 setup_stubs
 out="$(SECURITY_FIX_SEVERITIES="MEDIUM,CRITICAL" sfx_findings 2>/dev/null)"
-assert_eq "[1,4,9]" "$(ids "$out")" "severities: in the order of severity, whatever the order of the configuration"
+assert_eq "[1,4,5,9]" "$(ids "$out")" "severities: in the order of severity, whatever the order of the configuration"
 
 setup_stubs
 out="$(SECURITY_FIX_SEVERITIES="CRITICAL,SEVERE" sfx_findings 2>&1)"; rc=$?
@@ -275,7 +275,11 @@ assert_eq "pr" "$(route_of "$out" 1)" "routing: IMAGE gets a PR by default"
 assert_eq "pr" "$(route_of "$out" 2)" "routing: CODE gets a PR by default"
 assert_eq "issue" "$(route_of "$out" 3)" "routing: SECRETS gets an issue by default"
 assert_eq "issue" "$(route_of "$out" 4)" "routing: DAST gets an issue by default"
-assert_eq "" "$(route_of "$out" 5)" "routing: any other kind is left out"
+assert_eq "pr" "$(route_of "$out" 5)" "routing: DEPENDENCIES gets a PR by default (#2214)"
+
+setup_stubs
+out="$(SECURITY_FIX_PR_KINDS="IMAGE,CODE" sfx_findings 2>/dev/null)"
+assert_eq "" "$(route_of "$out" 5)" "routing: a kind in neither list is left out"
 
 setup_stubs
 out="$(SECURITY_FIX_PR_KINDS="IMAGE" SECURITY_FIX_ISSUE_KINDS="CODE,DEPENDENCIES" sfx_findings 2>/dev/null)"
@@ -1371,6 +1375,41 @@ Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
 EOF
 verify() { sfx_verify "$WORK/verify/$1" "${@:2}"; }
 
+# DEPENDENCIES targets (#2214), checked against the `dependencies` report - the lockfiles of the
+# branch - and against the images too: a finding both scans see is one finding.
+trivy_report "$WORK/verify/dependencies.json" "[$(vuln CVE-2026-140009 ws 8.22.0 HIGH)]"
+trivy_report "$WORK/verify/dependencies-fixed.json" "[]"
+cat > "$WORK/verify/deps-message.txt" <<'EOF'
+#501 Bump ws to 8.23.2 (CVE-2026-140009)
+
+Security-Fix-Finding: DEPENDENCIES CVE-2026-140009
+Security-Fix-Finding: DEPENDENCIES CVE-2026-21452
+Security-Fix-Finding: DEPENDENCIES CVE-2026-90009
+EOF
+out="$(verify deps-message.txt "backend=$WORK/verify/backend.json" "ui=$WORK/verify/ui.json" \
+    "dependencies=$WORK/verify/dependencies.json" 2>/dev/null)"; rc=$?
+assert_eq "2" "$rc" "verify: a targeted DEPENDENCIES finding still in the lockfiles fails"
+assert_contains "$out" '| `CVE-2026-140009` | `DEPENDENCIES` | **still present**: dependencies `ws` `8.22.0` |' \
+    "verify: a DEPENDENCIES finding is looked for in the dependencies report"
+assert_contains "$out" '| `CVE-2026-21452` | `DEPENDENCIES` | **still present**: backend' \
+    "verify: and in the images, since a finding both scans see is one finding"
+assert_contains "$out" '| `CVE-2026-90009` | `DEPENDENCIES` | gone |' "verify: a DEPENDENCIES finding in no report is gone"
+assert_contains "$out" '| dependencies | `0/1/0/0` |' "verify: the counts of the dependencies scan"
+assert_not_contains "$out" "CodeQL" "verify: a DEPENDENCIES finding is never left to CodeQL"
+out="$(verify deps-message.txt "backend=$WORK/verify/backend.json" "ui=$WORK/verify/ui.json" \
+    "dependencies=$WORK/verify/dependencies-fixed.json" 2>/dev/null)"; rc=$?
+assert_eq "2" "$rc" "verify: still fails while one DEPENDENCIES target is in an image"
+trivy_report "$WORK/verify/backend-clean.json" "[]"
+out="$(verify deps-message.txt "backend=$WORK/verify/backend-clean.json" "ui=$WORK/verify/ui.json" \
+    "dependencies=$WORK/verify/dependencies-fixed.json" 2>/dev/null)"; rc=$?
+assert_eq "0" "$rc" "verify: succeeds once every DEPENDENCIES target is gone everywhere"
+assert_contains "$out" '| `CVE-2026-140009` | `DEPENDENCIES` | gone |' "verify: gone once the lockfile is fixed"
+out="$(verify deps-message.txt "backend=$WORK/verify/backend-clean.json" "ui=$WORK/verify/ui.json" \
+    "dependencies=$WORK/verify/missing.json" 2>/dev/null)"; rc=$?
+assert_eq "1" "$rc" "verify: a missing dependencies report fails"
+assert_contains "$out" '| `CVE-2026-140009` | `DEPENDENCIES` | unknown: the dependencies scan did not complete |' \
+    "verify: and a DEPENDENCIES finding is then unknown, not gone"
+
 out="$(verify message.txt "backend=$WORK/verify/backend.json" "ui=$WORK/verify/ui.json" 2>"$WORK/verify/err")"; rc=$?
 assert_eq "2" "$rc" "verify: a targeted finding still in an image fails, as its own exit code"
 assert_contains "$out" "### Targeted findings" "verify: writes its section of the summary"
@@ -1428,7 +1467,7 @@ assert_contains "$out" "Usage" "main: and prints the usage"
 setup_stubs
 out="$(sfx_main findings 2>/dev/null)"; rc=$?
 assert_eq "0" "$rc" "main: findings runs the findings"
-assert_eq "[1,4,2,3]" "$(ids "$out")" "main: with the same answer"
+assert_eq "[1,4,5,2,3]" "$(ids "$out")" "main: with the same answer"
 
 out="$(sfx_main summary "$WORK/manifest.json" 2>/dev/null)"; rc=$?
 assert_eq "0" "$rc" "main: summary runs the summary"

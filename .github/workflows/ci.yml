@@ -2650,6 +2650,9 @@ jobs:
   # read it. Its summary is what the pull request links to. It fails when a targeted finding is
   # still present, or when a scan did not complete. See scripts/security-fix.sh, `verify`.
   #
+  # The lockfiles of the branch are scanned here too, with the scan of `security-dependencies`
+  # (#2214): a DEPENDENCIES finding is checked against that report, and against the images.
+  #
   # Code findings are left to codeql.yml, which analyses the branch as it does a pull request.
   # Yontrack verifies the findings for real once the fix is merged and `main` has run.
   # ---------------------------------------------------------------------------------------------
@@ -2667,6 +2670,18 @@ jobs:
         with:
           persist-credentials: false
 
+      # The lockfiles of the branch, as `security-dependencies` scans them on a full run - but
+      # without the SARIF upload, which a fix branch has no business replacing. A scan that fails
+      # leaves no report, which the check reports.
+      - name: Scan the dependencies
+        id: dependencies
+        continue-on-error: true
+        uses: ./.github/actions/security-image-scan
+        with:
+          path: .
+          category: trivy-dependencies
+          upload-sarif: "false"
+
       # One directory per artefact. A build that failed uploaded nothing, which the check reports.
       - name: Download the reports
         continue-on-error: true
@@ -2676,6 +2691,8 @@ jobs:
           path: ${{ runner.temp }}/security-fix-check
 
       - name: Check the targeted findings
+        env:
+          DEPENDENCIES_REPORT: ${{ steps.dependencies.outputs.report-dir }}/trivy.json
         run: |
           set -uo pipefail
           dir="$RUNNER_TEMP/security-fix-check"
@@ -2684,12 +2701,13 @@ jobs:
           scripts/security-fix.sh verify "$RUNNER_TEMP/message.txt" \
             "backend=$dir/security-fix-trivy-backend/trivy.json" \
             "ui=$dir/security-fix-trivy-ui/trivy.json" \
+            "dependencies=$DEPENDENCIES_REPORT" \
             > "$RUNNER_TEMP/security-fix-check.md" || rc=$?
           cat "$RUNNER_TEMP/security-fix-check.md"
           cat "$RUNNER_TEMP/security-fix-check.md" >> "$GITHUB_STEP_SUMMARY"
           case "$rc" in
             0) ;;
-            2) echo "::error::A finding this fix targets is still present in an image: see the summary." ;;
+            2) echo "::error::A finding this fix targets is still present in a scan: see the summary." ;;
             *) echo "::error::A scan did not complete, or the check could not run: see the log." ;;
           esac
           exit "$rc"

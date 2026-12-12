@@ -71,7 +71,7 @@ env:
   # The maximum severities of the findings to fix. Comma-separated.
   SECURITY_FIX_SEVERITIES: CRITICAL,HIGH
   # The kinds of finding which get a fix PR (decision 12). Comma-separated.
-  SECURITY_FIX_PR_KINDS: IMAGE,CODE
+  SECURITY_FIX_PR_KINDS: IMAGE,CODE,DEPENDENCIES
   # The kinds of finding which only ever get a GitHub issue, never a PR. Comma-separated.
   SECURITY_FIX_ISSUE_KINDS: SECRETS,DAST
   # The most open security/* PRs at once (decision 15): beyond it, a run only refreshes the

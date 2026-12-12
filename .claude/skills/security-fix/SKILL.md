@@ -64,7 +64,8 @@ Done when you hold the base SHA, the findings and the open PRs.
 Every finding of the input ends up in exactly one place of the manifest. First pass:
 
 - `route: "issue"` (`SECRETS`, `DAST`) → an **issue**, reason `issue-kind`.
-- `route: "pr"` with `fixedVersion: null` on an `IMAGE` finding → an issue, reason `no-fix`.
+- `route: "pr"` with `fixedVersion: null` on an `IMAGE` or `DEPENDENCIES` finding → an issue,
+  reason `no-fix`.
 - Any other `route: "pr"` finding → a **candidate** for a fix unit. Read [FIXING.md](FIXING.md),
   section of its ecosystem, to find what the fix would be. A finding whose fix needs a major
   version change (a framework, the JVM, Node), a fix outside this repository (an OS package of a
