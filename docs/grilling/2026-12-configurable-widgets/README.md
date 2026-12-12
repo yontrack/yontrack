@@ -1,6 +1,6 @@
 # Configurable widgets and the AI assistant — grilling session
 
-Grilling session of 2026-12-06 on two linked features for Yontrack 7.0: dashboard widgets that a user
+Grilling session of 2026-12-06 on two linked features for Yontrack 6.1: dashboard widgets that a user
 defines on the fly (a GraphQL query plus a way to render its result), and the first use of an AI model
 in Yontrack, as the assistant that helps author them. The breakdown into issues is drafted in
 [issues.md](issues.md); the issues themselves are not created yet.
@@ -276,12 +276,13 @@ server-side template injection cheat sheet; PortSwigger on client-side template 
 
 ### Delivery
 
-- **Two initiatives, both in milestone 7.0.**
+- **Two initiatives, both in milestone 6.1.** The session first aimed at 7.0; the milestone was
+  changed to 6.1 on 2026-12-12.
   - `configurable-widgets`: definitions, blocks, the designer page, export and import, the demo seed.
     It can ship alone.
   - `ai-assistant`: the engine, the providers, the widget-designer assistant. It depends on the first.
 - **`CONTEXT.md` terms**: *widget definition*, *view*, *block*, *assistant*, *assistant session*.
-- **The issues wait for `main` to open 7.0**; `VERSION` there is still `6.0`.
+- **The issues wait for `main` to open 6.1**; `VERSION` there is still `6.0`.
 
 ## Open points for the issue breakdown
 

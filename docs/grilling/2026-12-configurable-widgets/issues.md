@@ -9,8 +9,8 @@ Two initiatives, each needing its label created first:
 - `initiative: ai-assistant` — issues **A1–A15**. Depends on the first.
 
 Unless stated otherwise, every issue carries its initiative label, `status:todo`, `ready-for-agent`
-and `type: enhancement`, milestone `7.0`, repository `yontrack`, base `main`. They wait for `main` to
-open 7.0 (`VERSION` is still `6.0`).
+and `type: enhancement`, milestone `6.1`, repository `yontrack`, base `main`. They wait for `main` to
+open 6.1 (`VERSION` is still `6.0`).
 
 Dependencies are to be recorded as native GitHub dependencies and as a *Depends on* line at the top of
 each body. The *Decisions* column names the sections of the README an issue implements.
@@ -66,7 +66,7 @@ Nothing is needed in `yontrack-infra-gitops`: the assistant stays disabled on th
 
 ## To confirm before creating the issues
 
-- The milestone `7.0` and the two initiative labels exist, or are created.
+- The two initiative labels are created (the milestone `6.1` exists).
 - A15 assumes the chart needs explicit values; if environment variables and an existing secret
   mechanism already cover it, the issue is dropped.
 - A2 is a spike with a written outcome, not a feature: `type: enhancement` may not be the right label.
