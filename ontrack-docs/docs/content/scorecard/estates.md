@@ -91,7 +91,7 @@ Every field is optional:
 
 | Field                        | Meaning                                                                       |
 |------------------------------|-------------------------------------------------------------------------------|
-| Expected scans               | Kinds of scan — `IMAGE`, `CODE`, `SECRETS`, `DAST`, `DEPENDENCIES`, `OTHER` — every project must have run, each fresher than the freshness, to be **covered** (maturity 2). None: any fresh scan covers a project, as with no estate. |
+| Expected scans               | [Kinds of scan](../integrations/findings/findings.md#kinds-of-scan) — `IMAGE`, `CODE`, `SECRETS`, `DAST`, `DEPENDENCIES`, `OTHER` — every project must have run, each fresher than the freshness, to be **covered** (maturity 2). A kind is provided by any run sent with it (`--kind` on the CLI), on any stamp. None: any fresh scan covers a project, as with no estate. |
 | Scan freshness               | Number of days a scan stays fresh. Empty for the *Security scan freshness* of the [settings](scorecard.md#settings), 7 days by default. |
 | CRITICAL fixed within        | Number of days a `CRITICAL` finding may stay open before it is **overdue**. Empty for no target. |
 | HIGH fixed within            | Number of days a `HIGH` finding may stay open before it is **overdue**. Empty for no target. |

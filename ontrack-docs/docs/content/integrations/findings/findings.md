@@ -39,10 +39,36 @@ the validation run gets its status from the counts by severity, as a
     stamp on that branch no longer reports it. The reason of the resolution is recorded as `ABSENT`.
 
 The **kind** of a finding says what was scanned: `IMAGE`, `CODE`, `SECRETS`, `DAST`,
-`DEPENDENCIES` or `OTHER`.
+`DEPENDENCIES` or `OTHER` — see [Kinds of scan](#kinds-of-scan).
 
 Its **severity** is one of `CRITICAL`, `HIGH`, `MEDIUM`, `LOW` or `UNKNOWN`, the severity the
 scanner used being kept beside it as the _raw severity_.
+
+### Kinds of scan
+
+Every report is sent with the **kind** of the scan which produced it — `--kind` on the
+[CLI](#the-cli), `kind` in [GraphQL](#graphql) or in the [neutral format](#neutral-format). The
+validation run records it, and every finding of the report gets it.
+
+| Kind           | What was scanned                                                                     | Typical scanners                     |
+|----------------|--------------------------------------------------------------------------------------|--------------------------------------|
+| `IMAGE`        | A built container image: its OS packages and the libraries it carries               | Trivy, Grype on an image             |
+| `CODE`         | The source code itself, by static analysis                                           | CodeQL, Semgrep, SonarQube           |
+| `SECRETS`      | Credentials, keys and tokens committed in the sources or their history              | Gitleaks, GitHub secret scanning     |
+| `DAST`         | A running application, probed from the outside                                       | OWASP ZAP, Nuclei                    |
+| `DEPENDENCIES` | The dependencies the project declares, read from its manifests and lockfiles        | OSV-Scanner, Trivy on a file system, OWASP Dependency-Check |
+| `OTHER`        | Anything else                                                                        |                                      |
+
+The kind says **how** something was scanned, not what the finding is. A Trivy scan of an image
+reports vulnerable libraries, but it is an `IMAGE` scan: it sees only what ended in the image, and
+never counts as a `DEPENDENCIES` scan. To have both, run both scans.
+
+The kind belongs to the run, not to its validation stamp. A stamp has no kind and its name plays
+no part: the same stamp may receive scans of different kinds, and what the
+[scorecard](../../scorecard/scorecard.md#security-readings) and the
+[estates](../../scorecard/estates.md#security-scans-and-remediation-targets) count as a scan of a
+kind is any run sent with this kind, whatever its stamp. A run sent before Yontrack 6 recorded the
+kind has the kinds of the findings it reported, and none when it reported none.
 
 ### Exposure on a branch
 

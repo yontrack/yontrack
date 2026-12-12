@@ -149,7 +149,8 @@ stamp:
 
 A **scan** is a run of a `security-findings` validation stamp — a run posted with the report of a
 [security scan](../integrations/findings/findings.md) — on a branch in scope. Its **kind** is the one
-the report was sent with — `IMAGE`, `CODE`, `SECRETS`, `DAST`, `DEPENDENCIES` or `OTHER` — and its
+the report was sent with — `IMAGE`, `CODE`, `SECRETS`, `DAST`, `DEPENDENCIES` or `OTHER`, see
+[Kinds of scan](../integrations/findings/findings.md#kinds-of-scan), whatever its stamp — and its
 status is the one the thresholds of its stamp gave it when it was created. A scan sent before
 Yontrack 6 recorded the kind has the kinds of the findings it reported.
 
