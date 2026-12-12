@@ -1,22 +1,26 @@
 #!/usr/bin/env bash
 #
-# Scans a Docker image with Trivy and counts its vulnerabilities per severity (#1749).
+# Scans a Docker image (#1749), or the declared dependencies of a checkout (#2212), with Trivy
+# and counts its vulnerabilities per severity.
 #
-# The Trivy JSON report itself is what the SECURITY.IMAGE.* stamps receive, as a `security-findings`
-# run (#1875): Yontrack computes their status from it. The counts are for the job summary.
+# The Trivy JSON report itself is what the SECURITY.IMAGE.* and SECURITY.DEPENDENCIES stamps
+# receive, as a `security-findings` run (#1875): Yontrack computes their status from it. The
+# counts are for the job summary.
 #
-# Called by .github/actions/security-image-scan, which ci.yml's `security-images` job uses on
-# every full run, and which the nightly rescan (#1751) is meant to reuse. The logic lives here
+# Called by .github/actions/security-image-scan, which ci.yml's `security-images` and
+# `security-dependencies` jobs use on every full run, and which the nightly rescan (#1751) reuses. The logic lives here
 # rather than inline in a workflow so that there is exactly one definition of "the count" - the
 # CI stamp and the nightly one must never disagree about what they measure - and so that
 # scripts/security-image-scan-test.sh can exercise it against a stubbed Trivy.
 #
-# Usage: scripts/security-image-scan.sh scan|count|check-ignorefile ...
+# Usage: scripts/security-image-scan.sh scan|scan-fs|count|check-ignorefile ...
 #
 #   scan IMAGE OUTDIR       Checks the ignore file, scans IMAGE once to OUTDIR/trivy.json,
 #                           converts that same report to OUTDIR/trivy.sarif for the GitHub
 #                           Security tab, and prints the counts. When $GITHUB_OUTPUT is set the
 #                           counts are also written there as `critical`, `high`, `medium`, `low`.
+#   scan-fs DIR OUTDIR      The same, for the lockfiles under DIR (`trivy fs`), dev dependencies
+#                           included and test fixtures skipped.
 #   count REPORT            Prints the counts of a Trivy JSON report.
 #   check-ignorefile FILE   Fails when an entry of a .trivyignore.yaml has no `statement` or no
 #                           `expired_at`.
@@ -94,18 +98,46 @@ sis_check_ignorefile() {
 }
 
 sis_scan() {
-    local image="${1:-}" outdir="${2:-}" ignorefile counts
+    local image="${1:-}" outdir="${2:-}"
     [ -n "$image" ] || { sis_fail "No image to scan"; return 1; }
+    sis_trivy image "$image" "$outdir"
+}
+
+# The declared dependencies (#2212): the lockfiles of a checkout - every `gradle.lockfile` and
+# `buildscript-gradle.lockfile`, the `package-lock.json` files, the pip requirements.
+#
+#   * `--include-dev-deps`: Trivy skips the npm dev dependencies by default, and they are the
+#     build and test tooling this scan is for - the image scan already sees what ships.
+#   * `--skip-dirs **/src/test/resources`: test fixtures, such as the `pom.xml` of the Maven
+#     auto-versioning tests, are not dependencies of anything.
+#   * `--list-all-pkgs=false`: the JSON report of a file system otherwise lists every package of
+#     every lockfile - 8.5 MB for this repository against 34 KB without, for the same findings -
+#     and that report is what Yontrack receives, and keeps as evidence.
+sis_scan_fs() {
+    local dir="${1:-}" outdir="${2:-}"
+    [ -n "$dir" ] || { sis_fail "No directory to scan"; return 1; }
+    [ -d "$dir" ] || { sis_fail "No directory at $dir"; return 1; }
+    sis_trivy fs "$dir" "$outdir" \
+        --include-dev-deps \
+        --skip-dirs '**/src/test/resources' \
+        --list-all-pkgs=false
+}
+
+# Scans TARGET once with `trivy SUBCOMMAND`, to OUTDIR/trivy.json and OUTDIR/trivy.sarif, and
+# prints the counts. Extra arguments go to the scan, before the target.
+sis_trivy() {
+    local subcommand="$1" target="$2" outdir="${3:-}" ignorefile counts
+    shift 3
     [ -n "$outdir" ] || { sis_fail "No output directory"; return 1; }
     ignorefile="${SECURITY_IMAGE_SCAN_IGNOREFILE:-$SIS_REPO_ROOT/.trivyignore.yaml}"
 
     sis_check_ignorefile "$ignorefile" || return 1
     mkdir -p "$outdir" || return 1
 
-    echo "Scanning $image"
+    echo "Scanning $target"
     # Scanned once. The SARIF is converted from this same report rather than produced by a
     # second scan, so the Security tab and the stamp can never be looking at two databases.
-    trivy image \
+    trivy "$subcommand" \
         --scanners vuln \
         --ignore-unfixed \
         --show-suppressed \
@@ -115,7 +147,8 @@ sis_scan() {
         --timeout "${SECURITY_IMAGE_SCAN_TIMEOUT:-15m}" \
         --format json \
         --output "$outdir/trivy.json" \
-        "$image" || { sis_fail "Trivy could not scan $image"; return 1; }
+        "$@" \
+        "$target" || { sis_fail "Trivy could not scan $target"; return 1; }
 
     trivy convert \
         --format sarif \
@@ -134,10 +167,11 @@ sis_main() {
     [ $# -gt 0 ] && shift
     case "$command" in
         scan) sis_scan "$@" ;;
+        scan-fs) sis_scan_fs "$@" ;;
         count) sis_count "${1:-}" ;;
         check-ignorefile) sis_check_ignorefile "${1:-$SIS_REPO_ROOT/.trivyignore.yaml}" ;;
         *)
-            echo "Usage: $0 scan|count|check-ignorefile ..." >&2
+            echo "Usage: $0 scan|scan-fs|count|check-ignorefile ..." >&2
             return 1
             ;;
     esac

@@ -17,6 +17,9 @@
 # scripts/security-rescan.sh, which holds the logic so that scripts/security-rescan-test.sh can
 # exercise it against stubs.
 #
+# The declared dependencies of each released build are rescanned too (#2212), from the checkout
+# of its version tag - the lockfiles as they were released - to SECURITY.DEPENDENCIES.
+#
 # The image scan is the composite action of #1749, not a copy of it: ci.yml and this workflow
 # must never disagree about what is scanned. What differs is only which build the report is sent
 # to, which is why that action returns the report and leaves the reporting to its caller. Every
@@ -113,7 +116,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   # ---------------------------------------------------------------------------------------------
-  # SECURITY.IMAGE.*, on each target build.
+  # SECURITY.DEPENDENCIES and SECURITY.IMAGE.*, on each target build.
   # ---------------------------------------------------------------------------------------------
 
   images:
@@ -181,8 +184,58 @@ jobs:
           YONTRACK_TOKEN: ${{ secrets.YONTRACK_TOKEN }}
         run: |
           set -euo pipefail
+          scripts/security-rescan.sh setup-stamp "$TARGET_PROJECT" "$TARGET_BRANCH" SECURITY.DEPENDENCIES
           scripts/security-rescan.sh setup-stamp "$TARGET_PROJECT" "$TARGET_BRANCH" SECURITY.IMAGE.BACKEND
           scripts/security-rescan.sh setup-stamp "$TARGET_PROJECT" "$TARGET_BRANCH" SECURITY.IMAGE.UI
+
+      # The lockfiles as they were released, beside the checkout of the default branch - whose
+      # scripts and ignore file are the ones that run. The version is the git tag the release
+      # pushed, as it is the Docker tag of the images below.
+      - name: Check out the released version
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.target.version }}
+          path: released
+          persist-credentials: false
+
+      # Before the images, and that order matters: a CVE the images also carry is the same finding
+      # for both scans, whose kind is the one of the latest report - the image scans, reporting
+      # last, keep it `IMAGE`, the kind the security-fix workflow opens pull requests for.
+      # `upload-sarif: false`, for the reason given on the image scans below.
+      - name: Scan the dependencies
+        id: dependencies
+        uses: ./.github/actions/security-image-scan
+        with:
+          path: released
+          category: trivy-dependencies-${{ matrix.target.version }}
+          upload-sarif: "false"
+
+      - name: Validate SECURITY.DEPENDENCIES
+        if: ${{ !cancelled() && steps.dependencies.outcome != '' }}
+        env:
+          OUTCOME: ${{ steps.dependencies.outcome }}
+          REPORT: ${{ steps.dependencies.outputs.report-dir }}/trivy.json
+          STARTED: ${{ steps.job_start.outputs.started }}
+        run: |
+          set -uo pipefail
+          run_time_flag=""
+          if [ -n "${STARTED:-}" ]; then
+            run_time_flag="--run-time $(( $(date +%s) - STARTED ))"
+          fi
+          if [ "$OUTCOME" = "success" ]; then
+            # shellcheck disable=SC2086  # deliberate: run info is a set of flags, not one word
+            scripts/ci-evidence.sh trivy SECURITY.DEPENDENCIES "$REPORT" -- \
+              validate --project "$TARGET_PROJECT" --branch "$TARGET_BRANCH" --build "$TARGET_BUILD" \
+              --validation SECURITY.DEPENDENCIES \
+              findings --format trivy --kind DEPENDENCIES --report "$REPORT" \
+              $run_time_flag $YONTRACK_RUN_INFO
+          else
+            # shellcheck disable=SC2086  # deliberate: run info is a set of flags, not one word
+            scripts/ci-evidence.sh trivy SECURITY.DEPENDENCIES "$REPORT" -- \
+              validate --project "$TARGET_PROJECT" --branch "$TARGET_BRANCH" --build "$TARGET_BUILD" \
+              --validation SECURITY.DEPENDENCIES --status FAILED \
+              $run_time_flag $YONTRACK_RUN_INFO
+          fi
 
       # Trivy pulls the images straight from the registry with the Docker credentials. Logged in
       # rather than anonymous: the anonymous pull limit is shared by every job on the runner's
@@ -199,8 +252,10 @@ jobs:
       # under those categories would overwrite the alerts of the code people are working on with
       # the alerts of a version they released months ago. The counts are what this workflow is
       # for; the Security tab stays CI's.
+      # !cancelled(): an error on the dependencies must not leave the images unscanned.
       - name: Scan the backend image
         id: backend
+        if: ${{ !cancelled() }}
         uses: ./.github/actions/security-image-scan
         with:
           image: ${{ env.DOCKERHUB_ONTRACK }}:${{ matrix.target.version }}
@@ -278,14 +333,16 @@ jobs:
       - name: Summarise the counts
         if: ${{ !cancelled() }}
         env:
+          DEPENDENCIES: ${{ steps.dependencies.outputs.critical }}/${{ steps.dependencies.outputs.high }}/${{ steps.dependencies.outputs.medium }}/${{ steps.dependencies.outputs.low }}
           BACKEND: ${{ steps.backend.outputs.critical }}/${{ steps.backend.outputs.high }}/${{ steps.backend.outputs.medium }}/${{ steps.backend.outputs.low }}
           UI: ${{ steps.ui.outputs.critical }}/${{ steps.ui.outputs.high }}/${{ steps.ui.outputs.medium }}/${{ steps.ui.outputs.low }}
         run: |
           {
             echo "### Fixable vulnerabilities in $TARGET_VERSION (critical/high/medium/low)"
             echo
-            echo "| Image | Counts |"
+            echo "| Scanned | Counts |"
             echo "|---|---|"
+            echo "| lockfiles of \`$TARGET_VERSION\` | \`$DEPENDENCIES\` |"
             echo "| \`$DOCKERHUB_ONTRACK:$TARGET_VERSION\` | \`$BACKEND\` |"
             echo "| \`$DOCKERHUB_ONTRACK_UI:$TARGET_VERSION\` | \`$UI\` |"
             echo

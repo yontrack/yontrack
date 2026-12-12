@@ -25,6 +25,45 @@ class TrivyFindingsReportParserTest {
      */
     private val image: JsonNode by lazy { TestUtils.resourceJson("/trivy/image.json") }
 
+    /**
+     * Output of `trivy fs --format json --list-all-pkgs=false` on the lockfiles of a checkout
+     * (#2212), trimmed to a Gradle lockfile and an npm lockfile with one vulnerability each, and a
+     * Gradle lockfile with none.
+     */
+    private val fs: JsonNode by lazy { TestUtils.resourceJson("/trivy/fs.json") }
+
+    @Test
+    fun `File system sample - the lockfiles of a checkout, Gradle and npm alike`() {
+        val report = parser.parse(fs, scanner = null, kind = FindingKind.DEPENDENCIES)
+        assertEquals("trivy", report.scanner)
+        assertEquals(FindingKind.DEPENDENCIES, report.kind)
+        assertEquals(
+            listOf(
+                FindingsReportEntry(
+                    externalId = "CVE-2025-7962",
+                    location = "pkg:maven/com.sun.mail/jakarta.mail",
+                    severity = FindingSeverity.MEDIUM,
+                    rawSeverity = "MEDIUM (ghsa)",
+                    title = "com.sun.mail/jakarta.mail: Jakarta Mail SMTP Injection Vulnerability",
+                    url = "https://avd.aquasec.com/nvd/cve-2025-7962",
+                    fixedVersion = "1.6.8, 2.0.2",
+                    installedVersion = "1.6.7",
+                ),
+                FindingsReportEntry(
+                    externalId = "CVE-2026-140009",
+                    location = "pkg:npm/ws",
+                    severity = FindingSeverity.HIGH,
+                    rawSeverity = "HIGH (ghsa)",
+                    title = "ws: ws: Denial of Service via unbounded Pong response buffering",
+                    url = "https://avd.aquasec.com/nvd/cve-2026-140009",
+                    fixedVersion = "5.2.8, 6.2.7, 7.5.14, 8.23.0",
+                    installedVersion = "8.22.0",
+                ),
+            ),
+            report.findings
+        )
+    }
+
     @Test
     fun `The format is trivy, a native format`() {
         assertEquals("trivy", parser.format)

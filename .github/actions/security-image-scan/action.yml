@@ -1,6 +1,11 @@
-# Scans one Docker image with Trivy, uploads the findings to the GitHub Security tab, and hands
-# the Trivy JSON report and the counts per severity back to the caller (#1749). The report is what
-# the caller sends to Yontrack (#1875); the counts are for its job summary.
+# Scans one Docker image with Trivy (#1749) - or, given a `path` instead of an `image`, the
+# declared dependencies of a checkout (#2212) - uploads the findings to the GitHub Security tab,
+# and hands the Trivy JSON report and the counts per severity back to the caller. The report is
+# what the caller sends to Yontrack (#1875); the counts are for its job summary.
+#
+# One action for both rather than a copy for the file system: the Trivy version, the database
+# cache, the ignore file and what "the count" means must be the same for SECURITY.IMAGE.* and
+# SECURITY.DEPENDENCIES.
 #
 # Reporting to Yontrack is deliberately left to the caller: ci.yml validates against the build of
 # its own run, and the nightly rescan (#1751) will report against other builds. What must be
@@ -9,8 +14,9 @@
 #
 # The caller must:
 #   * have checked the repository out (the script and .trivyignore.yaml are read from it);
-#   * be logged in to the registry holding the image - Trivy reads the Docker credentials - unless
-#     the image is in the local Docker daemon, as for the check of a security fix branch (#2200);
+#   * for an image, be logged in to the registry holding it - Trivy reads the Docker credentials -
+#     unless the image is in the local Docker daemon, as for the check of a security fix branch
+#     (#2200);
 #   * grant `security-events: write` to the job, for the SARIF upload, unless `upload-sarif` is
 #     "false".
 #
@@ -24,16 +30,23 @@
 # Every action below is pinned by commit SHA, not by tag: the Trivy actions' tags were hijacked in
 # a 2026 supply-chain attack. .github/dependabot.yml keeps the pins up to date.
 name: Security image scan
-description: Scans a Docker image with Trivy and outputs its report and its vulnerability counts
+description: Scans a Docker image, or the lockfiles of a directory, with Trivy and outputs its report and its vulnerability counts
 
 inputs:
   image:
-    description: Image reference to scan
-    required: true
+    description: Image reference to scan. Exactly one of `image` and `path`.
+    required: false
+    default: ""
+  path:
+    description: >-
+      Directory whose lockfiles to scan (`trivy fs`), dev dependencies included. Exactly one of
+      `image` and `path`.
+    required: false
+    default: ""
   category:
     description: >-
-      SARIF category, one per image - GitHub replaces the previous analysis of the same category,
-      so two images sharing one would overwrite each other's alerts
+      SARIF category, one per scanned target - GitHub replaces the previous analysis of the same category,
+      so two targets sharing one would overwrite each other's alerts
     required: true
   trivy-version:
     description: Trivy version to install
@@ -102,8 +115,19 @@ runs:
       shell: bash
       env:
         IMAGE: ${{ inputs.image }}
+        SCAN_PATH: ${{ inputs.path }}
         REPORT_DIR: ${{ steps.dirs.outputs.report_dir }}
-      run: bash "$GITHUB_ACTION_PATH/../../../scripts/security-image-scan.sh" scan "$IMAGE" "$REPORT_DIR"
+      run: |
+        set -euo pipefail
+        script="$GITHUB_ACTION_PATH/../../../scripts/security-image-scan.sh"
+        if [ -n "$IMAGE" ] && [ -z "$SCAN_PATH" ]; then
+          bash "$script" scan "$IMAGE" "$REPORT_DIR"
+        elif [ -z "$IMAGE" ] && [ -n "$SCAN_PATH" ]; then
+          bash "$script" scan-fs "$SCAN_PATH" "$REPORT_DIR"
+        else
+          echo "::error::Give exactly one of the image and the path to scan"
+          exit 1
+        fi
 
     - name: Upload the SARIF report
       if: inputs.upload-sarif == 'true'

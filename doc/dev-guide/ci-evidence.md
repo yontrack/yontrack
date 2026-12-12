@@ -36,7 +36,7 @@ the way the CLI does.
 | `BITBUCKET.REAL` | `bitbucket-real.yml` | `BITBUCKET.REAL-junit.zip` | `BITBUCKET.REAL-report.html` |
 | `DEMO.SMOKE` | `demo-smoke.yml` | `DEMO.SMOKE-junit.zip` | `DEMO.SMOKE-report.html` |
 | `SEARCH.PERFORMANCE` | `search-perf.yml`, through `scripts/search-perf-validate.sh` | `SEARCH.PERFORMANCE-report.json` | `SEARCH.PERFORMANCE-report.html` |
-| `SECURITY.IMAGE.BACKEND`, `SECURITY.IMAGE.UI` | `ci.yml`, `security-rescan.yml` | `<STAMP>-trivy.json` | `<STAMP>-report.html` |
+| `SECURITY.IMAGE.BACKEND`, `SECURITY.IMAGE.UI`, `SECURITY.DEPENDENCIES` | `ci.yml`, `security-rescan.yml` | `<STAMP>-trivy.json` | `<STAMP>-report.html` |
 | `SECURITY.CODE` | `codeql.yml` | `SECURITY.CODE-findings.json` | `SECURITY.CODE-report.html` |
 | `SECURITY.SECRETS` | `security-rescan.yml` | `SECURITY.SECRETS-findings.json` | `SECURITY.SECRETS-report.html` |
 | `SECURITY.DAST` | `dast-passive.yml` | `SECURITY.DAST-findings.json`, `SECURITY.DAST-manifest.json` | `SECURITY.DAST-report.html` |

@@ -2544,6 +2544,101 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   # ---------------------------------------------------------------------------------------------
+  # Trivy scan of the declared dependencies, reported as security findings (#2212).
+  #
+  # The lockfiles of the checkout - every `gradle.lockfile` and `buildscript-gradle.lockfile`, the
+  # two `package-lock.json` with their dev dependencies, the pip requirements of the DAST tooling -
+  # sent to SECURITY.DEPENDENCIES with the `DEPENDENCIES` kind, the one the scorecard estates
+  # expect. Not a re-run of `security-images`: that one sees what ships, this one the whole locked
+  # graph, build plugins, test libraries and npm tooling included.
+  #
+  # Every full run, on every branch, like the image scans. It needs nothing built, only the
+  # checkout, so it starts as soon as the build is registered and is over long before `build`.
+  # That order matters: a CVE the images also carry is the same finding for both scans, whose
+  # kind is the one of the latest report - the image scan, reporting last, keeps it `IMAGE`, the
+  # kind the security-fix workflow opens pull requests for.
+  #
+  # Same action, same script, same ignore file and same thresholds as the image scans: findings
+  # never fail this job, a scanner error does, and still records a FAILED stamp.
+  # ---------------------------------------------------------------------------------------------
+
+  security-dependencies:
+    name: Security scan of the dependencies
+    needs: [setup, yontrack]
+    if: >-
+      ${{ !cancelled()
+        && needs.setup.result == 'success'
+        && needs.yontrack.result != 'failure'
+        && needs.setup.outputs.full_run == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # A job-level block replaces the workflow's. `security-events: write` is for the SARIF upload.
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Record the job start
+        id: job_start
+        run: echo "started=$(date +%s)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Before the scan, so that a scan that errors can still report its FAILED stamp.
+      - name: Link to the Yontrack build
+        uses: nemerosa/ontrack-github-actions-cli-library/ontrack-cli-workflow-build@v1.0.3
+        with:
+          project: ${{ needs.yontrack.outputs.project }}
+          yontrack-url: ${{ vars.YONTRACK_URL }}
+          yontrack-token: ${{ secrets.YONTRACK_TOKEN }}
+          version: ${{ env.YONTRACK_CLI_VERSION }}
+
+      - name: Scan the dependencies
+        id: dependencies
+        uses: ./.github/actions/security-image-scan
+        with:
+          path: .
+          category: trivy-dependencies
+
+      # As for the images: anything but success means the scan itself went wrong, and a scan that
+      # did not happen must never read as dependencies without vulnerabilities.
+      - name: Validate SECURITY.DEPENDENCIES
+        if: ${{ !cancelled() && steps.dependencies.outcome != '' }}
+        env:
+          OUTCOME: ${{ steps.dependencies.outcome }}
+          REPORT: ${{ steps.dependencies.outputs.report-dir }}/trivy.json
+          STARTED: ${{ steps.job_start.outputs.started }}
+        run: |
+          run_time_flag=""
+          if [ -n "${STARTED:-}" ]; then
+            run_time_flag="--run-time $(( $(date +%s) - STARTED ))"
+          fi
+          if [ "$OUTCOME" = "success" ]; then
+            # shellcheck disable=SC2086  # deliberate: see YONTRACK_RUN_INFO
+            scripts/ci-evidence.sh trivy SECURITY.DEPENDENCIES "$REPORT" -- \
+              validate --validation SECURITY.DEPENDENCIES \
+              findings --format trivy --kind DEPENDENCIES --report "$REPORT" \
+              $run_time_flag $YONTRACK_RUN_INFO
+          else
+            # shellcheck disable=SC2086  # deliberate: see YONTRACK_RUN_INFO
+            scripts/ci-evidence.sh trivy SECURITY.DEPENDENCIES "$REPORT" -- \
+              validate --validation SECURITY.DEPENDENCIES --status FAILED \
+              $run_time_flag $YONTRACK_RUN_INFO
+          fi
+
+      - name: Summarise the counts
+        if: ${{ !cancelled() }}
+        env:
+          COUNTS: ${{ steps.dependencies.outputs.critical }}/${{ steps.dependencies.outputs.high }}/${{ steps.dependencies.outputs.medium }}/${{ steps.dependencies.outputs.low }}
+        run: |
+          {
+            echo "### Fixable vulnerabilities in the declared dependencies (critical/high/medium/low)"
+            echo
+            echo "\`$COUNTS\` - every Gradle and npm lockfile of the repository, dev dependencies included."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # ---------------------------------------------------------------------------------------------
   # The check of a security fix branch (#2200), in place of `security-images`.
   #
   # A `security/*` branch is pushed by the nightly security-fix workflow, with code an agent

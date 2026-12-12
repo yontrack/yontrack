@@ -249,7 +249,7 @@ for arg in "$@"; do
     prev="$arg"
 done
 case "$sub" in
-    image) cp "$STUB_REPORT" "$output" ;;
+    image|fs) cp "$STUB_REPORT" "$output" ;;
     convert) echo '{"version": "2.1.0", "runs": []}' > "$output" ;;
 esac
 exit 0
@@ -322,12 +322,72 @@ out="$(PATH="$WORK/bin:$PATH" GITHUB_OUTPUT="$WORK/github_output" \
 assert_eq "1" "$rc" "scan: refuses to run without an image"
 
 # ===========================================================================
+# scan-fs - the declared dependencies (#2212), against the same stubbed trivy
+# ===========================================================================
+
+mkdir -p "$WORK/checkout"
+
+setup_scan
+out="$(PATH="$WORK/bin:$PATH" GITHUB_OUTPUT="$WORK/github_output" \
+    SECURITY_IMAGE_SCAN_IGNOREFILE="$WORK/ignore-empty.yaml" \
+    sis_scan_fs "$WORK/checkout" "$WORK/out" 2>&1)"; rc=$?
+assert_eq "0" "$rc" "scan-fs: findings do not fail the scan"
+assert_contains "$(calls)" "trivy fs" "scan-fs: scans a file system, not an image"
+assert_not_contains "$(calls)" "trivy image" "scan-fs: never scans an image"
+assert_contains "$(calls)" "$WORK/checkout" "scan-fs: scans the directory it was given"
+assert_contains "$(calls)" "--include-dev-deps" "scan-fs: includes the npm dev dependencies, which Trivy skips by default"
+assert_contains "$(calls)" "--skip-dirs **/src/test/resources" "scan-fs: skips the test fixtures, which are not dependencies"
+assert_contains "$(calls)" "--list-all-pkgs=false" "scan-fs: keeps the report to its findings, not every package of every lockfile"
+assert_contains "$(calls)" "--scanners vuln" "scan-fs: looks for vulnerabilities only, never for secrets"
+assert_contains "$(calls)" "--ignore-unfixed" "scan-fs: counts only the vulnerabilities with a fix, as the image scan"
+assert_contains "$(calls)" "--show-suppressed" "scan-fs: keeps the accepted vulnerabilities in the report"
+assert_contains "$(calls)" "--exit-code 0" "scan-fs: findings never set the exit code"
+assert_contains "$(calls)" "--ignorefile $WORK/ignore-empty.yaml" "scan-fs: applies the same ignore file"
+assert_contains "$(calls)" "trivy convert --format sarif" "scan-fs: converts the same report to SARIF"
+assert_eq "1" "$(grep -c '^trivy fs' "$WORK/calls")" "scan-fs: scans once, not once per format"
+present=no; [ -s "$WORK/out/trivy.json" ] && present=yes
+assert_eq "yes" "$present" "scan-fs: leaves the JSON report in the output directory"
+assert_eq "critical=2
+high=2
+medium=3
+low=1" "$(cat "$WORK/github_output")" "scan-fs: writes the counts to GITHUB_OUTPUT"
+
+setup_scan
+STUB_FAIL=fs
+out="$(PATH="$WORK/bin:$PATH" GITHUB_OUTPUT="$WORK/github_output" \
+    SECURITY_IMAGE_SCAN_IGNOREFILE="$WORK/ignore-empty.yaml" \
+    sis_scan_fs "$WORK/checkout" "$WORK/out" 2>&1)"; rc=$?
+assert_eq "1" "$rc" "scan-fs: a scanner error fails the scan"
+assert_eq "" "$(cat "$WORK/github_output")" "scan-fs: a scanner error reports no counts"
+
+setup_scan
+out="$(PATH="$WORK/bin:$PATH" GITHUB_OUTPUT="$WORK/github_output" \
+    SECURITY_IMAGE_SCAN_IGNOREFILE="$WORK/ignore-empty.yaml" \
+    sis_scan_fs "$WORK/does-not-exist" "$WORK/out" 2>&1)"; rc=$?
+assert_eq "1" "$rc" "scan-fs: a directory that does not exist is an error, not a clean scan"
+assert_eq "" "$(calls)" "scan-fs: checks the directory before scanning"
+
+setup_scan
+out="$(PATH="$WORK/bin:$PATH" GITHUB_OUTPUT="$WORK/github_output" \
+    SECURITY_IMAGE_SCAN_IGNOREFILE="$WORK/ignore-no-statement.yaml" \
+    sis_scan_fs "$WORK/checkout" "$WORK/out" 2>&1)"; rc=$?
+assert_eq "1" "$rc" "scan-fs: refuses to run on an invalid ignore file"
+assert_eq "" "$(calls)" "scan-fs: checks the ignore file before scanning anything"
+
+setup_scan
+out="$(PATH="$WORK/bin:$PATH" GITHUB_OUTPUT="$WORK/github_output" \
+    SECURITY_IMAGE_SCAN_IGNOREFILE="$WORK/ignore-empty.yaml" \
+    sis_main scan-fs "$WORK/checkout" "$WORK/out" 2>&1)"; rc=$?
+assert_eq "0" "$rc" "main: dispatches scan-fs"
+assert_contains "$(calls)" "trivy fs" "main: scan-fs scans the file system"
+
+# ===========================================================================
 # main
 # ===========================================================================
 
 out="$(sis_main 2>&1)"; rc=$?
 assert_eq "1" "$rc" "no command: fails with the usage"
-assert_contains "$out" "scan|count|check-ignorefile" "no command: prints the usage"
+assert_contains "$out" "scan|scan-fs|count|check-ignorefile" "no command: prints the usage"
 
 out="$(sis_main count "$WORK/clean.json" 2>&1)"; rc=$?
 assert_eq "0" "$rc" "main: dispatches count"

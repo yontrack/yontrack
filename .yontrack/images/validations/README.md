@@ -59,3 +59,8 @@ node fanning out to two backends (#2076).
 `LICENSE.DEV.png` is rendered from `LICENSE.DEV.svg` beside it, at 128×128: the `COVERAGE.*` rounded
 square and ring gauge, in pink, with a key in place of the label (#2107). The gauge is the time the
 development key still has.
+
+`SECURITY.DEPENDENCIES.png` is rendered from `SECURITY.DEPENDENCIES.svg` beside it, at 128×128
+(`rsvg-convert -w 128 -h 128 SECURITY.DEPENDENCIES.svg -o SECURITY.DEPENDENCIES.png`): a
+blue-grey rounded square with a shield guarding a package that depends
+on two others (#2212).

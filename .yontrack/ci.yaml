@@ -29,7 +29,7 @@ configuration:
         # expired. In no promotion: an expired key already reddens KDSL.ACCEPTANCE, which BRONZE
         # requires.
         LICENSE.DEV: {}
-        # The six SECURITY stamps are `security-findings` stamps (#1875): each run carries the
+        # The seven SECURITY stamps are `security-findings` stamps (#1875): each run carries the
         # findings themselves - a Trivy report, or the neutral `findings` format - and Yontrack
         # counts them by severity, accepted findings apart, against the thresholds below, which
         # read as CHML's did. The CHML runs recorded before the switch stay on the charts.
@@ -48,6 +48,19 @@ configuration:
             failedLevel: CRITICAL
             failedValue: 1
         SECURITY.IMAGE.UI:
+          security-findings:
+            warningLevel: HIGH
+            warningValue: 1
+            failedLevel: CRITICAL
+            failedValue: 1
+        # Fixable vulnerabilities in the declared dependencies - every Gradle and npm lockfile of
+        # the repository, dev dependencies included - found by `trivy fs` and reported by the
+        # `security-dependencies` job in ci.yml on every full run, and by the nightly rescan on the
+        # released builds, as the Trivy JSON report with the `DEPENDENCIES` kind (#2212). Where the
+        # image scans see what ships, this one sees the build and test tooling as well.
+        #
+        # Same thresholds as the image scans, and likewise in no promotion yet.
+        SECURITY.DEPENDENCIES:
           security-findings:
             warningLevel: HIGH
             warningValue: 1

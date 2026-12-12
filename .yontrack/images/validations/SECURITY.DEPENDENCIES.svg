@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <rect x="4" y="4" width="120" height="120" rx="22" ry="22" fill="#455A64"/>
+  <!-- a shield, for security -->
+  <path d="M 64 14 L 104 28 L 104 60 Q 104 94 64 114 Q 24 94 24 60 L 24 28 Z"
+        fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linejoin="round"/>
+  <!-- the dependency graph it guards: one package depending on two -->
+  <path d="M 64 50 L 64 60 M 47 77 L 47 70 Q 47 64 53 64 L 75 64 Q 81 64 81 70 L 81 77"
+        fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="53" y="32" width="22" height="20" rx="4" ry="4" fill="#FFFFFF"/>
+  <rect x="36" y="77" width="22" height="20" rx="4" ry="4" fill="#FFFFFF"/>
+  <rect x="70" y="77" width="22" height="20" rx="4" ry="4" fill="#FFFFFF"/>
+</svg>
