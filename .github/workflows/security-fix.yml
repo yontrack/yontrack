@@ -208,7 +208,7 @@ jobs:
       # exchange the OIDC token for a token of the Claude GitHub App, which can write.
       - name: Run the agent
         id: agent
-        uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1.0.295
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         env:
           SECURITY_FIX_FINDINGS: ${{ env.SECURITY_FIX_DIR }}/findings.json
           SECURITY_FIX_OPEN_PRS: ${{ env.SECURITY_FIX_DIR }}/open-prs.json
