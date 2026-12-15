@@ -1276,6 +1276,7 @@ sd_verdict() {
                     . as $i
                     | . + {suppressed_by: [ $cand[] | . as $s
                           | select((($s.url // null) == null) or (($i.uri // "") | test(anchored($s.url))))
+                          | select((($s.param // null) == null) or (($i.param // "") | test(anchored($s.param))))
                           | ($s.id // $s.rule // $s.name // "suppression") ]}
                 )) as $marked
               | $f + {
@@ -1497,7 +1498,10 @@ sd_report() {
     #     when the document names none (Nuclei, the UI part of the ZAP scan);
     #   * findings are de-duplicated by scanner and rule - `ref`, the finer id, which is what one
     #     finding already was: three roles tripping the same rule are one finding, not three;
-    #   * their instances are de-duplicated by URL, the roles that saw each one merged.
+    #   * their instances are de-duplicated by URL and parameter, the roles that saw each one merged.
+    #     The parameter is part of the key since #2216: every GraphQL argument shares the one
+    #     /graphql URL, and keying on the URL alone kept only the first argument a rule fired on -
+    #     which a parameter-scoped suppression would then have accepted for all of them.
     #
     # So the counts of three passes are the counts of one pass that saw everything any of them saw,
     # and the report says which role saw what.
@@ -1512,7 +1516,7 @@ sd_report() {
               roles: ([.[].roles[]] | unique),
               instances: (
                 [.[].instances[]]
-                | group_by(.uri // "")
+                | group_by([(.uri // ""), (.param // "")])
                 | map(.[0] + {
                     method: ([.[].method // "" | select(. != "")] | unique | join(", ")),
                     roles: ([.[].roles[]] | unique)

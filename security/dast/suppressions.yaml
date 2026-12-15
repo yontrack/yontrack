@@ -17,6 +17,10 @@
 #   name        the rule's title, for a tool whose ids are unstable or undocumented
 #   url         matched against each affected URL: an entry with a `url` suppresses the instances
 #               on matching URLs only, and the finding still counts if any instance is left
+#   param       matched against each affected instance's parameter, like `url` (#2216). Every
+#               GraphQL argument shares the one `/graphql` URL - ZAP names the argument as
+#               `field.argument` - so a GraphQL suppression declares `param`, or it accepts the
+#               rule on every argument of the API, including those nobody has looked at
 #
 # `statement` and `expired_at` (YYYY-MM-DD) are required — an acceptance with neither a reason nor
 # an end is how a finding disappears for good by accident.
@@ -48,3 +52,22 @@ suppressions:
       published with the documentation, and needed by the UI and by every client generator.
       Introspection discloses nothing that is not already on GitHub.
     expired_at: "2027-09-30"
+
+  # #2216. ZAP's active scan reported SQL injection (rule 40018, confidence Medium, no evidence) on
+  # the `category` argument of the `jobs` query, once, on 6.0.10 - not on the earlier runs, against
+  # the same resolver. That resolver, `GQLRootQueryJobs`, issues no SQL at all: it filters the
+  # in-memory `JobScheduler.jobStatuses` and compares `category` to the job's category key with
+  # `==`. Scan-readonly and scan-project were reported too although the query refuses them outright
+  # (ApplicationManagement), whatever the argument holds - a differential no input could cause.
+  #
+  # Scoped to that one argument: a 40018 on any other argument of /graphql still counts.
+  - id: graphql-jobs-category-sqli
+    scanner: "zap"
+    rule: "40018"
+    url: ".*/graphql"
+    param: "jobs\\.category"
+    statement: >-
+      False positive. The jobs query filters the job scheduler's in-memory list and compares the
+      category argument with equality; no SQL is built from it. ZAP inferred the injection from
+      differing responses, with no evidence, on one run only.
+    expired_at: "2027-06-30"

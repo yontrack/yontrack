@@ -1080,6 +1080,58 @@ counts="$(sd_report "$WORK/report-scoped.md" "$WORK/findings-cop.json" "$WORK/fi
 assert_contains "$counts" "low=1" "report: a scanner-scoped suppression applies to Nuclei's findings"
 SD_SUPPRESSIONS="$WORK/suppressions.yaml"
 
+# A suppression scoped to one parameter (#2216). Every GraphQL argument shares the one /graphql URL,
+# so `url` alone would accept the rule on every argument; `param` narrows it to the argument judged.
+jq '.findings |= map(if .rule == "10098" then .instances = [
+        {uri: "https://demo.example.com/graphql", method: "POST", param: "jobs.category", evidence: "", attack: "", info: ""},
+        {uri: "https://demo.example.com/graphql", method: "POST", param: "projects.name", evidence: "", attack: "", info: ""}
+    ] else . end)' "$WORK/findings.json" > "$WORK/findings-params.json"
+cat > "$WORK/suppressions-param.yaml" <<'YAML'
+version: 1
+suppressions:
+  - id: jobs-category
+    rule: "10098"
+    url: ".*/graphql"
+    param: "jobs\\.category"
+    statement: "In memory."
+    expired_at: "2099-01-01"
+YAML
+SD_SUPPRESSIONS="$WORK/suppressions-param.yaml"
+counts="$(sd_report "$WORK/report-param.md" "$WORK/findings-params.json")"; rc=$?
+assert_eq "0" "$rc" "report: succeeds with a parameter-scoped suppression"
+assert_contains "$counts" "suppressed=1" "report: a parameter-scoped suppression subtracts the matching parameter only"
+assert_contains "$counts" "medium=2" "report: the rule still counts on the other parameter"
+jq '.findings |= map(if .rule == "10098" then .instances |= map(select(.param == "jobs.category")) else . end)' \
+    "$WORK/findings-params.json" > "$WORK/findings-param-only.json"
+counts="$(sd_report "$WORK/report-param2.md" "$WORK/findings-param-only.json")"; rc=$?
+assert_contains "$counts" "medium=1" "report: the rule is accepted once its only parameter is suppressed"
+
+# The committed #2216 suppression accepts SQL injection on jobs.category, and on nothing else.
+cat > "$WORK/findings-sqli.json" <<'JSON'
+{"scanner": "zap", "version": "2.17.0", "role": "scan-admin", "findings": [
+  {"scanner": "zap", "rule": "40018", "ref": "40018", "name": "SQL Injection", "risk": "HIGH",
+   "confidence": "Medium", "cwe": "89", "description": "", "solution": "",
+   "instances": [
+     {"uri": "http://localhost:8080/graphql", "method": "POST", "param": "jobs.category", "evidence": "", "attack": "", "info": ""},
+     {"uri": "http://localhost:8080/graphql", "method": "POST", "param": "jobsXcategory", "evidence": "", "attack": "", "info": ""}
+   ]}
+]}
+JSON
+SD_SUPPRESSIONS="$SCRIPT_DIR/../security/dast/suppressions.yaml"
+SD_MITIGATIONS="$SCRIPT_DIR/../security/dast/mitigations.yaml"
+counts="$(sd_report "$WORK/report-sqli.md" "$WORK/findings-sqli.json")"; rc=$?
+assert_eq "0" "$rc" "report: the committed suppressions and mitigations are readable"
+assert_contains "$counts" "high=1" "report: SQL injection still counts on a parameter that is not jobs.category"
+assert_contains "$counts" "suppressed=1" "report: the committed suppression accepts jobs.category only"
+assert_contains "$(cat "$WORK/report-sqli.md")" "graphql-jobs-category-sqli" "report: names the suppression that applied"
+assert_not_contains "$(cat "$WORK/report-sqli.md")" "no entry in \`security/dast/mitigations.yaml\` for this rule" \
+    "report: SQL injection has a mitigation"
+jq '.findings[0].instances |= .[:1]' "$WORK/findings-sqli.json" > "$WORK/findings-sqli-only.json"
+counts="$(sd_report "$WORK/report-sqli2.md" "$WORK/findings-sqli-only.json")"; rc=$?
+assert_contains "$counts" "high=0" "report: the 6.0.10 finding, alone, is accepted"
+SD_MITIGATIONS="$DAST_MITIGATIONS"
+SD_SUPPRESSIONS="$WORK/suppressions.yaml"
+
 # ---------------------------------------------------------------------------
 # One pass per scanner role (#1769): de-duplicated by rule + URL, attributed to roles
 # ---------------------------------------------------------------------------

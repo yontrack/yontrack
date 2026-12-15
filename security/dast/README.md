@@ -111,7 +111,7 @@ The normalised shape is documented in the header of `scripts/security-dast.sh`.
 ## Counting
 
 The API passes run once per scanner role (#1769), so the same rule is usually reported by several
-passes. Before anything is counted, the findings of every pass are **de-duplicated by rule and URL**,
+passes. Before anything is counted, the findings of every pass are **de-duplicated by rule, URL and parameter**,
 and each finding and each affected URL records the roles that saw it - `unauthenticated` for Nuclei
 and the UI part of the ZAP scan. Three roles tripping one rule are one finding; the report says which
 roles saw it, and splits the counts by role as well as by tool.

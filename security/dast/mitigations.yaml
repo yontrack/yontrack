@@ -215,3 +215,22 @@ mitigations:
       authenticated caller and the demo runs the newest build by construction, so this discloses
       nothing an attacker could not ask for; `poweredByHeader: false` in
       `ontrack-web-core/next.config.js` removes half of it for free if it is ever worth doing.
+
+  # -----------------------------------------------------------------------------------------
+  # SQL injection — first reported by the active scan on 6.0.10, a false positive (#2216).
+  # -----------------------------------------------------------------------------------------
+  - id: sql-injection
+    scanner: "zap"
+    rule: "40018"
+    title: "SQL injection"
+    issue: "https://github.com/yontrack/yontrack/issues/2216"
+    change: >-
+      Find the resolver of the reported parameter first - ZAP names a GraphQL argument
+      `field.argument`, and `GQLRootQuery*` / `GQL*FieldContributor` classes declare them - and
+      follow the argument down to the repository. Yontrack's SQL goes through Spring's
+      `NamedParameterJdbcTemplate`, with named parameters: a real injection is an argument
+      concatenated into the SQL text (an ORDER BY column, a LIKE pattern, a table name), and the fix
+      is to bind it or to check it against an allowlist. If the argument never reaches SQL, the
+      alert is a false positive: suppress it in `suppressions.yaml` scoped by `param`, never by URL
+      alone. A finding with confidence Medium and no evidence is ZAP inferring the injection from
+      differing responses; one with an SQL error as evidence is worth an issue.

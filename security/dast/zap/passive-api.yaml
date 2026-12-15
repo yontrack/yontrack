@@ -8,7 +8,7 @@
 #
 # The UI part is security/dast/zap/passive.yaml, run once and unauthenticated. What one role reaches
 # and another does not is what running this plan three times is for; the findings of the three
-# passes are de-duplicated by rule and URL before anything is counted, and the private report says
+# passes are de-duplicated by rule, URL and parameter before anything is counted, and the private report says
 # which role saw each one (scripts/security-dast.sh report).
 #
 # Passive means exactly one thing here: **no request that changes state ever leaves ZAP**, as any

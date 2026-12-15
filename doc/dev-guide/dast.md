@@ -50,7 +50,7 @@ touches the demo joins that group.
    `intrusive`, `dos`, `fuzz` or `bruteforce`, HTTP only, ten requests a second —
    `security/dast/nuclei/passive.yaml`, checked against the templates actually selected.
 8. **Counts and reports** — `scripts/security-dast.sh`, one converter per scanner into one report
-   grouped by tool. The passes are de-duplicated by rule and URL first, and the report says which
+   grouped by tool. The passes are de-duplicated by rule, URL and parameter first, and the report says which
    role saw each finding.
 9. **Publishes the markdown report** to the private `yontrack/security-reports`.
 10. **Validates `SECURITY.DAST`** on the build, with the findings of all three: one per rule, its title
