@@ -246,6 +246,21 @@ dependencies {
     add(jacocoCli.name, "org.jacoco:org.jacoco.cli:${Coverage.JACOCO_VERSION}:nodeps")
 }
 
+// Downloads both configurations and does nothing else, for the one CI job that writes the Gradle
+// cache (#2224). Only `build` saves that cache, and setup-gradle deletes whatever `build` did not
+// use, so tools that only `kdsl` and `ui-tests` need would otherwise come from Maven Central on
+// every run. That meant 8 parallel downloads a run, and a 429 now and then. Not part of `build`:
+// a local build has no use for them. See doc/dev-guide/ci-dependency-resolution.md.
+tasks.register("resolveCoverageTools") {
+    group = "build setup"
+    description = "Resolves the JaCoCo agent and command line tool, so that the CI Gradle cache holds them"
+    val tools = files(jacocoAgentRuntime, jacocoCli)
+    inputs.files(tools)
+    doLast {
+        tools.files.forEach { logger.lifecycle("[coverage] resolved ${it.name}") }
+    }
+}
+
 // Where the override expects the jar: `compose/docker-compose-coverage.yml` bind-mounts
 // `../build/jacoco/jacocoagent.jar`, which Compose resolves against the directory of the base
 // file, i.e. the repository root's build directory.

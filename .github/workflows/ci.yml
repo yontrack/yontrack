@@ -125,6 +125,14 @@ env:
   GHCR_ONTRACK: ghcr.io/${{ github.repository }}/ontrack
   GHCR_ONTRACK_UI: ghcr.io/${{ github.repository }}/ontrack-ui
   RUN_TAG: run-${{ github.run_id }}
+  # Maven Central answers 429 to GitHub runners now and then (#2224). Gradle already retries a 429,
+  # but only 3 attempts over 3 seconds, and after the last one it disables the repository for the
+  # whole build. These spread 6 attempts over about a minute (waits of 2, 4, 8, 16 and 32 s).
+  # Both properties are internal to Gradle: a version that drops them ignores them silently, so
+  # check them on every Gradle upgrade. See doc/dev-guide/ci-dependency-resolution.md.
+  GRADLE_OPTS: >-
+    -Dorg.gradle.internal.repository.max.tentatives=6
+    -Dorg.gradle.internal.repository.initial.backoff=2000
 
 jobs:
 
@@ -488,8 +496,13 @@ jobs:
 
           # `-x :ontrack-web-core:test` takes the Jest suite, and the npm install in front of it,
           # out of this job: `ui-unit` runs it (#1870).
+          #
+          # `resolveCoverageTools` puts the JaCoCo agent and CLI in the Gradle cache this job
+          # writes. Only `kdsl` and `ui-tests` use them, and they would otherwise download them
+          # from Maven Central on every run (#2224).
           # shellcheck disable=SC2086  # deliberate: empty or a single word
           ./gradlew build -x integrationTest -x buildDocs -x :ontrack-web-core:test $coverage_args \
+            :ontrack-kdsl-acceptance:resolveCoverageTools \
             --stacktrace \
             --parallel \
             --console plain
