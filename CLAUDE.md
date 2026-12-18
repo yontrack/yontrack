@@ -103,7 +103,8 @@ Every change follows this lifecycle, end to end — don't stop after step 2:
    A `git fetch` that fails in the sandbox has not fetched — rerun it outside rather than trusting
    the stale ref (use the `/fix-issue` skill when working from a GitHub issue)
 2. **Mark the issue as in progress** — when the change comes from a GitHub issue, move it to
-   `status:wip` as soon as work starts (see *Issue status labels* below)
+   `status:wip` as soon as work starts, and in any case before the push of step 5: CI only marks
+   ready an issue it finds at `status:wip` (see *Issue status labels* below)
 3. **Implement and test** on that branch, following the TDD order below, and commit there —
    prefixing every commit subject with the issue number (`#1234 Some message`), see
    *Commit messages* below
@@ -112,11 +113,12 @@ Every change follows this lifecycle, end to end — don't stop after step 2:
 5. **Land on `main`** — merge the branch into `main`, then `git push origin main`. A fix in
    milestone `5.5` is then cherry-picked onto `release/5.5`, unless it went there directly
    (`/fix-issue` has the steps). Squash onto `git merge-base HEAD origin/main`, never a re-fetched
-   `origin/main`; before pushing, `git diff --stat origin/main HEAD` lists only the change's own files
+   `origin/main`; before pushing, `git diff --stat origin/main HEAD` lists only the change's own files.
+   `/run-initiative` lands a **batch** — several issues, one commit each, one push
 6. **Delete the local branch** — `git branch -d <branch>` once it is merged
-7. **Wait for the `main` build, then mark the issue ready and close it** — once CI on `main` is
-   green, move the issue to `status:ready` and close it, provided it has a milestone (see *Issue
-   status labels* below)
+7. **Wait for a green build that contains the commit, then check the issue is ready and closed** —
+   on `main`, CI itself moves the issue to `status:ready` and closes it; on `release/5.5` you do,
+   provided it has a milestone (see *Issue status labels* below)
 
 - **Never** create a pull request — work lands by merging into `main` and pushing directly
 - **The one exception** is the `security-fix` skill, run by the nightly security-fix workflow: its
@@ -143,8 +145,8 @@ UIs share, what the mobile UI reads, and why adding a desktop route is itself a 
 
 ### Issue status labels
 
-An issue carries exactly one `status:*` label at a time, and the agent moves it, always removing
-the previous one in the same `gh issue edit`:
+An issue carries exactly one `status:*` label at a time, and whoever moves it — the agent, or CI
+for `status:ready` on `main` — removes the previous one in the same `gh issue edit`:
 `status:tospec` (being specified) → `status:todo` (spec settled, plus `ready-for-agent`) →
 `status:wip` (work started) → `status:ready` (merged **and** CI green on the base branch) →
 `status:released` (applied by `/release-milestone` only).
@@ -154,16 +156,24 @@ the previous one in the same `gh issue edit`:
 - **Check the milestone before closing.** With none, the issue would drop out of every release
   query: apply `status:ready`, leave it **open**, and say so — Damien sets the milestone and closes
   it. Never guess a milestone.
-- Only a `success` conclusion of the CI run **for the pushed SHA** earns `status:ready` — never "the
-  latest run". If it fails, stay at `status:wip`, report and fix. If waiting is impractical, say so.
-  A docs-only `[skip ci]` push has no run: it is ready once on the base branch, on top of a green
-  commit — say that CI was skipped by design.
+- Only a `success` CI run on the base branch whose SHA **contains the issue's commit** earns
+  `status:ready` — the run of the pushed SHA or a later one, checked with
+  `git merge-base --is-ancestor`, never "the latest run" taken on trust. So one green run covers
+  every issue of a batch. If it fails, every issue it covers stays at `status:wip`: report and fix.
+  If waiting is impractical, say so.
+- **On `main`, CI applies `status:ready` and closes** — the last job of a green run does it for
+  every `#<number>` commit since the previous green run whose issue is open at `status:wip`. Wait
+  for the run, then **verify** the issue was moved; do it by hand only if the job did not act, and
+  say so. On `release/5.5`, which has no such job, it is always by hand.
+- A docs-only `[skip ci]` push has no run: on `main` the next green run picks it up; by hand, it
+  is ready once on the base branch, on top of a green commit — say that CI was skipped by design.
 - An issue whose body is a placeholder is specified through a **grilling session** (`/grilling`),
   which sets `status:tospec` at the start and moves to `status:todo` + `ready-for-agent` when the
   rewritten body is published. Never close or implement during one.
 
-`docs/agents/issue-lifecycle.md` has the `gh` commands, the CI check and the grilling procedure.
-These labels are distinct from the triage labels in `docs/agents/triage-labels.md`.
+`docs/agents/issue-lifecycle.md` has the `gh` commands, the CI check, the batch and red-batch
+procedures and the grilling procedure. These labels are distinct from the triage labels in
+`docs/agents/triage-labels.md`.
 
 ### Development Process (TDD)
 
@@ -249,7 +259,7 @@ Follow this order for every non-trivial change:
 ## Skills
 
 - `/fix-issue` — pick a GitHub issue, create the correctly-named branch, implement the fix
-- `/run-initiative` — work through an initiative's `ready-for-agent` issues one at a time
+- `/run-initiative` — work through an initiative's `ready-for-agent` issues, landing them in batches
 - `/release-milestone` — mark a milestone's `status:ready` issues as released
 - `/new-extension` — scaffold a new extension end-to-end (module, feature, service, GraphQL, migration, tests, UI)
 - `/add-property-type` — add a complete property type (Kotlin class, mutation provider, frontend UI components)
