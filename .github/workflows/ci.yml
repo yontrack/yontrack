@@ -2958,3 +2958,83 @@ jobs:
           if-no-files-found: error
           overwrite: true
           retention-days: 90
+
+  # ---------------------------------------------------------------------------------------------
+  # Marks the issues of a green run on `main` ready, and closes them (#2221).
+  #
+  # The last job, and the only one that writes to the issues. On a push run on `main` whose every
+  # other job succeeded, it takes the commits since the previous green run, reads the issue number
+  # of each subject (`#1234 Some message`), and moves every open `status:wip` issue among them to
+  # `status:ready` - closing it when it has a milestone. A local session used to wait the whole
+  # run to do that by hand. scripts/ci-issues-ready.sh holds the logic, so that
+  # scripts/ci-issues-ready-test.sh can exercise it; doc/dev-guide/ci-issues-ready.md describes it.
+  #
+  # `needs` lists every other job, one per line: a job missing from it could fail without holding
+  # this one back, and the test suite of the script reads the list to check that none is. A job
+  # added to this workflow is added here too.
+  #
+  # The `if:` keeps the job out of any run where a job failed or was cancelled. `!cancelled()` is
+  # there because, without a status function, a single skipped dependency would skip this job as
+  # well - and `security-fix-check` is skipped on every run that is not on a `security/*` branch.
+  # What an expression cannot say is that the *other* jobs were not skipped: the script checks
+  # the results one by one (CI_ISSUES_READY_NEEDS) and fails if a job other than the optional ones
+  # did not succeed. It fails rather than doing nothing: a run in which this job fails is not a
+  # green run, so the next green one starts from the same place and covers these commits again.
+  # ---------------------------------------------------------------------------------------------
+
+  issues-ready:
+    name: Issues ready
+    needs:
+      - setup
+      - yontrack
+      - build
+      - ui-unit
+      - build-ui
+      - integration
+      - integration-report
+      - kdsl
+      - kdsl-report
+      - kdsl-ha
+      - kdsl-kubernetes
+      - ui-tests
+      - ui-tests-report
+      - coverage
+      - security-images
+      - security-dependencies
+      - security-fix-check
+      - docs
+      - sbom
+    if: >-
+      ${{ !cancelled()
+        && github.event_name == 'push'
+        && github.ref == 'refs/heads/main'
+        && !contains(needs.*.result, 'failure')
+        && !contains(needs.*.result, 'cancelled') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # A job-level block replaces the workflow's, so everything this job needs is stated: the
+    # checkout, the labels and the state of the issues, and the list of the runs of this workflow.
+    # No secret other than the token of the run.
+    permissions:
+      contents: read
+      issues: write
+      actions: read
+    steps:
+      # The full history: the range starts at the previous green run, however many commits back
+      # that is, and each candidate start is tested for being an ancestor of this commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # GITHUB_SHA, GITHUB_REPOSITORY, GITHUB_RUN_ID and GITHUB_SERVER_URL are the runner's own.
+      - name: Mark the issues ready
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CI_ISSUES_READY_BEFORE: ${{ github.event.before }}
+          CI_ISSUES_READY_NEEDS: ${{ toJSON(needs) }}
+          # The jobs a green push run on `main` skips: this one runs on `security/*` branches only.
+          CI_ISSUES_READY_OPTIONAL_JOBS: security-fix-check
+        run: |
+          set -o pipefail
+          scripts/ci-issues-ready.sh | tee -a "$GITHUB_STEP_SUMMARY"
