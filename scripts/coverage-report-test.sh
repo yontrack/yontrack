@@ -328,4 +328,51 @@ assert_eq "$(sed -n 's/.*JACOCO_VERSION *= *"\([^"]*\)".*/\1/p' \
     "$version" "the version comes from Coverage.kt"
 assert_eq "9.9.9" "$(COVERAGE_JACOCO_VERSION=9.9.9 cr_jacoco_version)" "and can be overridden"
 
+# ===============================================================================================
+# The CLI download retries a transient refusal (#2223)
+# ===============================================================================================
+
+# A stand-in for curl: records its arguments, and fails or writes the -o file as told. The real
+# retrying is curl's own; what is tested is that it is asked for, and that the script's handling
+# of the temporary file, the cache and a final failure is unchanged.
+CURL_ARGS="$WORK/curl-args"
+curl() {
+    printf '%s\n' "$@" > "$CURL_ARGS"
+    local out="" previous=""
+    for arg in "$@"; do
+        [ "$previous" = "-o" ] && out="$arg"
+        previous="$arg"
+    done
+    [ -n "$out" ] && printf 'partial' > "$out"
+    [ "${CURL_STUB_FAIL:-}" = "1" ] && return 22
+    printf 'JAR' > "$out"
+}
+
+unset COVERAGE_JACOCO_CLI
+cache="$WORK/cli-cache"
+jar="$(COVERAGE_CACHE_DIR="$cache" COVERAGE_JACOCO_VERSION=1.2.3 cr_cli_jar 2>/dev/null)"
+assert_eq "0" "$?" "the CLI downloads"
+assert_eq "$cache/org.jacoco.cli-1.2.3-nodeps.jar" "$jar" "into the cache directory"
+assert_eq "JAR" "$(cat "$jar")" "with what curl fetched"
+assert_eq "false" "$([ -e "$jar.tmp" ] && echo true || echo false)" "and no temporary file left"
+curl_args="$(tr '\n' ' ' < "$CURL_ARGS")"
+assert_contains "$curl_args" "--retry 5 " "a transient failure is retried, a bounded number of times"
+assert_contains "$curl_args" "--retry-all-errors" "including a 429 and a reset connection"
+assert_contains "$curl_args" "--retry-delay 10 " "with a pause between attempts"
+assert_contains "$curl_args" "https://repo1.maven.org/maven2/org/jacoco/org.jacoco.cli/1.2.3/org.jacoco.cli-1.2.3-nodeps.jar" \
+    "from Maven Central"
+
+rm -f "$CURL_ARGS"
+jar="$(COVERAGE_CACHE_DIR="$cache" COVERAGE_JACOCO_VERSION=1.2.3 cr_cli_jar 2>/dev/null)"
+assert_eq "false" "$([ -e "$CURL_ARGS" ] && echo true || echo false)" "a cached jar is not downloaded again"
+
+output="$(COVERAGE_CACHE_DIR="$cache" COVERAGE_JACOCO_VERSION=4.5.6 CURL_STUB_FAIL=1 cr_cli_jar 2>&1)"
+assert_eq "1" "$?" "a download that failed every attempt fails"
+assert_contains "$output" "ERROR: Could not download the JaCoCo CLI 4.5.6" "naming the version"
+assert_eq "false" "$([ -e "$cache/org.jacoco.cli-4.5.6-nodeps.jar.tmp" ] && echo true || echo false)" \
+    "and removes the temporary file"
+assert_eq "false" "$([ -e "$cache/org.jacoco.cli-4.5.6-nodeps.jar" ] && echo true || echo false)" \
+    "without caching anything"
+unset -f curl
+
 report_tests

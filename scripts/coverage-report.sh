@@ -159,7 +159,13 @@ cr_cli_jar() {
     if [ ! -f "$jar" ]; then
         mkdir -p "$cache" || return 1
         echo "Downloading the JaCoCo CLI $version" >&2
-        curl -fsSL -o "$jar.tmp" \
+        # Maven Central sometimes answers 429 to GitHub-hosted runners (#2223), and one refusal
+        # used to fail the whole job. --retry-all-errors because plain --retry leaves a reset
+        # connection or a failed TLS handshake alone; the price is that a wrong version (404) takes
+        # 50 s to be reported. --retry-delay is a fixed pause between attempts, kept even when a
+        # 429 carries a shorter Retry-After.
+        curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 \
+            -o "$jar.tmp" \
             "https://repo1.maven.org/maven2/org/jacoco/org.jacoco.cli/$version/org.jacoco.cli-$version-nodeps.jar" \
             || { rm -f "$jar.tmp"; cr_fail "Could not download the JaCoCo CLI $version"; return 1; }
         mv "$jar.tmp" "$jar"
