@@ -130,13 +130,14 @@ Re-run the `jq` above: every copy is at the target or above. `git diff --stat` s
 
 | Image | Base | Declared in |
 |---|---|---|
-| Backend | `azul/zulu-openjdk-alpine:25` | `jib { from { image = … } }`, `ontrack-ui/build.gradle.kts` |
+| Backend | `azul/zulu-openjdk-alpine:25` | `FROM` of `ontrack-ui/src/docker/base/Dockerfile`, which also runs `apk upgrade`; Jib builds on it |
 | UI | `node:24-alpine` | `FROM` of `ontrack-web-core/Dockerfile`, which also runs `apk upgrade` |
 
-Both are floating tags of their runtime major: an OS package fixed in the base line reaches the
-image at the next CI build by itself, and the UI image takes the Alpine fixes through `apk upgrade`
-too. Such a finding is open because the fix is not published in the base line yet → issue, reason
-`base-image`, naming the image and the base.
+Both are floating tags of their runtime major, and both images run `apk upgrade` at every CI build:
+an Alpine package reaches the image at the next CI build as soon as Alpine publishes its fix, even
+before the base image is rebuilt. An OS finding still open is therefore one Alpine has not fixed
+yet (check the Alpine package index of the image's release), or one in the JRE or Node runtime
+itself, which waits for the base image → issue, reason `base-image`, naming the image and the base.
 
 A base-image unit applies only to a reference pinned to a precise tag or digest, when the
 registry's tag list shows a newer tag on the same runtime major: the edit is that reference, the

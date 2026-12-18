@@ -163,7 +163,24 @@ val licenseFiles = tasks.register<Copy>("licenseFiles") {
     into(licenseFilesDir)
 }
 
-val isMacOS = System.getProperty("os.name").lowercase().contains("mac")
+// #2218 The base of the backend image: `azul/zulu-openjdk-alpine:25` plus an `apk upgrade`, built
+// into the local Docker daemon before each Jib build (src/docker/base/Dockerfile says why). It is
+// rebuilt every time, `--pull` and `--no-cache`, like the never-cached runtime stage of the UI image
+// (#1811): the point is to take the Alpine fixes of the day, which a cached layer would not.
+//
+// Its architecture is the daemon's own, which is what the former `platforms` block chose anyway:
+// arm64 on a Mac, amd64 on the CI runners, which build the published image. Alpine's aarch64
+// packages can lag behind x86_64, so a local image may lack a fix that the CI image has.
+val backendBaseImageName = "yontrack/ontrack-backend-base:local"
+
+val backendBaseImage = tasks.register<Exec>("backendBaseImage") {
+    group = "build"
+    description = "Builds the base of the backend image: the Zulu Alpine image with the Alpine fixes of the day"
+    val context = layout.projectDirectory.dir("src/docker/base")
+    inputs.dir(context)
+    // No outputs: the task runs at every build, as the Alpine fixes it takes are not in its inputs
+    commandLine("docker", "build", "--pull", "--no-cache", "--tag", backendBaseImageName, context.asFile.path)
+}
 
 jib {
     to {
@@ -171,20 +188,7 @@ jib {
         tags = setOf(version as String, "latest")
     }
     from {
-        image = "azul/zulu-openjdk-alpine:25"
-        platforms {
-            if (isMacOS) {
-                platform {
-                    architecture = "arm64"
-                    os = "linux"
-                }
-            } else {
-                platform {
-                    architecture = "amd64"
-                    os = "linux"
-                }
-            }
-        }
+        image = "docker://$backendBaseImageName"
     }
     extraDirectories {
         paths {
@@ -214,7 +218,7 @@ tasks.named("jibDockerBuild") {
 }
 
 listOf("jib", "jibDockerBuild", "jibBuildTar").forEach { name ->
-    tasks.named(name) { dependsOn(thirdPartyNotices, licenseFiles) }
+    tasks.named(name) { dependsOn(thirdPartyNotices, licenseFiles, backendBaseImage) }
 }
 
 val jibDockerBuildYontrack = tasks.register<Exec>("jibDockerBuildYontrack") {
