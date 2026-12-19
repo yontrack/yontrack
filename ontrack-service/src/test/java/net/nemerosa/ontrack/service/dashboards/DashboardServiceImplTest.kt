@@ -22,6 +22,7 @@ class DashboardServiceImplTest {
         securityService = mockk(),
         preferencesService = mockk(),
         dashboardStorageService = mockk(),
+        widgetDefinitionService = mockk(),
     )
 
     @Test

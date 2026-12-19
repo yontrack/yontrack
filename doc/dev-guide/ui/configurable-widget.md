@@ -1,0 +1,98 @@
+# The configurable widget
+
+The *configurable widget* is the one widget type which displays a *widget definition* on a
+dashboard: it runs the query of the definition with the values of its cell, and gives the result
+to the view of the definition. `CONTEXT.md` (section *Dashboards*) defines the terms, and
+[Widget blocks and views](widget-blocks.md) is the contract of the view.
+
+## The widget and its configuration
+
+| What            | Value                                                                       |
+|-----------------|-----------------------------------------------------------------------------|
+| Key             | `home/Configurable` — `ConfigurableWidget.KEY`, `CONFIGURABLE_WIDGET_KEY`   |
+| Backend         | `ConfigurableWidget`, `ConfigurableWidgetConfig` (`ontrack-model/.../dashboards/widgets/`) |
+| Display         | `ontrack-web-core/components/widgets/home/ConfigurableWidget.js`            |
+| Form            | `ontrack-web-core/components/widgets/home/ConfigurableWidgetForm.js`        |
+| What they share | `ontrack-web-core/components/dashboards/configurable/`                      |
+
+The configuration of a cell:
+
+```json
+{
+  "definition": "5f0c…",
+  "variables": {
+    "pattern": "yon",
+    "count": 5,
+    "active": false,
+    "period": null,
+    "target": {"project": "yontrack", "branch": "main"},
+    "level": {"project": "yontrack", "branch": "main", "name": "GOLD"}
+  }
+}
+```
+
+- `definition` is the **ID** of a published definition, which is stable across its
+  republications. Never its name.
+- `variables` holds **one entry per variable** of the definition, under the `name` of the
+  variable — never under the GraphQL variable an entity targets. A variable without a value is
+  `null`, and is still there: a missing entry means that the variable was added to the definition
+  since.
+- A text, a number, a boolean and a choice are stored as they are. The value of an entity is an
+  object of **names**, never IDs: `{project}`, `{project, branch}`, and `{project, branch, name}`
+  for a promotion level or a validation stamp (`WidgetDefinitionVariable`).
+- `WidgetInstance.widgetDefinitionId` and `Dashboard.widgetDefinitionIds` read the definitions a
+  dashboard uses: this is the way to find the dashboards using a definition, from
+  `DashboardStorageService`.
+
+## Adding it to a dashboard
+
+The widget is never offered as such. `WidgetSelectionDialog` lists the built-in widgets and, with
+`widgetDefinitions(state: PUBLISHED)`, each published definition the user can see — their own and
+the shared ones — as one widget (`selectableWidgets`, `definitionAsWidget`): the configurable
+widget, configured with the definition and the defaults of its variables. The list is loaded each
+time the dialog opens.
+
+## Saving a dashboard
+
+`DashboardService.saveDashboard` refuses a configurable widget which does not refer to a
+**published definition the current user can see** (`DashboardWidgetDefinitionRequiredException`,
+`DashboardWidgetDefinitionNotAvailableException` — one message for a definition which does not
+exist, is a draft or is private to somebody else). The values are not checked on the server: a
+value which does not fit is a notice in the cell, never a refusal. The dashboard page shows the
+refusal and stays in edition.
+
+`applyDashboards` (the YAML import) does not check anything yet.
+
+## Display
+
+1. The definition is loaded as the viewer — `useWidgetDefinition`, over `widgetDefinition(id)`.
+   No definition, or one which is not published: the notice `widget-definition-unavailable`.
+2. The values are checked against the variables (`checkVariableValues`): a variable added or
+   removed, a value of another type, a required variable without a value. Any of them: the notice
+   `widget-configuration-notice`, which lists them, and nothing runs.
+3. The document is checked (`checkQueryDocument`): exactly one operation, and a query. Anything
+   else: the notice `widget-query-refused`, and nothing runs.
+4. The query runs **in the browser, as the viewer**, through `useQuery`, with the values as
+   GraphQL variables (`graphQLVariables`): a value under the name of its variable, and each part
+   of an entity under the name the `targets` of its variable give.
+5. The result goes to `ViewRenderer`. A GraphQL error is the notice `widget-query-error`.
+
+The title of the cell is the name of the definition.
+
+### Only a query ever runs
+
+Publishing a definition refuses anything but a single query, on the server
+(`WidgetDefinitionQueryValidation`). The display checks it **again, in the browser**, because that
+is where the query is sent from: it goes to the same `/graphql` endpoint as every other request of
+the UI, with the rights of the viewer, and the server cannot tell the query of a widget from a
+mutation the UI legitimately sends. The check therefore sits at the only place which knows that
+the document comes from a definition, and does not depend on how the definition was stored.
+`GraphQLLimitsInstrumentation` applies to the request as to any other.
+
+## Form
+
+One input per variable, by type (`WidgetVariableInput`): a text, a number, a switch, a select for
+a choice, and the selectors of the rest of the UI for a project, a branch, a promotion level and a
+validation stamp. A required variable is enforced, and an entity must be completely selected
+(`validateVariableValue`). What is stored is computed by `storedValue`: the value of a variable
+which was removed from the definition is dropped when the form is saved.

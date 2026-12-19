@@ -5,8 +5,27 @@ import {useState} from "react";
 import {Col, Input, Row, Space, Typography} from "antd";
 import SelectableWidget from "@components/dashboards/SelectableWidget";
 import {FaSearch} from "react-icons/fa";
+import {CONFIGURABLE_WIDGET_KEY, definitionAsWidget} from "@components/dashboards/configurable/configurableWidget";
 
 const noWidgets = []
+
+/**
+ * What can be added to a dashboard: the built-in widgets, and each published widget definition the
+ * user can see - their own, and the shared ones - as the configurable widget displaying it. The
+ * configurable widget itself is not offered: it is nothing without a definition.
+ *
+ * @param data Result of the query of the dialog
+ * @return Widgets `{key, name, description, defaultConfig, preferredHeight}`, sorted by name; the
+ * ones of a definition also have its `definitionId`
+ */
+export const selectableWidgets = (data) => {
+    const widgets = data?.dashboardWidgets ?? noWidgets
+    const configurableWidget = widgets.find(it => it.key === CONFIGURABLE_WIDGET_KEY)
+    return [
+        ...widgets.filter(it => it.key !== CONFIGURABLE_WIDGET_KEY),
+        ...(data?.widgetDefinitions ?? noWidgets).map(it => definitionAsWidget(it, configurableWidget)),
+    ].sort((a, b) => a.name.localeCompare(b.name))
+}
 
 export const useWidgetSelectionDialog = ({onAddWidget}) => {
     return useFormDialog({
@@ -26,14 +45,23 @@ export default function WidgetSelectionDialog({widgetSelectionDialog}) {
                     defaultConfig
                     preferredHeight
                 }
+                widgetDefinitions(state: PUBLISHED) {
+                    id
+                    name
+                    description
+                    variables {
+                        name
+                        default
+                    }
+                }
             }
         `,
         {
-            initialData: noWidgets,
-            dataFn: data => data.dashboardWidgets,
+            // The definitions are loaded again each time the dialog opens: one may just have been published
+            deps: [widgetSelectionDialog.open],
         }
     )
-    const availableWidgets = data ?? noWidgets
+    const availableWidgets = selectableWidgets(data)
 
     const [token, setToken] = useState('')
 
@@ -81,7 +109,7 @@ export default function WidgetSelectionDialog({widgetSelectionDialog}) {
                                 return !token || availableWidget.name.toLowerCase().indexOf(token) >= 0
                             })
                             .map(availableWidget =>
-                            <Col span={12} key={availableWidget.key}>
+                            <Col span={12} key={availableWidget.definitionId ?? availableWidget.key}>
                                 <SelectableWidget
                                     widgetDef={availableWidget}
                                     addWidget={onAddWidget}

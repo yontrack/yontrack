@@ -1,5 +1,8 @@
 package net.nemerosa.ontrack.model.dashboards
 
+import com.fasterxml.jackson.annotation.JsonIgnore
+import net.nemerosa.ontrack.model.dashboards.widgets.ConfigurableWidget
+import net.nemerosa.ontrack.model.dashboards.widgets.ConfigurableWidgetConfig
 import tools.jackson.databind.JsonNode
 
 /**
@@ -17,6 +20,15 @@ data class WidgetInstance(
     val config: JsonNode,
     val layout: WidgetLayout,
 ) {
+
+    /**
+     * For a [configurable widget][ConfigurableWidget], the ID of the widget definition it
+     * displays. `null` for any other widget, and when its configuration holds no definition.
+     */
+    @get:JsonIgnore
+    val widgetDefinitionId: String?
+        get() = if (key == ConfigurableWidget.KEY) ConfigurableWidgetConfig.definitionIdOf(config) else null
+
     fun adaptLayout(migration: (WidgetLayout) -> WidgetLayout) =
         WidgetInstance(
             uuid = uuid,

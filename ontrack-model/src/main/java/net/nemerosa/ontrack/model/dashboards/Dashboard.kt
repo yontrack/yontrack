@@ -1,5 +1,7 @@
 package net.nemerosa.ontrack.model.dashboards
 
+import com.fasterxml.jackson.annotation.JsonIgnore
+
 /**
  * A _dashboard_ is a _layout_ associated to a list of widgets.
  *
@@ -15,6 +17,14 @@ data class Dashboard(
     val userScope: DashboardContextUserScope,
     val widgets: List<WidgetInstance>,
 ) {
+
+    /**
+     * IDs of the widget definitions that the configurable widgets of this dashboard display.
+     */
+    @get:JsonIgnore
+    val widgetDefinitionIds: List<String>
+        get() = widgets.mapNotNull { it.widgetDefinitionId }.distinct()
+
     fun share() = Dashboard(
         uuid = uuid,
         name = name,

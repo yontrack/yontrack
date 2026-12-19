@@ -4,6 +4,8 @@ import tools.jackson.databind.node.NullNode
 import net.nemerosa.ontrack.json.asJson
 import net.nemerosa.ontrack.json.parse
 import net.nemerosa.ontrack.model.dashboards.*
+import net.nemerosa.ontrack.model.dashboards.widgets.ConfigurableWidget
+import net.nemerosa.ontrack.model.dashboards.widgets.ConfigurableWidgetConfig
 import net.nemerosa.ontrack.model.preferences.PreferencesService
 import net.nemerosa.ontrack.model.security.SecurityService
 import net.nemerosa.ontrack.model.security.isGlobalFunctionGranted
@@ -16,6 +18,7 @@ class DashboardServiceImpl(
     private val securityService: SecurityService,
     private val preferencesService: PreferencesService,
     private val dashboardStorageService: DashboardStorageService,
+    private val widgetDefinitionService: WidgetDefinitionService,
 ) : DashboardService {
 
     override fun userDashboard(): Dashboard {
@@ -76,7 +79,8 @@ class DashboardServiceImpl(
         if (existingDashboard != null && (input.uuid.isNullOrBlank() || input.uuid != existingDashboard.uuid)) {
             throw DashboardNameAlreadyExistsException(input.name)
         }
-        // TODO Checks the widgets configurations
+        // Checks the widget definitions of the configurable widgets
+        input.widgets.forEach { checkWidgetDefinition(it) }
         // Fills the IDs
         val dashboard = Dashboard(
             uuid = input.uuid?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString(),
@@ -107,6 +111,20 @@ class DashboardServiceImpl(
         }
         // OK
         return dashboard
+    }
+
+    /**
+     * A configurable widget displays a published widget definition the current user can see. The
+     * configuration of the other widgets is not checked.
+     */
+    private fun checkWidgetDefinition(widget: WidgetInstanceInput) {
+        if (widget.key == ConfigurableWidget.KEY) {
+            val id = ConfigurableWidgetConfig.definitionIdOf(widget.config)
+                ?: throw DashboardWidgetDefinitionRequiredException()
+            widgetDefinitionService.findDefinition(id)
+                ?.takeIf { it.state == WidgetDefinitionState.PUBLISHED }
+                ?: throw DashboardWidgetDefinitionNotAvailableException(id)
+        }
     }
 
     /**

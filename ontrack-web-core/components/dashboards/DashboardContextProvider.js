@@ -257,6 +257,8 @@ export default function DashboardContextProvider({children}) {
                     if (values) {
                         current = saveWidgetConfigInDashboard(current, widget.uuid, values)
                     } else {
+                        // The form of this widget shows what is wrong: the dashboard stays in edition
+                        setSaving(false)
                         return
                     }
                 }
@@ -265,18 +267,27 @@ export default function DashboardContextProvider({children}) {
             callGraphQL({
                 query: saveDashboardQuery,
                 variables: current,
-            }).then(() => {
+            }).then(data => {
+                // A refused dashboard is not saved: it stays in edition, with the reason
+                const errors = data?.saveDashboard?.errors
+                if (errors?.length > 0) {
+                    modalApi.error({
+                        title: "The dashboard was not saved",
+                        content: errors[0].message,
+                    })
+                    return
+                }
                 setDashboard(current)
+                setCopyDashboard(null)
                 // OK
                 setEdition(false)
+                setExpandable(true)
                 // Refresh the view
                 refresh()
             }).finally(() => {
                 setSaving(false)
-                setExpandable(true)
             })
         }
-        setCopyDashboard(null)
     }
 
     const addWidget = (widget) => {
