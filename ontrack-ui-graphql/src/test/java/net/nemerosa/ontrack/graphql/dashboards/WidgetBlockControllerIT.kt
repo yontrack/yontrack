@@ -232,6 +232,167 @@ class WidgetBlockControllerIT : AbstractQLKTITSupport() {
     }
 
     @Test
+    fun `The badge blocks are registered, with the options they declare and the fields they need`() {
+        user().run {
+            val data = run(
+                """
+                    {
+                        widgetBlocks {
+                            key
+                            name
+                            description
+                            optionsSchema
+                        }
+                    }
+                """
+            )
+            val blocks = data.path("widgetBlocks").associateBy { it.path("key").asString() }
+            mapOf(
+                "PromotionBadge" to listOf("promotionLevel", "promotionRun"),
+                "ValidationBadge" to listOf("validationStamp", "status", "validationRun"),
+            ).forEach { (key, options) ->
+                val block = assertNotNull(blocks[key], "The block $key is registered")
+                assertTrue(block.path("name").asString().isNotBlank(), "Name of $key")
+                assertEquals(
+                    options,
+                    block.path("optionsSchema").path("properties").propertyNames().toList(),
+                    "Options of $key"
+                )
+                // Only the first one is required
+                assertEquals(
+                    options.take(1),
+                    block.path("optionsSchema").path("required").strings(),
+                    "Required options of $key"
+                )
+            }
+            // The description is what the assistant reads to write the query
+            assertTrue(
+                "promotionLevel { id name image }" in blocks.getValue("PromotionBadge").path("description").asString(),
+                "PromotionBadge tells which fields to select"
+            )
+            assertTrue(
+                "lastStatus { statusID { id name } } validationStamp { id name image }" in
+                        blocks.getValue("ValidationBadge").path("description").asString(),
+                "ValidationBadge tells which fields to select"
+            )
+        }
+    }
+
+    /**
+     * Validates a view of badges over the promotions and the validations of a build, with the
+     * query their descriptions ask for.
+     */
+    private fun badgesValidation(vararg blocks: Map<String, Any>): JsonNode =
+        run(
+            """
+                query(${'$'}view: JSON) {
+                    widgetDefinitionValidation(input: {
+                        name: "Build status",
+                        query: "{ builds(id: 1) { promotionRuns { id promotionLevel { id name image } } validationRuns { id lastStatus { statusID { id name } } validationStamp { id name image dataType { descriptor { id } } } } } }",
+                        view: ${'$'}view
+                    }) {
+                        valid
+                        problems {
+                            location
+                            code
+                            message
+                        }
+                    }
+                }
+            """,
+            mapOf("view" to mapOf("version" to 1, "blocks" to blocks.toList()))
+        ).path("widgetDefinitionValidation")
+
+    @Test
+    fun `A view made of the badge blocks, in a table and in a list, is a valid content`() {
+        user().run {
+            val promotionBadge = mapOf(
+                "type" to "PromotionBadge",
+                "options" to mapOf(
+                    "promotionLevel" to mapOf("\$item" to "/promotionLevel"),
+                    "promotionRun" to mapOf("\$item" to ""),
+                ),
+            )
+            val validationBadge = mapOf(
+                "type" to "ValidationBadge",
+                "options" to mapOf(
+                    "validationStamp" to mapOf("\$item" to "/validationStamp"),
+                    "status" to mapOf("\$item" to "/lastStatus/statusID"),
+                    "validationRun" to mapOf("\$item" to ""),
+                ),
+            )
+            val validation = badgesValidation(
+                mapOf(
+                    "type" to "List",
+                    "options" to mapOf(
+                        "items" to mapOf("\$path" to "/builds/0/promotionRuns"),
+                        "content" to listOf(promotionBadge),
+                    ),
+                ),
+                mapOf(
+                    "type" to "Table",
+                    "options" to mapOf(
+                        "rows" to mapOf("\$path" to "/builds/0/validationRuns"),
+                        "columns" to listOf(mapOf("title" to "Validation", "cell" to validationBadge)),
+                    ),
+                ),
+                mapOf(
+                    "type" to "List",
+                    "options" to mapOf(
+                        "items" to mapOf("\$path" to "/builds/0/validationRuns"),
+                        "content" to listOf(validationBadge),
+                    ),
+                ),
+                mapOf(
+                    "type" to "Table",
+                    "options" to mapOf(
+                        "rows" to mapOf("\$path" to "/builds/0/promotionRuns"),
+                        "columns" to listOf(mapOf("title" to "Promotion", "cell" to promotionBadge)),
+                    ),
+                ),
+                // Without a run: a level, a stamp
+                mapOf(
+                    "type" to "PromotionBadge",
+                    "options" to mapOf("promotionLevel" to mapOf("\$path" to "/builds/0/promotionRuns/0/promotionLevel")),
+                ),
+                mapOf(
+                    "type" to "ValidationBadge",
+                    "options" to mapOf("validationStamp" to mapOf("\$path" to "/builds/0/validationRuns/0/validationStamp")),
+                ),
+            )
+            assertEquals(emptyList(), validation.path("problems").toList(), "No problem")
+            assertTrue(validation.path("valid").asBoolean(), "Valid content")
+        }
+    }
+
+    @Test
+    fun `A badge takes objects of the result, never literals, and needs its level or its stamp`() {
+        user().run {
+            val validation = badgesValidation(
+                mapOf(
+                    "type" to "PromotionBadge",
+                    "options" to mapOf("promotionLevel" to "GOLD"),
+                ),
+                mapOf(
+                    "type" to "ValidationBadge",
+                    "options" to mapOf("status" to mapOf("\$path" to "/builds/0/validationRuns/0/lastStatus/statusID")),
+                ),
+            )
+            assertEquals(false, validation.path("valid").asBoolean(), "Invalid content")
+            // A literal is refused for more than one reason, all at the same place
+            assertEquals(
+                listOf(
+                    "/view/blocks/0/options/promotionLevel" to "VIEW_INVALID",
+                    "/view/blocks/1/options" to "VIEW_INVALID",
+                ),
+                validation.path("problems").values()
+                    .map { it.path("location").asString() to it.path("code").asString() }
+                    .distinct()
+            )
+        }
+    }
+
+    @Test
     fun `A view made of the first blocks is a valid content`() {
         user().run {
             val data = run(

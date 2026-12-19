@@ -277,7 +277,8 @@ class StatBlock : AbstractBlock(
 ```
 
 The blocks of Yontrack itself are beside `Block`, one class each: `StatBlock`, `TextBlock`,
-`ListBlock`, `TableBlock`, `EntityLinkBlock`, `ChartLineBlock`, `ChartBarBlock`, `ChartPieBlock`.
+`ListBlock`, `TableBlock`, `EntityLinkBlock`, `ChartLineBlock`, `ChartBarBlock`, `ChartPieBlock`,
+`PromotionBadgeBlock`, `ValidationBadgeBlock`.
 
 - `key` is the `type` of the block in a view **and** the path of its frontend component. An
   extension prefixes it: `extension/<extension>/<Name>`. Two blocks with the same key stop the
@@ -416,6 +417,8 @@ transform or a formatter is one entry in `ViewTransform` / `ViewFormatter` and o
 | `ChartLine`  | `data` (required, an array), `category` (required, a pointer), `series` (required, at least one): `field` (a pointer) and `label`; `height` | no |
 | `ChartBar`   | The options of `ChartLine`                                                           | no                    |
 | `ChartPie`   | `data` (required, an array), `name` (required, a pointer), `value` (required, a pointer), `height` | no      |
+| `PromotionBadge` | `promotionLevel` (required, a binding), `promotionRun` (a binding)               | no                    |
+| `ValidationBadge` | `validationStamp` (required, a binding), `status` (a binding), `validationRun` (a binding) | no         |
 
 ```json
 {
@@ -486,13 +489,80 @@ transform or a formatter is one entry in `ViewTransform` / `ViewFormatter` and o
   its chart**: recharts does not find a series under a Fragment, nor behind a component of our own,
   under React 19 (#2175).
 
+### Badges
+
+Two blocks display what Yontrack is about — a promotion, the status of a validation — the way the
+rest of the UI does. Like `EntityLink`, they take **objects** of the result, through bindings, and
+their description tells the fields the query must select: the assistant reads it.
+
+```graphql
+{
+  builds(id: 1) {
+    promotionRuns(lastPerLevel: true) { id promotionLevel { id name image } }
+    validationRuns { id lastStatus { statusID { id name } } validationStamp { id name image } }
+  }
+}
+```
+
+```json
+{
+  "type": "List",
+  "options": {
+    "items": {"$path": "/builds/0/promotionRuns"},
+    "content": [
+      {"type": "PromotionBadge", "options": {"promotionLevel": {"$item": "/promotionLevel"}, "promotionRun": {"$item": ""}}}
+    ]
+  }
+}
+```
+
+```json
+{
+  "type": "Table",
+  "options": {
+    "rows": {"$path": "/builds/0/validationRuns"},
+    "columns": [
+      {"title": "Validation", "cell": {"type": "ValidationBadge", "options": {
+        "validationStamp": {"$item": "/validationStamp"},
+        "status": {"$item": "/lastStatus/statusID"},
+        "validationRun": {"$item": ""}
+      }}}
+    ]
+  }
+}
+```
+
+| Block             | Option            | The query selects                    | Without it                                   |
+|-------------------|-------------------|--------------------------------------|----------------------------------------------|
+| `PromotionBadge`  | `promotionLevel`  | `id name image`                      | No `id`: nothing is displayed. No `image`: the generated icon, even for a level which has an image |
+| `PromotionBadge`  | `promotionRun`    | `id`                                 | The badge is not a link                      |
+| `ValidationBadge` | `validationStamp` | `id name image`, and `dataType { descriptor { id } }` for the glyph of a stamp without an image | No `id`: nothing is displayed. No `image`: the glyph, even for a stamp which has an image |
+| `ValidationBadge` | `status`          | `statusID { id name }` of a status of the run, usually `lastStatus` | The badge reads "No run"    |
+| `ValidationBadge` | `validationRun`   | `id`                                 | The badge is not a link                      |
+
+- **They draw nothing of their own** (ADR 0003: primitives are shared, not compositions).
+  `PromotionBadge` is the `PromotionLevel` of the rest of the UI — the image of the level
+  (`PromotionLevelImage`) and its name — in a link to the page of the promotion run, as
+  `PromotionRun` does. `ValidationBadge` is the `ValidationChip`: the image of the stamp, its name
+  and the pill of the status, tinted by it, in a link to the page of the validation run.
+- A badge links to a **run**, never to the promotion level or the validation stamp: that link is an
+  `EntityLink`.
+- `status` leads to the `statusID` object (`/lastStatus/statusID`); a path which stops at the
+  status holding it (`/lastStatus`) displays the same. A status whose `id` Yontrack does not know
+  is displayed under its `name`.
+- All their options are bindings, never literals: a badge shows what the query returned, and a
+  level or a stamp cannot be written in a view.
+- What a binding leads to is an entity only with its `id` — `entityWithId`
+  (`components/dashboards/view/entities.js`): a text, an array or an object queried without its
+  `id` is no entity.
+
 ## Where things are
 
 | What                                   | Where                                                                  |
 |----------------------------------------|------------------------------------------------------------------------|
 | `Block`, `AbstractBlock`, `blockOptions` | `ontrack-model/.../model/dashboards/blocks/`                         |
 | The schema: `ViewSchema`, `ViewFormatter`, `ViewTransform` | `ontrack-model/.../model/dashboards/blocks/ViewSchema.kt` |
-| The blocks of Yontrack: `StatBlock`, `TextBlock`, `ListBlock`, `TableBlock`, `EntityLinkBlock`, `ChartLineBlock`, `ChartBarBlock`, `ChartPieBlock` | `ontrack-model/.../model/dashboards/blocks/` |
+| The blocks of Yontrack: `StatBlock`, `TextBlock`, `ListBlock`, `TableBlock`, `EntityLinkBlock`, `ChartLineBlock`, `ChartBarBlock`, `ChartPieBlock`, `PromotionBadgeBlock`, `ValidationBadgeBlock` | `ontrack-model/.../model/dashboards/blocks/` |
 | What the chart blocks share            | `ChartOptions` (backend), `ontrack-web-core/components/dashboards/view/charts/` |
 | Their components, and the ones of the extensions | `ontrack-web-core/components/framework/widget-block/<key>/Block.js` |
 | Renderer: `ViewRenderer`, `ViewBlocks`, `ViewItem`, the bindings | `ontrack-web-core/components/dashboards/view/` |
