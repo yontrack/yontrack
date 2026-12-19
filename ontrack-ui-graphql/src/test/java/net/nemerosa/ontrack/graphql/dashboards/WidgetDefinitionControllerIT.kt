@@ -1,0 +1,413 @@
+package net.nemerosa.ontrack.graphql.dashboards
+
+import net.nemerosa.ontrack.graphql.AbstractQLKTITSupport
+import net.nemerosa.ontrack.json.asJson
+import net.nemerosa.ontrack.json.getRequiredTextField
+import net.nemerosa.ontrack.model.dashboards.*
+import net.nemerosa.ontrack.model.security.Account
+import net.nemerosa.ontrack.model.security.Roles
+import net.nemerosa.ontrack.test.TestUtils.uid
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import tools.jackson.databind.JsonNode
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class WidgetDefinitionControllerIT : AbstractQLKTITSupport() {
+
+    @Autowired
+    private lateinit var widgetDefinitionService: WidgetDefinitionService
+
+    private fun user(): Account = asAdmin { doCreateAccount() }
+
+    private fun <T> Account.run(code: () -> T): T = asFixedAccount(this, code)
+
+    private fun mutation(name: String, input: String): JsonNode {
+        val data = run(
+            """
+                mutation {
+                    $name(input: $input) {
+                        errors {
+                            message
+                            exception
+                        }
+                        widgetDefinition {
+                            id
+                            name
+                            scope
+                            state
+                            draftOf
+                        }
+                    }
+                }
+            """
+        )
+        return data.path(name)
+    }
+
+    private fun definition(name: String, input: String): JsonNode {
+        val payload = mutation(name, input)
+        assertTrue(payload.path("errors").isNull || payload.path("errors").isEmpty, "No error: $payload")
+        return payload.path("widgetDefinition")
+    }
+
+    private fun createDraft(name: String = uid("wd_")): String =
+        definition("createWidgetDefinitionDraft", """{name: "$name"}""").getRequiredTextField("id")
+
+    private fun createPublished(name: String = uid("wd_")): String =
+        createDraft(name).also { definition("publishWidgetDefinition", """{id: "$it"}""") }
+
+    @Test
+    fun `Creating a draft with all its content and getting it back`() {
+        val name = uid("wd_")
+        user().run {
+            val data = run(
+                """
+                    mutation {
+                        createWidgetDefinitionDraft(input: {
+                            name: "$name",
+                            description: "Promotions of a branch",
+                            query: "query(${'$'}p: String!) { projects(name: ${'$'}p) { name } }",
+                            variables: [
+                                {
+                                    name: "branch",
+                                    label: "Branch",
+                                    type: BRANCH,
+                                    required: true,
+                                    default: { project: "yontrack", branch: "main" },
+                                    targets: { project: "p", branch: "b" }
+                                },
+                                {
+                                    name: "period",
+                                    label: "Period",
+                                    type: CHOICE,
+                                    default: "week",
+                                    choices: ["day", "week"]
+                                }
+                            ],
+                            view: { blocks: [ { type: "stat" } ] }
+                        }) {
+                            errors {
+                                message
+                            }
+                            widgetDefinition {
+                                id
+                            }
+                        }
+                    }
+                """
+            )
+            val id = data.path("createWidgetDefinitionDraft").path("widgetDefinition").getRequiredTextField("id")
+            run(
+                """
+                    {
+                        widgetDefinition(id: "$id") {
+                            id
+                            name
+                            description
+                            scope
+                            state
+                            query
+                            variables {
+                                name
+                                label
+                                type
+                                required
+                                default
+                                choices
+                                targets {
+                                    project
+                                    branch
+                                    name
+                                }
+                            }
+                            view
+                            draftOf
+                            draft {
+                                id
+                            }
+                            authorizations {
+                                edit
+                                share
+                                delete
+                            }
+                        }
+                    }
+                """
+            ) { result ->
+                assertEquals(
+                    mapOf(
+                        "id" to id,
+                        "name" to name,
+                        "description" to "Promotions of a branch",
+                        "scope" to "PRIVATE",
+                        "state" to "DRAFT",
+                        "query" to "query(\$p: String!) { projects(name: \$p) { name } }",
+                        "variables" to listOf(
+                            mapOf(
+                                "name" to "branch",
+                                "label" to "Branch",
+                                "type" to "BRANCH",
+                                "required" to true,
+                                "default" to mapOf("project" to "yontrack", "branch" to "main"),
+                                "choices" to null,
+                                "targets" to mapOf("project" to "p", "branch" to "b", "name" to null),
+                            ),
+                            mapOf(
+                                "name" to "period",
+                                "label" to "Period",
+                                "type" to "CHOICE",
+                                "required" to false,
+                                "default" to "week",
+                                "choices" to listOf("day", "week"),
+                                "targets" to null,
+                            ),
+                        ),
+                        "view" to mapOf("blocks" to listOf(mapOf("type" to "stat"))),
+                        "draftOf" to null,
+                        "draft" to null,
+                        "authorizations" to mapOf("edit" to true, "share" to false, "delete" to true),
+                    ).asJson(),
+                    result.path("widgetDefinition")
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `A draft needs nothing but a name`() {
+        user().run {
+            val id = createDraft()
+            run(
+                """
+                    {
+                        widgetDefinition(id: "$id") {
+                            description
+                            query
+                            variables {
+                                name
+                            }
+                            view
+                        }
+                    }
+                """
+            ) { result ->
+                assertEquals(
+                    mapOf(
+                        "description" to "",
+                        "query" to "",
+                        "variables" to emptyList<String>(),
+                        "view" to null,
+                    ).asJson(),
+                    result.path("widgetDefinition")
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `Saving a draft overwrites it`() {
+        user().run {
+            val id = createDraft()
+            val saved = definition(
+                "saveWidgetDefinitionDraft",
+                """{id: "$id", name: "Renamed", query: "{ projects { name } }", view: [1, 2]}"""
+            )
+            assertEquals("Renamed", saved.getRequiredTextField("name"))
+            assertEquals("DRAFT", saved.getRequiredTextField("state"))
+            val stored = widgetDefinitionService.getDefinition(id)
+            assertEquals("{ projects { name } }", stored.query)
+            assertEquals(listOf(1, 2).asJson(), stored.view)
+        }
+    }
+
+    @Test
+    fun `Publishing, opening a draft beside the definition and publishing it in its place`() {
+        user().run {
+            val id = createDraft()
+            val published = definition("publishWidgetDefinition", """{id: "$id"}""")
+            assertEquals(id, published.getRequiredTextField("id"))
+            assertEquals("PUBLISHED", published.getRequiredTextField("state"))
+            assertEquals("PRIVATE", published.getRequiredTextField("scope"))
+
+            val draft = definition("openWidgetDefinitionDraft", """{id: "$id"}""")
+            val draftId = draft.getRequiredTextField("id")
+            assertEquals("DRAFT", draft.getRequiredTextField("state"))
+            assertEquals(id, draft.getRequiredTextField("draftOf"))
+
+            // The published definition gives the draft opened on it
+            run(
+                """
+                    {
+                        widgetDefinition(id: "$id") {
+                            state
+                            draft {
+                                id
+                            }
+                        }
+                    }
+                """
+            ) { result ->
+                assertEquals(
+                    mapOf("state" to "PUBLISHED", "draft" to mapOf("id" to draftId)).asJson(),
+                    result.path("widgetDefinition")
+                )
+            }
+
+            val name = uid("renamed_")
+            definition("saveWidgetDefinitionDraft", """{id: "$draftId", name: "$name"}""")
+            val replaced = definition("publishWidgetDefinition", """{id: "$draftId"}""")
+            assertEquals(id, replaced.getRequiredTextField("id"))
+            assertEquals(name, replaced.getRequiredTextField("name"))
+            assertEquals("PUBLISHED", replaced.getRequiredTextField("state"))
+
+            assertNull(widgetDefinitionService.findDefinition(draftId), "The draft is gone")
+        }
+    }
+
+    @Test
+    fun `Sharing a definition`() {
+        val author = user()
+        val id = author.run {
+            val id = createPublished()
+            val shared = definition("shareWidgetDefinition", """{id: "$id"}""")
+            assertEquals("SHARED", shared.getRequiredTextField("scope"))
+            id
+        }
+        user().run {
+            run(
+                """
+                    {
+                        widgetDefinition(id: "$id") {
+                            scope
+                            authorizations {
+                                edit
+                                share
+                                delete
+                            }
+                        }
+                    }
+                """
+            ) { result ->
+                assertEquals(
+                    mapOf(
+                        "scope" to "SHARED",
+                        "authorizations" to mapOf("edit" to true, "share" to false, "delete" to false),
+                    ).asJson(),
+                    result.path("widgetDefinition")
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `Listing the definitions with a filter on the state and the scope`() {
+        val author = user()
+        val otherShared = user().run {
+            createPublished().also { definition("shareWidgetDefinition", """{id: "$it"}""") }
+        }
+        val otherPrivate = user().run { createPublished() }
+        author.run {
+            val draft = createDraft()
+            val private = createPublished()
+
+            fun ids(arguments: String): List<String> =
+                run("""{ widgetDefinitions$arguments { id } }""")
+                    .path("widgetDefinitions").values().map { it.getRequiredTextField("id") }
+
+            val all = ids("")
+            assertTrue(all.containsAll(listOf(draft, private, otherShared)))
+            assertFalse(otherPrivate in all)
+
+            val published = ids("(state: PUBLISHED)")
+            assertTrue(published.containsAll(listOf(private, otherShared)))
+            assertFalse(draft in published)
+
+            assertEquals(listOf(draft), ids("(state: DRAFT)"))
+            assertEquals(listOf(private), ids("(state: PUBLISHED, scope: PRIVATE)"))
+
+            val shared = ids("(scope: SHARED)")
+            assertTrue(otherShared in shared)
+            assertFalse(private in shared)
+        }
+    }
+
+    @Test
+    fun `The definition of somebody else is not found`() {
+        val id = user().run { createDraft() }
+        user().run {
+            run("""{ widgetDefinition(id: "$id") { id } }""") { result ->
+                assertTrue(result.path("widgetDefinition").isNull)
+            }
+            val payload = mutation("publishWidgetDefinition", """{id: "$id"}""")
+            assertEquals(
+                "Widget definition not found: $id",
+                payload.path("errors").first().getRequiredTextField("message")
+            )
+        }
+    }
+
+    @Test
+    fun `A name already used is reported as a user error`() {
+        val name = uid("wd_")
+        user().run {
+            createPublished(name)
+            val draft = createDraft(name)
+            val payload = mutation("publishWidgetDefinition", """{id: "$draft"}""")
+            assertEquals(
+                "Widget definition with the same name already exists: $name",
+                payload.path("errors").first().getRequiredTextField("message")
+            )
+            assertTrue(payload.path("widgetDefinition").isNull)
+        }
+    }
+
+    @Test
+    fun `Deleting a definition`() {
+        user().run {
+            val id = createPublished()
+            run(
+                """
+                    mutation {
+                        deleteWidgetDefinition(input: {id: "$id"}) {
+                            errors {
+                                message
+                            }
+                        }
+                    }
+                """
+            ) { data ->
+                assertNoUserError(data, "deleteWidgetDefinition")
+            }
+            assertNull(widgetDefinitionService.findDefinition(id))
+        }
+    }
+
+    @Test
+    fun `An administrator deletes the shared definition of somebody else`() {
+        val id = user().run {
+            createPublished().also { definition("shareWidgetDefinition", """{id: "$it"}""") }
+        }
+        asAccountWithGlobalRole(Roles.GLOBAL_ADMINISTRATOR) {
+            assertNotNull(widgetDefinitionService.findDefinition(id))
+            run(
+                """
+                    mutation {
+                        deleteWidgetDefinition(input: {id: "$id"}) {
+                            errors {
+                                message
+                            }
+                        }
+                    }
+                """
+            ) { data ->
+                assertNoUserError(data, "deleteWidgetDefinition")
+            }
+            assertNull(widgetDefinitionService.findDefinition(id))
+        }
+    }
+
+}

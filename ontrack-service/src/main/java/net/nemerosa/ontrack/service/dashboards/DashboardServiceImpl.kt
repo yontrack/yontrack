@@ -213,7 +213,7 @@ class DashboardServiceImpl(
         val definition = DashboardDefinition(
             name = dashboard.name,
             widgets = dashboard.widgets.map { w ->
-                WidgetDefinition(
+                DashboardDefinitionWidget(
                     key = w.key,
                     layout = w.layout,
                     config = w.config.takeIf { !it.isNull },

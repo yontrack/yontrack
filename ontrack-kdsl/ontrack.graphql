@@ -4231,6 +4231,8 @@ type Mutation {
     "Input for the mutation"
     input: CreateWebhookInput
   ): CreateWebhookPayload
+  "Creates a widget definition, as a draft private to its author"
+  createWidgetDefinitionDraft(input: CreateWidgetDefinitionDraftInput!): WidgetDefinitionPayload
   "Deletes an account"
   deleteAccount(
     "Input for the mutation"
@@ -4760,6 +4762,8 @@ type Mutation {
     "Input for the mutation"
     input: DeleteWebhookInput
   ): DeleteWebhookPayload
+  "Deletes a widget definition, with the draft opened on it"
+  deleteWidgetDefinition(input: DeleteWidgetDefinitionInput!): DeletionPayload
   "Disables an existing branch"
   disableBranch(
     "Input for the mutation"
@@ -4937,6 +4941,8 @@ type Mutation {
     "Input for the mutation"
     input: MockScmRegisterIssueInput
   ): MockScmRegisterIssuePayload
+  "Opens a draft on a published widget definition, which is left untouched. Returns the draft already opened by the current user if any."
+  openWidgetDefinitionDraft(input: OpenWidgetDefinitionDraftInput!): WidgetDefinitionPayload
   "Overriding a rule into a pipeline"
   overridePipelineRule(
     "Input for the mutation"
@@ -4958,6 +4964,8 @@ type Mutation {
     "Input for the mutation"
     input: PostQueueInput
   ): PostQueuePayload
+  "Publishes the draft of a widget definition. A draft opened on a published definition replaces its content, which keeps its ID, and is removed."
+  publishWidgetDefinition(input: PublishWidgetDefinitionInput!): WidgetDefinitionPayload
   "Deletes all auto-versioning audit entries"
   purgeAutoVersioningAuditEntries: PurgeAutoVersioningAuditEntriesPayload
   "Purging all records for Hook messages"
@@ -5076,6 +5084,8 @@ type Mutation {
     "Input for the mutation"
     input: SaveSlotWorkflowInput
   ): SaveSlotWorkflowPayload
+  "Saves the draft of a widget definition: a plain overwrite, without any check of its content"
+  saveWidgetDefinitionDraft(input: SaveWidgetDefinitionDraftInput!): WidgetDefinitionPayload
   "Saves a workflow which is defined as YAML"
   saveYamlWorkflow(
     "Input for the mutation"
@@ -5610,6 +5620,8 @@ type Mutation {
     "Input for the mutation"
     input: ShareSCMFileChangeFilterInput
   ): ShareSCMFileChangeFilterPayload
+  "Shares a private published widget definition with every user"
+  shareWidgetDefinition(input: ShareWidgetDefinitionInput!): WidgetDefinitionPayload
   "Starts a pipeline for a slot and a build"
   startSlotPipeline(
     "Input for the mutation"
@@ -7111,6 +7123,15 @@ type Query {
     "Name of the webhook"
     name: String
   ): [Webhook!]!
+  "Gets a widget definition by ID, null if it does not exist or cannot be seen by the current user"
+  widgetDefinition(id: String!): WidgetDefinition
+  "Widget definitions the current user can see: the shared ones, their own private ones and their own drafts, sorted by name"
+  widgetDefinitions(
+    "Keeps only the definitions with this scope"
+    scope: WidgetDefinitionScope,
+    "Keeps only the definitions in this state"
+    state: WidgetDefinitionState
+  ): [WidgetDefinition!]!
   "Gets an existing workflow instance using its ID"
   workflowInstance(
     "ID of the workflow instance"
@@ -9789,6 +9810,68 @@ type Widget {
   preferredHeight: Int!
 }
 
+"Named, user-authored description of a widget: a GraphQL query, the variables it declares and a view"
+type WidgetDefinition {
+  authorizations: WidgetDefinitionAuthorizations!
+  description: String!
+  "For a published definition, the draft the current user has opened on it"
+  draft: WidgetDefinition
+  "For a draft opened on a published definition, the ID of that definition"
+  draftOf: String
+  id: String!
+  name: String!
+  "GraphQL query"
+  query: String!
+  scope: WidgetDefinitionScope!
+  state: WidgetDefinitionState!
+  "Variables declared by the definition"
+  variables: [WidgetDefinitionVariable!]!
+  "How the result of the query is displayed"
+  view: JSON
+}
+
+"What the current user can do with a widget definition"
+type WidgetDefinitionAuthorizations {
+  delete: Boolean!
+  "Saving a draft, or opening a draft on a published definition and publishing it"
+  edit: Boolean!
+  share: Boolean!
+}
+
+type WidgetDefinitionPayload implements PayloadInterface {
+  "List of errors"
+  errors: [PayloadUserError]
+  "Widget definition: the draft, or the published definition after a publication or a sharing"
+  widgetDefinition: WidgetDefinition
+}
+
+"Variable declared by a widget definition. The value of an entity is stored by name: an object with the `project`, `branch` and `name` fields its type needs."
+type WidgetDefinitionVariable {
+  "For a choice, the values to choose from"
+  choices: [String!]
+  "Default value"
+  default: JSON
+  "Display name"
+  label: String!
+  "Name of the variable. For any type but an entity, also the variable of the GraphQL query which receives the value."
+  name: String!
+  "If a value is required"
+  required: Boolean!
+  "For an entity, the variables of the GraphQL query which receive each part of the value"
+  targets: WidgetDefinitionVariableTargets
+  type: WidgetDefinitionVariableType!
+}
+
+"Variables of the GraphQL query which receive each part of the value of an entity variable"
+type WidgetDefinitionVariableTargets {
+  "Variable receiving the name of the branch"
+  branch: String
+  "Variable receiving the name of the promotion level or of the validation stamp"
+  name: String
+  "Variable receiving the name of the project"
+  project: String
+}
+
 type WidgetInstance {
   config: JSON!
   key: String!
@@ -10374,6 +10457,41 @@ enum ValidationStampFilterScope {
   BRANCH
   GLOBAL
   PROJECT
+}
+
+"""
+ =================================================================================
+ Widget definitions
+ =================================================================================
+"""
+enum WidgetDefinitionScope {
+  "Seen by its owner only"
+  PRIVATE
+  "Seen by every user"
+  SHARED
+}
+
+enum WidgetDefinitionState {
+  "Being written: private to its author, and never placed on a dashboard"
+  DRAFT
+  "Can be placed on a dashboard"
+  PUBLISHED
+}
+
+enum WidgetDefinitionVariableType {
+  BOOLEAN
+  "A branch: its project and its name"
+  BRANCH
+  "One value among the choices of the variable"
+  CHOICE
+  NUMBER
+  "A project: its name"
+  PROJECT
+  "A promotion level: its project, its branch and its name"
+  PROMOTION_LEVEL
+  STRING
+  "A validation stamp: its project, its branch and its name"
+  VALIDATION_STAMP
 }
 
 "Status of a node in a workflow"
@@ -11052,6 +11170,16 @@ input CreateWebhookInput {
   timeoutSeconds: Long!
   "url field"
   url: String!
+}
+
+input CreateWidgetDefinitionDraftInput {
+  description: String! = ""
+  name: String!
+  "GraphQL query"
+  query: String! = ""
+  variables: [WidgetDefinitionVariableInput!]! = []
+  "How the result of the query is displayed"
+  view: JSON
 }
 
 "Input type for the deleteAccountGroup mutation."
@@ -11801,6 +11929,11 @@ input DeleteWebhookInput {
   name: String!
 }
 
+input DeleteWidgetDefinitionInput {
+  "ID of the widget definition to delete"
+  id: String!
+}
+
 "Input type for the disableBranch mutation."
 input DisableBranchInput {
   "Branch ID"
@@ -12393,6 +12526,11 @@ input MockScmRegisterIssueInput {
   type: String
 }
 
+input OpenWidgetDefinitionDraftInput {
+  "ID of the published widget definition"
+  id: String!
+}
+
 "Input type for the overridePipelineRule mutation."
 input OverridePipelineRuleInput {
   "admissionRuleConfigId field"
@@ -12455,6 +12593,11 @@ input PropertyFilter {
   type: String
   "value field"
   value: String
+}
+
+input PublishWidgetDefinitionInput {
+  "ID of the draft"
+  id: String!
 }
 
 "Recording filter input for queue messages"
@@ -12730,6 +12873,18 @@ input SaveSlotWorkflowInput {
   trigger: SlotPipelineStatus!
   "workflow field"
   workflow: JSON!
+}
+
+input SaveWidgetDefinitionDraftInput {
+  description: String! = ""
+  "ID of the draft"
+  id: String!
+  name: String!
+  "GraphQL query"
+  query: String! = ""
+  variables: [WidgetDefinitionVariableInput!]! = []
+  "How the result of the query is displayed"
+  view: JSON
 }
 
 "Input type for the saveYamlWorkflow mutation."
@@ -14074,6 +14229,11 @@ input ShareSCMFileChangeFilterInput {
   projectId: Int!
 }
 
+input ShareWidgetDefinitionInput {
+  "ID of the widget definition to share"
+  id: String!
+}
+
 input SlotPipelineDataInputValue {
   "ID of the configured admission rule"
   configId: String!
@@ -14818,6 +14978,31 @@ input WebhookExchangeFilter {
   responseKeyword: String
   "Name of the webhook (regular expression)"
   webhook: String
+}
+
+input WidgetDefinitionVariableInput {
+  "For a choice, the values to choose from"
+  choices: [String!]
+  "Default value"
+  default: JSON
+  "Display name"
+  label: String!
+  "Name of the variable. For any type but an entity, also the variable of the GraphQL query which receives the value."
+  name: String!
+  "If a value is required"
+  required: Boolean! = false
+  "For an entity, the variables of the GraphQL query which receive each part of the value"
+  targets: WidgetDefinitionVariableTargetsInput
+  type: WidgetDefinitionVariableType!
+}
+
+input WidgetDefinitionVariableTargetsInput {
+  "Variable receiving the name of the branch"
+  branch: String
+  "Variable receiving the name of the promotion level or of the validation stamp"
+  name: String
+  "Variable receiving the name of the project"
+  project: String
 }
 
 input WidgetInstanceInput {

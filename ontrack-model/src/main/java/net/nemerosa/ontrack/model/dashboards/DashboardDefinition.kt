@@ -9,12 +9,16 @@ import tools.jackson.databind.JsonNode
 data class DashboardDefinition(
     val uuid: String? = null,
     val name: String,
-    val widgets: List<WidgetDefinition> = emptyList(),
+    val widgets: List<DashboardDefinitionWidget> = emptyList(),
 )
 
+/**
+ * A widget of a dashboard in its YAML form. Not to be confused with a [WidgetDefinition], the
+ * user-authored description of a widget.
+ */
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(JsonInclude.Include.NON_NULL)
-data class WidgetDefinition(
+data class DashboardDefinitionWidget(
     val uuid: String? = null,
     val key: String,
     val layout: WidgetLayout,

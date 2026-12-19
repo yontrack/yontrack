@@ -251,3 +251,193 @@ type ApplyDashboardsPayload implements PayloadInterface {
     """Dashboards that were created or updated"""
     dashboards: [Dashboard!]!
 }
+
+# =================================================================================
+# Widget definitions
+# =================================================================================
+
+enum WidgetDefinitionScope {
+    """Seen by its owner only"""
+    PRIVATE
+    """Seen by every user"""
+    SHARED
+}
+
+enum WidgetDefinitionState {
+    """Being written: private to its author, and never placed on a dashboard"""
+    DRAFT
+    """Can be placed on a dashboard"""
+    PUBLISHED
+}
+
+enum WidgetDefinitionVariableType {
+    STRING
+    NUMBER
+    BOOLEAN
+    """One value among the choices of the variable"""
+    CHOICE
+    """A project: its name"""
+    PROJECT
+    """A branch: its project and its name"""
+    BRANCH
+    """A promotion level: its project, its branch and its name"""
+    PROMOTION_LEVEL
+    """A validation stamp: its project, its branch and its name"""
+    VALIDATION_STAMP
+}
+
+"""Variables of the GraphQL query which receive each part of the value of an entity variable"""
+type WidgetDefinitionVariableTargets {
+    """Variable receiving the name of the project"""
+    project: String
+    """Variable receiving the name of the branch"""
+    branch: String
+    """Variable receiving the name of the promotion level or of the validation stamp"""
+    name: String
+}
+
+"""Variable declared by a widget definition. The value of an entity is stored by name: an object with the `project`, `branch` and `name` fields its type needs."""
+type WidgetDefinitionVariable {
+    """Name of the variable. For any type but an entity, also the variable of the GraphQL query which receives the value."""
+    name: String!
+    """Display name"""
+    label: String!
+    type: WidgetDefinitionVariableType!
+    """If a value is required"""
+    required: Boolean!
+    """Default value"""
+    default: JSON
+    """For a choice, the values to choose from"""
+    choices: [String!]
+    """For an entity, the variables of the GraphQL query which receive each part of the value"""
+    targets: WidgetDefinitionVariableTargets
+}
+
+"""What the current user can do with a widget definition"""
+type WidgetDefinitionAuthorizations {
+    """Saving a draft, or opening a draft on a published definition and publishing it"""
+    edit: Boolean!
+    share: Boolean!
+    delete: Boolean!
+}
+
+"""Named, user-authored description of a widget: a GraphQL query, the variables it declares and a view"""
+type WidgetDefinition {
+    id: String!
+    name: String!
+    description: String!
+    scope: WidgetDefinitionScope!
+    state: WidgetDefinitionState!
+    """GraphQL query"""
+    query: String!
+    """Variables declared by the definition"""
+    variables: [WidgetDefinitionVariable!]!
+    """How the result of the query is displayed"""
+    view: JSON
+    """For a draft opened on a published definition, the ID of that definition"""
+    draftOf: String
+    """For a published definition, the draft the current user has opened on it"""
+    draft: WidgetDefinition
+    authorizations: WidgetDefinitionAuthorizations!
+}
+
+extend type Query {
+    """Widget definitions the current user can see: the shared ones, their own private ones and their own drafts, sorted by name"""
+    widgetDefinitions(
+        """Keeps only the definitions in this state"""
+        state: WidgetDefinitionState
+        """Keeps only the definitions with this scope"""
+        scope: WidgetDefinitionScope
+    ): [WidgetDefinition!]!
+    """Gets a widget definition by ID, null if it does not exist or cannot be seen by the current user"""
+    widgetDefinition(id: String!): WidgetDefinition
+}
+
+extend type Mutation {
+    """Creates a widget definition, as a draft private to its author"""
+    createWidgetDefinitionDraft(input: CreateWidgetDefinitionDraftInput!): WidgetDefinitionPayload
+    """Saves the draft of a widget definition: a plain overwrite, without any check of its content"""
+    saveWidgetDefinitionDraft(input: SaveWidgetDefinitionDraftInput!): WidgetDefinitionPayload
+    """Opens a draft on a published widget definition, which is left untouched. Returns the draft already opened by the current user if any."""
+    openWidgetDefinitionDraft(input: OpenWidgetDefinitionDraftInput!): WidgetDefinitionPayload
+    """Publishes the draft of a widget definition. A draft opened on a published definition replaces its content, which keeps its ID, and is removed."""
+    publishWidgetDefinition(input: PublishWidgetDefinitionInput!): WidgetDefinitionPayload
+    """Shares a private published widget definition with every user"""
+    shareWidgetDefinition(input: ShareWidgetDefinitionInput!): WidgetDefinitionPayload
+    """Deletes a widget definition, with the draft opened on it"""
+    deleteWidgetDefinition(input: DeleteWidgetDefinitionInput!): DeletionPayload
+}
+
+input WidgetDefinitionVariableTargetsInput {
+    """Variable receiving the name of the project"""
+    project: String
+    """Variable receiving the name of the branch"""
+    branch: String
+    """Variable receiving the name of the promotion level or of the validation stamp"""
+    name: String
+}
+
+input WidgetDefinitionVariableInput {
+    """Name of the variable. For any type but an entity, also the variable of the GraphQL query which receives the value."""
+    name: String!
+    """Display name"""
+    label: String!
+    type: WidgetDefinitionVariableType!
+    """If a value is required"""
+    required: Boolean! = false
+    """Default value"""
+    default: JSON
+    """For a choice, the values to choose from"""
+    choices: [String!]
+    """For an entity, the variables of the GraphQL query which receive each part of the value"""
+    targets: WidgetDefinitionVariableTargetsInput
+}
+
+input CreateWidgetDefinitionDraftInput {
+    name: String!
+    description: String! = ""
+    """GraphQL query"""
+    query: String! = ""
+    variables: [WidgetDefinitionVariableInput!]! = []
+    """How the result of the query is displayed"""
+    view: JSON
+}
+
+input SaveWidgetDefinitionDraftInput {
+    """ID of the draft"""
+    id: String!
+    name: String!
+    description: String! = ""
+    """GraphQL query"""
+    query: String! = ""
+    variables: [WidgetDefinitionVariableInput!]! = []
+    """How the result of the query is displayed"""
+    view: JSON
+}
+
+input OpenWidgetDefinitionDraftInput {
+    """ID of the published widget definition"""
+    id: String!
+}
+
+input PublishWidgetDefinitionInput {
+    """ID of the draft"""
+    id: String!
+}
+
+input ShareWidgetDefinitionInput {
+    """ID of the widget definition to share"""
+    id: String!
+}
+
+input DeleteWidgetDefinitionInput {
+    """ID of the widget definition to delete"""
+    id: String!
+}
+
+type WidgetDefinitionPayload implements PayloadInterface {
+    "List of errors"
+    errors: [PayloadUserError]
+    """Widget definition: the draft, or the published definition after a publication or a sharing"""
+    widgetDefinition: WidgetDefinition
+}
