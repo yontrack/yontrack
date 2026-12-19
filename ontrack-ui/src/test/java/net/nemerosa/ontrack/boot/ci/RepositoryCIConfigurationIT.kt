@@ -88,7 +88,7 @@ class RepositoryCIConfigurationIT : AbstractWebTestSupport() {
     }
 
     @Test
-    fun `The v60 slot deploys BRONZE builds of release-6_0 automatically`() {
+    fun `The v60 slot admits BRONZE builds of release-6_0 and starts a deployment at once`() {
         val config = assertNotNull(environments("main"))
 
         val environment = config.path("environments").values()
@@ -112,7 +112,7 @@ class RepositoryCIConfigurationIT : AbstractWebTestSupport() {
         assertEquals(
             listOf("CANDIDATE", "RUNNING"),
             workflows.map { it.path("trigger").asString() },
-            "A CANDIDATE workflow: a BRONZE build of release/6.0 is deployed without anyone starting it"
+            "A CANDIDATE workflow: a build deployed from the slot is started without a second click"
         )
         assertEquals(
             listOf("slot-pipeline-deploying"),

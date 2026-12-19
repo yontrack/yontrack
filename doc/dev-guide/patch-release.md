@@ -34,9 +34,9 @@ These were settled in a design review. The rationale matters as much as the choi
   to `6.1` — 6.0.10 plus the CI fixes landed since — rather than from the tag when a defect
   appeared. It therefore carries `main`'s `ci.yml`, `.yontrack/ci.yaml` and `demo-smoke.yml`, and
   builds `6.0.11-rc.<run>`.
-* **Rule 2:** it has an environment of its own, v60.dev.yontrack.com, which deploys **every**
-  `BRONZE` build of the branch by itself and smoke-tests it, so `SILVER` there requires
-  `DEMO.SMOKE` — see [step 4](#4-push-and-let-ci-run).
+* **Rule 2:** it has an environment of its own, v60.dev.yontrack.com, where a `BRONZE` build of
+  the branch is deployed on demand and smoke-tested, so `SILVER` there requires `DEMO.SMOKE` — see
+  [step 4](#4-push-and-let-ci-run).
 
 An issue in milestone `6.0` lands on `main` and is cherry-picked (rule 4), unless the bug exists
 only in 6.0, in code 6.1 changed or removed: that one lands on `release/6.0` directly, and its
@@ -119,16 +119,19 @@ announces itself in `#notifications` with the release-branch message: *"… is g
 Verify the fix, then decide on GOLD."*
 
 On `release/6.0` it does not (#2227). `SILVER` there also requires `DEMO.SMOKE`, so a 6.0 patch
-cannot reach `GOLD` until it has been deployed to v60.dev.yontrack.com and smoke-tested there —
-which happens by itself: the v60 slot admits the branch's `BRONZE` builds and its `CANDIDATE`
-workflow starts the deployment at once, as on the demo. The slot opens and merges a PR in
+cannot reach `GOLD` until it has been deployed to v60.dev.yontrack.com and smoke-tested there.
+`BRONZE` only makes the build eligible for the v60 slot: nothing deploys it on its own, not even
+the nightly `demo-deploy.yml`, which serves the demo alone. To deploy it, in Yontrack:
+**Environments** page → `v60.dev.yontrack.com` → the `yontrack` slot → deploy the eligible
+`release-6.0` build carrying the fix. Its `CANDIDATE` workflow starts the deployment at once, with
+no "Start the deployment" click. The slot then opens and merges a PR in
 `yontrack/yontrack-infra-gitops` setting the build's rc version in
 `values/yontrack-v60/yontrack.yaml`, ArgoCD rolls v60.dev to it, the slot dispatches
 `release/6.0`'s `demo-smoke.yml` with `target: v60`, and Slack `#notifications` says the deployment
 is finished. `DEMO.SMOKE` landing green grants `SILVER`, whose message names v60.
 
-(`release/5.5` worked the same way on v5.dev, except that a deployment there was started by hand
-from the slot, until its retirement.)
+(`release/5.5` worked the same way on v5.dev until its retirement, except that its pipeline also
+had to be started by hand.)
 
 A freshly cut release branch produces a `-rc-1` build with **no fix in it** — the branch is the tag
 until the cherry-pick lands. It reaches `SILVER` and announces itself all the same. That is expected,

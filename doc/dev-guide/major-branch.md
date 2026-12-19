@@ -194,7 +194,7 @@ decided in [the cutover grilling](../../docs/grilling/2026-10-v6-cutover/README.
    slot, declared on `main`, admits the branch's `BRONZE` builds, deploys one only when someone
    starts it, and smoke-tests it with the maintenance branch's own copy of `demo-smoke.yml`; that
    is what its `SILVER` waits for. See [Patch releases](patch-release.md#4-push-and-let-ci-run).
-   6.x did not wait for v7 to get one: 6.0 got v60.dev.yontrack.com, deployed automatically from
+   6.x did not wait for v7 to get one: 6.0 got v60.dev.yontrack.com, deployed on demand from
    `release/6.0`, at the 6.1 preparation, when `release/5.5` and v5.dev were retired (#2227).
 3. **Fast-forward `main` to `v6`, and then to the cutover commit**, in one push, so CI runs once.
 4. **Retire `v6`**: delete the branch, its secrets and variable, its environment in the gitops

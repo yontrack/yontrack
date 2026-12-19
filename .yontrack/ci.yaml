@@ -571,7 +571,7 @@ configuration:
               # issue. Not a public demo. Ordered before main's environments. Retired with
               # release/6.0.
               - name: v60.dev.yontrack.com
-                description: "6.0 maintenance line: the last BRONZE build of release/6.0"
+                description: "6.0 maintenance line: a BRONZE build of release/6.0, deployed on demand"
                 order: 30
                 tags:
                   - release
@@ -602,10 +602,12 @@ configuration:
                         ruleConfig:
                           promotion: "BRONZE"
                     workflows:
-                      # Deployed automatically, as on the demo and unlike v5.dev (#2227): a push to
-                      # release/6.0 is a cherry-picked fix, rare and always a patch candidate, and
-                      # SILVER on release/6.0 waits for DEMO.SMOKE from this very slot. A human
-                      # click here would only delay the verification GOLD is decided on.
+                      # Deployed on demand (#2227): nothing creates a pipeline on this slot - the
+                      # demo's come from the nightly demo-deploy.yml, which serves the demo alone,
+                      # and a BRONZE build of release/6.0 only becomes eligible. Deploying one from
+                      # the slot creates a pipeline in CANDIDATE, and this workflow starts it at
+                      # once, so that one click deploys - unlike v5.dev, which needed a second one.
+                      # SILVER on release/6.0 waits for the DEMO.SMOKE that follows.
                       - trigger: "CANDIDATE"
                         name: "Starting the deployment"
                         nodes:
@@ -977,8 +979,8 @@ configuration:
 
       # SILVER on release/6.0, and it means what it means on main: the build is deployed to its
       # environment and verified there (#2227, as #2119 did for release/5.5 and v5). The v60 slot
-      # - declared on main, like every slot - deploys a release-6.0 build at BRONZE and dispatches
-      # release/6.0's demo-smoke.yml with `target: v60`. DEMO.SMOKE is added here for the same
+      # - declared on main, like every slot - admits a release-6.0 build at BRONZE; once someone
+      # deploys it from the slot, it dispatches release/6.0's demo-smoke.yml with `target: v60`. DEMO.SMOKE is added here for the same
       # reason the `^main$` block adds it, and only the branch that can satisfy it declares it.
       # The consequence is intended: a 6.0 patch cannot reach GOLD until it has been deployed to
       # v60 and smoke-tested there.

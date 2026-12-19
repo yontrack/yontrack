@@ -25,8 +25,8 @@ Because `RELEASE` requires `GOLD` requires `SILVER` requires `DEMO.SMOKE`, **not
 until the demo pipeline works**. That is the intended constraint, not a side effect.
 
 `SILVER` is the one level that means something different on a release branch, where it is `BRONZE`
-alone: a patch is never deployed to the demo. `release/6.0` is the exception, deployed
-automatically to v60.dev.yontrack.com and verified there (#2227) - as `release/5.5` was, by hand, on
+alone: a patch is never deployed to the demo. `release/6.0` is the exception, deployed on demand
+to v60.dev.yontrack.com and verified there (#2227) - as `release/5.5` was on
 v5.dev until its retirement (#2119, #2120). See [Patch releases](patch-release.md), including why
 `.yontrack/ci.yaml` has to declare `SILVER` weakly and add `DEMO.SMOKE` back on `main` rather than
 the other way round.

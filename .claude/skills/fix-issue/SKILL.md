@@ -205,7 +205,7 @@ After implementing, provide a concise summary:
 - What tests cover the fix
 - The branch name, whether it landed on `<base>` (and was cherry-picked to `release/6.0`), the CI
   run that covers it, and the resulting issue status label — and who applied it, CI or you
-- For a fix on `release/6.0`, that its build deploys to v60.dev by itself, and that `SILVER`
-  follows `DEMO.SMOKE` there
+- For a fix on `release/6.0`, that its build is ready to deploy to v60.dev from the slot (one
+  click: the deployment then starts by itself), and that `SILVER` follows `DEMO.SMOKE` there
 
 **Never open a pull request** — leave that to the user.

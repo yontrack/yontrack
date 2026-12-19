@@ -49,7 +49,7 @@ for a branch that may ship nothing.
 
 **The exception: 6.0 → 6.1** (#2227). `release/6.0` was cut at the cutover, from `main` just before
 the `VERSION` bump, because it is a maintenance line with an environment of its own —
-v60.dev.yontrack.com, deployed from every `BRONZE` build of the branch — and the nightly security
+v60.dev.yontrack.com, where a `BRONZE` build of the branch is deployed on demand — and the nightly security
 rescan's subject. `release/5.5` and v5.dev were retired in the same move. See
 [Patch releases](patch-release.md#the-exceptions-maintenance-lines).
 
