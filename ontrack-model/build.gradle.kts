@@ -17,6 +17,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-actuator")
 
     testImplementation(project(":ontrack-test-utils"))
+    testImplementation("com.networknt:json-schema-validator")
 
     testFixturesImplementation("org.springframework:spring-context")
 }

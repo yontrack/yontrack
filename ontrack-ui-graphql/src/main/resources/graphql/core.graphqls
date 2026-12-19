@@ -441,3 +441,26 @@ type WidgetDefinitionPayload implements PayloadInterface {
     """Widget definition: the draft, or the published definition after a publication or a sharing"""
     widgetDefinition: WidgetDefinition
 }
+
+# =================================================================================
+# Widget blocks and views
+# =================================================================================
+
+"""Type of block the view of a widget definition can be made of, registered by Yontrack or one of its extensions"""
+type WidgetBlock {
+    """Unique key of the block: its `type` in a view, and the path of its frontend component"""
+    key: String!
+    """Display name of the block"""
+    name: String!
+    """What the block displays"""
+    description: String!
+    """JSON schema of the options of the block. Its `$ref` are relative to the schema given by `widgetViewSchema`."""
+    optionsSchema: JSON!
+}
+
+extend type Query {
+    """Blocks the view of a widget definition can be made of, sorted by key"""
+    widgetBlocks: [WidgetBlock!]!
+    """JSON schema of the view of a widget definition: the shape of a view, the bindings and every registered block. Also downloadable from the Resources page, as `widget-view`."""
+    widgetViewSchema: JSON!
+}

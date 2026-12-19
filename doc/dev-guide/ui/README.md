@@ -20,5 +20,6 @@ with the API to its pure client aspects.
 * [UI reference data](ui-ref-data.md)
 * [UI user preferences](ui-user-preferences.md)
 * [User menu](user-menu.md)
+* [Widget blocks and views](widget-blocks.md) - the view of a widget definition, bindings, adding a block
 * Framework
   * [Properties](framework-properties.md)

@@ -7123,6 +7123,8 @@ type Query {
     "Name of the webhook"
     name: String
   ): [Webhook!]!
+  "Blocks the view of a widget definition can be made of, sorted by key"
+  widgetBlocks: [WidgetBlock!]!
   "Gets a widget definition by ID, null if it does not exist or cannot be seen by the current user"
   widgetDefinition(id: String!): WidgetDefinition
   "Widget definitions the current user can see: the shared ones, their own private ones and their own drafts, sorted by name"
@@ -7132,6 +7134,8 @@ type Query {
     "Keeps only the definitions in this state"
     state: WidgetDefinitionState
   ): [WidgetDefinition!]!
+  "JSON schema of the view of a widget definition: the shape of a view, the bindings and every registered block. Also downloadable from the Resources page, as `widget-view`."
+  widgetViewSchema: JSON!
   "Gets an existing workflow instance using its ID"
   workflowInstance(
     "ID of the workflow instance"
@@ -9808,6 +9812,18 @@ type Widget {
   key: String!
   name: String!
   preferredHeight: Int!
+}
+
+"Type of block the view of a widget definition can be made of, registered by Yontrack or one of its extensions"
+type WidgetBlock {
+  "What the block displays"
+  description: String!
+  "Unique key of the block: its `type` in a view, and the path of its frontend component"
+  key: String!
+  "Display name of the block"
+  name: String!
+  "JSON schema of the options of the block. Its `$ref` are relative to the schema given by `widgetViewSchema`."
+  optionsSchema: JSON!
 }
 
 "Named, user-authored description of a widget: a GraphQL query, the variables it declares and a view"
