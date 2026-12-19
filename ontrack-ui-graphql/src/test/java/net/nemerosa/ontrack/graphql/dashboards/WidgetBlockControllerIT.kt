@@ -73,6 +73,128 @@ class WidgetBlockControllerIT : AbstractQLKTITSupport() {
     }
 
     @Test
+    fun `The first blocks are registered, with the options they declare`() {
+        user().run {
+            val data = run(
+                """
+                    {
+                        widgetBlocks {
+                            key
+                            name
+                            description
+                            optionsSchema
+                        }
+                    }
+                """
+            )
+            val blocks = data.path("widgetBlocks").associateBy { it.path("key").asString() }
+            // Other blocks may be registered: the test one, the ones of the extensions
+            mapOf(
+                "Stat" to listOf("title", "value", "unit", "link"),
+                "Text" to listOf("content"),
+                "List" to listOf("items", "content"),
+                "Table" to listOf("rows", "columns"),
+                "EntityLink" to listOf("kind", "entity", "text"),
+            ).forEach { (key, options) ->
+                val block = assertNotNull(blocks[key], "The block $key is registered")
+                assertTrue(block.path("name").asString().isNotBlank(), "Name of $key")
+                assertTrue(block.path("description").asString().isNotBlank(), "Description of $key")
+                assertEquals(
+                    options,
+                    block.path("optionsSchema").path("properties").propertyNames().toList(),
+                    "Options of $key"
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `A view made of the first blocks is a valid content`() {
+        user().run {
+            val data = run(
+                """
+                    query(${'$'}view: JSON) {
+                        widgetDefinitionValidation(input: {
+                            name: "Projects",
+                            query: "{ projects { id name branches { id name } } }",
+                            view: ${'$'}view
+                        }) {
+                            valid
+                            problems {
+                                location
+                                code
+                                message
+                            }
+                        }
+                    }
+                """,
+                mapOf(
+                    "view" to mapOf(
+                        "version" to 1,
+                        "blocks" to listOf(
+                            mapOf(
+                                "type" to "Stat",
+                                "options" to mapOf(
+                                    "title" to "Projects",
+                                    "value" to mapOf(
+                                        "\$path" to "/projects",
+                                        "transforms" to listOf(mapOf("type" to "count")),
+                                    ),
+                                ),
+                            ),
+                            mapOf(
+                                "type" to "Text",
+                                "options" to mapOf(
+                                    "content" to listOf("First project: ", mapOf("\$path" to "/projects/0/name")),
+                                ),
+                            ),
+                            mapOf(
+                                "type" to "Table",
+                                "options" to mapOf(
+                                    "rows" to mapOf("\$path" to "/projects"),
+                                    "columns" to listOf(
+                                        mapOf(
+                                            "title" to "Project",
+                                            "cell" to mapOf(
+                                                "type" to "EntityLink",
+                                                "options" to mapOf(
+                                                    "kind" to "PROJECT",
+                                                    "entity" to mapOf("\$item" to ""),
+                                                ),
+                                            ),
+                                        ),
+                                        mapOf(
+                                            "title" to "Branches",
+                                            "cell" to mapOf(
+                                                "type" to "List",
+                                                "options" to mapOf(
+                                                    "items" to mapOf("\$item" to "/branches"),
+                                                    "content" to listOf(
+                                                        mapOf(
+                                                            "type" to "EntityLink",
+                                                            "options" to mapOf(
+                                                                "kind" to "BRANCH",
+                                                                "entity" to mapOf("\$item" to ""),
+                                                            ),
+                                                        ),
+                                                    ),
+                                                ),
+                                            ),
+                                        ),
+                                    ),
+                                ),
+                            ),
+                        ),
+                    ),
+                )
+            )
+            val validation = data.path("widgetDefinitionValidation")
+            assertEquals(emptyList(), validation.path("problems").toList(), "No problem")
+            assertTrue(validation.path("valid").asBoolean(), "Valid content")
+        }
+    }
+
+    @Test
     fun `Any user gets the schema of the views, aggregated from the registered blocks`() {
         user().run {
             val data = run("""{ widgetViewSchema }""")

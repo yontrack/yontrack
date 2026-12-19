@@ -43,7 +43,7 @@ class WidgetDefinitionServiceIT : AbstractDSLTestSupport() {
                 choices = listOf("day", "week", "month"),
             ),
         ),
-        // No block is registered in this module: only a view without any block can be published
+        // The blocks have their own tests: a view without any block is enough for a publication
         view = mapOf("version" to 1, "blocks" to emptyList<Any>()).asJson(),
     )
 

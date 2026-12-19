@@ -103,7 +103,10 @@ Rules:
   `~` and `~1` for `/`. Array items are addressed by index: `/projects/0`.
 - The value is computed in this order: pointer, then `transforms` in their order, then `format`.
 - A pointer leading nowhere gives **no value**: the block shows nothing for that option. It is not
-  an error — a query legitimately returns `null`.
+  an error — a query legitimately returns `null`, and `null` itself is no value.
+- A pointer reads only what the result holds: never `length`, nor anything an object inherits.
+- A binding which is not well-formed — both `$path` and `$item`, a pointer which is not one — gives
+  no value as well: the renderer never fails on a view, whatever was stored.
 
 ### Repeat and the current item
 
@@ -144,7 +147,21 @@ Rules:
 {"$item": "/ratio", "format": {"type": "number", "decimals": 1, "unit": "%"}}
 ```
 
-A formatter given a value it does not apply to displays that value unchanged.
+A formatter given a value it does not apply to displays that value unchanged, and so does a
+formatter whose options are not the ones above. No value stays no value. What is displayed:
+
+- `date` — in the time zone of the reader, as everywhere in the UI: `2026 Mar 09` (`date`), `14:05`
+  (`time`), `2026 Mar 09, 14:05` (`datetime`), `3 hours ago` (`relative`). It applies to a text
+  starting with an ISO date, never to a number.
+- `duration` — the largest unit of the duration and, when it is not zero, the one under it: `2h 5m`,
+  `1d`, `1m 5s`, `12s`, `0s`; under one second, `450ms`. It applies to a number which is not
+  negative.
+- `number` — the separators of the locale of the browser, and the `unit` **as it is written**, with
+  no space added: `"unit": "%"` gives `87.3%`, `"unit": " builds"` gives `3 builds`.
+
+A value which is still an object or an array when a block displays it as a text — a path which
+stopped too early — is displayed as JSON, so that the author of the view sees what the path leads
+to.
 
 ### Transforms
 
@@ -153,7 +170,7 @@ A formatter given a value it does not apply to displays that value unchanged.
 
 | `type`     | Arguments                                        | Result                                                    |
 |------------|--------------------------------------------------|-----------------------------------------------------------|
-| `sort`     | `by`: pointer in each item (default `""`); `order`: `asc` (default) or `desc` | The array, sorted. Numbers as numbers, anything else as text, no value last; stable |
+| `sort`     | `by`: pointer in each item (default `""`); `order`: `asc` (default) or `desc` | The array, sorted. Numbers first and as numbers, then anything else as text; `desc` reverses that. No value last **in both orders**; stable |
 | `limit`    | `count` (required, ≥ 0)                          | The first `count` items                                   |
 | `count`    | —                                                | A number: how many items                                  |
 | `sum`      | `by`: pointer in each item (default `""`)        | A number: the sum, items without a number counting for 0  |
@@ -170,7 +187,10 @@ A formatter given a value it does not apply to displays that value unchanged.
 - `count` and `sum` reduce the array to a number: nothing follows them but a `format`. The schema
   does not express that order: the validation of a definition refuses it (see below), and a
   transform placed after them gives no value.
-- A transform applied to anything but an array gives no value.
+- A transform applied to anything but an array gives no value, and so does a transform the
+  renderer does not know, or one without the argument it requires (`limit` without a `count`).
+- `group-by` puts the items without a value under the key `null`, and never mixes the number `1`
+  and the text `"1"`.
 - After a `group-by`, the items are the groups: the next pointers read `/key` and `/items`.
 
 A computation this list cannot do is answered by a better query, or by a new transform in a later
@@ -250,6 +270,9 @@ class StatBlock : AbstractBlock(
 )
 ```
 
+The blocks of Yontrack itself are beside `Block`, one class each: `StatBlock`, `TextBlock`,
+`ListBlock`, `TableBlock`, `EntityLinkBlock`.
+
 - `key` is the `type` of the block in a view **and** the path of its frontend component. An
   extension prefixes it: `extension/<extension>/<Name>`. Two blocks with the same key stop the
   application at startup. Never change a key once released: views are stored with it.
@@ -283,12 +306,126 @@ test-only block.
 
 ### Frontend
 
-The renderer loads the component of a block from its key, the way `DashboardWidgetCellWrapper`
-loads a widget, and gives it its options with the bindings already resolved: a block component
-never reads the result of the query, never resolves a pointer and never formats on its own.
+The component of the block of key `<key>` is the default export of
+`ontrack-web-core/components/framework/widget-block/<key>/Block.js` — `widget-block/Stat/Block.js`,
+`widget-block/extension/github/Workflow/Block.js`. Creating the file is the whole registration: the
+renderer loads it from the key, through the import of `Dynamic` (`importDynamic`), the way
+`DashboardWidgetCellWrapper` loads a widget. A key is a path of plain names (letters, digits, `-`
+and `_`): anything else is an unknown block, and never reaches the import.
 
-The renderer, the directory of the block components and their props come with #2232, which
-completes this section.
+It gets **one prop, `options`**: the options of the block with the bindings already resolved. A
+block component never reads the result of the query, never resolves a pointer and never formats
+on its own.
+
+```jsx
+import {Statistic} from "antd";
+import {displayText} from "@components/dashboards/view/bindings";
+
+export default function StatBlock({options}) {
+    const {title, value} = options
+    return <Statistic title={displayText(title) || undefined} value={displayText(value)}/>
+}
+```
+
+What `options` holds:
+
+- a literal, as it is written;
+- for a binding, its value — `undefined` when it has none. It is whatever the result holds: a text
+  where a number was expected, an object, an array. A block never trusts it, and displays a scalar
+  with `displayText(value)`, which gives an empty text for no value;
+- a list, or an object of an `objects` option, resolved item by item;
+- a **block held by an option** (`block`, `blocks`), exactly as it is written in the view: its
+  bindings depend on the current item, which only the holding block knows.
+
+A block holding others renders them with `ViewBlock` (one block) or `ViewBlocks` (a list), and
+sets their current item with `ViewItem`:
+
+```jsx
+import {ViewBlock} from "@components/dashboards/view/ViewBlocks";
+import {ViewItem} from "@components/dashboards/view/ViewScope";
+
+rows.map((row, index) =>
+    <ViewItem key={index} value={row}>
+        <ViewBlock block={column.cell}/>
+    </ViewItem>
+)
+```
+
+Without a `ViewItem`, the held blocks keep the current item of the holding block.
+
+The renderer has no schema: it tells a held block from any other object **by its shape** — an
+object with a text `type`, and no field but `type`, `options` and `repeat`. So never declare, in
+an `objects` option, an object which could be made of those three names only.
+
+A link written in a view or read in the result goes through `ViewLink`
+(`@components/dashboards/view/ViewLink`): a page of Yontrack (`/project/12`) or an `http(s)`
+address is a link, anything else — `javascript:` above all — is displayed without one.
+
+Test the component by rendering a view with `ViewRenderer`, as
+`__tests__/components/dashboards/view/ViewRenderer.test.js` does.
+
+## The renderer
+
+```jsx
+import ViewRenderer from "@components/dashboards/view/ViewRenderer";
+
+<ViewRenderer view={definition.view} data={data}/>
+```
+
+| Prop   | What                                                              |
+|--------|-------------------------------------------------------------------|
+| `view` | The view, `{"version": 1, "blocks": [...]}`                       |
+| `data` | The result of the query: the `data` of the GraphQL response       |
+
+It runs no query and knows nothing of dashboards: the configurable widget and the preview of the
+designer give it what they have. It never fails on what it is given:
+
+- no `view` displays nothing, and a `version` it does not know a notice;
+- a block is displayed once, or once per item of its `repeat`; a `repeat` which does not lead to
+  an array displays nothing;
+- an **unknown block** — no component for its key, or a `type` which is not a key — displays a
+  placeholder naming the type (`UnknownBlock`), where the block would be, also inside a table or a
+  list;
+- a **block which fails** is contained by an error boundary of its own: an error notice in its
+  place (`BlockError`), the rest of the view being displayed. It is tried again when the view, the
+  result or its current item changes.
+
+The bindings are resolved by code of our own — `pointer.js`, `transforms.js`, `formatters.js`,
+`bindings.js` — with no expression or template library, no `eval` and no `new Function`: adding a
+transform or a formatter is one entry in `ViewTransform` / `ViewFormatter` and one function in
+`transforms.js` / `formatters.js`, tested in `bindings.test.js`.
+
+## The blocks of Yontrack
+
+| Key          | Options                                                                              | Sets the current item |
+|--------------|--------------------------------------------------------------------------------------|-----------------------|
+| `Stat`       | `value` (required), `title`, `unit`, `link`                                          | no                    |
+| `Text`       | `content` (required): one value, or a list of values put end to end                  | no                    |
+| `List`       | `items` (required, an array), `content` (required, blocks)                           | each item, for `content` |
+| `Table`      | `rows` (required, an array), `columns` (required): `title` and `cell`, one block     | each row, for the `cell` of every column |
+| `EntityLink` | `kind` (required): `PROJECT`, `BRANCH`, `BUILD`, `PROMOTION_LEVEL` or `VALIDATION_STAMP`; `entity` (required, a binding); `text` | no |
+
+```json
+{
+  "type": "Table",
+  "options": {
+    "rows": {"$path": "/projects"},
+    "columns": [
+      {"title": "Project", "cell": {"type": "EntityLink", "options": {"kind": "PROJECT", "entity": {"$item": ""}}}},
+      {"title": "Branches", "cell": {"type": "Text", "options": {"content": [{"$item": "/branches", "transforms": [{"type": "count"}]}, " branch(es)"]}}}
+    ]
+  }
+}
+```
+
+- `EntityLink` reads an **object** of the result and hands it to the link component of its kind
+  (`ProjectLink`, `BranchLink`, `BuildLink`, `PromotionLevelLink`, `ValidationStampLink`): the query
+  must select the `id` of the entity — without it nothing is displayed — and its `name`. A branch
+  or a build also shows its `displayName` when selected, a promotion level or a validation stamp its
+  image when `image` is selected.
+- The title of a column is resolved with the table, outside its rows: `$item` in it reads the
+  current item of the table itself.
+- `Text` never reads HTML nor markdown, and keeps the line breaks of its content.
 
 ## Where things are
 
@@ -296,6 +433,9 @@ completes this section.
 |----------------------------------------|------------------------------------------------------------------------|
 | `Block`, `AbstractBlock`, `blockOptions` | `ontrack-model/.../model/dashboards/blocks/`                         |
 | The schema: `ViewSchema`, `ViewFormatter`, `ViewTransform` | `ontrack-model/.../model/dashboards/blocks/ViewSchema.kt` |
+| The blocks of Yontrack: `StatBlock`, `TextBlock`, `ListBlock`, `TableBlock`, `EntityLinkBlock` | `ontrack-model/.../model/dashboards/blocks/` |
+| Their components, and the ones of the extensions | `ontrack-web-core/components/framework/widget-block/<key>/Block.js` |
+| Renderer: `ViewRenderer`, `ViewBlocks`, `ViewItem`, the bindings | `ontrack-web-core/components/dashboards/view/` |
 | Registry: `BlockService`               | `ontrack-service/.../service/dashboards/BlockServiceImpl.kt`           |
 | Aggregated schema: `ViewSchemaService`, Resources entry | `ontrack-service/.../service/dashboards/ViewJsonSchemaProvider.kt` |
 | GraphQL                                | `ontrack-ui-graphql/.../graphql/dashboards/WidgetBlockController.kt`   |

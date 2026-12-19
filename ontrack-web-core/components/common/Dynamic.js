@@ -5,6 +5,14 @@ import InlineError from "@components/common/InlineError";
 
 // See https://react.dev/reference/react/lazy
 
+/**
+ * Imports a component by its path under `components/`.
+ *
+ * Whatever loads a component by a key goes through this import - `Dynamic` below, the blocks of a
+ * widget view - so that the bundler keeps one context for all of them.
+ */
+export const importDynamic = (path) => import(`../${path}`)
+
 function LoadingError({path}) {
     return <InlineError message={`Could not load dynamic component at ${path}. This is a defect.`}/>
 }
@@ -12,7 +20,7 @@ function LoadingError({path}) {
 export default function useDynamic({path, props}, dependencies = []) {
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    const Component = useMemo(() => lazy(() => import(`../${path}`)), [path])
+    const Component = useMemo(() => lazy(() => importDynamic(path)), [path])
 
     const logError = (error) => {
         console.log(error)
