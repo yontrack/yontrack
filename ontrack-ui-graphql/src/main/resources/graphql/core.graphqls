@@ -153,6 +153,12 @@ type Dashboard {
     userScope: DashboardContextUserScope!
     widgets: [WidgetInstance!]!
     authorizations: DashboardAuthorizations!
+    """
+    The private widget definitions this dashboard uses, sorted by name. A shared dashboard uses
+    only shared definitions: these ones are shared together with the dashboard when
+    `shareDashboard` is called with `shareWidgetDefinitions`.
+    """
+    privateWidgetDefinitions: [WidgetDefinition!]!
     """Exports this dashboard as a YAML snippet ready to use with applyDashboards"""
     asYaml: String!
 }
@@ -169,7 +175,10 @@ extend type Query {
 extend type Mutation {
     """Saves a dashboard"""
     saveDashboard(input: SaveDashboardInput!): SaveDashboardPayload
-    """Shares a dashboard"""
+    """
+    Shares a private dashboard, which cannot be undone. A shared dashboard uses only shared widget
+    definitions: see `shareWidgetDefinitions` in the input.
+    """
     shareDashboard(input: ShareDashboardInput!): ShareDashboardPayload
     """Deletes a dashboard"""
     deleteDashboard(input: DeleteDashboardInput!): DeletionPayload
@@ -216,6 +225,11 @@ type SaveDashboardPayload implements PayloadInterface {
 input ShareDashboardInput {
     """UUID of the dashboard to share"""
     uuid: String!
+    """
+    Shares the private widget definitions the dashboard uses in the same step. Without it,
+    sharing a dashboard which uses private definitions is refused.
+    """
+    shareWidgetDefinitions: Boolean! = false
 }
 
 input DeleteDashboardInput {

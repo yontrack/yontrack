@@ -1509,6 +1509,12 @@ type Dashboard {
   asYaml: String!
   authorizations: DashboardAuthorizations!
   name: String!
+  """
+  The private widget definitions this dashboard uses, sorted by name. A shared dashboard uses
+  only shared definitions: these ones are shared together with the dashboard when
+  `shareDashboard` is called with `shareWidgetDefinitions`.
+  """
+  privateWidgetDefinitions: [WidgetDefinition!]!
   userScope: DashboardContextUserScope!
   uuid: String!
   widgets: [WidgetInstance!]!
@@ -5613,7 +5619,10 @@ type Mutation {
     "Input for the mutation"
     input: ShareBuildFilterInput
   ): ShareBuildFilterPayload
-  "Shares a dashboard"
+  """
+  Shares a private dashboard, which cannot be undone. A shared dashboard uses only shared widget
+  definitions: see `shareWidgetDefinitions` in the input.
+  """
   shareDashboard(input: ShareDashboardInput!): ShareDashboardPayload
   "Shares or updates a filter at project level"
   shareSCMFileChangeFilter(
@@ -14291,6 +14300,11 @@ input ShareBuildFilterInput {
 }
 
 input ShareDashboardInput {
+  """
+  Shares the private widget definitions the dashboard uses in the same step. Without it,
+  sharing a dashboard which uses private definitions is refused.
+  """
+  shareWidgetDefinitions: Boolean! = false
   "UUID of the dashboard to share"
   uuid: String!
 }

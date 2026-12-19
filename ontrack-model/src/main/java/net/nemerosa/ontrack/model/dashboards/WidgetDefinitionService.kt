@@ -73,12 +73,18 @@ interface WidgetDefinitionService {
     fun publish(id: String): WidgetDefinition
 
     /**
-     * Shares a private published definition with every user.
+     * Shares a private published definition with every user. This cannot be undone: there is
+     * no way to make a shared definition private again.
      */
     fun share(id: String): WidgetDefinition
 
     /**
      * Deletes a definition. Deleting a published definition deletes the draft opened on it.
+     *
+     * A definition in use is not deleted, by anybody: every dashboard having it in a configurable
+     * widget counts, the private dashboards of the other users included.
+     *
+     * @throws WidgetDefinitionInUseException If at least one dashboard uses the definition
      */
     fun delete(id: String)
 

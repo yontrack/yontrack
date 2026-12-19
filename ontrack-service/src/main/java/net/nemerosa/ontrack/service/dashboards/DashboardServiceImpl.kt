@@ -11,6 +11,7 @@ import net.nemerosa.ontrack.model.security.SecurityService
 import net.nemerosa.ontrack.model.security.isGlobalFunctionGranted
 import net.nemerosa.ontrack.yaml.Yaml
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 import java.util.*
 
 @Service
@@ -46,6 +47,7 @@ class DashboardServiceImpl(
         return list
     }
 
+    @Transactional
     override fun shareDashboard(input: ShareDashboardInput): Dashboard {
         // Checking the rights
         securityService.checkGlobalFunction(DashboardSharing::class.java)
@@ -58,8 +60,45 @@ class DashboardServiceImpl(
         check(existing.userScope == DashboardContextUserScope.PRIVATE) {
             "Expected private dashboard."
         }
+        // A shared dashboard uses only shared definitions
+        val privateDefinitions = getPrivateWidgetDefinitions(existing)
+        if (privateDefinitions.isNotEmpty()) {
+            if (input.shareWidgetDefinitions) {
+                privateDefinitions.forEach { widgetDefinitionService.share(it.id) }
+            } else {
+                throw DashboardPrivateWidgetDefinitionsException(privateDefinitions.map { it.name })
+            }
+        }
         // Updating
         return dashboardStorageService.saveDashboard(existing.share())
+    }
+
+    override fun getPrivateWidgetDefinitions(dashboard: Dashboard): List<WidgetDefinition> =
+        if (dashboard.userScope == DashboardContextUserScope.PRIVATE) {
+            privateWidgetDefinitions(dashboard.widgetDefinitionIds)
+        } else {
+            // A shared dashboard uses only shared definitions, and a built-in one uses none
+            emptyList()
+        }
+
+    /**
+     * Among some widget definitions, the private ones. What the current user cannot see is left
+     * out: a private definition is seen by its owner only.
+     */
+    private fun privateWidgetDefinitions(ids: Collection<String>): List<WidgetDefinition> =
+        ids.distinct()
+            .mapNotNull { widgetDefinitionService.findDefinition(it) }
+            .filter { it.scope == WidgetDefinitionScope.PRIVATE }
+            .sortedWith(compareBy({ it.name }, { it.id }))
+
+    /**
+     * A shared dashboard uses only shared widget definitions.
+     */
+    private fun checkSharedWidgetDefinitions(ids: Collection<String>) {
+        val privateDefinitions = privateWidgetDefinitions(ids)
+        if (privateDefinitions.isNotEmpty()) {
+            throw DashboardPrivateWidgetDefinitionsException(privateDefinitions.map { it.name })
+        }
     }
 
     override fun saveDashboard(input: SaveDashboardInput): Dashboard {
@@ -79,8 +118,21 @@ class DashboardServiceImpl(
         if (existingDashboard != null && (input.uuid.isNullOrBlank() || input.uuid != existingDashboard.uuid)) {
             throw DashboardNameAlreadyExistsException(input.name)
         }
+        // Unsharing does not exist
+        val stored = input.uuid?.takeIf { it.isNotBlank() }?.let { dashboardStorageService.findDashboardByUuid(it) }
+        if (stored?.userScope == DashboardContextUserScope.SHARED && input.userScope == DashboardContextUserScope.PRIVATE) {
+            throw DashboardCannotUnshareException()
+        }
         // Checks the widget definitions of the configurable widgets
         input.widgets.forEach { checkWidgetDefinition(it) }
+        // A shared dashboard uses only shared definitions
+        if (input.userScope == DashboardContextUserScope.SHARED) {
+            checkSharedWidgetDefinitions(
+                input.widgets
+                    .filter { it.key == ConfigurableWidget.KEY }
+                    .mapNotNull { ConfigurableWidgetConfig.definitionIdOf(it.config) }
+            )
+        }
         // Fills the IDs
         val dashboard = Dashboard(
             uuid = input.uuid?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString(),
@@ -207,6 +259,9 @@ class DashboardServiceImpl(
             userScope = DashboardContextUserScope.SHARED,
             widgets = widgets,
         )
+        // A shared dashboard uses only shared definitions. The definitions which do not exist, or
+        // which the current user cannot see, are not checked here.
+        checkSharedWidgetDefinitions(dashboard.widgetDefinitionIds)
         dashboardStorageService.saveDashboard(dashboard)
         return dashboard
     }

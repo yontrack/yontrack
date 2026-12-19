@@ -1,7 +1,10 @@
 package net.nemerosa.ontrack.service.dashboards
 
+import net.nemerosa.ontrack.json.asJson
 import net.nemerosa.ontrack.model.dashboards.Dashboard
 import net.nemerosa.ontrack.model.dashboards.DashboardContextUserScope
+import net.nemerosa.ontrack.model.dashboards.widgets.ConfigurableWidget
+import net.nemerosa.ontrack.model.dashboards.widgets.ConfigurableWidgetConfig
 import net.nemerosa.ontrack.model.security.SecurityService
 import net.nemerosa.ontrack.model.structure.ID
 import net.nemerosa.ontrack.model.support.StorageService
@@ -32,6 +35,20 @@ class DashboardStorageServiceImpl(
             size = MAX_DASHBOARDS,
             query = "data->'dashboard'->>'userScope' = 'SHARED'",
         ).map { it.dashboard }
+
+    override fun countDashboardsUsingWidgetDefinition(id: String): Int =
+        storageService.count(
+            store = STORE,
+            query = "data->'dashboard'->'widgets' @> CAST(:widget AS JSONB)",
+            queryVariables = mapOf(
+                "widget" to listOf(
+                    mapOf(
+                        "key" to ConfigurableWidget.KEY,
+                        "config" to mapOf(ConfigurableWidgetConfig.DEFINITION to id),
+                    )
+                ).asJson().toString()
+            ),
+        )
 
     override fun saveDashboard(dashboard: Dashboard): Dashboard {
         if (dashboard.userScope == DashboardContextUserScope.BUILT_IN) {

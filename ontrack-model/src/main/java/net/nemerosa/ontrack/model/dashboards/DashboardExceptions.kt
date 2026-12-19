@@ -34,3 +34,20 @@ class DashboardWidgetDefinitionRequiredException : InputException(
 class DashboardWidgetDefinitionNotAvailableException(id: String) : InputException(
     "The widget definition $id does not exist, is not published or cannot be seen."
 )
+
+/**
+ * A shared dashboard uses only shared widget definitions.
+ *
+ * @param names Names of the private definitions the dashboard uses - the current user sees them
+ */
+class DashboardPrivateWidgetDefinitionsException(names: List<String>) : InputException(
+    "A shared dashboard uses only shared widget definitions. " +
+            "These ones are private: ${names.sorted().joinToString(", ")}."
+)
+
+/**
+ * Unsharing does not exist.
+ */
+class DashboardCannotUnshareException : InputException(
+    "A shared dashboard cannot be made private again."
+)

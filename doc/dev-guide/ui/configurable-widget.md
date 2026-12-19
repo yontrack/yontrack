@@ -61,7 +61,37 @@ exist, is a draft or is private to somebody else). The values are not checked on
 value which does not fit is a notice in the cell, never a refusal. The dashboard page shows the
 refusal and stays in edition.
 
-`applyDashboards` (the YAML import) does not check anything yet.
+## Dashboards and definitions stay consistent
+
+Three rules, all enforced on the server (`DashboardWidgetDefinitionConsistencyIT`):
+
+1. **A shared dashboard uses only shared definitions.**
+   - `saveDashboard` with the `SHARED` scope refuses the private definitions, by name:
+     `DashboardPrivateWidgetDefinitionsException` — *A shared dashboard uses only shared widget
+     definitions. These ones are private: A, B.* Naming them reveals nothing: a private
+     definition on a dashboard is always one of the current user.
+   - `shareDashboard` refuses the same way, unless its input carries
+     `shareWidgetDefinitions: true`: the private definitions the dashboard uses are then shared
+     with it, in one transaction — all of it or nothing. It needs `DashboardSharing`, which
+     sharing the dashboard already requires.
+   - `Dashboard.privateWidgetDefinitions` (`DashboardService.getPrivateWidgetDefinitions`) lists
+     what would be shared. The dashboard page shows them in the confirmation of "Share current
+     dashboard" (`ShareDashboardConfirmation`), and sends `shareWidgetDefinitions` when there is
+     at least one.
+   - `applyDashboards` creates shared dashboards: it refuses the private definitions the caller
+     can see in the same way. An ID which resolves to nothing the caller can see is not checked
+     there yet.
+2. **A definition in use cannot be deleted**, by anybody — the owner and whoever holds
+   `DashboardGlobal` alike. "In use" is one configurable widget of one stored dashboard at least,
+   whatever its scope and whoever owns it (`DashboardStorageService.countDashboardsUsingWidgetDefinition`).
+   The refusal is a `WidgetDefinitionInUseException`, a user error of the `deleteWidgetDefinition`
+   payload: *The widget definition "Name" cannot be deleted: it is used by 3 dashboards.* It gives
+   the **number** of dashboards and never their names: most of them may be private to other users.
+   The permission is checked first: who may not delete the definition is not told whether it is
+   used. A draft is never in use, and the draft opened on a definition in use is deleted freely.
+3. **Unsharing does not exist**, for a definition as for a dashboard: no mutation makes a shared
+   definition private, and `saveDashboard` refuses to save a shared dashboard as a private one
+   (`DashboardCannotUnshareException`). The confirmation of a sharing says so.
 
 ## Display
 

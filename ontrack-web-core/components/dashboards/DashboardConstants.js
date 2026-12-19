@@ -11,6 +11,10 @@ export const gqlDashboardFragment = gql`
             share
             delete
         }
+        privateWidgetDefinitions {
+            id
+            name
+        }
         widgets {
             uuid
             key
@@ -52,8 +56,8 @@ export const saveDashboardQuery = gql`
 `
 
 export const shareDashboardQuery = gql`
-    mutation ShareDashboard($uuid: String!) {
-        shareDashboard(input: {uuid: $uuid}) {
+    mutation ShareDashboard($uuid: String!, $shareWidgetDefinitions: Boolean!) {
+        shareDashboard(input: {uuid: $uuid, shareWidgetDefinitions: $shareWidgetDefinitions}) {
             errors {
                 message
             }

@@ -1,4 +1,4 @@
-import {graphQLCallMutation} from "@ontrack/graphql";
+import {graphQLCall, graphQLCallMutation} from "@ontrack/graphql";
 
 const gqlWidgetDefinition = `
     errors { message }
@@ -32,6 +32,30 @@ const call = async (connection, userNode, query, variables) => {
  * @return The published definition: `{id, name, state, scope}`
  */
 export const createSharedWidgetDefinition = async (connection, content) => {
+    const published = await createPrivateWidgetDefinition(connection, content)
+    return call(
+        connection,
+        'shareWidgetDefinition',
+        `
+            mutation ShareWidgetDefinition($id: String!) {
+                shareWidgetDefinition(input: {id: $id}) {
+                    ${gqlWidgetDefinition}
+                }
+            }
+        `,
+        {id: published.id}
+    )
+}
+
+/**
+ * Creates a widget definition and publishes it, without sharing it: it stays private to the user
+ * of the connection, who is the only one to place it on a dashboard.
+ *
+ * @param connection Connection to Yontrack
+ * @param content `{name, description, query, variables, view}`
+ * @return The published definition: `{id, name, state, scope}`
+ */
+export const createPrivateWidgetDefinition = async (connection, content) => {
     const draft = await call(
         connection,
         'createWidgetDefinitionDraft',
@@ -56,19 +80,21 @@ export const createSharedWidgetDefinition = async (connection, content) => {
         `,
         contentVariables(content)
     )
-    await publishWidgetDefinition(connection, draft.id)
-    return call(
+    return publishWidgetDefinition(connection, draft.id)
+}
+
+/**
+ * Gets a widget definition the user of the connection can see.
+ *
+ * @return `{id, name, state, scope}`, `null` when there is none
+ */
+export const findWidgetDefinition = async (connection, id) => {
+    const data = await graphQLCall(
         connection,
-        'shareWidgetDefinition',
-        `
-            mutation ShareWidgetDefinition($id: String!) {
-                shareWidgetDefinition(input: {id: $id}) {
-                    ${gqlWidgetDefinition}
-                }
-            }
-        `,
-        {id: draft.id}
+        `query WidgetDefinition($id: String!) { widgetDefinition(id: $id) { id name state scope } }`,
+        {id}
     )
+    return data.widgetDefinition
 }
 
 /**

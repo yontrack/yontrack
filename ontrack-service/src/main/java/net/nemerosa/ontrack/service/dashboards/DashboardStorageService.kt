@@ -11,6 +11,14 @@ interface DashboardStorageService {
 
     fun findSharedDashboards(): List<Dashboard>
 
+    /**
+     * Counts the dashboards having a widget definition in one of their configurable widgets,
+     * whatever their scope and whoever they belong to.
+     *
+     * @param id ID of the widget definition
+     */
+    fun countDashboardsUsingWidgetDefinition(id: String): Int
+
     fun saveDashboard(dashboard: Dashboard): Dashboard
 
     fun deleteDashboard(uuid: String)

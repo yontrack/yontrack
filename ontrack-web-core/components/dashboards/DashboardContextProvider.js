@@ -11,6 +11,10 @@ import {Modal} from "antd";
 import {GridTableContext} from "@components/grid/GridTableContext";
 import {useRouter} from "next/router";
 import {callGraphQL, useQuery} from "@components/services/GraphQL";
+import ShareDashboardConfirmation, {
+    privateWidgetDefinitions,
+    shareDashboardOkText
+} from "@components/dashboards/ShareDashboardConfirmation";
 
 export const DashboardContext = createContext({
     /**
@@ -37,7 +41,7 @@ export const DashboardContext = createContext({
     refresh: () => {
     },
     /**
-     * Shares the current dashboard
+     * Deletes the current dashboard
      */
     deleteDashboard: () => {
     },
@@ -187,15 +191,35 @@ export default function DashboardContextProvider({children}) {
         setDashboardRefresh(dashboardRefresh + 1)
     }
 
+    /**
+     * Sharing is confirmed first, since it cannot be undone. A shared dashboard uses only shared
+     * widget definitions: the confirmation lists the private ones the dashboard uses, and
+     * accepting it shares them with the dashboard, in one step.
+     */
     const shareDashboard = () => {
         if (dashboard && dashboard.authorizations.share) {
-            setDashboard({
-                ...dashboard,
-                userScope: 'SHARED',
-            })
-            callGraphQL({
-                query: shareDashboardQuery,
-                variables: {uuid: dashboard.uuid},
+            modalApi.confirm({
+                title: "Sharing a dashboard",
+                content: <ShareDashboardConfirmation dashboard={dashboard}/>,
+                okText: shareDashboardOkText(dashboard),
+                width: 520,
+                onOk: () => callGraphQL({
+                    query: shareDashboardQuery,
+                    variables: {
+                        uuid: dashboard.uuid,
+                        shareWidgetDefinitions: privateWidgetDefinitions(dashboard).length > 0,
+                    },
+                }).then(data => {
+                    const errors = data?.shareDashboard?.errors
+                    if (errors?.length > 0) {
+                        modalApi.error({
+                            title: "The dashboard was not shared",
+                            content: errors[0].message,
+                        })
+                    } else {
+                        refresh()
+                    }
+                }),
             })
         }
     }

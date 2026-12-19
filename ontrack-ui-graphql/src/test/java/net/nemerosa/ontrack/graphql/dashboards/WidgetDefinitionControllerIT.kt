@@ -430,6 +430,145 @@ class WidgetDefinitionControllerIT : AbstractQLKTITSupport() {
     }
 
     /**
+     * Saves a private dashboard with one configurable widget, as the current user.
+     *
+     * @return UUID of the dashboard
+     */
+    private fun saveDashboardWith(definitionId: String): String =
+        run(
+            """
+                mutation {
+                    saveDashboard(input: {
+                        name: "${uid("dash_")}",
+                        userScope: PRIVATE,
+                        widgets: [{
+                            key: "home/Configurable",
+                            config: {definition: "$definitionId", variables: {}},
+                            layout: {x: 0, y: 0, w: 12, h: 20}
+                        }],
+                        select: false,
+                    }) {
+                        errors {
+                            message
+                        }
+                        dashboard {
+                            uuid
+                        }
+                    }
+                }
+            """
+        ).let { data ->
+            assertNoUserError(data, "saveDashboard")
+            data.path("saveDashboard").path("dashboard").getRequiredTextField("uuid")
+        }
+
+    @Test
+    fun `Deleting a definition in use is refused with the number of dashboards as a user error`() {
+        val owner = user()
+        val id = owner.run {
+            createPublished("In use").also { definition("shareWidgetDefinition", """{id: "$it"}""") }
+        }
+        // On the private dashboards of two other users
+        repeat(2) {
+            user().run { saveDashboardWith(id) }
+        }
+        owner.run {
+            run(
+                """
+                    mutation {
+                        deleteWidgetDefinition(input: {id: "$id"}) {
+                            errors {
+                                message
+                                exception
+                            }
+                        }
+                    }
+                """
+            ) { data ->
+                assertEquals(
+                    listOf(
+                        mapOf(
+                            "message" to "The widget definition \"In use\" cannot be deleted: it is used by 2 dashboards.",
+                            "exception" to WidgetDefinitionInUseException::class.java.name,
+                        )
+                    ).asJson(),
+                    data.path("deleteWidgetDefinition").path("errors")
+                )
+            }
+            assertNotNull(widgetDefinitionService.findDefinition(id))
+        }
+    }
+
+    @Test
+    fun `A dashboard gives its private definitions and is shared together with them`() {
+        user().run {
+            val name = uid("wd_")
+            val id = createPublished(name)
+            val uuid = saveDashboardWith(id)
+            // The dashboard tells what sharing it would share
+            run(
+                """
+                    {
+                        userDashboards {
+                            uuid
+                            privateWidgetDefinitions {
+                                id
+                                name
+                            }
+                        }
+                    }
+                """
+            ) { data ->
+                assertEquals(
+                    listOf(mapOf("id" to id, "name" to name)).asJson(),
+                    data.path("userDashboards").values().single { it.getRequiredTextField("uuid") == uuid }
+                        .path("privateWidgetDefinitions")
+                )
+            }
+            // Not shared on its own
+            fun share(input: String) = run(
+                """
+                    mutation {
+                        shareDashboard(input: {uuid: "$uuid"$input}) {
+                            errors {
+                                message
+                            }
+                            dashboard {
+                                userScope
+                                privateWidgetDefinitions {
+                                    id
+                                }
+                            }
+                        }
+                    }
+                """
+            ).path("shareDashboard")
+            assertEquals(
+                listOf(
+                    mapOf(
+                        "message" to "A shared dashboard uses only shared widget definitions. " +
+                                "These ones are private: $name."
+                    )
+                ).asJson(),
+                share("").path("errors")
+            )
+            assertEquals(WidgetDefinitionScope.PRIVATE, widgetDefinitionService.getDefinition(id).scope)
+            // Shared with its definitions
+            assertEquals(
+                mapOf(
+                    "errors" to null,
+                    "dashboard" to mapOf(
+                        "userScope" to "SHARED",
+                        "privateWidgetDefinitions" to emptyList<Any>(),
+                    ),
+                ).asJson(),
+                share(", shareWidgetDefinitions: true")
+            )
+            assertEquals(WidgetDefinitionScope.SHARED, widgetDefinitionService.getDefinition(id).scope)
+        }
+    }
+
+    /**
      * A query asking for a mutation, with a variable which is not declared, and a view using a
      * block which does not exist and a path which is no JSON Pointer.
      */

@@ -32,6 +32,10 @@ class DashboardController(
     @SchemaMapping
     fun authorizations(dashboard: Dashboard): DashboardAuthorizations = dashboardService.getAuthorizations(dashboard)
 
+    @SchemaMapping
+    fun privateWidgetDefinitions(dashboard: Dashboard): List<WidgetDefinition> =
+        dashboardService.getPrivateWidgetDefinitions(dashboard)
+
     @MutationMapping
     fun saveDashboard(@Argument input: SaveDashboardInput): SaveDashboardPayload =
         try {

@@ -22,6 +22,7 @@ class WidgetDefinitionServiceImpl(
     private val securityService: SecurityService,
     private val widgetDefinitionStorageService: WidgetDefinitionStorageService,
     private val widgetDefinitionValidationService: WidgetDefinitionValidationService,
+    private val dashboardStorageService: DashboardStorageService,
 ) : WidgetDefinitionService {
 
     private val currentAccountId: Int? get() = securityService.currentUser?.account?.id()
@@ -129,6 +130,11 @@ class WidgetDefinitionServiceImpl(
             throw AccessDeniedException("Not allowed to delete the widget definition $id")
         }
         if (definition.state == WidgetDefinitionState.PUBLISHED) {
+            // A definition in use is not deleted. A draft is never in use: it is not placed on a dashboard.
+            val count = dashboardStorageService.countDashboardsUsingWidgetDefinition(id)
+            if (count > 0) {
+                throw WidgetDefinitionInUseException(definition, count)
+            }
             widgetDefinitionStorageService.findDraftOf(id)?.let {
                 widgetDefinitionStorageService.deleteDefinition(it.id)
             }

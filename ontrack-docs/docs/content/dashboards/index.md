@@ -23,7 +23,7 @@ From the **Dashboard** menu you can:
 - **Create a new dashboard** — starts with a blank private dashboard in edit mode
 - **Clone current dashboard** — duplicates the active dashboard as a new private copy
 - **Edit current dashboard** — enter edit mode to add, move, resize, or remove widgets
-- **Share current dashboard** — promote a private dashboard to shared (requires `DashboardSharing`)
+- **Share current dashboard** — promote a private dashboard to shared (requires `DashboardSharing`), after a confirmation: sharing cannot be undone
 - **Delete current dashboard** — remove the active dashboard (built-in dashboards cannot be deleted)
 
 In edit mode, every widget displays the name of its type beside its commands, since its title, which may be custom,
