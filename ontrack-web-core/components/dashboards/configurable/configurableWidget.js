@@ -199,3 +199,31 @@ export function validateVariableValue(variable, value) {
     }
     return null
 }
+
+/**
+ * The widget which places a published definition on a dashboard, under the widgets it already
+ * has: what "Add a widget" does with a definition, for a definition which was just published by
+ * the designer.
+ *
+ * @param definition Widget definition: `{id, name, description, state, variables}`
+ * @param dashboardWidgets The widgets as `dashboardWidgets` lists them: `{key, preferredHeight}`
+ * @param widgets The widgets of the dashboard, with their `layout`
+ * @param uuid UUID of the new widget
+ * @return The widget `{uuid, key, config, layout}`, `null` when the definition cannot be placed:
+ * there is none, or it is a draft
+ */
+export function placedDefinitionWidget({definition, dashboardWidgets, widgets, uuid}) {
+    if (!definition || definition.state !== 'PUBLISHED') return null
+    const configurableWidget = (dashboardWidgets ?? []).find(it => it.key === CONFIGURABLE_WIDGET_KEY)
+    const widgetDef = definitionAsWidget(definition, configurableWidget)
+    const bottom = (widgets ?? []).reduce(
+        (max, widget) => Math.max(max, (widget.layout?.y ?? 0) + (widget.layout?.h ?? 0)),
+        -1
+    )
+    return {
+        uuid,
+        key: widgetDef.key,
+        config: widgetDef.defaultConfig,
+        layout: {x: 0, y: bottom + 1, w: 12, h: widgetDef.preferredHeight},
+    }
+}

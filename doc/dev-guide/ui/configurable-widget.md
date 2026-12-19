@@ -109,6 +109,10 @@ Three rules, all enforced on the server (`DashboardWidgetDefinitionConsistencyIT
 
 The title of the cell is the name of the definition.
 
+Steps 2 to 4 are `useWidgetDefinitionResult`, which the preview of
+[the widget designer](widget-designer.md) uses as well: there is one place where the query of a
+definition is sent.
+
 ### Only a query ever runs
 
 Publishing a definition refuses anything but a single query, on the server

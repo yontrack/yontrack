@@ -43,6 +43,7 @@ account manager reads.
 
 | Action | Shown when              | What it does                                                             |
 |--------|-------------------------|--------------------------------------------------------------------------|
+| Edit   | `authorizations.edit`   | Opens the designer page on the definition or the draft                   |
 | Share  | `authorizations.share`  | Confirmation (`ShareWidgetDefinitionConfirmation`: sharing cannot be undone), then `shareWidgetDefinition` |
 | Delete | `authorizations.delete` | Confirmation (`deleteConfirmationText`), then `deleteWidgetDefinition`   |
 
@@ -52,19 +53,16 @@ A refusal is shown **as the server words it**, in an error dialog, whichever way
 taken when sharing — or a GraphQL error, for a forbidden action. The list is reloaded after a
 success.
 
-### "New" and "Edit" come with the designer
+### "New" and "Edit" open the designer
 
-Both open the designer page (#2238) and are **absent until it exists**: without it, "New" would
-create a draft nobody can fill, and "Edit" a draft nobody can publish. Where they go:
+Both are links to [the widget designer page](widget-designer.md), which does the rest:
 
-- **New** — a command of the page, in `WidgetLibraryView`, before the close command. It needs
-  `DashboardEdition`, which the page already requires.
-- **Edit** — a button of `WidgetDefinitionActions`, shown on `authorizations.edit`, which is
-  already loaded. On a draft, it opens the designer on the draft. On a published definition, it
-  calls `openWidgetDefinitionDraft` — which returns the draft the user already has, if any
-  (`definition.draft.id` tells it without a call) — then opens the designer on that draft.
+- **New** — the "New widget definition" command of the page (`WidgetLibraryView`), shown to who
+  holds `DashboardEdition`. It opens the designer on nothing, which creates a draft.
+- **Edit** — a link of `WidgetDefinitionActions`, shown on `authorizations.edit`, to the designer
+  on the row: a draft, or a published definition whose draft the designer opens — the one the
+  user already has, or a new one. The library calls no mutation for it.
 - **Somebody else has a draft on the definition.** There is one draft per definition, and a draft
   is seen by its author only: the library cannot tell beforehand, and `authorizations.edit` is
-  still true. `openWidgetDefinitionDraft` then answers with a user error of its payload
-  (`WidgetDefinitionDraftAlreadyOpenException`): show its message as it is, the way a refused
-  deletion is shown.
+  still true. The designer page shows the refusal of `openWidgetDefinitionDraft`
+  (`WidgetDefinitionDraftAlreadyOpenException`) as the server words it.

@@ -22,6 +22,7 @@ with the API to its pure client aspects.
 * [User menu](user-menu.md)
 * [The configurable widget](configurable-widget.md) - its key, its configuration, how its query runs, its notices
 * [Widget blocks and views](widget-blocks.md) - the view of a widget definition, bindings, adding a block
-* [The widget library page](widget-library.md) - its route, who sees it, its actions, where "new" and "edit" plug in
+* [The widget library page](widget-library.md) - its route, who sees it, its actions
+* [The widget designer page](widget-designer.md) - drafts, automatic save, problems, publication, preview, where the assistant plugs in
 * Framework
   * [Properties](framework-properties.md)

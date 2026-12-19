@@ -142,6 +142,23 @@ describe("WidgetLibrary", () => {
         expect(screen.getByTestId("widget-definition-delete-d-2")).toBeInTheDocument()
     })
 
+    it("opens the designer on a definition or on a draft the user can edit", async () => {
+        mockGraphQL({definitions: library})
+        render(<WidgetLibrary/>)
+
+        await row("Promotions")
+        // A published definition: the designer opens its draft
+        expect(screen.getByTestId("widget-definition-edit-p-2"))
+            .toHaveAttribute("href", "/core/dashboards/widget-designer/p-2")
+        expect(screen.getByRole("link", {name: "Edit the widget definition Promotions"})).toBeInTheDocument()
+        // A draft: the designer opens it
+        expect(screen.getByTestId("widget-definition-edit-d-2"))
+            .toHaveAttribute("href", "/core/dashboards/widget-designer/d-2")
+        expect(screen.getByRole("link", {name: "Edit the draft Brand new"})).toBeInTheDocument()
+        // Nothing on a definition the user cannot edit
+        expect(screen.queryByTestId("widget-definition-edit-p-1")).not.toBeInTheDocument()
+    })
+
     it("shares a definition once confirmed, saying that it cannot be undone, and reloads the list", async () => {
         let definitions = library()
         const sent = mockGraphQL({

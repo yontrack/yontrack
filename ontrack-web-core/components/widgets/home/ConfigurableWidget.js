@@ -1,12 +1,10 @@
 import {useContext, useEffect} from "react";
 import {DashboardWidgetCellContext} from "@components/dashboards/DashboardWidgetCellContextProvider";
-import {useQuery} from "@components/services/GraphQL";
 import LoadingContainer from "@components/common/LoadingContainer";
 import PaddedContent from "@components/common/PaddedContent";
 import ViewRenderer from "@components/dashboards/view/ViewRenderer";
 import useWidgetDefinition from "@components/dashboards/configurable/useWidgetDefinition";
-import {checkQueryDocument} from "@components/dashboards/configurable/queryDocument";
-import {checkVariableValues, graphQLVariables} from "@components/dashboards/configurable/configurableWidget";
+import useWidgetDefinitionResult from "@components/dashboards/configurable/useWidgetDefinitionResult";
 import ConfigurableWidgetNotice, {
     WidgetDefinitionError,
     WidgetDefinitionUnavailable,
@@ -34,71 +32,50 @@ export default function ConfigurableWidget({definition, variables}) {
         setTitle(title || DEFAULT_TITLE)
     }, [title, setTitle])
 
+    // Checks the values and the document, then runs the query: nothing runs without a definition
+    const result = useWidgetDefinitionResult(loadedDefinition, variables)
+
     if (error) return <WidgetDefinitionError error={error}/>
     if (loading) return <LoadingContainer loading={true}/>
     if (!loadedDefinition) return <WidgetDefinitionUnavailable/>
 
-    // The definition may have changed since this cell was configured
-    const problems = checkVariableValues(loadedDefinition.variables, variables)
-    if (problems.length > 0) {
-        return (
-            <ConfigurableWidgetNotice
-                id="widget-configuration-notice"
-                title="The configuration of this widget does not match its definition."
-                problems={problems}
-                description="Edit the dashboard to configure this widget."
-            />
-        )
+    switch (result.status) {
+        // The definition may have changed since this cell was configured
+        case 'configuration':
+            return (
+                <ConfigurableWidgetNotice
+                    id="widget-configuration-notice"
+                    title="The configuration of this widget does not match its definition."
+                    problems={result.problems}
+                    description="Edit the dashboard to configure this widget."
+                />
+            )
+        // Only a single query ever runs, whatever was checked when the definition was published
+        case 'refused':
+            return (
+                <ConfigurableWidgetNotice
+                    id="widget-query-refused"
+                    type="error"
+                    title="The query of this widget was not run."
+                    description={result.message}
+                />
+            )
+        case 'error':
+            return (
+                <ConfigurableWidgetNotice
+                    id="widget-query-error"
+                    type="error"
+                    title="The query of this widget failed."
+                    description={result.message}
+                />
+            )
+        default:
+            return (
+                <LoadingContainer loading={result.status === 'loading'}>
+                    <PaddedContent>
+                        <ViewRenderer view={loadedDefinition.view} data={result.data}/>
+                    </PaddedContent>
+                </LoadingContainer>
+            )
     }
-
-    // Only a single query ever runs: checked here, whatever was checked when the definition was published
-    const check = checkQueryDocument(loadedDefinition.query)
-    if (!check.ok) {
-        return (
-            <ConfigurableWidgetNotice
-                id="widget-query-refused"
-                type="error"
-                title="The query of this widget was not run."
-                description={check.message}
-            />
-        )
-    }
-
-    return <ConfigurableWidgetResult definition={loadedDefinition} values={variables}/>
-}
-
-/**
- * Runs the query of a definition and displays its result. Whoever renders this has checked the
- * query and the values.
- */
-function ConfigurableWidgetResult({definition, values}) {
-
-    const queryVariables = graphQLVariables(definition.variables, values)
-
-    const {data, loading, error, finished} = useQuery(
-        definition.query,
-        {
-            variables: queryVariables,
-            deps: [definition.query, JSON.stringify(queryVariables)],
-        }
-    )
-
-    if (error) {
-        return (
-            <ConfigurableWidgetNotice
-                id="widget-query-error"
-                type="error"
-                title="The query of this widget failed."
-                description={error}
-            />
-        )
-    }
-
-    return (
-        <LoadingContainer loading={loading || !finished}>
-            <PaddedContent>
-                <ViewRenderer view={definition.view} data={data}/>
-            </PaddedContent>
-        </LoadingContainer>
-    )
 }

@@ -287,6 +287,9 @@ const DESCRIPTIONS = [
     [/^\/core\/ref\//, 'a reference page'],
     // No widget library in the mobile UI: there is no mobile dashboard to use a definition on (#2237)
     [/^\/core\/dashboards\/widget-library$/, 'the widget library'],
+    // No widget designer in the mobile UI, for the same reason, and an editor of GraphQL and JSON
+    // beside a preview is not a phone screen (#2238)
+    [/^\/core\/dashboards\/widget-designer(\/[^/]+)?$/, 'the widget designer'],
     // No project permissions in the mobile UI: an admin task, desktop-only (#2164)
     [/^\/project\/\d+\/permissions$/, "a project's permissions"],
     [/^\/project\//, 'a project'],

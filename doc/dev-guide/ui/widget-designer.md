@@ -1,0 +1,126 @@
+# The widget designer page
+
+The *widget designer* is the page where a *widget definition* is created and edited by hand: an
+editor of its query, its variables and its view, beside a live preview. `CONTEXT.md` (section
+*Dashboards*) defines the terms; [The widget library page](widget-library.md) is where it is
+reached from, [Widget blocks and views](widget-blocks.md) is what the view tab edits, and
+[The configurable widget](configurable-widget.md) is what the preview imitates.
+
+| What            | Value                                                                              |
+|-----------------|------------------------------------------------------------------------------------|
+| Routes          | `/core/dashboards/widget-designer` and `/core/dashboards/widget-designer/{id}` — `widgetDesignerUri({id, dashboard})` in `Links.js` |
+| Pages           | `ontrack-web-core/pages/core/dashboards/widget-designer/index.js` and `[id].js`      |
+| Components      | `ontrack-web-core/components/dashboards/designer/`                                   |
+| Who             | The holders of `DashboardEdition`                                                    |
+| Backend         | Nothing of its own: the mutations and the validation of `WidgetDefinitionController` |
+| Mobile          | Not offered: `mobileRoutes.js` names it for the interstitial                         |
+| UI test         | `ontrack-web-tests/tests/core/dashboards/widgetDesigner.spec.js`, page object `widgetDesigner.js` |
+
+## The page always works on a draft
+
+`openDesignerDraft` (`WidgetDesignerService`) turns what the address names into a draft:
+
+| Address                         | What happens                                                              |
+|---------------------------------|---------------------------------------------------------------------------|
+| No `id`                         | `createWidgetDefinitionDraft` with `STARTER_CONTENT`: no name, a query and a view which display at once |
+| `id` of a draft                 | That draft; when it was opened on a published definition, that definition is loaded too |
+| `id` of a published definition  | `openWidgetDefinitionDraft`: the draft the user already has on it, or a new one |
+| `id` of nothing the user sees   | A notice                                                                  |
+
+The page then **takes the address of the draft** (`router.replace`): reloading it or coming back
+to it never creates a second draft. `WidgetDesignerContent` opens once per address, and remembers
+that the draft it just got is the same thing as what was asked for.
+
+A refusal — somebody else has a draft on the definition
+(`WidgetDefinitionDraftAlreadyOpenException`), or the user may not edit it — is shown on the page
+as the server words it. This is why "Edit" in the library is a plain link, for a draft and for a
+published definition alike.
+
+## Layout
+
+`WidgetDesignerLayout`: a header, then the areas side by side.
+
+- **Header** — name, description, scope, the state of the automatic save and "Publish".
+- **Editor** — three tabs: *Query* (`CodeEditor`, Ace in `graphqlschema` mode), *Variables*
+  (`WidgetDesignerVariables`) and *View* (`CodeEditor`, Ace in `json` mode).
+- **Preview** — `WidgetDesignerPreview`.
+- **Conversation** — the area of the assistant (#2254) is the `conversation` prop of
+  `WidgetDesigner` and of the layout: given, it takes a first column; absent, the page is the
+  manual editor, complete as it is.
+
+The query editor is `react-ace`, not the editor of `graphiql`. GraphiQL 4 does not expose its
+query editor without its own providers, schema fetching and storage, which is a second
+application inside the page; `react-ace` is what the UI already uses for YAML and JSON, follows
+the theme (`useAceTheme`) and takes the problems of the server as gutter annotations. What is
+lost is completion against the schema. The Ace mode is imported in `_app.js`, with the others.
+
+## Automatic save
+
+There is no "save" action. Every change goes to `draftSaver`:
+
+- the **last** content only is saved, once the author has stopped for 600 ms;
+- **never two saves at once**, so that an older content never lands after a newer one;
+- `flush()` saves at once what is waiting — when the page is left, and before a publication.
+
+A save is `saveWidgetDefinitionDraft`, which checks nothing, followed by
+`widgetDefinitionValidation` on the same content. The header says where it is: *Changes not saved
+yet*, *Saving the draft…*, *Draft saved* — which also means that the problems on the screen are
+the ones of what was saved — or the reason of a failure.
+
+**The view is a text**, which is not JSON at every keystroke. While it is not, the draft keeps
+the last view which was, the rest of the content is still saved, and the text is a problem of its
+own on the *View* tab (`VIEW_NOT_JSON`, which only exists in the browser). Leaving the page at
+that moment loses the text which was not JSON.
+
+## Problems
+
+The problems of `widgetDefinitionValidation` are put against the area their `location` belongs to
+(`problemsByArea`): `/query…`, `/variables…` and `/view…` on their tab — a count on the label and
+the list above the editor — and anything else, the name in practice, under the header. A problem
+of the query which has a `line` is also an annotation in the gutter of the editor.
+
+## Publication
+
+"Publish" is disabled while there is a problem. Otherwise it saves what is waiting, then calls
+`publishWidgetDefinition`: the server runs the same checks, and its refusal is shown — its
+`problems` on their tabs, or its message (a name already taken) in the header.
+
+**The scope** of the header is the scope the definition has once published. A draft has no scope
+of its own on the server, and sharing is a mutation of its own: the choice is not saved with the
+draft, and "Shared" calls `shareWidgetDefinition` right after the publication (`scopeChoice`):
+
+| Draft of                      | Choice                                                         |
+|-------------------------------|----------------------------------------------------------------|
+| A new definition              | Private; "Shared" for who holds `DashboardSharing`             |
+| A private published definition| Private; "Shared" when its `authorizations.share` is true      |
+| A shared published definition | Shared, and not editable: unsharing does not exist             |
+
+A definition which was published but could not be shared — its name is taken by another shared
+one — says so, and stays private.
+
+Once published, the page goes to the widget library, or back to the dashboard it came from.
+
+## Preview
+
+The preview runs the **content as it was last saved**, not as it is at each keystroke. It goes
+through `useWidgetDefinitionResult`, the hook a dashboard cell uses: the values are checked
+against the variables, the document is checked to be a single query (`checkQueryDocument`) and
+only then does the query run, **as the current user**; the result goes to `ViewRenderer`. The
+mutation an author writes in the editor never runs.
+
+Each variable which has a name gets an input for a **sample value** (`WidgetVariableInput`),
+starting from its default (`sampleValues`). The sample values are not saved. "Raw result" shows
+the JSON the view is bound to.
+
+## From a dashboard and back
+
+"Add a widget" on a dashboard in edition has "Create a new widget..." (`WidgetSelectionDialog`),
+which opens the designer with `?dashboard={uuid}`. The dashboard page is left: its changes which
+are not saved yet are lost, and the confirmation says so.
+
+Once the definition is published, the designer goes to
+`/?dashboard={uuid}&addWidgetDefinition={id}` (`dashboardWithNewWidgetDefinitionUri`).
+`usePlaceNewWidgetDefinition` then starts the edition of the dashboard with the configurable
+widget of the definition under its other widgets (`placedDefinitionWidget`,
+`startEditionWithWidget`), and takes the definition off the address. Saving the dashboard is left
+to the user — a private definition on a shared dashboard is refused there, as for any other.

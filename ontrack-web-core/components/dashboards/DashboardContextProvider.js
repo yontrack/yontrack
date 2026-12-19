@@ -56,6 +56,11 @@ export const DashboardContext = createContext({
     startEdition: () => {
     },
     /**
+     * Starts the edition of the current dashboard, with one more widget on it
+     */
+    startEditionWithWidget: (widget) => {
+    },
+    /**
      * Saving the edition
      */
     saveEdition: (layout) => {
@@ -260,6 +265,20 @@ export default function DashboardContextProvider({children}) {
         }
     }
 
+    /**
+     * Starts the edition of the current dashboard with one more widget on it: adding a widget
+     * needs the edition, which is not started yet in the render which asks for both.
+     */
+    const startEditionWithWidget = (widget) => {
+        if (dashboard) {
+            startEdition()
+            setDashboard(current => ({
+                ...current,
+                widgets: [...current.widgets, widget],
+            }))
+        }
+    }
+
     const cancelEdition = () => {
         if (edition && copyDashboard) {
             setDashboard(copyDashboard)
@@ -388,6 +407,7 @@ export default function DashboardContextProvider({children}) {
         shareDashboard,
         deleteDashboard,
         startEdition,
+        startEditionWithWidget,
         saveEdition,
         cancelEdition,
         edition,

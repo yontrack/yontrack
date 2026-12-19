@@ -6,6 +6,7 @@ import {v4} from "uuid";
 import GridTable from "@components/grid/GridTable";
 import {FaPlus} from "react-icons/fa";
 import WidgetSelectionDialog, {useWidgetSelectionDialog} from "@components/dashboards/WidgetSelectionDialog";
+import usePlaceNewWidgetDefinition from "@components/dashboards/usePlaceNewWidgetDefinition";
 
 export default function DashboardView() {
 
@@ -23,6 +24,9 @@ export default function DashboardView() {
         cancelEdition,
         addWidget,
     } = useContext(DashboardContext)
+
+    // Back from the widget designer with a definition to place on this dashboard
+    usePlaceNewWidgetDefinition()
 
     const [layout, setLayout] = useState([])
     const [items, setItems] = useState([])
@@ -154,7 +158,7 @@ export default function DashboardView() {
                     </Space>
                 </>
             }
-            <WidgetSelectionDialog widgetSelectionDialog={widgetSelectionDialog}/>
+            <WidgetSelectionDialog widgetSelectionDialog={widgetSelectionDialog} dashboard={dashboard}/>
         </>
     )
 }

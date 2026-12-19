@@ -223,6 +223,26 @@ export function widgetLibraryUri() {
 }
 
 /**
+ * The widget designer: the page where a widget definition is written.
+ *
+ * @param id ID of a draft or of a published definition, whose draft is then opened. Nothing for a
+ * new definition.
+ * @param dashboard UUID of the dashboard to go back to once the definition is published, where it
+ * is then placed. Nothing to go back to the widget library.
+ */
+export function widgetDesignerUri({id, dashboard} = {}) {
+    const uri = id ? `/core/dashboards/widget-designer/${encodeURIComponent(id)}` : `/core/dashboards/widget-designer`
+    return dashboard ? `${uri}?dashboard=${encodeURIComponent(dashboard)}` : uri
+}
+
+/**
+ * The home page on a dashboard, in edition, with a published widget definition placed on it.
+ */
+export function dashboardWithNewWidgetDefinitionUri(dashboard, definitionId) {
+    return `/?dashboard=${encodeURIComponent(dashboard)}&addWidgetDefinition=${encodeURIComponent(definitionId)}`
+}
+
+/**
  * The agents of the current user.
  */
 export function myAgentsUri() {

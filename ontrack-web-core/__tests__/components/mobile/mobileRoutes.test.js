@@ -152,6 +152,20 @@ describe('mobileEquivalent', () => {
         expect(describeDesktopRoute('/core/dashboards/widget-library')).toEqual('the widget library')
     })
 
+    it('leaves the widget designer desktop-only', () => {
+        // #2238: an editor of GraphQL and JSON beside a preview, for a dashboard the mobile
+        // UI does not have. Opened on nothing or on a definition, it reaches the interstitial.
+        const routes = [
+            '/core/dashboards/widget-designer',
+            '/core/dashboards/widget-designer/5f0c0d6e-3a52-4d0a-9f0e-0c1d2e3f4a5b',
+        ]
+        routes.forEach(route => {
+            expect(mobileEquivalent(route)).toBeNull()
+            expect(isRedirectExempt(route)).toBe(false)
+            expect(describeDesktopRoute(route)).toEqual('the widget designer')
+        })
+    })
+
     it('leaves the audit trail of a build desktop-only', () => {
         // #1967: the trail is an audit tool, not a phone one, and the mobile UI has no
         // validation run page. The sub-page of a build reaches the interstitial, under a
