@@ -9847,6 +9847,8 @@ type WidgetDefinition {
   draftOf: String
   id: String!
   name: String!
+  "Account owning the definition - for a draft, its author. Null when the account does not exist any longer."
+  owner: WidgetDefinitionOwner
   "GraphQL query"
   query: String!
   scope: WidgetDefinitionScope!
@@ -9863,6 +9865,14 @@ type WidgetDefinitionAuthorizations {
   "Saving a draft, or opening a draft on a published definition and publishing it"
   edit: Boolean!
   share: Boolean!
+}
+
+"Who owns a widget definition: what names the account, and nothing else of it"
+type WidgetDefinitionOwner {
+  "Full name of a person, display name of an agent"
+  fullName: String!
+  "ID of the account"
+  id: Int!
 }
 
 type WidgetDefinitionPayload implements PayloadInterface {

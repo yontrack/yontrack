@@ -3,6 +3,7 @@ package net.nemerosa.ontrack.boot.ui
 import net.nemerosa.ontrack.extension.api.UserMenuItemExtension
 import net.nemerosa.ontrack.extension.support.AbstractExtension
 import net.nemerosa.ontrack.extension.support.CoreExtensionFeature
+import net.nemerosa.ontrack.model.dashboards.DashboardEdition
 import net.nemerosa.ontrack.model.labels.LabelManagement
 import net.nemerosa.ontrack.model.security.AccountManagement
 import net.nemerosa.ontrack.model.security.EventsAudit
@@ -24,6 +25,7 @@ class CoreUserMenuItemExtension(
             val accountManagement = securityService.isGlobalFunctionGranted<AccountManagement>()
             val labelManagement = securityService.isGlobalFunctionGranted<LabelManagement>()
             val eventsAudit = securityService.isGlobalFunctionGranted<EventsAudit>()
+            val dashboardEdition = securityService.isGlobalFunctionGranted<DashboardEdition>()
 
             val items = mutableListOf<UserMenuItem>()
 
@@ -48,6 +50,16 @@ class CoreUserMenuItemExtension(
                     extension = "core/admin",
                     id = "my-agents",
                     name = "My agents",
+                )
+            }
+
+            // The widget definitions are written by who edits dashboards
+            if (dashboardEdition) {
+                items += UserMenuItem(
+                    groupId = CoreUserMenuGroups.USER,
+                    extension = "core/dashboards",
+                    id = "widget-library",
+                    name = "Widget library",
                 )
             }
 

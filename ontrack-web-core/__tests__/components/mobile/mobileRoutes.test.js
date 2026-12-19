@@ -144,6 +144,14 @@ describe('mobileEquivalent', () => {
         expect(describeDesktopRoute('/extension/agents/actions')).toEqual('the latest agent actions')
     })
 
+    it('leaves the widget library desktop-only', () => {
+        // #2237: there is no mobile dashboard to place a widget definition on. The page
+        // reaches the interstitial, under a name a user can read.
+        expect(mobileEquivalent('/core/dashboards/widget-library')).toBeNull()
+        expect(isRedirectExempt('/core/dashboards/widget-library')).toBe(false)
+        expect(describeDesktopRoute('/core/dashboards/widget-library')).toEqual('the widget library')
+    })
+
     it('leaves the audit trail of a build desktop-only', () => {
         // #1967: the trail is an audit tool, not a phone one, and the mobile UI has no
         // validation run page. The sub-page of a build reaches the interstitial, under a

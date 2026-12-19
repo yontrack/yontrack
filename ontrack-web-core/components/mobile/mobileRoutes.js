@@ -285,6 +285,8 @@ const DESCRIPTIONS = [
     [/^\/core\/admin\//, 'an administration page'],
     [/^\/core\/config\//, 'a configuration page'],
     [/^\/core\/ref\//, 'a reference page'],
+    // No widget library in the mobile UI: there is no mobile dashboard to use a definition on (#2237)
+    [/^\/core\/dashboards\/widget-library$/, 'the widget library'],
     // No project permissions in the mobile UI: an admin task, desktop-only (#2164)
     [/^\/project\/\d+\/permissions$/, "a project's permissions"],
     [/^\/project\//, 'a project'],

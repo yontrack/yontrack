@@ -93,4 +93,11 @@ interface WidgetDefinitionService {
      */
     fun getAuthorizations(definition: WidgetDefinition): WidgetDefinitionAuthorizations
 
+    /**
+     * Gets who owns a definition, for display: `null` when the account does not exist any longer.
+     *
+     * Whoever sees a definition sees its owner, whatever their rights on the accounts.
+     */
+    fun getOwner(definition: WidgetDefinition): WidgetDefinitionOwner?
+
 }

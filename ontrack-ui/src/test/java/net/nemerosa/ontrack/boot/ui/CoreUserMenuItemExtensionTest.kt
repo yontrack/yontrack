@@ -2,6 +2,7 @@ package net.nemerosa.ontrack.boot.ui
 
 import io.mockk.every
 import io.mockk.mockk
+import net.nemerosa.ontrack.model.dashboards.DashboardEdition
 import net.nemerosa.ontrack.model.security.Account
 import net.nemerosa.ontrack.model.security.AccountKind
 import net.nemerosa.ontrack.model.security.AccountManagement
@@ -41,6 +42,13 @@ class CoreUserMenuItemExtensionTest {
         extension = "core/admin",
         id = "agents",
         name = "Agents",
+    )
+
+    private val widgetLibraryItem = UserMenuItem(
+        groupId = CoreUserMenuGroups.USER,
+        extension = "core/dashboards",
+        id = "widget-library",
+        name = "Widget library",
     )
 
     @BeforeEach
@@ -90,5 +98,16 @@ class CoreUserMenuItemExtensionTest {
     @Test
     fun `No agents without the account management function`() {
         assertFalse(extension.items.any { it.id == "agents" }, "Agents item is not in the menu")
+    }
+
+    @Test
+    fun `Widget library in the user group for who edits dashboards`() {
+        every { securityService.isGlobalFunctionGranted(DashboardEdition::class.java) } returns true
+        assertTrue(widgetLibraryItem in extension.items, "Widget library item is in the menu")
+    }
+
+    @Test
+    fun `No widget library without the dashboard edition function`() {
+        assertFalse(extension.items.any { it.id == "widget-library" }, "Widget library item is not in the menu")
     }
 }

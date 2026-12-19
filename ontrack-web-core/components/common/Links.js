@@ -216,6 +216,13 @@ export function agentsUri() {
 }
 
 /**
+ * The widget library: the widget definitions of the current user and the shared ones.
+ */
+export function widgetLibraryUri() {
+    return `/core/dashboards/widget-library`
+}
+
+/**
  * The agents of the current user.
  */
 export function myAgentsUri() {

@@ -56,7 +56,20 @@ export const createSharedWidgetDefinition = async (connection, content) => {
  * @return The published definition: `{id, name, state, scope}`
  */
 export const createPrivateWidgetDefinition = async (connection, content) => {
-    const draft = await call(
+    const draft = await createWidgetDefinitionDraft(connection, content)
+    return publishWidgetDefinition(connection, draft.id)
+}
+
+/**
+ * Creates a widget definition and leaves it as a draft: only the user of the connection sees it,
+ * and it cannot be placed on a dashboard.
+ *
+ * @param connection Connection to Yontrack
+ * @param content `{name, description, query, variables, view}`
+ * @return The draft: `{id, name, state, scope}`
+ */
+export const createWidgetDefinitionDraft = (connection, content) =>
+    call(
         connection,
         'createWidgetDefinitionDraft',
         `
@@ -80,8 +93,27 @@ export const createPrivateWidgetDefinition = async (connection, content) => {
         `,
         contentVariables(content)
     )
-    return publishWidgetDefinition(connection, draft.id)
-}
+
+/**
+ * Opens a draft on a published widget definition, for the user of the connection: the definition
+ * is left as it is.
+ *
+ * @param connection Connection to Yontrack
+ * @param id ID of the published definition
+ * @return The draft: `{id, name, state, scope}`
+ */
+export const openWidgetDefinitionDraft = (connection, id) => call(
+    connection,
+    'openWidgetDefinitionDraft',
+    `
+        mutation OpenWidgetDefinitionDraft($id: String!) {
+            openWidgetDefinitionDraft(input: {id: $id}) {
+                ${gqlWidgetDefinition}
+            }
+        }
+    `,
+    {id}
+)
 
 /**
  * Gets a widget definition the user of the connection can see.
@@ -106,18 +138,7 @@ export const findWidgetDefinition = async (connection, id) => {
  * @param content `{name, description, query, variables, view}`
  */
 export const republishWidgetDefinition = async (connection, id, content) => {
-    const draft = await call(
-        connection,
-        'openWidgetDefinitionDraft',
-        `
-            mutation OpenWidgetDefinitionDraft($id: String!) {
-                openWidgetDefinitionDraft(input: {id: $id}) {
-                    ${gqlWidgetDefinition}
-                }
-            }
-        `,
-        {id}
-    )
+    const draft = await openWidgetDefinitionDraft(connection, id)
     await call(
         connection,
         'saveWidgetDefinitionDraft',

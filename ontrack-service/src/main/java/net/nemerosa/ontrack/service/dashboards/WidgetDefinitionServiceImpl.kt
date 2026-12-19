@@ -1,8 +1,11 @@
 package net.nemerosa.ontrack.service.dashboards
 
 import net.nemerosa.ontrack.model.dashboards.*
+import net.nemerosa.ontrack.model.exceptions.AccountNotFoundException
+import net.nemerosa.ontrack.model.security.AccountService
 import net.nemerosa.ontrack.model.security.SecurityService
 import net.nemerosa.ontrack.model.security.isGlobalFunctionGranted
+import net.nemerosa.ontrack.model.structure.ID
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -23,6 +26,7 @@ class WidgetDefinitionServiceImpl(
     private val widgetDefinitionStorageService: WidgetDefinitionStorageService,
     private val widgetDefinitionValidationService: WidgetDefinitionValidationService,
     private val dashboardStorageService: DashboardStorageService,
+    private val accountService: AccountService,
 ) : WidgetDefinitionService {
 
     private val currentAccountId: Int? get() = securityService.currentUser?.account?.id()
@@ -156,6 +160,17 @@ class WidgetDefinitionServiceImpl(
                 delete = canDelete(definition),
             )
         }
+
+    @Transactional(readOnly = true)
+    override fun getOwner(definition: WidgetDefinition): WidgetDefinitionOwner? =
+        // Reading an account is for who manages the accounts: only its name leaves this method
+        securityService.asAdmin {
+            try {
+                accountService.getAccount(ID.of(definition.owner))
+            } catch (_: AccountNotFoundException) {
+                null
+            }
+        }?.let { WidgetDefinitionOwner(id = it.id(), fullName = it.fullName) }
 
     private fun requiredAccountId(): Int =
         currentAccountId ?: throw AccessDeniedException("An account is required to edit widget definitions.")

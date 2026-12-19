@@ -391,6 +391,14 @@ type WidgetDefinitionAuthorizations {
     delete: Boolean!
 }
 
+"""Who owns a widget definition: what names the account, and nothing else of it"""
+type WidgetDefinitionOwner {
+    """ID of the account"""
+    id: Int!
+    """Full name of a person, display name of an agent"""
+    fullName: String!
+}
+
 """Named, user-authored description of a widget: a GraphQL query, the variables it declares and a view"""
 type WidgetDefinition {
     id: String!
@@ -398,6 +406,8 @@ type WidgetDefinition {
     description: String!
     scope: WidgetDefinitionScope!
     state: WidgetDefinitionState!
+    """Account owning the definition - for a draft, its author. Null when the account does not exist any longer."""
+    owner: WidgetDefinitionOwner
     """GraphQL query"""
     query: String!
     """Variables declared by the definition"""

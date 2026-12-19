@@ -323,6 +323,47 @@ class WidgetDefinitionControllerIT : AbstractQLKTITSupport() {
     }
 
     @Test
+    fun `A shared definition names its owner to everybody, without any right on the accounts`() {
+        val author = user()
+        val id = author.run {
+            createPublished().also { definition("shareWidgetDefinition", """{id: "$it"}""") }
+        }
+        user().run {
+            run(
+                """
+                    {
+                        widgetDefinition(id: "$id") {
+                            owner {
+                                id
+                                fullName
+                            }
+                        }
+                    }
+                """
+            ) { result ->
+                assertEquals(
+                    mapOf("owner" to mapOf("id" to author.id(), "fullName" to author.fullName)).asJson(),
+                    result.path("widgetDefinition")
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `A definition whose owner was deleted has no owner`() {
+        val author = user()
+        val id = author.run {
+            createPublished().also { definition("shareWidgetDefinition", """{id: "$it"}""") }
+        }
+        asAdmin { accountService.deleteAccount(author.id) }
+        user().run {
+            run("""{ widgetDefinition(id: "$id") { name owner { fullName } } }""") { result ->
+                assertTrue(result.path("widgetDefinition").path("owner").isNull, "No owner")
+            }
+        }
+    }
+
+    @Test
     fun `Listing the definitions with a filter on the state and the scope`() {
         val author = user()
         val otherShared = user().run {

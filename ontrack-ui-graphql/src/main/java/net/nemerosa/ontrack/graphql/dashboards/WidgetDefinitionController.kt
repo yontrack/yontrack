@@ -51,6 +51,10 @@ class WidgetDefinitionController(
         widgetDefinitionService.getAuthorizations(definition)
 
     @SchemaMapping
+    fun owner(definition: WidgetDefinition): WidgetDefinitionOwner? =
+        widgetDefinitionService.getOwner(definition)
+
+    @SchemaMapping
     fun draft(definition: WidgetDefinition): WidgetDefinition? =
         definition.takeIf { it.state == WidgetDefinitionState.PUBLISHED }
             ?.let { widgetDefinitionService.findDraftOf(it.id) }
