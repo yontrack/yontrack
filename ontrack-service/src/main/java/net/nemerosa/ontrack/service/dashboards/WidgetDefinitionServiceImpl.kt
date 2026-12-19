@@ -21,6 +21,7 @@ import java.util.*
 class WidgetDefinitionServiceImpl(
     private val securityService: SecurityService,
     private val widgetDefinitionStorageService: WidgetDefinitionStorageService,
+    private val widgetDefinitionValidationService: WidgetDefinitionValidationService,
 ) : WidgetDefinitionService {
 
     private val currentAccountId: Int? get() = securityService.currentUser?.account?.id()
@@ -89,6 +90,11 @@ class WidgetDefinitionServiceImpl(
         securityService.checkGlobalFunction(DashboardEdition::class.java)
         // A draft is seen by its author only
         val draft = getDefinition(id)
+        // Publishing is the validation step: a draft with problems stays a draft
+        val problems = widgetDefinitionValidationService.validate(draft.content)
+        if (problems.isNotEmpty()) {
+            throw WidgetDefinitionInvalidException(problems)
+        }
         val publishedId = draft.draftOf
         return if (publishedId == null) {
             val published = draft.publish()

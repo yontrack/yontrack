@@ -168,12 +168,63 @@ A formatter given a value it does not apply to displays that value unchanged.
 ```
 
 - `count` and `sum` reduce the array to a number: nothing follows them but a `format`. The schema
-  does not express that order; a transform placed after them gives no value.
+  does not express that order: the validation of a definition refuses it (see below), and a
+  transform placed after them gives no value.
 - A transform applied to anything but an array gives no value.
 - After a `group-by`, the items are the groups: the next pointers read `/key` and `/items`.
 
 A computation this list cannot do is answered by a better query, or by a new transform in a later
 version of Yontrack — never by something a user writes.
+
+## Validation of a definition
+
+Publishing a definition is its validation step: `WidgetDefinitionService.publish` refuses a draft
+whose content has problems, with a `WidgetDefinitionInvalidException` carrying all of them. Saving
+a draft never validates. The same checks run on their own, on a content which is neither saved nor
+published — this is what the designer and the assistant call, and they get the verdict of a
+publication:
+
+| Where   | What                                                                                   |
+|---------|----------------------------------------------------------------------------------------|
+| Backend | `WidgetDefinitionValidationService.validate(content): List<WidgetDefinitionProblem>`   |
+| GraphQL | query `widgetDefinitionValidation(input) { valid problems { location code message line column } }` |
+| GraphQL | `publishWidgetDefinition(input) { errors problems widgetDefinition }` — `problems` is set when the content is refused |
+
+A view with bindings is sent as a GraphQL **variable** of type `JSON`: `$path` and `$item` are not
+names a GraphQL literal accepts.
+
+A **problem** has a `location` — a JSON Pointer into the content: `/name`, `/query`,
+`/variables/1`, `/view/blocks/0/options/title` —, a `code` (`WidgetDefinitionProblemCode`), a
+`message` for the author and, in the text of the query, a `line` and a `column` starting at 1.
+Every problem is reported, never only the first, sorted as the content is written.
+
+| Part      | Checked                                                                                   | Codes |
+|-----------|-------------------------------------------------------------------------------------------|-------|
+| Name      | Not blank                                                                                 | `NAME_REQUIRED` |
+| Query     | Present; parses; exactly one operation; a query, never a mutation or a subscription       | `QUERY_REQUIRED`, `QUERY_SYNTAX`, `QUERY_OPERATION_COUNT`, `QUERY_NOT_A_QUERY` |
+| Query     | Valid against the running schema                                                          | `QUERY_INVALID` |
+| Query     | Within `ontrack.config.graphql.limits.*`: aliases, directives, depth, complexity          | `QUERY_LIMIT` |
+| Variables | Every variable of the query is fed by a variable of the definition, with a type which fits | `QUERY_VARIABLE_UNDECLARED`, `QUERY_VARIABLE_TYPE`, `VARIABLE_INVALID` |
+| View      | Present; follows the aggregated schema; pointers well-formed; only registered blocks; nothing after `count` or `sum` | `VIEW_REQUIRED`, `VIEW_INVALID`, `VIEW_POINTER`, `VIEW_UNKNOWN_BLOCK`, `VIEW_TRANSFORM_ORDER` |
+
+- **The limits are measured by the code which measures a query about to run**
+  (`GraphQLDocumentLimits`, `GraphQLOperationLimits`), with the same thresholds, and whatever their
+  mode: a definition published while the limits only `WARN` would stop working once they are
+  enforced. Depth and complexity are measured without the values of the variables: the worst of all
+  booleans `true` and all booleans `false`, for `@include` and `@skip`.
+- **What feeds a variable of the query**: a variable of the definition under its own name, or one
+  part of an entity under the name its `targets` give. `STRING`, `CHOICE` and the parts of an
+  entity feed `String` or `ID` — a `CHOICE` also an enumeration having all its choices —, `NUMBER`
+  feeds `Int` or `Float`, `BOOLEAN` feeds `Boolean`; never a list. A variable the query requires
+  (`String!` without a default) needs a variable of the definition which is `required` or has a
+  default. A variable of the definition the query does not use is no problem.
+- **Not checked**: whether `$item` has a current item to read — a block displaying an array sets
+  it for the blocks it holds, which only its description says.
+- The checks are `WidgetDefinitionValidator` components: the view is checked in `ontrack-service`
+  (`WidgetDefinitionViewValidator`), the query where the GraphQL schema is, in `ontrack-ui-graphql`
+  (`WidgetDefinitionQueryValidator`, over the pure `WidgetDefinitionQueryValidation(schema, limits)`).
+- A definition published before a block was removed, or before the schema changed, stays
+  published: nothing validates it again until a draft is published over it.
 
 ## Adding a block
 
@@ -248,3 +299,4 @@ completes this section.
 | Registry: `BlockService`               | `ontrack-service/.../service/dashboards/BlockServiceImpl.kt`           |
 | Aggregated schema: `ViewSchemaService`, Resources entry | `ontrack-service/.../service/dashboards/ViewJsonSchemaProvider.kt` |
 | GraphQL                                | `ontrack-ui-graphql/.../graphql/dashboards/WidgetBlockController.kt`   |
+| Validation of a definition             | `WidgetDefinitionValidationService` (`ontrack-model`), `WidgetDefinitionViewValidator` (`ontrack-service`), `WidgetDefinitionQueryValidation` (`ontrack-ui-graphql`) |

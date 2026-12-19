@@ -1,9 +1,6 @@
 package net.nemerosa.ontrack.graphql.limits
 
 import graphql.ExecutionResult
-import graphql.analysis.QueryComplexityCalculator
-import graphql.analysis.QueryTraverser
-import graphql.analysis.QueryVisitorFieldEnvironment
 import graphql.execution.AbortExecutionException
 import graphql.execution.instrumentation.InstrumentationContext
 import graphql.execution.instrumentation.InstrumentationState
@@ -58,49 +55,20 @@ class GraphQLLimitsInstrumentation(
         val context = parameters.executionContext
         val operation = context.executionInput.operationName
 
-        val depth = QueryTraverser.newQueryTraverser()
-            .schema(context.graphQLSchema)
-            .document(context.document)
-            .operationName(operation)
-            .coercedVariables(context.coercedVariables)
-            .build()
-            .reducePreOrder({ env, acc -> maxOf(depth(env), acc) }, 0)
-
-        val complexity = QueryComplexityCalculator.newCalculator()
-            .fieldComplexityCalculator { _, childComplexity -> 1 + childComplexity }
-            .schema(context.graphQLSchema)
-            .document(context.document)
-            .operationName(operation)
-            .variables(context.coercedVariables)
-            .build()
-            .calculate()
-
         handle(
-            listOfNotNull(
-                depth.takeIf { it > limits.maxDepth }?.let {
-                    GraphQLLimitBreach.depth(it, limits.maxDepth)
-                },
-                complexity.takeIf { it > limits.maxComplexity }?.let {
-                    GraphQLLimitBreach.complexity(it, limits.maxComplexity)
-                },
+            GraphQLOperationLimits(
+                maxDepth = limits.maxDepth,
+                maxComplexity = limits.maxComplexity,
+            ).check(
+                schema = context.graphQLSchema,
+                document = context.document,
+                operationName = operation,
+                variables = context.coercedVariables,
             ),
             limits.mode,
             operation,
         )
         return super.beginExecuteOperation(parameters, state)
-    }
-
-    /**
-     * Number of nested field levels down to the field of [env], included.
-     */
-    private fun depth(env: QueryVisitorFieldEnvironment): Int {
-        var depth = 0
-        var current: QueryVisitorFieldEnvironment? = env
-        while (current != null) {
-            depth++
-            current = current.parentEnvironment
-        }
-        return depth
     }
 
     private fun handle(breaches: List<GraphQLLimitBreach>, mode: GraphQLLimitsMode, operation: String?) {

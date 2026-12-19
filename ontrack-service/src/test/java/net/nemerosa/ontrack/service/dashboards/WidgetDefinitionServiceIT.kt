@@ -19,6 +19,9 @@ class WidgetDefinitionServiceIT : AbstractDSLTestSupport() {
     @Autowired
     private lateinit var widgetDefinitionService: WidgetDefinitionService
 
+    @Autowired
+    private lateinit var widgetDefinitionValidationService: WidgetDefinitionValidationService
+
     private fun content(name: String = uid("wd_")) = WidgetDefinitionContent(
         name = name,
         description = "Promotions of a branch",
@@ -40,7 +43,8 @@ class WidgetDefinitionServiceIT : AbstractDSLTestSupport() {
                 choices = listOf("day", "week", "month"),
             ),
         ),
-        view = mapOf("blocks" to listOf(mapOf("type" to "stat"))).asJson(),
+        // No block is registered in this module: only a view without any block can be published
+        view = mapOf("version" to 1, "blocks" to emptyList<Any>()).asJson(),
     )
 
     private fun user(): Account = doCreateAccount()
@@ -529,10 +533,82 @@ class WidgetDefinitionServiceIT : AbstractDSLTestSupport() {
     fun `A draft without a name is not published`() {
         user().run {
             val draft = widgetDefinitionService.createDraft(content(name = ""))
-            assertFailsWith<WidgetDefinitionNameRequiredException> {
+            val refusal = assertFailsWith<WidgetDefinitionInvalidException> {
                 widgetDefinitionService.publish(draft.id)
             }
+            assertEquals(
+                listOf(WidgetDefinitionProblemCode.NAME_REQUIRED to "/name"),
+                refusal.problems.map { it.code to it.location }
+            )
         }
+    }
+
+    /**
+     * A view naming a block which does not exist, and without its version.
+     */
+    private fun invalidContent(name: String = uid("wd_")) = content(name).copy(
+        view = mapOf("blocks" to listOf(mapOf("type" to "Nope"))).asJson(),
+    )
+
+    @Test
+    fun `A draft with problems is not published, and all its problems are returned`() {
+        user().run {
+            val draft = widgetDefinitionService.createDraft(invalidContent(name = ""))
+            val refusal = assertFailsWith<WidgetDefinitionInvalidException> {
+                widgetDefinitionService.publish(draft.id)
+            }
+            assertEquals(
+                setOf(
+                    WidgetDefinitionProblemCode.NAME_REQUIRED to "/name",
+                    WidgetDefinitionProblemCode.VIEW_INVALID to "/view",
+                    WidgetDefinitionProblemCode.VIEW_UNKNOWN_BLOCK to "/view/blocks/0/type",
+                ),
+                refusal.problems.map { it.code to it.location }.toSet()
+            )
+            // In the order the content is written
+            assertEquals("/name", refusal.problems.first().location)
+            // Still a draft
+            assertEquals(WidgetDefinitionState.DRAFT, widgetDefinitionService.getDefinition(draft.id).state)
+        }
+    }
+
+    @Test
+    fun `A draft with problems is not published over its definition, which is left untouched`() {
+        val author = user()
+        val published = author.published()
+        author.run {
+            val draft = widgetDefinitionService.openDraft(published.id)
+            widgetDefinitionService.saveDraft(draft.id, invalidContent(name = published.name))
+            assertFailsWith<WidgetDefinitionInvalidException> {
+                widgetDefinitionService.publish(draft.id)
+            }
+            assertEquals(published, widgetDefinitionService.getDefinition(published.id))
+            assertNotNull(widgetDefinitionService.findDefinition(draft.id), "The draft is kept")
+            // Once fixed, it is published
+            widgetDefinitionService.saveDraft(draft.id, content(name = published.name))
+            assertEquals(published.id, widgetDefinitionService.publish(draft.id).id)
+        }
+    }
+
+    @Test
+    fun `A draft with problems is saved all the same`() {
+        user().run {
+            val draft = widgetDefinitionService.createDraft(content())
+            val saved = widgetDefinitionService.saveDraft(draft.id, invalidContent())
+            assertEquals(saved, widgetDefinitionService.getDefinition(draft.id))
+        }
+    }
+
+    @Test
+    fun `A content is validated without being saved`() {
+        assertEquals(emptyList(), widgetDefinitionValidationService.validate(content()))
+        assertEquals(
+            setOf(
+                WidgetDefinitionProblemCode.VIEW_INVALID to "/view",
+                WidgetDefinitionProblemCode.VIEW_UNKNOWN_BLOCK to "/view/blocks/0/type",
+            ),
+            widgetDefinitionValidationService.validate(invalidContent()).map { it.code to it.location }.toSet()
+        )
     }
 
 }

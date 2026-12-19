@@ -63,8 +63,12 @@ interface WidgetDefinitionService {
      * Publishes a draft. A draft opened on a published definition replaces the content of that
      * definition, which keeps its ID, and is removed.
      *
+     * Publishing is the validation step: the content of the draft is checked by the
+     * [WidgetDefinitionValidationService], and a draft with problems is not published.
+     *
      * @param id ID of the draft
      * @return The published definition
+     * @throws WidgetDefinitionInvalidException If the content of the draft has problems
      */
     fun publish(id: String): WidgetDefinition
 

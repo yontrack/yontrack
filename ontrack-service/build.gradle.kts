@@ -24,6 +24,8 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-flyway")
     // Job scheduler, clustered through the database (#2077)
     implementation("org.springframework.boot:spring-boot-starter-quartz")
+    // Validation of the view of a widget definition (#2231)
+    implementation("com.networknt:json-schema-validator")
 
     runtimeOnly("org.hibernate.validator:hibernate-validator")
 

@@ -313,6 +313,62 @@ type WidgetDefinitionVariable {
     targets: WidgetDefinitionVariableTargets
 }
 
+"""Kind of problem in the content of a widget definition"""
+enum WidgetDefinitionProblemCode {
+    """The definition has no name"""
+    NAME_REQUIRED
+    """The definition has no query"""
+    QUERY_REQUIRED
+    """The query is not GraphQL"""
+    QUERY_SYNTAX
+    """The query does not hold exactly one operation"""
+    QUERY_OPERATION_COUNT
+    """The operation is a mutation or a subscription"""
+    QUERY_NOT_A_QUERY
+    """The query is not valid against the GraphQL schema of this instance"""
+    QUERY_INVALID
+    """The query goes over one of the limits on the cost of a query"""
+    QUERY_LIMIT
+    """A variable of the query is not declared by the definition"""
+    QUERY_VARIABLE_UNDECLARED
+    """The type of a variable of the query does not fit the variable of the definition feeding it"""
+    QUERY_VARIABLE_TYPE
+    """A variable of the definition cannot be used as it is declared"""
+    VARIABLE_INVALID
+    """The definition has no view"""
+    VIEW_REQUIRED
+    """The view does not follow the schema of the views"""
+    VIEW_INVALID
+    """A path of the view is not a well-formed JSON Pointer"""
+    VIEW_POINTER
+    """A block of the view has a type which this instance does not know"""
+    VIEW_UNKNOWN_BLOCK
+    """A transform follows one which reduces the array to a number"""
+    VIEW_TRANSFORM_ORDER
+}
+
+"""One reason why the content of a widget definition cannot be published"""
+type WidgetDefinitionProblem {
+    """Where the problem is, as a JSON Pointer into the content: `/name`, `/query`, `/variables/0`, `/view/blocks/0/options/title`"""
+    location: String!
+    """Kind of problem"""
+    code: WidgetDefinitionProblemCode!
+    """What is wrong, for the author"""
+    message: String!
+    """For a problem in the text of the query, its line there, starting at 1"""
+    line: Int
+    """For a problem in the text of the query, its column there, starting at 1"""
+    column: Int
+}
+
+"""Result of the checks which make the content of a widget definition publishable"""
+type WidgetDefinitionValidation {
+    """True when the content has no problem"""
+    valid: Boolean!
+    """Every problem of the content: name, query, variables, then view"""
+    problems: [WidgetDefinitionProblem!]!
+}
+
 """What the current user can do with a widget definition"""
 type WidgetDefinitionAuthorizations {
     """Saving a draft, or opening a draft on a published definition and publishing it"""
@@ -351,6 +407,8 @@ extend type Query {
     ): [WidgetDefinition!]!
     """Gets a widget definition by ID, null if it does not exist or cannot be seen by the current user"""
     widgetDefinition(id: String!): WidgetDefinition
+    """Checks the content of a widget definition the way publishing does, without saving or publishing anything"""
+    widgetDefinitionValidation(input: WidgetDefinitionValidationInput!): WidgetDefinitionValidation!
 }
 
 extend type Mutation {
@@ -360,7 +418,7 @@ extend type Mutation {
     saveWidgetDefinitionDraft(input: SaveWidgetDefinitionDraftInput!): WidgetDefinitionPayload
     """Opens a draft on a published widget definition, which is left untouched. Returns the draft already opened by the current user if any."""
     openWidgetDefinitionDraft(input: OpenWidgetDefinitionDraftInput!): WidgetDefinitionPayload
-    """Publishes the draft of a widget definition. A draft opened on a published definition replaces its content, which keeps its ID, and is removed."""
+    """Publishes the draft of a widget definition, once its content is checked: a draft with problems is not published, and the payload lists them. A draft opened on a published definition replaces its content, which keeps its ID, and is removed."""
     publishWidgetDefinition(input: PublishWidgetDefinitionInput!): WidgetDefinitionPayload
     """Shares a private published widget definition with every user"""
     shareWidgetDefinition(input: ShareWidgetDefinitionInput!): WidgetDefinitionPayload
@@ -415,6 +473,17 @@ input SaveWidgetDefinitionDraftInput {
     view: JSON
 }
 
+"""Content of a widget definition to check, as it would be saved"""
+input WidgetDefinitionValidationInput {
+    name: String!
+    description: String! = ""
+    """GraphQL query"""
+    query: String! = ""
+    variables: [WidgetDefinitionVariableInput!]! = []
+    """How the result of the query is displayed"""
+    view: JSON
+}
+
 input OpenWidgetDefinitionDraftInput {
     """ID of the published widget definition"""
     id: String!
@@ -440,6 +509,8 @@ type WidgetDefinitionPayload implements PayloadInterface {
     errors: [PayloadUserError]
     """Widget definition: the draft, or the published definition after a publication or a sharing"""
     widgetDefinition: WidgetDefinition
+    """When a draft is not published because of its content, every problem of that content"""
+    problems: [WidgetDefinitionProblem!]
 }
 
 # =================================================================================

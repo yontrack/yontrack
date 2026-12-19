@@ -17,7 +17,25 @@ import tools.jackson.databind.node.NullNode
 @Controller
 class WidgetDefinitionController(
     private val widgetDefinitionService: WidgetDefinitionService,
+    private val widgetDefinitionValidationService: WidgetDefinitionValidationService,
 ) {
+
+    /**
+     * The checks of a publication, on a content which is neither saved nor published.
+     */
+    @QueryMapping
+    fun widgetDefinitionValidation(@Argument input: WidgetDefinitionValidationInput): WidgetDefinitionValidation =
+        WidgetDefinitionValidation(
+            widgetDefinitionValidationService.validate(
+                WidgetDefinitionContent(
+                    name = input.name,
+                    description = input.description,
+                    query = input.query,
+                    variables = input.variables,
+                    view = input.view ?: NullNode.instance,
+                )
+            )
+        )
 
     @QueryMapping
     fun widgetDefinitions(
@@ -93,6 +111,8 @@ class WidgetDefinitionController(
     private fun payload(code: () -> WidgetDefinition): WidgetDefinitionPayload =
         try {
             WidgetDefinitionPayload(widgetDefinition = code())
+        } catch (invalid: WidgetDefinitionInvalidException) {
+            WidgetDefinitionPayload(invalid.toPayloadErrors(), problems = invalid.problems)
         } catch (any: UserException) {
             WidgetDefinitionPayload(any.toPayloadErrors())
         }
@@ -116,6 +136,23 @@ data class SaveWidgetDefinitionDraftInput(
     val view: JsonNode?,
 )
 
+data class WidgetDefinitionValidationInput(
+    val name: String,
+    val description: String,
+    val query: String,
+    val variables: List<WidgetDefinitionVariable>,
+    val view: JsonNode?,
+)
+
+/**
+ * @property problems Every problem of the content, none when it can be published
+ */
+class WidgetDefinitionValidation(
+    val problems: List<WidgetDefinitionProblem>,
+) {
+    val valid: Boolean get() = problems.isEmpty()
+}
+
 /**
  * Input of the mutations which only take the ID of a widget definition.
  */
@@ -126,4 +163,5 @@ data class WidgetDefinitionIdInput(
 class WidgetDefinitionPayload(
     errors: List<PayloadUserError>? = null,
     val widgetDefinition: WidgetDefinition? = null,
+    val problems: List<WidgetDefinitionProblem>? = null,
 ) : PayloadInterface(errors)

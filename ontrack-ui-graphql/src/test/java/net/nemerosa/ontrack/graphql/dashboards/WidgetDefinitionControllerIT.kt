@@ -25,14 +25,26 @@ class WidgetDefinitionControllerIT : AbstractQLKTITSupport() {
 
     private fun <T> Account.run(code: () -> T): T = asFixedAccount(this, code)
 
-    private fun mutation(name: String, input: String): JsonNode {
+    /**
+     * @param view Value of the `view` variable the [input] may use: a view with bindings is not
+     * written as a GraphQL literal, where a path keyword is no name
+     */
+    private fun mutation(name: String, input: String, view: Any? = null): JsonNode {
+        val declaration = if (view != null) "(${'$'}view: JSON)" else ""
         val data = run(
             """
-                mutation {
+                mutation$declaration {
                     $name(input: $input) {
                         errors {
                             message
                             exception
+                        }
+                        problems {
+                            location
+                            code
+                            message
+                            line
+                            column
                         }
                         widgetDefinition {
                             id
@@ -43,13 +55,14 @@ class WidgetDefinitionControllerIT : AbstractQLKTITSupport() {
                         }
                     }
                 }
-            """
+            """,
+            if (view != null) mapOf("view" to view) else emptyMap(),
         )
         return data.path(name)
     }
 
-    private fun definition(name: String, input: String): JsonNode {
-        val payload = mutation(name, input)
+    private fun definition(name: String, input: String, view: Any? = null): JsonNode {
+        val payload = mutation(name, input, view)
         assertTrue(payload.path("errors").isNull || payload.path("errors").isEmpty, "No error: $payload")
         return payload.path("widgetDefinition")
     }
@@ -57,8 +70,14 @@ class WidgetDefinitionControllerIT : AbstractQLKTITSupport() {
     private fun createDraft(name: String = uid("wd_")): String =
         definition("createWidgetDefinitionDraft", """{name: "$name"}""").getRequiredTextField("id")
 
+    /**
+     * A draft whose content can be published.
+     */
+    private fun createPublishableDraft(name: String = uid("wd_")): String =
+        definition("createWidgetDefinitionDraft", """{name: "$name", $PUBLISHABLE}""").getRequiredTextField("id")
+
     private fun createPublished(name: String = uid("wd_")): String =
-        createDraft(name).also { definition("publishWidgetDefinition", """{id: "$it"}""") }
+        createPublishableDraft(name).also { definition("publishWidgetDefinition", """{id: "$it"}""") }
 
     @Test
     fun `Creating a draft with all its content and getting it back`() {
@@ -227,7 +246,7 @@ class WidgetDefinitionControllerIT : AbstractQLKTITSupport() {
     @Test
     fun `Publishing, opening a draft beside the definition and publishing it in its place`() {
         user().run {
-            val id = createDraft()
+            val id = createPublishableDraft()
             val published = definition("publishWidgetDefinition", """{id: "$id"}""")
             assertEquals(id, published.getRequiredTextField("id"))
             assertEquals("PUBLISHED", published.getRequiredTextField("state"))
@@ -258,7 +277,7 @@ class WidgetDefinitionControllerIT : AbstractQLKTITSupport() {
             }
 
             val name = uid("renamed_")
-            definition("saveWidgetDefinitionDraft", """{id: "$draftId", name: "$name"}""")
+            definition("saveWidgetDefinitionDraft", """{id: "$draftId", name: "$name", $PUBLISHABLE}""")
             val replaced = definition("publishWidgetDefinition", """{id: "$draftId"}""")
             assertEquals(id, replaced.getRequiredTextField("id"))
             assertEquals(name, replaced.getRequiredTextField("name"))
@@ -355,7 +374,7 @@ class WidgetDefinitionControllerIT : AbstractQLKTITSupport() {
         val name = uid("wd_")
         user().run {
             createPublished(name)
-            val draft = createDraft(name)
+            val draft = createPublishableDraft(name)
             val payload = mutation("publishWidgetDefinition", """{id: "$draft"}""")
             assertEquals(
                 "Widget definition with the same name already exists: $name",
@@ -408,6 +427,182 @@ class WidgetDefinitionControllerIT : AbstractQLKTITSupport() {
             }
             assertNull(widgetDefinitionService.findDefinition(id))
         }
+    }
+
+    /**
+     * A query asking for a mutation, with a variable which is not declared, and a view using a
+     * block which does not exist and a path which is no JSON Pointer.
+     */
+    private val invalid = """
+        query: "mutation (${'$'}name: String!) { deleteWidgetDefinition(input: {id: ${'$'}name}) { errors { message } } }",
+        view: ${'$'}view
+    """
+
+    private val invalidView = mapOf(
+        "version" to 1,
+        "blocks" to listOf(
+            mapOf("type" to "test/Nope"),
+            mapOf(
+                "type" to SampleTestBlock.KEY,
+                "options" to mapOf("value" to mapOf("\$path" to "projects")),
+            ),
+        ),
+    )
+
+    private val expectedProblems = setOf(
+        "QUERY_NOT_A_QUERY" to "/query",
+        "QUERY_VARIABLE_UNDECLARED" to "/query",
+        "VIEW_UNKNOWN_BLOCK" to "/view/blocks/0/type",
+        "VIEW_POINTER" to "/view/blocks/1/options/value/${'$'}path",
+    )
+
+    private fun JsonNode.problems(): Set<Pair<String, String>> =
+        path("problems").values().map { it.getRequiredTextField("code") to it.getRequiredTextField("location") }.toSet()
+
+    private fun validation(input: String, view: Any? = null): JsonNode =
+        run(
+            """
+                query${if (view != null) "(${'$'}view: JSON)" else ""} {
+                    widgetDefinitionValidation(input: $input) {
+                        valid
+                        problems {
+                            location
+                            code
+                            message
+                            line
+                            column
+                        }
+                    }
+                }
+            """,
+            if (view != null) mapOf("view" to view) else emptyMap(),
+        ).path("widgetDefinitionValidation")
+
+    @Test
+    fun `A draft with problems is not published, and the payload lists them all`() {
+        user().run {
+            val id = definition("createWidgetDefinitionDraft", """{name: "${uid("wd_")}", $invalid}""", invalidView)
+                .getRequiredTextField("id")
+            val payload = mutation("publishWidgetDefinition", """{id: "$id"}""")
+
+            assertTrue(payload.path("widgetDefinition").isNull, "Nothing is published: $payload")
+            assertEquals(
+                WidgetDefinitionInvalidException::class.java.name,
+                payload.path("errors").values().single().getRequiredTextField("exception")
+            )
+            assertEquals(expectedProblems, payload.problems())
+            val notAQuery = payload.path("problems").values().first { it.getRequiredTextField("code") == "QUERY_NOT_A_QUERY" }
+            assertEquals(1, notAQuery.path("line").asInt())
+            assertEquals(
+                "A widget only reads: a mutation is refused, only a query is accepted.",
+                notAQuery.getRequiredTextField("message")
+            )
+
+            assertEquals(WidgetDefinitionState.DRAFT, widgetDefinitionService.getDefinition(id).state)
+        }
+    }
+
+    @Test
+    fun `A draft with a valid query and a valid view is published`() {
+        user().run {
+            val id = definition(
+                "createWidgetDefinitionDraft",
+                """
+                    {
+                        name: "${uid("wd_")}",
+                        query: "query (${'$'}p: String!, ${'$'}b: String!) { branches(project: ${'$'}p, name: ${'$'}b) { name } }",
+                        variables: [
+                            {
+                                name: "branch",
+                                label: "Branch",
+                                type: BRANCH,
+                                required: true,
+                                targets: { project: "p", branch: "b" }
+                            }
+                        ],
+                        view: ${'$'}view
+                    }
+                """,
+                mapOf(
+                    "version" to 1,
+                    "blocks" to listOf(
+                        mapOf(
+                            "type" to SampleTestBlock.KEY,
+                            "repeat" to mapOf("\$path" to "/branches"),
+                            "options" to mapOf("value" to mapOf("\$item" to "/name")),
+                        )
+                    ),
+                ),
+            ).getRequiredTextField("id")
+            val payload = mutation("publishWidgetDefinition", """{id: "$id"}""")
+            assertTrue(payload.path("problems").isNull, "No problem: $payload")
+            assertEquals("PUBLISHED", payload.path("widgetDefinition").getRequiredTextField("state"))
+        }
+    }
+
+    @Test
+    fun `A query deeper than the configured limit is not published`() {
+        user().run {
+            val limits = ontrackConfigProperties.graphql.limits
+            val maxDepth = limits.maxDepth
+            // Deeper than the mutation which publishes it, on which the limits apply as well
+            val id = definition(
+                "createWidgetDefinitionDraft",
+                """{
+                    name: "${uid("wd_")}",
+                    query: "{ projects { branches { project { name } } } }",
+                    view: {version: 1, blocks: []}
+                }"""
+            ).getRequiredTextField("id")
+            try {
+                limits.maxDepth = 3
+                assertEquals(
+                    setOf("QUERY_LIMIT" to "/query"),
+                    mutation("publishWidgetDefinition", """{id: "$id"}""").problems()
+                )
+            } finally {
+                limits.maxDepth = maxDepth
+            }
+            definition("publishWidgetDefinition", """{id: "$id"}""")
+        }
+    }
+
+    @Test
+    fun `A content is validated without being saved or published, with the verdict of a publication`() {
+        user().run {
+            val name = uid("wd_")
+            val validation = validation("""{name: "$name", $invalid}""", invalidView)
+            assertFalse(validation.path("valid").asBoolean())
+            assertEquals(expectedProblems, validation.problems())
+            // Nothing was saved
+            assertEquals(emptyList(), widgetDefinitionService.findDefinitions().filter { it.name == name })
+        }
+    }
+
+    @Test
+    fun `A content without any problem is valid`() {
+        user().run {
+            val validation = validation("""{name: "Test", $PUBLISHABLE}""")
+            assertTrue(validation.path("valid").asBoolean(), "Valid: $validation")
+            assertEquals(emptySet(), validation.problems())
+        }
+    }
+
+    @Test
+    fun `A content with nothing but a name misses its query and its view`() {
+        user().run {
+            assertEquals(
+                setOf("NAME_REQUIRED" to "/name", "QUERY_REQUIRED" to "/query", "VIEW_REQUIRED" to "/view"),
+                validation("""{name: ""}""").problems()
+            )
+        }
+    }
+
+    companion object {
+        /**
+         * Query and view of a content which can be published
+         */
+        private const val PUBLISHABLE = """query: "{ projects { name } }", view: {version: 1, blocks: []}"""
     }
 
 }
