@@ -498,6 +498,73 @@ last promotion level; an estate may name another marker.
 _Avoid_: target, release, deployment. A *target* is the threshold an estate judges
 a reading against, and a *deployment* is only one kind of marker.
 
+### Dashboards
+
+**Dashboard**:
+A named page of widgets laid out on a grid, shown on Yontrack's home page, where
+a user selects the one to look at. It is **private** to the user who made it,
+**shared** with every user, or **built-in**, which Yontrack supplies and nobody
+edits.
+_Avoid_: home page, board, overview, report. The home page is where a dashboard is
+shown, not the dashboard. The *matrix* and the *scorecard* are not dashboards.
+
+**Widget**:
+One cell of a dashboard: a widget type known to Yontrack, with its own
+configuration and its place on the grid. The type is registered by Yontrack or one
+of its extensions under a key, and decides what the configuration holds and how
+the cell is drawn; the same type may sit several times on one dashboard, each
+with its own configuration.
+_Avoid_: tile, card, panel, gadget, portlet. A *card* belongs to the build
+timeline and a *panel* to the build inspector.
+
+**Widget definition**:
+A named, user-authored description of a widget: a GraphQL query, the variables it
+declares and a view. It lives in a library separate from dashboards, **private**
+or **shared** as a dashboard is, and it is a **draft** or **published**: only a
+published definition can be placed on a dashboard, and a draft stays its
+author's. A definition is data and holds nothing that is executed but its query:
+no model and no user-written code runs when it is displayed. "Definition" for
+short.
+_Avoid_: custom widget, user widget, widget template, widget type. A *widget type*
+is registered by Yontrack or an extension, never authored by a user, and a
+definition is not a widget until a dashboard places it.
+
+**Configurable widget**:
+The widget type that displays a widget definition on a dashboard. The
+configuration of one such widget is the definition it refers to and the values of
+that definition's variables, so that editing a definition changes every dashboard
+using it. Its query runs as whoever is looking at the dashboard.
+_Avoid_: custom widget, dynamic widget, generic widget, query widget. Every widget
+has a configuration: *configurable* here names this one type, not a property of
+widgets.
+
+**View**:
+The part of a widget definition that says how the result of its query is
+displayed: an ordered list of blocks, declared as data. It is never a template
+and never code. Unqualified, *view* means this only inside a widget definition;
+the *branch view*, the *pipeline view* and their peers are pages and are always
+named in full.
+_Avoid_: template, layout, rendering, representation, component. A *layout* is
+the place of a widget on its dashboard.
+
+**Block**:
+One element of a view - a stat, a table, a chart, a text... - of a block type
+registered by Yontrack or one of its extensions under a key, with the options
+that type accepts. A user chooses and configures blocks and never writes one; a
+view naming a block type this instance does not know shows a placeholder in its
+place.
+_Avoid_: component, widget, element, cell. A *widget* is a cell of a dashboard,
+and a block is an element of the view of one.
+
+**Binding**:
+How an option of a block takes its value from the result of the query: a path
+into that result, optionally repeated over an array and passed through formatters
+and transforms taken from a fixed, named list. A binding is not an expression,
+and nothing a user writes in one is evaluated.
+_Avoid_: expression, mapping, formula, template variable. A *variable* is an
+input of the query, declared by the widget definition and valued on the
+dashboard, whereas a binding reads the query's output.
+
 ### Search
 
 **Search document**:
