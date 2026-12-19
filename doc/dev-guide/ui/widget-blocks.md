@@ -76,10 +76,16 @@ The schema names the kinds of option a block can declare:
 | `boolean` | boolean                   | yes              | `boolean(...)`                 |
 | `value`   | string, number or boolean | yes              | `value(...)`                   |
 | `array`   | none                      | yes, only        | `array(...)`                   |
+| `pointer` | a JSON Pointer            | no               | `pointer(...)`                 |
 | choice    | one of fixed strings      | no               | `choice(...)`                  |
 | `block`   | one block                 | —                | `block(...)`                   |
 | `blocks`  | a list of blocks          | —                | `blocks(...)`                  |
 | objects   | a list of objects, each with its own options | —  | `objects(...) { ... }`       |
+
+A `pointer` option is a **field of the items** of an array option of the same block — the field of
+the category axis of a chart, of the value of a series: a JSON Pointer the block reads in each item,
+exactly as the `by` of a transform. It is never a binding: an `$item` binding is resolved once, in
+the current item of the block, before the block gets its options.
 
 ## Bindings
 
@@ -271,7 +277,7 @@ class StatBlock : AbstractBlock(
 ```
 
 The blocks of Yontrack itself are beside `Block`, one class each: `StatBlock`, `TextBlock`,
-`ListBlock`, `TableBlock`, `EntityLinkBlock`.
+`ListBlock`, `TableBlock`, `EntityLinkBlock`, `ChartLineBlock`, `ChartBarBlock`, `ChartPieBlock`.
 
 - `key` is the `type` of the block in a view **and** the path of its frontend component. An
   extension prefixes it: `extension/<extension>/<Name>`. Two blocks with the same key stop the
@@ -279,7 +285,8 @@ The blocks of Yontrack itself are beside `Block`, one class each: `StatBlock`, `
 - `name` and `description` are read by users and by the assistant when choosing a block: say what it
   displays and, for a block holding others, whether it sets the current item.
 - `options` is declared with `blockOptions { ... }`, whose functions are the kinds of the table
-  above. `objects(...) { ... }` declares a literal list of objects (the columns of a table), and
+  above. `objects(...) { ... }` declares a literal list of objects (the columns of a table, the
+  series of a chart) — `minItems = 1` when the list cannot be empty —, and
   `schema(name, jsonSchema)` takes any JSON schema when nothing else fits, referring to the shared
   definitions with `ViewSchema.ref(ViewSchema.DEF_...)`.
 - An option is optional unless `required = true`. The options are closed: an option which is not
@@ -314,8 +321,9 @@ renderer loads it from the key, through the import of `Dynamic` (`importDynamic`
 and `_`): anything else is an unknown block, and never reaches the import.
 
 It gets **one prop, `options`**: the options of the block with the bindings already resolved. A
-block component never reads the result of the query, never resolves a pointer and never formats
-on its own.
+block component never reads the result of the query, never resolves a binding and never formats
+on its own. The one pointer it reads is a `pointer` option — a field of the items of one of its
+arrays — with `readPointer` (`@components/dashboards/view/pointer`), which never throws.
 
 ```jsx
 import {Statistic} from "antd";
@@ -333,6 +341,7 @@ What `options` holds:
 - for a binding, its value — `undefined` when it has none. It is whatever the result holds: a text
   where a number was expected, an object, an array. A block never trusts it, and displays a scalar
   with `displayText(value)`, which gives an empty text for no value;
+- a `pointer` option, as it is written: a text;
 - a list, or an object of an `objects` option, resolved item by item;
 - a **block held by an option** (`block`, `blocks`), exactly as it is written in the view: its
   bindings depend on the current item, which only the holding block knows.
@@ -404,6 +413,9 @@ transform or a formatter is one entry in `ViewTransform` / `ViewFormatter` and o
 | `List`       | `items` (required, an array), `content` (required, blocks)                           | each item, for `content` |
 | `Table`      | `rows` (required, an array), `columns` (required): `title` and `cell`, one block     | each row, for the `cell` of every column |
 | `EntityLink` | `kind` (required): `PROJECT`, `BRANCH`, `BUILD`, `PROMOTION_LEVEL` or `VALIDATION_STAMP`; `entity` (required, a binding); `text` | no |
+| `ChartLine`  | `data` (required, an array), `category` (required, a pointer), `series` (required, at least one): `field` (a pointer) and `label`; `height` | no |
+| `ChartBar`   | The options of `ChartLine`                                                           | no                    |
+| `ChartPie`   | `data` (required, an array), `name` (required, a pointer), `value` (required, a pointer), `height` | no      |
 
 ```json
 {
@@ -427,13 +439,61 @@ transform or a formatter is one entry in `ViewTransform` / `ViewFormatter` and o
   current item of the table itself.
 - `Text` never reads HTML nor markdown, and keeps the line breaks of its content.
 
+### Charts
+
+```json
+{
+  "type": "ChartBar",
+  "options": {
+    "data": {"$path": "/builds", "transforms": [{"type": "group-by", "by": "/branch/name"}]},
+    "category": "/key",
+    "series": [
+      {"field": "/items/0/runInfo/runTime", "label": "Duration of the last build (s)"}
+    ],
+    "height": 320
+  }
+}
+```
+
+```json
+{
+  "type": "ChartPie",
+  "options": {"data": {"$path": "/statuses"}, "name": "/status", "value": "/count"}
+}
+```
+
+- `ChartLine` and `ChartBar` draw one point per item of `data`, in its order: `category` is the
+  field of the category axis, and each series draws the number its `field` leads to — one line, or
+  one bar, per series, named by its `label` in the legend and in the tooltip. `ChartPie` draws one
+  slice per item, named by its `name` field and sized by its `value` field.
+- **A chart computes nothing.** Counting, adding, grouping, sorting and limiting are the transforms
+  of the binding of `data`; what they cannot do is the business of the query, which returns the
+  numbers to draw.
+- A field is read as it is, without any formatter. Only a **number** is drawn: an item whose field
+  leads to anything else has no value in the series — a gap in a line, no bar — and, in a pie, an
+  item without a number above zero has no slice.
+- **Nothing to draw displays the empty state**, never an empty chart: `data` which is not an array
+  or has no item, no series, or a pie without any slice.
+- `height` is in pixels, 240 by default (`CHART_HEIGHT`); the width is the one the block is given.
+- The charts are recharts charts in the `ChartContainer` and with the `chartTheme.js` of every
+  other chart of Yontrack, so they follow the theme. The series take the colours of
+  `brand.series`, in their order and again from the first one; in a pie, the last slice never has
+  the colour of the first one, beside it. They are not animated: a widget draws again each time its
+  query is refreshed.
+- The code they share is in `components/dashboards/view/charts/`: `chartData.js` (the points, the
+  slices, the colours — all pure), `ChartBlockFrame` (the height and the empty state) and
+  `CartesianChartBlock` (line and bar). **Each `Line`, `Bar` and `Cell` is a direct, keyed child of
+  its chart**: recharts does not find a series under a Fragment, nor behind a component of our own,
+  under React 19 (#2175).
+
 ## Where things are
 
 | What                                   | Where                                                                  |
 |----------------------------------------|------------------------------------------------------------------------|
 | `Block`, `AbstractBlock`, `blockOptions` | `ontrack-model/.../model/dashboards/blocks/`                         |
 | The schema: `ViewSchema`, `ViewFormatter`, `ViewTransform` | `ontrack-model/.../model/dashboards/blocks/ViewSchema.kt` |
-| The blocks of Yontrack: `StatBlock`, `TextBlock`, `ListBlock`, `TableBlock`, `EntityLinkBlock` | `ontrack-model/.../model/dashboards/blocks/` |
+| The blocks of Yontrack: `StatBlock`, `TextBlock`, `ListBlock`, `TableBlock`, `EntityLinkBlock`, `ChartLineBlock`, `ChartBarBlock`, `ChartPieBlock` | `ontrack-model/.../model/dashboards/blocks/` |
+| What the chart blocks share            | `ChartOptions` (backend), `ontrack-web-core/components/dashboards/view/charts/` |
 | Their components, and the ones of the extensions | `ontrack-web-core/components/framework/widget-block/<key>/Block.js` |
 | Renderer: `ViewRenderer`, `ViewBlocks`, `ViewItem`, the bindings | `ontrack-web-core/components/dashboards/view/` |
 | Registry: `BlockService`               | `ontrack-service/.../service/dashboards/BlockServiceImpl.kt`           |

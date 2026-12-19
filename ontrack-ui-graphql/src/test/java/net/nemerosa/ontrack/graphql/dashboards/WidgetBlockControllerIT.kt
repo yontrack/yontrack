@@ -109,6 +109,129 @@ class WidgetBlockControllerIT : AbstractQLKTITSupport() {
     }
 
     @Test
+    fun `The chart blocks are registered, with the options they declare`() {
+        user().run {
+            val data = run(
+                """
+                    {
+                        widgetBlocks {
+                            key
+                            name
+                            description
+                            optionsSchema
+                        }
+                    }
+                """
+            )
+            val blocks = data.path("widgetBlocks").associateBy { it.path("key").asString() }
+            mapOf(
+                "ChartLine" to listOf("data", "category", "series", "height"),
+                "ChartBar" to listOf("data", "category", "series", "height"),
+                "ChartPie" to listOf("data", "name", "value", "height"),
+            ).forEach { (key, options) ->
+                val block = assertNotNull(blocks[key], "The block $key is registered")
+                assertTrue(block.path("name").asString().isNotBlank(), "Name of $key")
+                assertTrue(block.path("description").asString().isNotBlank(), "Description of $key")
+                assertEquals(
+                    options,
+                    block.path("optionsSchema").path("properties").propertyNames().toList(),
+                    "Options of $key"
+                )
+            }
+        }
+    }
+
+    /**
+     * Validates a view of charts over the branches of the projects.
+     */
+    private fun chartsValidation(vararg blocks: Map<String, Any>): JsonNode =
+        run(
+            """
+                query(${'$'}view: JSON) {
+                    widgetDefinitionValidation(input: {
+                        name: "Branches",
+                        query: "{ projects { id name branches { id name } } }",
+                        view: ${'$'}view
+                    }) {
+                        valid
+                        problems {
+                            location
+                            code
+                            message
+                        }
+                    }
+                }
+            """,
+            mapOf("view" to mapOf("version" to 1, "blocks" to blocks.toList()))
+        ).path("widgetDefinitionValidation")
+
+    @Test
+    fun `A view made of the chart blocks is a valid content`() {
+        user().run {
+            val cartesian = mapOf(
+                "data" to mapOf("\$path" to "/projects"),
+                "category" to "/name",
+                "series" to listOf(
+                    mapOf("field" to "/id", "label" to "ID"),
+                    mapOf("field" to "/branches/0/id", "label" to mapOf("\$path" to "/projects/0/name")),
+                ),
+                "height" to 320,
+            )
+            val validation = chartsValidation(
+                mapOf("type" to "ChartLine", "options" to cartesian),
+                mapOf("type" to "ChartBar", "options" to cartesian),
+                mapOf(
+                    "type" to "ChartPie",
+                    "options" to mapOf(
+                        "data" to mapOf(
+                            "\$path" to "/projects/0/branches",
+                            "transforms" to listOf(mapOf("type" to "group-by", "by" to "/name")),
+                        ),
+                        "name" to "/key",
+                        "value" to "/items/0/id",
+                    ),
+                ),
+            )
+            assertEquals(emptyList(), validation.path("problems").toList(), "No problem")
+            assertTrue(validation.path("valid").asBoolean(), "Valid content")
+        }
+    }
+
+    @Test
+    fun `The fields of a chart are pointers, and a chart needs a series`() {
+        user().run {
+            val validation = chartsValidation(
+                mapOf(
+                    "type" to "ChartBar",
+                    "options" to mapOf(
+                        "data" to mapOf("\$path" to "/projects"),
+                        "category" to "name",
+                        "series" to emptyList<Any>(),
+                    ),
+                ),
+                mapOf(
+                    "type" to "ChartPie",
+                    "options" to mapOf(
+                        "data" to mapOf("\$path" to "/projects"),
+                        "name" to "/name",
+                        "value" to "id",
+                    ),
+                ),
+            )
+            assertEquals(false, validation.path("valid").asBoolean(), "Invalid content")
+            assertEquals(
+                listOf(
+                    "/view/blocks/0/options/category" to "VIEW_POINTER",
+                    "/view/blocks/0/options/series" to "VIEW_INVALID",
+                    "/view/blocks/1/options/value" to "VIEW_POINTER",
+                ),
+                validation.path("problems").values()
+                    .map { it.path("location").asString() to it.path("code").asString() }
+            )
+        }
+    }
+
+    @Test
     fun `A view made of the first blocks is a valid content`() {
         user().run {
             val data = run(

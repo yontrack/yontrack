@@ -99,6 +99,14 @@ class BlockOptionsBuilder internal constructor() {
         ref(name, ViewSchema.DEF_ARRAY, description, required)
 
     /**
+     * A field of the items of an array option: a JSON Pointer read **in each item**, as the `by` of
+     * a transform is. Always a literal, never a binding: the block reads it item by item, where an
+     * `$item` binding would be read once, in the current item of the block.
+     */
+    fun pointer(name: String, description: String, required: Boolean = false) =
+        ref(name, ViewSchema.DEF_POINTER, description, required)
+
+    /**
      * One of some fixed values: always a literal, never a binding.
      */
     fun choice(name: String, description: String, values: List<String>, required: Boolean = false) {
@@ -129,20 +137,27 @@ class BlockOptionsBuilder internal constructor() {
     /**
      * A literal list of objects, each with the options declared by [init]: the columns of a table,
      * the series of a chart...
+     *
+     * @param minItems How many objects the list needs at least; any number, none included, when not set
      */
     fun objects(
         name: String,
         description: String,
         required: Boolean = false,
+        minItems: Int? = null,
         init: BlockOptionsBuilder.() -> Unit,
     ) {
         schema(
             name,
-            mapOf(
+            mutableMapOf<String, Any>(
                 "description" to description,
                 "type" to "array",
                 "items" to blockOptions(init).schema,
-            ).asJson(),
+            ).apply {
+                if (minItems != null) {
+                    put("minItems", minItems)
+                }
+            }.asJson(),
             required
         )
     }
