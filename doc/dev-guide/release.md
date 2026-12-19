@@ -14,8 +14,8 @@ under its base version — see
 | Level     | Requires                                                     | Meaning                            |
 |-----------|--------------------------------------------------------------|------------------------------------|
 | `BRONZE`  | `BUILD`, `UI_UNIT`, `INTEGRATION`, `KDSL.ACCEPTANCE`, `KDSL.HA`, `KDSL.KUBERNETES`, `PLAYWRIGHT`, `DOCS` | The build is green |
-| `SILVER`  | `BRONZE` + `DEMO.SMOKE` on `main` and `release/5.5`; `BRONZE` alone on another release branch | Deployed to the demo (v5.dev on `release/5.5`) and verified — or, on another release branch, green |
-| `GOLD`    | `SILVER`, granted **by hand**                                | A human tested the demo (v5.dev on `release/5.5`) and approved the release |
+| `SILVER`  | `BRONZE` + `DEMO.SMOKE` on `main` and `release/6.0`; `BRONZE` alone on another release branch | Deployed to the demo (v60.dev on `release/6.0`) and verified — or, on another release branch, green |
+| `GOLD`    | `SILVER`, granted **by hand**                                | A human tested the demo (v60.dev on `release/6.0`) and approved the release |
 | `RELEASE` | `GOLD` + `DOCKER.HUB`, `GITHUB.RELEASE`, `DOCUMENTATION`, `RELEASE_NOTES` | Publication completed — alpha, beta or GA |
 
 `GOLD` *triggers* publication; `RELEASE` *records* that it succeeded. A promotion whose validations
@@ -25,8 +25,9 @@ Because `RELEASE` requires `GOLD` requires `SILVER` requires `DEMO.SMOKE`, **not
 until the demo pipeline works**. That is the intended constraint, not a side effect.
 
 `SILVER` is the one level that means something different on a release branch, where it is `BRONZE`
-alone: a patch is never deployed to the demo. `release/5.5` is the exception, deployed by hand to
-v5.dev.yontrack.com and verified there (#2119, #2120). See [Patch releases](patch-release.md), including why
+alone: a patch is never deployed to the demo. `release/6.0` is the exception, deployed
+automatically to v60.dev.yontrack.com and verified there (#2227) - as `release/5.5` was, by hand, on
+v5.dev until its retirement (#2119, #2120). See [Patch releases](patch-release.md), including why
 `.yontrack/ci.yaml` has to declare `SILVER` weakly and add `DEMO.SMOKE` back on `main` rather than
 the other way round.
 

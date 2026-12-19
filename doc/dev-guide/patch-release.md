@@ -8,9 +8,9 @@ from the branch name — `release/5.3` scans `git tag -l` for `5.3.<n>` and answ
 every build on `release/*` is a candidate exactly as on `main`. What was main-only was the
 *release path*, and #1702 is what made it work from a release branch.
 
-The examples on this page are 5.x, whose candidates keep the legacy `-rc-<run>` shape: `release/5.5`
-has its own `ci.yml` and is not touched by #2068. A `release/6.*` build is a SemVer candidate,
-`6.0.2-rc.<run>` — see [Versions](release.md#versions) and
+The examples on this page are 5.x, whose candidates kept the legacy `-rc-<run>` shape: `release/5.5`
+had its own `ci.yml` and was not touched by #2068. A `release/6.*` build is a SemVer candidate,
+`6.0.11-rc.<run>` — see [Versions](release.md#versions) and
 [ADR 0020](../../docs/adr/0020-every-build-version-is-semantic.md).
 
 ## The rules
@@ -20,29 +20,39 @@ These were settled in a design review. The rationale matters as much as the choi
 | # | Rule | Why |
 |---|------|-----|
 | 1 | **Patch the previous minor only**, until the next minor ships. One live release branch at a time. | Bounds the work: no N-branch fan-out whose `.yontrack/ci.yaml` drifts from main's. |
-| 2 | **`SILVER` means "green" on a release branch**, not "verified on the demo" — except on `release/5.5`, which is verified on v5.dev.yontrack.com (#2119, #2120). | Keeps `GOLD` meaningful — a human still decides — without a manual `DEMO.SMOKE` stamp asserting something that never happened. |
+| 2 | **`SILVER` means "green" on a release branch**, not "verified on the demo" — except on `release/6.0`, which is verified on v60.dev.yontrack.com (#2227), as `release/5.5` was on v5.dev until its retirement (#2119, #2120). | Keeps `GOLD` meaningful — a human still decides — without a manual `DEMO.SMOKE` stamp asserting something that never happened. |
 | 3 | **Release branches are cut lazily**, from the released tag, when a defect appears. | An always-on release branch pays a full CI run per push for a branch that may ship nothing. |
 | 4 | **Fixes land on `main` first, then are cherry-picked** to the release branch. | A fix living only on the patch branch is a regression in the next minor waiting to happen. |
 | 5 | **A patch must not contain a Flyway migration.** | If 5.3.2 adds `V82` and `main` independently adds `V82`, a user upgrading 5.3.2 → 5.4.0 hits a checksum conflict. If a fix needs a schema change, it is not a patch. |
 | 6 | **Retire the release branch at the next minor cutover** — delete the git branch, keep the Yontrack branch. | The Yontrack branch holds the build and validation history for what shipped; deleting it destroys the audit trail. See [Minor cutover](minor-cutover.md). |
 
-### The exception: the last minor of the previous major
+### The exceptions: maintenance lines
 
-When `main` moves to a new major, the last minor of the previous one — 5.5, once `main` builds 6.x
-— keeps a maintenance branch, `release/5.5`, cut from its last released tag (`5.5.7`) at the
-[major cutover](major-branch.md#the-cutover), as rule 3 cuts any release branch. Three rules bend
-for it, and the others hold:
+**`release/6.0`** (#2227) is the maintained line while `main` builds 6.1. Two rules bend for it:
 
-* **Rule 1:** it may live next to the current major's release branch — `release/5.5` beside a
-  `release/6.0` once 6.1 ships. It is the one exception to "one live release branch at a time".
-* **Rule 4:** a fix still lands on `main` first and is cherry-picked, except for a bug that exists
-  only in the previous major, in code the new major removed. That one lands on `release/5.5`
-  directly: there is nothing on `main` to fix. Its issue says so on its `**Base branch:**` line.
-* **Rule 6:** it is not retired at the next minor cutover. Retiring it is Damien's call.
-  Retiring it includes raising `SECURITY_RESCAN_OLDEST_MINOR` in
-  `.github/workflows/security-rescan.yml`, so that the nightly rescan stops scanning 5.5.
+* **Rule 3:** it was cut eagerly, at the 6.1 preparation, from `main` just before `VERSION` moved
+  to `6.1` — 6.0.10 plus the CI fixes landed since — rather than from the tag when a defect
+  appeared. It therefore carries `main`'s `ci.yml`, `.yontrack/ci.yaml` and `demo-smoke.yml`, and
+  builds `6.0.11-rc.<run>`.
+* **Rule 2:** it has an environment of its own, v60.dev.yontrack.com, which deploys **every**
+  `BRONZE` build of the branch by itself and smoke-tests it, so `SILVER` there requires
+  `DEMO.SMOKE` — see [step 4](#4-push-and-let-ci-run).
 
-Rule 5 holds in full: no Flyway migration on `release/5.5`, whatever the fix.
+An issue in milestone `6.0` lands on `main` and is cherry-picked (rule 4), unless the bug exists
+only in 6.0, in code 6.1 changed or removed: that one lands on `release/6.0` directly, and its
+issue says so on its `**Base branch:**` line. The nightly security rescan covers its last release:
+`SECURITY_RESCAN_OLDEST_MINOR` in `.github/workflows/security-rescan.yml` is `6.0`, so it scans 6.0
+alone until 6.1.0 ships, then 6.1 and 6.0. Retiring `release/6.0` — Damien's call — raises it.
+
+**`release/5.5`**, the last minor of 5.x, was the maintenance branch of the previous major, cut from
+`5.5.7` at the [major cutover](major-branch.md#the-cutover) and verified by hand on v5.dev
+(#2119, #2120). It was retired at the 6.1 preparation (#2227): the `release-5.5` Yontrack branch
+disabled, v5.dev removed, the rescan floor raised to 6.0. The git branch and the tags are kept, so
+the line can be revived; the Yontrack branch keeps the audit trail of what 5.5 shipped. Nothing
+lands on `release/5.5` any more, and milestone `5.5` takes no new issue: should a 5.5 patch ever
+be needed, re-enable the Yontrack branch before pushing to it.
+
+Rule 5 holds in full on every release branch: no Flyway migration, whatever the fix.
 
 ## Two names for one branch
 
@@ -108,21 +118,17 @@ archives the docs artefact, and grants `BRONZE`. `SILVER` then auto-promotes on 
 announces itself in `#notifications` with the release-branch message: *"… is green on `release-5.3`.
 Verify the fix, then decide on GOLD."*
 
-On `release/5.5` it does not (#2119). `SILVER` there also requires `DEMO.SMOKE`, so a 5.5 patch
-cannot reach `GOLD` until it has been deployed to v5.dev.yontrack.com and smoke-tested there.
-`BRONZE` only makes the build eligible for the v5 slot (#2120): nothing deploys it automatically.
-To deploy it, in Yontrack:
+On `release/6.0` it does not (#2227). `SILVER` there also requires `DEMO.SMOKE`, so a 6.0 patch
+cannot reach `GOLD` until it has been deployed to v60.dev.yontrack.com and smoke-tested there —
+which happens by itself: the v60 slot admits the branch's `BRONZE` builds and its `CANDIDATE`
+workflow starts the deployment at once, as on the demo. The slot opens and merges a PR in
+`yontrack/yontrack-infra-gitops` setting the build's rc version in
+`values/yontrack-v60/yontrack.yaml`, ArgoCD rolls v60.dev to it, the slot dispatches
+`release/6.0`'s `demo-smoke.yml` with `target: v60`, and Slack `#notifications` says the deployment
+is finished. `DEMO.SMOKE` landing green grants `SILVER`, whose message names v60.
 
-1. **Environments** page → `v5.dev.yontrack.com` → the `yontrack` slot.
-2. Deploy the eligible build — the `release-5.5` build carrying the fix. This creates a pipeline,
-   which stays a candidate.
-3. **Start the deployment** on that pipeline.
-
-The slot then opens and merges a PR in `yontrack/yontrack-infra-gitops` setting the build's rc
-version in `values/yontrack-v5/yontrack.yaml`, ArgoCD rolls v5.dev to it, the slot dispatches
-`release/5.5`'s `demo-smoke.yml` with `target: v5`, and Slack `#notifications` says the deployment
-is finished. `DEMO.SMOKE` landing green grants `SILVER`, whose message names v5. A build registered
-before `release/5.5`'s `ci.yml` recorded the `rc-version` item cannot be deployed there.
+(`release/5.5` worked the same way on v5.dev, except that a deployment there was started by hand
+from the slot, until its retirement.)
 
 A freshly cut release branch produces a `-rc-1` build with **no fix in it** — the branch is the tag
 until the cherry-pick lands. It reaches `SILVER` and announces itself all the same. That is expected,
@@ -172,8 +178,9 @@ declare the weakest form, and each branch kind adds what it can actually satisfy
 Deploying a patch to the demo is not the alternative — it would roll the demo back off 5.4 — and
 stamping `DEMO.SMOKE` by hand would assert a verification that never happened. So `SILVER` means
 "green" on a release branch, and `GOLD` stays the human gate either way. The one release branch with
-an instance of its own, `release/5.5`, adds `DEMO.SMOKE` back in a `^release/5\.5$` block of its own
-copy of the file, exactly as `^main$` does (#2119).
+an instance of its own, `release/6.0`, adds `DEMO.SMOKE` back in a `^release/6\.0$` block, last in
+the file, exactly as `^main$` does (#2227, after #2119 for `release/5.5`). The block is on `main`
+too, so that the branch, cut from `main`, carries it.
 
 `CoreConfigurationServiceIT.The demo verification is added to SILVER on main and not on a release
 branch` pins that behaviour of the merge engine, in the shape this config uses it. Note what it
@@ -189,8 +196,8 @@ in the `^release/.*$` block *replaces* the default's rather than adding a second
 Environments and slots are declared from `main` only, in its `^main$` block (#2120): slots are
 synced forward, so a release branch declaring any would resync them from its own, older copy of the
 file — deleting the slots it does not know and rewriting the rules of the others.
-`RepositoryCIConfigurationIT` computes `main`'s `.yontrack/ci.yaml` for `main`, `release/5.5` and a
-feature branch, and fails if `release/5.5` or the feature branch declares them. It checks no other
+`RepositoryCIConfigurationIT` computes `main`'s `.yontrack/ci.yaml` for `main`, `release/6.0` and a
+feature branch, and fails if `release/6.0` or the feature branch declares them. It checks no other
 branch: a `^v7$` or `^release/6\..*$` block declaring environments would pass it.
 
 ## See also

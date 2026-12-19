@@ -132,6 +132,21 @@ cat > "$WORK/builds-prereleases-only.json" <<'JSON'
 ]
 JSON
 
+# 6.1 in preparation on main, 6.0 on release/6.0, 5.5 retired (#2227).
+cat > "$WORK/builds-6-1.json" <<'JSON'
+[
+  {"id": 120, "name": "b-6-1-0", "displayName": "6.1.0",
+   "branch": {"name": "main", "project": {"name": "yontrack"}}},
+  {"id": 118, "name": "b-6-0-11", "displayName": "6.0.11",
+   "branch": {"name": "release-6.0", "project": {"name": "yontrack"}}},
+  {"id": 110, "name": "b-6-0-10", "displayName": "6.0.10",
+   "branch": {"name": "main", "project": {"name": "yontrack"}}},
+  {"id": 101, "name": "b-5-5-13", "displayName": "5.5.13",
+   "branch": {"name": "release-5.5", "project": {"name": "yontrack"}}}
+]
+JSON
+jq '[.[] | select(.displayName != "6.1.0")]' "$WORK/builds-6-1.json" > "$WORK/builds-6-0.json"
+
 : > "$WORK/nothing.json"
 echo '[{"id": 1,' > "$WORK/broken.json"
 echo '{"message": "Not found", "status": "404"}' > "$WORK/error-object.json"
@@ -175,6 +190,10 @@ assert_eq "5.5.8" "$(printf '%s' "$out" | jq -r '.[0].version')" "select: the ol
 
 out="$(SECURITY_RESCAN_OLDEST_MINOR=5.5 srs_select "$WORK/builds-majors.json")"; rc=$?
 assert_eq "6.0.0" "$(printf '%s' "$out" | jq -r 'map(.version) | join(",")')" "select: a newer major is above the floor, the older minors of the previous one are not"
+out="$(SECURITY_RESCAN_OLDEST_MINOR=6.0 srs_select "$WORK/builds-6-1.json")"; rc=$?
+assert_eq "6.1.0,6.0.11" "$(printf '%s' "$out" | jq -r 'map(.version) | join(",")')" "select: once 6.1.0 ships, 6.1 and the last 6.0 patch, wherever it lives, and no 5.5"
+out="$(SECURITY_RESCAN_OLDEST_MINOR=6.0 srs_select "$WORK/builds-6-0.json")"; rc=$?
+assert_eq "6.0.11" "$(printf '%s' "$out" | jq -r 'map(.version) | join(",")')" "select: before 6.1.0, the last 6.0 release alone - 5.5 is below the floor"
 out="$(SECURITY_RESCAN_OLDEST_MINOR=5.10 srs_select "$WORK/builds-unordered.json")"; rc=$?
 assert_eq "0" "$(printf '%s' "$out" | jq 'length')" "select: 5.4 is older than a 5.10 floor, not newer as text would say"
 

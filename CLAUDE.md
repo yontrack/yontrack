@@ -96,7 +96,7 @@ Every change follows this lifecycle, end to end — don't stop after step 2:
 
 1. **Branch locally, from the latest base** — before making any change, `git fetch origin` and create
    a branch named `claude/<short-description>-pipeline` from `origin/main` — or from
-   `origin/release/5.5` for a bug that exists only in 5.x (`doc/dev-guide/patch-release.md`). A
+   `origin/release/6.0` for a bug that exists only in 6.0 (`doc/dev-guide/patch-release.md`). A
    worktree or checkout starts wherever it was created, often an older commit: the branch point is
    `origin/<base>` itself, so check `git merge-base HEAD origin/<base>` equals
    `git rev-parse origin/<base>` before the first commit.
@@ -111,13 +111,13 @@ Every change follows this lifecycle, end to end — don't stop after step 2:
 4. **Show it in the demo** — a user-visible feature adds itself to `DemoContent` in
    `ontrack-demo-seed` (see *Definition of done* below); say which way you decided either way
 5. **Land on `main`** — merge the branch into `main`, then `git push origin main`. A fix in
-   milestone `5.5` is then cherry-picked onto `release/5.5`, unless it went there directly
+   milestone `6.0` is then cherry-picked onto `release/6.0`, unless it went there directly
    (`/fix-issue` has the steps). Squash onto `git merge-base HEAD origin/main`, never a re-fetched
    `origin/main`; before pushing, `git diff --stat origin/main HEAD` lists only the change's own files.
    `/run-initiative` lands a **batch** — several issues, one commit each, one push
 6. **Delete the local branch** — `git branch -d <branch>` once it is merged
 7. **Wait for a green build that contains the commit, then check the issue is ready and closed** —
-   on `main`, CI itself moves the issue to `status:ready` and closes it; on `release/5.5` you do,
+   on `main`, CI itself moves the issue to `status:ready` and closes it; on `release/6.0` you do,
    provided it has a milestone (see *Issue status labels* below)
 
 - **Never** create a pull request — work lands by merging into `main` and pushing directly
@@ -164,7 +164,7 @@ for `status:ready` on `main` — removes the previous one in the same `gh issue 
 - **On `main`, CI applies `status:ready` and closes** — the last job of a green run does it for
   every `#<number>` commit since the previous green run whose issue is open at `status:wip`. Wait
   for the run, then **verify** the issue was moved; do it by hand only if the job did not act, and
-  say so. On `release/5.5`, which has no such job, it is always by hand.
+  say so. On `release/6.0`, where that job does not run, it is always by hand.
 - A docs-only `[skip ci]` push has no run: on `main` the next green run picks it up; by hand, it
   is ready once on the base branch, on top of a green commit — say that CI was skipped by design.
 - An issue whose body is a placeholder is specified through a **grilling session** (`/grilling`),

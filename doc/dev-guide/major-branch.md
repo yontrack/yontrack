@@ -43,7 +43,7 @@ A branch working *towards* the next major is still a feature branch and keeps th
 shape. Feature branches for next-major work are cut from a freshly fetched `origin/v7` and merged
 back into it, never into `main`. Their issues say so on a `**Base branch:**` line, and
 `/fix-issue` and `/run-initiative` then follow it — both have to learn that base again when the
-branch opens, since today they know only `main` and `release/5.5`.
+branch opens, since today they know only `main` and `release/6.0`.
 
 ## Setting it up
 
@@ -190,10 +190,12 @@ decided in [the cutover grilling](../../docs/grilling/2026-10-v6-cutover/README.
    branch keeps the previous major alive, and [Patch releases](patch-release.md) has the exception
    that allows it. The git branch of the previous patch line, `release/5.4`, is deleted; its
    Yontrack branch is kept. The maintenance branch gets a maintenance environment of its own —
-   v5.dev.yontrack.com for `release/5.5` (#2120), a v6.dev for 6.x once v7 reaches `main` — whose
+   v5.dev.yontrack.com for `release/5.5` (#2120) — whose
    slot, declared on `main`, admits the branch's `BRONZE` builds, deploys one only when someone
    starts it, and smoke-tests it with the maintenance branch's own copy of `demo-smoke.yml`; that
    is what its `SILVER` waits for. See [Patch releases](patch-release.md#4-push-and-let-ci-run).
+   6.x did not wait for v7 to get one: 6.0 got v60.dev.yontrack.com, deployed automatically from
+   `release/6.0`, at the 6.1 preparation, when `release/5.5` and v5.dev were retired (#2227).
 3. **Fast-forward `main` to `v6`, and then to the cutover commit**, in one push, so CI runs once.
 4. **Retire `v6`**: delete the branch, its secrets and variable, its environment in the gitops
    repository, and its Yontrack branch; rewrite the `**Base branch:** v6` lines of the open issues.

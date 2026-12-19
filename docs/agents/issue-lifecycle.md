@@ -56,8 +56,8 @@ open buried the real backlog under finished issues. What says it has not shipped
   every release query and is never marked released. If the issue has none, apply `status:ready`,
   leave it **open**, and say so — Damien sets the milestone and closes it. Never guess a milestone.
 - Close with the default reason (`completed`), never `not planned`, and name the base branch
-  (`main`, or `release/5.5` for a 5.x-only fix) and the milestone in the comment. A cherry-pick to
-  `release/5.5` gets a comment of its own, once it is green there.
+  (`main`, or `release/6.0` for a 6.0-only fix) and the milestone in the comment. A cherry-pick to
+  `release/6.0` gets a comment of its own, once it is green there.
 - A ready issue that turns out not to work is **reopened** and moved back to `status:wip`, in the
   same step: `gh issue reopen <number>`, then the `status:wip` edit.
 
@@ -125,7 +125,7 @@ issue when it has a milestone, leaving it open with a comment when it has none. 
 
 **By hand** — the same commands, with the milestone check — in three cases:
 
-- **`release/5.5`**: its `ci.yml` has no such job. The rule is the same — a green `release/5.5` run
+- **`release/6.0`**: the job runs on `main` only. The rule is the same — a green `release/6.0` run
   that contains the commit.
 - **A docs-only `[skip ci]` push** (see *Commit messages* in `CLAUDE.md`): it has no run of its
   own, and the next green run on `main` picks its commits up. When no such run is about to follow
@@ -133,10 +133,10 @@ issue when it has a milestone, leaving it open with a comment when it has none. 
   commit before it there is covered by a green run, and say that CI was skipped by design.
 - **The fallback** of step 4.
 
-**A fix cherry-picked to `release/5.5`** is marked ready and closed by CI when its `main` run is
+**A fix cherry-picked to `release/6.0`** is marked ready and closed by CI when its `main` run is
 green, before the cherry-pick: the cherry-pick follows at once (`/fix-issue` Step 6), and its
-result goes on the issue as a comment — "Cherry-picked to `release/5.5`." If it does not apply, or
-turns `release/5.5` red, reopen the issue and move it back to `status:wip` (*A ready issue is
+result goes on the issue as a comment — "Cherry-picked to `release/6.0`." If it does not apply, or
+turns `release/6.0` red, reopen the issue and move it back to `status:wip` (*A ready issue is
 closed*).
 
 ## Landing a batch
@@ -165,8 +165,8 @@ which is a batch of one.
    commit of the push must not carry `[skip ci]` when the batch has code commits: GitHub reads the
    marker on the head commit and skips CI for the whole push.
 4. **Wait for that one run**, then check each issue of the batch (*Who marks an issue ready*).
-5. **Cherry-picks to `release/5.5`** come after the batch's `main` run is green: cherry-pick the
-   flagged commits in batch order, push `release/5.5` once, and wait for its run.
+5. **Cherry-picks to `release/6.0`** come after the batch's `main` run is green: cherry-pick the
+   flagged commits in batch order, push `release/6.0` once, and wait for its run.
 
 No batch starts on a base that is not green: the next issue is branched only once the run of the
 previous batch has concluded `success`.
@@ -192,7 +192,7 @@ A red run means **nothing in the batch is ready**, whichever commit broke it.
    (`#<culprit> Fix …`), run the pre-push tests again, push, and wait for the new run. The pushed
    commits stay as they are.
 4. **That green run covers the whole batch** — it contains every commit of it — so each issue
-   becomes ready by the usual path. A fix-forward commit of an issue flagged for `release/5.5` is
+   becomes ready by the usual path. A fix-forward commit of an issue flagged for `release/6.0` is
    cherry-picked along with the issue's commit.
 
 A failure that is not the batch's doing (a flaky job, an outage) is re-run with

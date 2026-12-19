@@ -54,10 +54,11 @@ env:
   YONTRACK_CLI_VERSION: "6.1.0"
   # The Yontrack project ci.yml registers its builds in.
   YONTRACK_PROJECT: yontrack
-  # Oldest supported minor: an older one is never rescanned, even as "the previous minor". Until
-  # 6.0 ships its first GA, the previous minor of 5.5 is 5.4, which is no longer supported. Raise
-  # it when a minor stops being supported - when release/5.5 is retired, for one.
-  SECURITY_RESCAN_OLDEST_MINOR: "5.5"
+  # Oldest supported minor: an older one is never rescanned, even as "the previous minor". 5.5
+  # is retired with release/5.5 (#2227), so until 6.1.0 ships the last 6.0 release is the only
+  # one rescanned, and from then on 6.1 and 6.0. Raise it when a minor stops being supported -
+  # when release/6.0 is retired, for one.
+  SECURITY_RESCAN_OLDEST_MINOR: "6.0"
   # The published images, by the version tag the release pushed. Deliberately Docker Hub and not
   # the durable `:<rc version>` GHCR tag: these are the bytes users actually pull. The legacy
   # `nemerosa/ontrack*` tags are re-tags of these same digests, so scanning one organisation

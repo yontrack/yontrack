@@ -49,17 +49,19 @@ Examples:
 
 The base follows the milestone:
 
-- **Any milestone but `5.5`**, or none: the base is `main`.
-- **Milestone `5.5`** — a fix for the 5.x line, maintained on `release/5.5`. The body's
+- **Any milestone but `6.0`**, or none: the base is `main`.
+- **Milestone `6.0`** — a fix for the 6.0 line, maintained on `release/6.0`. The body's
   `**Base branch:**` line says which of the two it is:
-  - `main, cherry-pick to release/5.5` — the base is `main`, and Step 6 cherry-picks the commit onto
-    `release/5.5` once it has landed. This is the default for a 5.5 issue: a fix living only on the
-    5.x branch is a regression in 6.x waiting to happen.
-  - `release/5.5` — the bug exists only in 5.x, in code that 6.0 removed. The base is `release/5.5`,
-    and there is nothing to cherry-pick.
+  - `main, cherry-pick to release/6.0` — the base is `main`, and Step 6 cherry-picks the commit onto
+    `release/6.0` once it has landed. This is the default for a 6.0 issue: a fix living only on the
+    6.0 branch is a regression in 6.1 waiting to happen.
+  - `release/6.0` — the bug exists only in 6.0, in code that 6.1 changed or removed. The base is
+    `release/6.0`, and there is nothing to cherry-pick.
 
-  A `5.5` issue with no `**Base branch:**` line takes the first form.
-  `doc/dev-guide/patch-release.md` has the rules, among them **no Flyway migration** on `release/5.5`.
+  A `6.0` issue with no `**Base branch:**` line takes the first form.
+  `doc/dev-guide/patch-release.md` has the rules, among them **no Flyway migration** on `release/6.0`.
+  Milestone `5.5` takes no new work: `release/5.5` was retired at the 6.1 preparation (#2227) — the
+  git branch is kept, its Yontrack branch is disabled. Never land on it.
 
 Branch from the freshly fetched remote ref, never from wherever the worktree happens to stand:
 
@@ -145,7 +147,7 @@ Expect `status:ready`, and `CLOSED` — or `OPEN` with a comment when the issue 
 Damien sets the milestone and closes it, never guess one. If the job did not act, do it by hand
 with the commands below, and say in the summary that it did not.
 
-**On `release/5.5`, you do it by hand** — that branch's CI has no such job:
+**On `release/6.0`, you do it by hand** — the job runs on `main` only:
 
 ```bash
 gh issue view {number} --json milestone --jq '.milestone.title'
@@ -160,32 +162,32 @@ labels* in `CLAUDE.md` says why.
 about to follow, mark it by hand once the commit is on `<base>` on top of a green commit, and say
 that CI was skipped by design.
 
-**For `main, cherry-pick to release/5.5`**, once the `main` run is green — CI has by then marked
-the issue ready and closed it — cherry-pick the commit onto `release/5.5` and wait for that
+**For `main, cherry-pick to release/6.0`**, once the `main` run is green — CI has by then marked
+the issue ready and closed it — cherry-pick the commit onto `release/6.0` and wait for that
 branch's build as well:
 
 ```bash
 git fetch origin            # outside the sandbox
-git checkout -b claude/{short-description}-5.5-pipeline origin/release/5.5
+git checkout -b claude/{short-description}-6.0-pipeline origin/release/6.0
 git cherry-pick -x <sha on main>
-git push origin HEAD:release/5.5
-gh run list --workflow=ci.yml --branch release/5.5 --commit "$(git rev-parse HEAD)" \
+git push origin HEAD:release/6.0
+gh run list --workflow=ci.yml --branch release/6.0 --commit "$(git rev-parse HEAD)" \
   --json databaseId,headSha,status,conclusion,url
-git checkout - && git branch -D claude/{short-description}-5.5-pipeline
+git checkout - && git branch -D claude/{short-description}-6.0-pipeline
 gh run watch <run-id> --exit-status
 ```
 
-On a green `release/5.5` run, record it on the issue:
-`gh issue comment {number} --body "Cherry-picked to \`release/5.5\`."`
+On a green `release/6.0` run, record it on the issue:
+`gh issue comment {number} --body "Cherry-picked to \`release/6.0\`."`
 
-A cherry-pick that does not apply cleanly is not resolved by guessing, and a red `release/5.5` run
-means the fix is not on 5.x: either way, reopen the issue and move it back to `status:wip`
+A cherry-pick that does not apply cleanly is not resolved by guessing, and a red `release/6.0` run
+means the fix is not on 6.0: either way, reopen the issue and move it back to `status:wip`
 (`gh issue reopen {number}`, then the `status:wip` edit), stop and report.
 
-A green `release/5.5` build reaches `BRONZE` and becomes eligible on the v5.dev.yontrack.com slot,
-which is how a 5.x fix is checked by hand before `GOLD` (`doc/dev-guide/patch-release.md`). The
-deployment is Damien's to start, not yours: `status:ready` waits for CI only. Say in the summary
-that the build is ready to deploy to v5.dev.
+A green `release/6.0` build reaches `BRONZE`, and the v60.dev.yontrack.com slot deploys it by
+itself and smoke-tests it: `DEMO.SMOKE` landing green grants `SILVER`, which is what `GOLD` is
+decided on (`doc/dev-guide/patch-release.md`). `status:ready` waits for CI only, not for v60. Say
+in the summary that the build is on its way to v60.dev.
 
 If the build fails, the issue stays on `status:wip`: report the failure, fix forward in a new
 `#{number} …` commit, push, and wait for the run that contains it. If the build is still running
@@ -201,8 +203,9 @@ the run goes green; never apply `status:ready` on an unverified build.
 After implementing, provide a concise summary:
 - What was changed and in which files
 - What tests cover the fix
-- The branch name, whether it landed on `<base>` (and was cherry-picked to `release/5.5`), the CI
+- The branch name, whether it landed on `<base>` (and was cherry-picked to `release/6.0`), the CI
   run that covers it, and the resulting issue status label — and who applied it, CI or you
-- For a fix on `release/5.5`, that its build is ready to deploy to v5.dev by hand
+- For a fix on `release/6.0`, that its build deploys to v60.dev by itself, and that `SILVER`
+  follows `DEMO.SMOKE` there
 
 **Never open a pull request** — leave that to the user.

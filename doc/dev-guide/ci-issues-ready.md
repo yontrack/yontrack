@@ -9,8 +9,9 @@ against a stubbed `gh` and a throwaway git repository.
 
 ## When it runs
 
-On a `push` run on `main` in which every other job succeeded. Nowhere else: not on `release/5.5`
-(which has its own `ci.yml`), not on a working branch, not on a run started by hand.
+On a `push` run on `main` in which every other job succeeded. Nowhere else: not on `release/6.0`
+(whose copy of `ci.yml` carries the job, gated on `refs/heads/main`), not on a working branch, not
+on a run started by hand.
 
 - The job `needs` every other job of the workflow. **A job added to `ci.yml` is added to that
   list** - the test suite fails otherwise.

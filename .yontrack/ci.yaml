@@ -281,8 +281,10 @@ configuration:
         # What is declared here is deliberately the WEAKER of the two meanings SILVER carries:
         # BRONZE alone, i.e. "the build is green". The `^main$` block under `custom.configs`
         # adds DEMO.SMOKE back, so on main SILVER still means "running on the demo and verified
-        # there", which is what GOLD gets decided on. On a release branch nothing adds it, and
-        # SILVER means "green on the release branch" - a patch is never deployed to the demo
+        # there", which is what GOLD gets decided on. The `^release/6\.0$` block adds it back
+        # too: release/6.0 has v60.dev.yontrack.com, so there SILVER means "running on v60 and
+        # verified there" (#2227). On any other release branch nothing adds it, and SILVER
+        # means "green on the release branch" - a patch is never deployed to the demo
         # (that would roll the demo back off the current minor) and stamping DEMO.SMOKE by hand
         # would assert a verification that never happened. GOLD stays the human gate either way;
         # only what SILVER attests changes (#1702).
@@ -549,7 +551,7 @@ configuration:
           - name: branch
             config: '^main$'
         # The environments and their slots, declared from main only (#2120) - every slot of every
-        # environment, the maintenance line's v5.dev included.
+        # environment, the maintenance line's v60.dev included.
         #
         # Not in the defaults, where they used to be: whatever the defaults declare, every branch
         # that builds applies from its own copy of this file, and `EnvironmentsInjection.defineSlots`
@@ -564,11 +566,12 @@ configuration:
         project:
           environments:
             environments:
-              # The 5.5 maintenance line (#2120): an internal environment to check a 5.5 patch
-              # candidate before GOLD, and to reproduce a 5.x issue. Not a public demo. Ordered
-              # before the current major's environments. Retired at 5.5 end of life.
-              - name: v5.dev.yontrack.com
-                description: "5.5 maintenance line: a BRONZE build of release/5.5, deployed by hand"
+              # The 6.0 maintenance line (#2227), after the 5.5 one on v5.dev (#2120): an internal
+              # environment to check a 6.0 patch candidate before GOLD, and to reproduce a 6.0
+              # issue. Not a public demo. Ordered before main's environments. Retired with
+              # release/6.0.
+              - name: v60.dev.yontrack.com
+                description: "6.0 maintenance line: the last BRONZE build of release/6.0"
                 order: 30
                 tags:
                   - release
@@ -584,25 +587,32 @@ configuration:
             slots:
               - project: yontrack
                 environments:
-                  - name: v5.dev.yontrack.com
+                  - name: v60.dev.yontrack.com
                     admissionRules:
-                      # The Yontrack branch name, so `release-5.5`, not `release/5.5`. Anchored
-                      # because the eligible-builds query uses PostgreSQL's unanchored `~`.
+                      # The Yontrack branch name, so `release-6.0`, not `release/6.0`. Anchored
+                      # because the eligible-builds query uses PostgreSQL's unanchored `~`: a bare
+                      # `release-6.0` would also admit a `release-6.0-something` feature branch.
                       - name: "branchPattern"
                         ruleId: "branchPattern"
                         ruleConfig:
                           includes:
-                            - "^release-5\\.5$"
+                            - "^release-6\\.0$"
                       - name: "promotion"
                         ruleId: "promotion"
                         ruleConfig:
                           promotion: "BRONZE"
                     workflows:
-                      # No CANDIDATE workflow, on purpose and as on self.dev (#2074): a BRONZE
-                      # build of release/5.5 only becomes eligible. Deploying it from the slot
-                      # creates a pipeline in CANDIDATE, which stays there until someone clicks
-                      # "Start the deployment" - to check a 5.5 patch before GOLD, or to
-                      # reproduce a 5.x issue (doc/dev-guide/patch-release.md).
+                      # Deployed automatically, as on the demo and unlike v5.dev (#2227): a push to
+                      # release/6.0 is a cherry-picked fix, rare and always a patch candidate, and
+                      # SILVER on release/6.0 waits for DEMO.SMOKE from this very slot. A human
+                      # click here would only delay the verification GOLD is decided on.
+                      - trigger: "CANDIDATE"
+                        name: "Starting the deployment"
+                        nodes:
+                          - id: "deploying"
+                            description: "Moving the pipeline to running"
+                            executorId: "slot-pipeline-deploying"
+                            data: {}
                       - trigger: "RUNNING"
                         name: "Deploying"
                         nodes:
@@ -612,18 +622,17 @@ configuration:
                             data:
                               targetProject: "yontrack-infra-gitops"
                               targetBranch: "main"
-                              targetPath: "yontrack-helmfile.d/values/yontrack-v5/yontrack.yaml"
+                              targetPath: "yontrack-helmfile.d/values/yontrack-v60/yontrack.yaml"
                               targetPropertyType: "yaml-path"
                               targetProperty: "image.tag"
                               # The rc version, the GHCR tag, as on the demo slot below - see
-                              # there (#1999). release/5.5's ci.yml records the item since #2119;
-                              # a build registered before that cannot be deployed here.
+                              # there (#1999).
                               targetVersion: "${build.meta?name=rc-version&error=true}"
                               autoApproval: true
-                              prTitleTemplate: "Deploying ${sourceProject} version ${VERSION} to v5"
+                              prTitleTemplate: "Deploying ${sourceProject} version ${VERSION} to v60"
                               prBodyTemplateFormat: "markdown"
                               prBodyTemplate: |
-                                Deployment of ${sourceProject} version ${VERSION} to the v5 environment.
+                                Deployment of ${sourceProject} version ${VERSION} to the v60 environment.
 
                                 ${av.semanticChangelog?issues=true&emojis=true}
                           - id: "deploy"
@@ -632,17 +641,16 @@ configuration:
                             data: {}
                             parents:
                               - id: "auto-versioning"
-                          # The demo slot's smoke tests, against v5. `reference: release/5.5`, so
-                          # that the 5.5 copy of demo-smoke.yml runs, with the 5.5 seed and the
-                          # 5.5 Playwright spec - main's copy has no `v5` target and need not have
-                          # one. The workflow file exists on the default branch, which is what
-                          # lets it be dispatched at all.
+                          # The demo slot's smoke tests, against v60. `reference: release/6.0`, so
+                          # that the 6.0 copy of demo-smoke.yml runs, with the 6.0 seed and the
+                          # 6.0 Playwright spec. The workflow file exists on the default branch,
+                          # which is what lets it be dispatched at all.
                           #
                           # `branch` is passed, unlike on the demo: the workflow defaults to
-                          # `main`, where a 5.5 version does not resolve. It reports DEMO.SMOKE,
-                          # which SILVER requires on release/5.5 (#2119).
+                          # `main`, where a 6.0 version does not resolve. It reports DEMO.SMOKE,
+                          # which SILVER requires on release/6.0 (#2227).
                           - id: "smoke"
-                            description: "Smoke-testing the v5 deployment"
+                            description: "Smoke-testing the v60 deployment"
                             parents:
                               - id: "deploy"
                             executorId: "notification"
@@ -653,15 +661,15 @@ configuration:
                                 owner: yontrack
                                 repository: yontrack
                                 workflowId: demo-smoke.yml
-                                reference: release/5.5
+                                reference: release/6.0
                                 callMode: ASYNC
                                 inputs:
                                   - name: version
                                     value: "${build.meta?name=rc-version&error=true}"
                                   - name: target
-                                    value: v5
+                                    value: v60
                                   - name: branch
-                                    value: release-5.5
+                                    value: release-6.0
                           - id: "notification"
                             description: "Notification"
                             parents:
@@ -669,7 +677,7 @@ configuration:
                             executorId: "notification"
                             data:
                               channel: "slack"
-                              template: "Deployment of ${build} on v5.dev is finished"
+                              template: "Deployment of ${build} on v60.dev is finished"
                               channelConfig:
                                 type: "INFO"
                                 channel: "#notifications"
@@ -788,15 +796,18 @@ configuration:
                       # `release-*` branch would win over `main`, and no build of `main` could be
                       # deployed again while one exists.
                       #
-                      # `release-6.*` only, not every `release-*`: self.dev runs 6.x, its database
-                      # migrated past what 5.x knows, and a 5.5.x RELEASE from `release/5.5` deployed
-                      # there would downgrade onto that schema (#1875, decision 6 of
-                      # docs/grilling/2026-10-v6-cutover/README.md).
+                      # Not every `release-*`: self.dev runs the current minor, its database
+                      # migrated past what an older one knows, and a RELEASE from an older line
+                      # deployed there would downgrade onto that schema - a 5.5.x one from
+                      # `release/5.5` first (#1875, decision 6 of
+                      # docs/grilling/2026-10-v6-cutover/README.md), a 6.0.x one from `release/6.0`
+                      # once main moved to 6.1 (#2227). So `release-6.1` onwards: raise the floor
+                      # when main moves to the next minor and its predecessor's branch is cut.
                       - name: "branchPattern"
                         ruleId: "branchPattern"
                         ruleConfig:
                           includes:
-                            - "^(main|release-6\\..*)$"
+                            - "^(main|release-6\\.([1-9]|[1-9]\\d+))$"
                       - name: "promotion"
                         ruleId: "promotion"
                         ruleConfig:
@@ -959,6 +970,48 @@ configuration:
                   type: 'SUCCESS'
                 contentTemplate: |
                   ${build} is green on ${branch}.
+
+                  Verify the fix, then decide on GOLD.
+
+                  ${promotionRun.semanticChangelog?issues=true&emojis=true}
+
+      # SILVER on release/6.0, and it means what it means on main: the build is deployed to its
+      # environment and verified there (#2227, as #2119 did for release/5.5 and v5). The v60 slot
+      # - declared on main, like every slot - deploys a release-6.0 build at BRONZE and dispatches
+      # release/6.0's demo-smoke.yml with `target: v60`. DEMO.SMOKE is added here for the same
+      # reason the `^main$` block adds it, and only the branch that can satisfy it declares it.
+      # The consequence is intended: a 6.0 patch cannot reach GOLD until it has been deployed to
+      # v60 and smoke-tested there.
+      #
+      # LAST, after the `^release/.*$` block, and that is load-bearing: both match release/6.0,
+      # each declares an `On SILVER`, and `NotificationsCIConfigExtension.mergeConfig` replaces a
+      # same-named subscription - so the later block's text is the one that is sent. "Green on
+      # release-6.0" would be true but would not say where to look.
+      #
+      # Read from release/6.0's own copy of this file, like every block but the environments: it
+      # is on main too so that the branch, cut from main, carries it.
+      - conditions:
+          - name: branch
+            config: '^release/6\.0$'
+        branch:
+          promotions:
+            SILVER:
+              validations:
+                - DEMO.SMOKE
+          notificationsConfig:
+            notifications:
+              - name: On SILVER
+                promotion: SILVER
+                events:
+                  - new_promotion_run
+                channel: slack
+                channelConfig:
+                  channel: '#notifications'
+                  type: 'SUCCESS'
+                contentTemplate: |
+                  ${build} is deployed to v60 and has passed its smoke tests.
+
+                  Environment: https://v60.dev.yontrack.com
 
                   Verify the fix, then decide on GOLD.
 

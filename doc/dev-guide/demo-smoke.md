@@ -10,17 +10,18 @@ promotes the build to `SILVER` - see [`SILVER`](#silver) below.
 
 ## One workflow, one target per instance
 
-The `target` input picks the instance. Today there is one, `demo` (the default). Three things are
-resolved from it:
+The `target` input picks the instance: `demo` (the default), or `v60`, the 6.0 maintenance
+environment (#2227). Four things are resolved from it:
 
-| | `demo` |
-|---|---|
-| URL | `vars.DEMO_URL`, default `https://demo.dev.yontrack.com` |
-| Credentials | `secrets.DEMO_TOKEN` / `DEMO_USERNAME` / `DEMO_PASSWORD` |
-| Concurrency group | `demo-instance`, shared with the passive DAST scan |
+| | `demo` | `v60` |
+|---|---|---|
+| URL | `vars.DEMO_URL`, default `https://demo.dev.yontrack.com` | `vars.V60_URL`, default `https://v60.dev.yontrack.com` |
+| Credentials | `secrets.DEMO_TOKEN` / `DEMO_USERNAME` / `DEMO_PASSWORD` | `secrets.V60_TOKEN` / `V60_USERNAME` / `V60_PASSWORD` |
+| Concurrency group | `demo-instance`, shared with the passive DAST scan | `v60-instance` |
+| Seed URL pattern | the seed's default (`demo.`, localhost) | `DEMO_SEED_URL_PATTERN`, its exact host only |
 
-A next-major environment comes back as a second target, with its own URL, secrets and
-concurrency group — see [the next-major branch](major-branch.md). A missing secret is an empty
+A next-major environment would be one more target, with its own URL, secrets and concurrency
+group — see [the next-major branch](major-branch.md). A missing secret is an empty
 string, which would fail deep inside the poll; `Check the target's credentials` stops that at the
 door, right after the correlation artifact is published and before anything talks to the instance.
 
@@ -167,9 +168,11 @@ Dispatched by a slot's `RUNNING` workflow through the `github-workflow` notifica
 The demo slot passes only the version: `project` and `branch` come from the workflow's own
 defaults, `yontrack` and `main`, which is what that slot is scoped to anyway.
 
-The v5.dev.yontrack.com slot dispatches it too, with `reference: release/5.5`, so what runs is
-`release/5.5`'s copy of this workflow, which has a `v5` target that this copy does not need (#2120).
-It passes `target: v5` and `branch: release-5.5`. That copy of this page describes the target.
+The v60.dev.yontrack.com slot dispatches it too, with `reference: release/6.0`, so what runs is
+`release/6.0`'s copy of this workflow - the 6.0 seed and Playwright spec - cut from `main` with the
+`v60` target already in it (#2227). It passes `target: v60` and `branch: release-6.0`: the default
+`main` would not resolve a 6.0 version. On v60 the seed is what provisions the instance on every
+deployment. (v5.dev did the same from `release/5.5` until 5.5 was retired.)
 
 It can also be dispatched by hand from the Actions tab with a version and a target.
 

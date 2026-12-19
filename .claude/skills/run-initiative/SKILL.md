@@ -1,6 +1,6 @@
 ---
 name: run-initiative
-description: Work through every ready-for-agent issue of a Yontrack initiative, optionally restricted to one milestone, in batches — each issue implemented to one commit, a batch (4 issues by default, `batch:N` to change) landed by one push to the issues' base branch (main, or release/5.5 for a 5.x-only fix, cherry-picking 5.5 fixes from main), one CI run per batch, every issue ready and closed. Presents the issue list and the batches for approval before starting. Use when asked to implement, work through, or batch an initiative's issues, or an initiative's issues for a given milestone.
+description: Work through every ready-for-agent issue of a Yontrack initiative, optionally restricted to one milestone, in batches — each issue implemented to one commit, a batch (4 issues by default, `batch:N` to change) landed by one push to the issues' base branch (main, or release/6.0 for a 6.0-only fix, cherry-picking 6.0 fixes from main), one CI run per batch, every issue ready and closed. Presents the issue list and the batches for approval before starting. Use when asked to implement, work through, or batch an initiative's issues, or an initiative's issues for a given milestone.
 user-invocable: true
 ---
 
@@ -42,12 +42,12 @@ all of them. *Landing a batch* and *A red batch* in `docs/agents/issue-lifecycle
 procedure; this skill says who does what.
 
 **`{base}` below is the base branch of the run** — `main`, unless the issues say otherwise (Step 3b):
-`release/5.5` for a bug that exists only in 5.x (`doc/dev-guide/patch-release.md`). Every `{base}`
-in this skill, in prose and in commands, is that one branch. Never land a `release/5.5` issue on
+`release/6.0` for a bug that exists only in 6.0 (`doc/dev-guide/patch-release.md`). Every `{base}`
+in this skill, in prose and in commands, is that one branch. Never land a `release/6.0` issue on
 `main`, nor the reverse.
 
-A 5.x fix that also applies to 6.x lands on `main` like any other issue, and is then
-**cherry-picked** onto `release/5.5` (Step 6). Such an issue belongs to a `main` run.
+A 6.0 fix that also applies to 6.1 lands on `main` like any other issue, and is then
+**cherry-picked** onto `release/6.0` (Step 6). Such an issue belongs to a `main` run.
 
 ---
 
@@ -61,7 +61,7 @@ Every issue in the chain ends in exactly one state, and there is no other accept
 3. the issue carries **`status:ready`**, applied only after (2), and is **closed** — or left open
    only because it has no milestone, which the per-issue report says (see *Issue status labels* in
    `CLAUDE.md`). On `main` the `CI` workflow applies (3) itself and the orchestrator **verifies**
-   it; on `release/5.5` the orchestrator applies it.
+   it; on `release/6.0` the orchestrator applies it.
 
 **Docs-only commits skip CI.** A commit touching only documentation that CI neither builds nor
 tests — `CONTEXT.md`, `CLAUDE.md`, `README.md`, `DEVELOPMENT.md`, `docs/`, `doc/dev-guide/` — ends
@@ -173,7 +173,7 @@ another repository — keeps its place in the order only if that dependency is a
 ## Step 3b — Resolve the base branch
 
 Each issue body states where it lands on a `**Base branch:**` line — e.g.
-``**Base branch:** `main`, cherry-pick to `release/5.5` ``. Read it for every issue:
+``**Base branch:** `main`, cherry-pick to `release/6.0` ``. Read it for every issue:
 
 ```bash
 for n in {numbers}; do
@@ -181,9 +181,9 @@ for n in {numbers}; do
 done
 ```
 
-- A body with no such line lands on `main`. In milestone `5.5`, it is also cherry-picked to
-  `release/5.5`, as if it said so.
-- `main, cherry-pick to release/5.5` lands on `main`: `{base}` is `main`, and the issue is flagged
+- A body with no such line lands on `main`. In milestone `6.0`, it is also cherry-picked to
+  `release/6.0`, as if it said so.
+- `main, cherry-pick to release/6.0` lands on `main`: `{base}` is `main`, and the issue is flagged
   for the cherry-pick in Step 4 and in its brief.
 - **Every issue of the run must share one base.** When they do not, the run cannot go ahead as
   one chain: show the split in Step 4 and let the operator pick one base — typically by narrowing
@@ -242,7 +242,7 @@ Alongside the table give:
   duration, which you can read from
   `gh run list --workflow=ci.yml --branch {base} --limit 5 --json createdAt,updatedAt`
 - the milestone used, if any, and the base branch `{base}` every issue will land on, and which
-  issues are also cherry-picked to `release/5.5`
+  issues are also cherry-picked to `release/6.0`
 - anything that looks off: an issue in the set that is not really part of the initiative's theme, one
   carrying `priority:high`, one whose body is thin despite the `ready-for-agent` label
 - the issues left out: outside the milestone, in another repository, blocked, or with a base
@@ -263,7 +263,7 @@ Then ask for approval, and accept any of these answers:
 - Confirm you are in the main checkout and **not** in a git worktree (`git rev-parse --git-dir`) — the
   project skills this chain depends on only load from the main checkout. Do not create a worktree.
 - Confirm the working tree is clean, that the checkout is on `{base}`, and that `{base}` is up to date
-  with `origin/{base}`. The main checkout may well sit on `release/5.5` while a run targets `main`, or
+  with `origin/{base}`. The main checkout may well sit on `release/6.0` while a run targets `main`, or
   the reverse: switch it only if it is clean and no other session is live in it.
 - Confirm `{base}` is green before building on it: the newest `CI` push run on `{base}` that has
   concluded is a `success` (`gh run list --workflow=ci.yml --branch {base} --event push --limit 5
@@ -357,21 +357,21 @@ issue's line that CI did not act:
 - **ready, with a milestone, but still open?**
   `gh issue close {number} --reason completed --comment "Merged into \`{base}\`, ships with <milestone>."`
 
-**On `release/5.5`, and for a docs-only batch, those two commands are the procedure** — no job does
+**On `release/6.0`, and for a docs-only batch, those two commands are the procedure** — no job does
 it for you. An issue with **no milestone** stays open at `status:ready`, on either branch — never
 guess a milestone — and its line says so.
 
 ### 6.6 — Cherry-pick the flagged issues
 
-For a batch with issues flagged for `release/5.5`, once the `main` run is green: cherry-pick their
-commits — and any fix-forward commit of theirs — onto `release/5.5` in batch order, push once, and
-wait for a green `release/5.5` run that contains them. `/fix-issue` Step 6 has the commands; use
+For a batch with issues flagged for `release/6.0`, once the `main` run is green: cherry-pick their
+commits — and any fix-forward commit of theirs — onto `release/6.0` in batch order, push once, and
+wait for a green `release/6.0` run that contains them. `/fix-issue` Step 6 has the commands; use
 one `git cherry-pick -x` per commit.
 
-- `release/5.5` takes **no Flyway migration** (`doc/dev-guide/patch-release.md`, rule 5): a fix
+- `release/6.0` takes **no Flyway migration** (`doc/dev-guide/patch-release.md`, rule 5): a fix
   that needs one is not cherry-picked — halt.
-- On green, comment each issue: `gh issue comment {number} --body "Cherry-picked to \`release/5.5\`."`
-- A cherry-pick that does not apply cleanly, or a red `release/5.5` run, is a halt: reopen the
+- On green, comment each issue: `gh issue comment {number} --body "Cherry-picked to \`release/6.0\`."`
+- A cherry-pick that does not apply cleanly, or a red `release/6.0` run, is a halt: reopen the
   issues concerned and move them back to `status:wip` — CI closed them when `main` went green.
 
 ### 6.7 — Report, then the next batch
@@ -436,7 +436,7 @@ Give every subagent all of this:
   and the scope; it does not govern how the work lands. Fast-forward `{base}` anyway, and say in
   your report that the body asked otherwise.
 - **For an issue flagged for the cherry-pick**, say in your report whether the commit contains a
-  Flyway migration: `release/5.5` takes none (`doc/dev-guide/patch-release.md`, rule 5).
+  Flyway migration: `release/6.0` takes none (`doc/dev-guide/patch-release.md`, rule 5).
 - Git over SSH fails inside the Bash sandbox (`ssh_dispatch_run_fatal ... Broken pipe`), so any
   `git fetch` needs `dangerouslyDisableSandbox: true`. Local git commands are fine sandboxed.
 - Report back: what changed and where — the modules touched —, what tests cover it and that they
@@ -457,8 +457,8 @@ again.
 **Halt and report — these only:**
 - a red batch whose culprit resists a bounded effort — no open-ended fixing loops
 - a conflict on `{base}` that is not mechanically resolvable
-- a cherry-pick onto `release/5.5` that does not apply cleanly, needs a Flyway migration, or turns
-  `release/5.5` CI red
+- a cherry-pick onto `release/6.0` that does not apply cleanly, needs a Flyway migration, or turns
+  `release/6.0` CI red
 - a test failure that resists diagnosis after a bounded effort
 - the spec is ambiguous in a way where two readings produce materially different features
 - a permission prompt or credential the agent cannot satisfy

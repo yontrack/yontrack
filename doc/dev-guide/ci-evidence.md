@@ -61,8 +61,8 @@ the way the CLI does.
 Out of scope, deliberately: `COVERAGE.*` (`coverage-reports` is over the 50 MB limit, and these are
 figures rather than outcomes), `DOCS`, `LICENSE.DEV`, the release receipts, CodeQL's SARIF (the
 alerts API is what `SECURITY.CODE` counts), and the native Gradle, Playwright and Jest HTML
-reports. `release/5.5` keeps its own workflows and CLI pin; its released builds still get evidence
-through the rescan, which runs from `main`.
+reports. `release/6.0` was cut from `main` and carries the same workflows; its released builds also get
+evidence through the rescan, which runs from `main`.
 
 ## The renderer
 

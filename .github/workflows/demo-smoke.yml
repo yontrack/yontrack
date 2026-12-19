@@ -2,10 +2,15 @@ name: Demo smoke
 
 # Verifies a deployment and reports DEMO.SMOKE on the build that was deployed.
 #
-# The instance is chosen by the `target` input. Today there is one, the public demo, deployed
-# from `main`. A next-major environment adds itself as a second target (see
-# doc/dev-guide/major-branch.md): everything per-instance - the URL, the credentials and the
-# concurrency group - is resolved from `target`, and marked where it is.
+# The instance is chosen by the `target` input: the public demo, deployed from `main`, and
+# v60.dev.yontrack.com, the internal 6.0 maintenance environment, deployed from `release/6.0`
+# (#2227). Everything per-instance - the URL, the credentials and the concurrency group - is
+# resolved from `target`, and marked where it is.
+#
+# The v60 slot dispatches this workflow with `reference: release/6.0`, so GitHub runs THAT
+# branch's copy of it - with the 6.0 seed program and Playwright spec. On v60 the seed is the
+# point rather than the verification: the environment has no data of its own, and this is what
+# provisions it on every deployment.
 #
 # Dispatched by the slot's RUNNING workflow through the `github-workflow` notification
 # channel - see .yontrack/ci.yaml - once the slot has marked the deployment done. That moment
@@ -49,6 +54,7 @@ on:
         type: choice
         options:
           - demo
+          - v60
       project:
         description: 'Yontrack project holding the build'
         required: false
@@ -57,7 +63,7 @@ on:
       branch:
         description: 'Yontrack branch holding the build'
         required: false
-        # `main` suits the demo, which is the default target.
+        # `main` suits the demo, which is the default target. A v60 dispatch passes `release-6.0`.
         default: main
         type: string
 
@@ -69,9 +75,14 @@ on:
 # .github/workflows/dast-passive.yml (#1765): the passive DAST scan crawls the demo for minutes,
 # and a reset starting underneath it would have the scanner walking an instance that is being
 # deleted around it - which reads as a broken scan, or worse as a clean one. Anything else that
-# touches the demo joins that group too.
+# touches the demo joins that group too. Nothing scans v60, so `v60-instance` has only this
+# workflow in it.
+#
+# `github.event.inputs` and not `inputs`: the latter is not guaranteed in a workflow-level
+# `concurrency`, and an unresolved expression here would silently collapse both targets into one
+# group.
 concurrency:
-  group: demo-instance
+  group: ${{ github.event.inputs.target == 'v60' && 'v60-instance' || 'demo-instance' }}
   cancel-in-progress: false
 
 permissions:
@@ -86,7 +97,7 @@ env:
   #
   # The `vars.*` overrides exist so an instance can be repointed without a commit. The literals
   # are the deployed hostnames.
-  DEMO_URL: ${{ vars.DEMO_URL || 'https://demo.dev.yontrack.com' }}
+  DEMO_URL: ${{ inputs.target == 'v60' && (vars.V60_URL || 'https://v60.dev.yontrack.com') || (vars.DEMO_URL || 'https://demo.dev.yontrack.com') }}
   DEMO_SEEDED_PROJECT: petclinic
   DEMO_PROJECT: ${{ inputs.project }}
   DEMO_BRANCH: ${{ inputs.branch }}
@@ -104,11 +115,12 @@ jobs:
     # Here rather than in the workflow-level `env` above, which is the natural home for the rest:
     # the `secrets` context is not available to that one. An absent secret is an empty string,
     # which would fail deep inside the poll; `Check the target's credentials` below stops it at
-    # the door.
+    # the door. For the same reason, a missing `V60_TOKEN` falls through to the demo's: that does
+    # not touch the demo - DEMO_URL is already v60's - and the instance refuses the token.
     env:
-      TARGET_TOKEN: ${{ secrets.DEMO_TOKEN }}
-      TARGET_USERNAME: ${{ secrets.DEMO_USERNAME }}
-      TARGET_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
+      TARGET_TOKEN: ${{ inputs.target == 'v60' && secrets.V60_TOKEN || secrets.DEMO_TOKEN }}
+      TARGET_USERNAME: ${{ inputs.target == 'v60' && secrets.V60_USERNAME || secrets.DEMO_USERNAME }}
+      TARGET_PASSWORD: ${{ inputs.target == 'v60' && secrets.V60_PASSWORD || secrets.DEMO_PASSWORD }}
     steps:
       # The run time reported for the validation is measured from here.
       - name: Record the job start
@@ -225,7 +237,9 @@ jobs:
           YONTRACK_TOKEN: ${{ env.TARGET_TOKEN }}
           # The seed refuses any URL not matching `demo.`/localhost, since it deletes every
           # project. A target that is not `demo.` allows its own exact host through
-          # DEMO_SEED_URL_PATTERN; the demo needs none, and the default applies.
+          # DEMO_SEED_URL_PATTERN - only its exact host, so a mistyped V60_URL still stops here.
+          # Empty for the demo target: the default applies.
+          DEMO_SEED_URL_PATTERN: ${{ inputs.target == 'v60' && '^https://v60\.dev\.yontrack\.com(?=[:/]|$)' || '' }}
         run: ontrack-demo-seed/build/install/ontrack-demo-seed/bin/ontrack-demo-seed
 
       # ------------------------------------------------------------------------------------

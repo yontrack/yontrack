@@ -47,6 +47,20 @@ Do **not** create `release/5.4` as part of the cutover. Rule 3: release branches
 released tag when a defect appears, because an always-on release branch pays a full CI run per push
 for a branch that may ship nothing.
 
+**The exception: 6.0 → 6.1** (#2227). `release/6.0` was cut at the cutover, from `main` just before
+the `VERSION` bump, because it is a maintenance line with an environment of its own —
+v60.dev.yontrack.com, deployed from every `BRONZE` build of the branch — and the nightly security
+rescan's subject. `release/5.5` and v5.dev were retired in the same move. See
+[Patch releases](patch-release.md#the-exceptions-maintenance-lines).
+
+### 4. Raise the self.dev floor
+
+The self.dev slot admits `RELEASE` builds of `main` and of the release branches of the current
+minor onwards — `^(main|release-6\.([1-9]|[1-9]\d+))$` while `main` builds 6.1 — so that a patch
+of an older line can never be deployed onto a database migrated past it. When `main` moves to the
+next minor, raise the floor in `.yontrack/ci.yaml` (and in `RepositoryCIConfigurationIT`, which
+pins it): once 6.2 is the minor in progress, `release-6.1` is the older line.
+
 ## What the cutover does not change
 
 * **The demo.** The demo slot admits `main` only (`branchPattern: includes: [main]`,
