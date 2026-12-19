@@ -3,7 +3,7 @@
 Grilling session of 2026-12-06 on two linked features for Yontrack 6.1: dashboard widgets that a user
 defines on the fly (a GraphQL query plus a way to render its result), and the first use of an AI model
 in Yontrack, as the assistant that helps author them. The breakdown into issues is drafted in
-[issues.md](issues.md); the issues themselves are not created yet.
+[issues.md](issues.md), with the issues created from it.
 
 ## The request
 
@@ -282,7 +282,7 @@ server-side template injection cheat sheet; PortSwigger on client-side template 
     It can ship alone.
   - `ai-assistant`: the engine, the providers, the widget-designer assistant. It depends on the first.
 - **`CONTEXT.md` terms**: *widget definition*, *view*, *block*, *assistant*, *assistant session*.
-- **The issues wait for `main` to open 6.1**; `VERSION` there is still `6.0`.
+- **The issues were created on 2026-12-19**, once `main` had opened 6.1.
 
 ## Open points for the issue breakdown
 
