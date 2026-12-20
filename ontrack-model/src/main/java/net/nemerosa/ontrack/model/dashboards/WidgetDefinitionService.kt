@@ -86,6 +86,8 @@ interface WidgetDefinitionService {
      * Publishing is the validation step: the content of the draft is checked by the
      * [WidgetDefinitionValidationService], and a draft with problems is not published.
      *
+     * The [WidgetDefinitionDraftListener]s are told that the draft ends.
+     *
      * @param id ID of the draft
      * @return The published definition
      * @throws WidgetDefinitionInvalidException If the content of the draft has problems
@@ -103,6 +105,8 @@ interface WidgetDefinitionService {
      *
      * A definition in use is not deleted, by anybody: every dashboard having it in a configurable
      * widget counts, the private dashboards of the other users included.
+     *
+     * The [WidgetDefinitionDraftListener]s are told of the end of the draft deleted, if any.
      *
      * @throws WidgetDefinitionInUseException If at least one dashboard uses the definition
      */

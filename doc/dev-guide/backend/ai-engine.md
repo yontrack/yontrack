@@ -188,8 +188,53 @@ class WidgetDesignerAIAssistantDefinition(
   ID, which the engine does not interpret). What it returns is added to the system prompt. It is
   called before every call to the model, as the owner narrowed to read-only, so that it can read the
   current state of what the session is about.
+- **`checkContext`**, optional, checks the context a session is started with, as the user starting
+  it, before anything is stored: throw an `InputException` to refuse it - a session about something
+  the user may not see, or with no context when one is needed.
+- **`oneSessionPerContext`**, false by default: when true, a user has at most one session of the
+  assistant about a context, and starting one about a context they already have a session about
+  returns that session as it is - it is resumed, with its model, and `checkContext` is not called.
+  The starts are serialized by an advisory lock on the account, the assistant and the context
+  (`AIAssistantSessionRepository.lockContext`), so that two of them at once give one session.
 
 A definition is the same on every replica, and nothing of it is stored but its ID.
+
+**Ending the sessions with what they are about** is the feature's: when it goes, the feature calls
+`AIAssistantSessionService.closeSessions(context)`. A feature living in core cannot call the engine
+- core never depends on an extension - so it offers a listener which the assistant implements, as
+the widget definitions do with `WidgetDefinitionDraftListener`.
+
+## The widget designer
+
+The first assistant (`net.nemerosa.ontrack.extension.ai.widgets`) helps a user write a widget
+definition, and never saves one. It depends on the engine and on the widget definitions of core;
+the engine packages never import it.
+
+| Piece                                 | What it does                                                                                       |
+|---------------------------------------|----------------------------------------------------------------------------------------------------|
+| `WidgetDesignerAIAssistantDefinition` | `widget-designer`: the system prompt, the core tools and its own two, one session per draft          |
+| `WidgetListBlocksAITool`              | `widget_list_blocks`: the blocks of `BlockService`, with their options, and the shared definitions of the view schema |
+| `WidgetProposeDefinitionAITool`       | `widget_propose_definition`: validates a query, variables and view with `WidgetDefinitionValidationService` |
+| `WidgetDesignerDraftListener`         | publishing or deleting the draft closes its session (`CLOSED`)                                      |
+
+- **A session is about a draft**: context `widget-definition-draft`, the ID of the draft. Starting
+  the designer on a draft which is not one of the user's is refused (`checkContext`), and a draft
+  has at most one session: starting again resumes it (`oneSessionPerContext`). After the retention
+  the session is gone and the draft remains; a new session starts from the draft as it is.
+- **The draft is the context**: `contextPrompt` gives the content of the draft as it is at each call
+  to the model, so that a session starts from an existing definition and follows the edits the user
+  makes by hand between two messages.
+- **A proposal is checked as a publication is**, by the same `WidgetDefinitionValidationService`,
+  but for the name, which is the user's. Its problems - location, code, message - are the result
+  of the call, `{"valid": false, "problems": [...]}`, for the model to fix them. A valid one is
+  answered `{"valid": true}`.
+- **The proposal is stored as its step, never written to the draft**: it is the `arguments` of the
+  `widget_propose_definition` call (`query`, `variables`, `view`) in the `MODEL_REPLY` step, whose
+  result in the `TOOL_RESULTS` step says `valid: true`. The proposal is not repeated in the result,
+  which is then never truncated and costs no tokens twice. Accepting it is the user's action, in the
+  designer page, which saves the draft.
+- **Publishing the draft, or deleting it** - on its own, or with the published definition it was
+  opened on - deletes its session, in the same transaction (`WidgetDefinitionDraftListener`).
 
 ## Testing
 
@@ -197,6 +242,9 @@ The integration tests use the `mock` provider, whose script gives the reply to e
 included - from the number of model replies already in the conversation: see `AIAssistantTurnLoopIT`
 and its test-only tools and assistant (`TestAITools.kt`). A test of a real tool calls `execute`
 directly, or scripts a call to it through the mock provider and checks the stored `TOOL_RESULTS`.
+
+The widget designer is tested that way in `WidgetDesignerIT`: a scripted turn going from the
+catalogue of the blocks to an invalid proposal, then a valid one.
 
 The core tools are tested that way in `CoreAIToolsIT`, as a user narrowed to read-only. The search
 documents of the projects, branches and builds are written by `ontrack-ui`, which is not on the

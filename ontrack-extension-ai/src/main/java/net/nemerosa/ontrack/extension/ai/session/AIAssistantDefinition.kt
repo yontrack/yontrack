@@ -55,6 +55,23 @@ interface AIAssistantDefinition {
      * @return Text added to the [system prompt][systemPrompt], or null for none
      */
     fun contextPrompt(context: AIAssistantSessionContext): String? = null
+
+    /**
+     * Whether a user has at most one session of this assistant about a given context. When true,
+     * starting a session about a context the user already has a session about resumes that session
+     * instead: it is returned as it is, with its model.
+     */
+    val oneSessionPerContext: Boolean get() = false
+
+    /**
+     * Hook checking the context a session is started with, as the user starting it, before anything
+     * is stored - for example, that it is about something the user may see. Not called when an
+     * existing session is resumed ([oneSessionPerContext]).
+     *
+     * @param context Context the session is started with, if any
+     * @throws net.nemerosa.ontrack.model.exceptions.InputException When the session cannot be about it
+     */
+    fun checkContext(context: AIAssistantSessionContext?) {}
 }
 
 /**

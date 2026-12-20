@@ -17,6 +17,10 @@ interface AIAssistantSessionService {
      * Starts a session for the current user. No turn yet: the first message is sent with
      * [sendMessage].
      *
+     * The context is checked by the [definition][AIAssistantDefinition.checkContext]. For an
+     * assistant having [one session per context][AIAssistantDefinition.oneSessionPerContext], the
+     * session of the current user about [context], if any, is returned as it is: it is resumed.
+     *
      * @param assistant ID of the [assistant definition][AIAssistantDefinition]
      * @param model Model to use, one of the allowed models - the default model when null
      * @param context What the session is about, if anything

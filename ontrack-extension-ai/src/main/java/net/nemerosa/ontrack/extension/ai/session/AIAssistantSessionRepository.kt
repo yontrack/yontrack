@@ -55,6 +55,22 @@ class AIAssistantSessionRepository(
     }
 
     /**
+     * Locks the sessions of an account for an assistant about a context, until the end of the current
+     * transaction: two starts of a session about the same context are then one after the other, and
+     * the second sees the session of the first.
+     */
+    fun lockContext(accountId: Int, assistant: String, context: AIAssistantSessionContext) {
+        // pg_advisory_xact_lock returns void: the row is read and ignored
+        namedParameterJdbcTemplate!!.query(
+            "SELECT pg_advisory_xact_lock(:lockClass, hashtext(:key))",
+            mapOf(
+                "lockClass" to CONTEXT_LOCK_CLASS,
+                "key" to "$accountId\n$assistant\n${context.type}\n${context.id}",
+            ),
+        ) { _, _ -> }
+    }
+
+    /**
      * Gets a session of an account, null if it does not exist or belongs to another account.
      */
     fun findSession(accountId: Int, id: String): AIAssistantSession? =
@@ -403,5 +419,12 @@ class AIAssistantSessionRepository(
             outputTokens = rs.getLong("OUTPUT_TOKENS"),
             cap = data.cap,
         )
+    }
+
+    companion object {
+        /**
+         * Class of the advisory lock on the sessions about a context ("AICX").
+         */
+        const val CONTEXT_LOCK_CLASS: Int = 0x41494358
     }
 }

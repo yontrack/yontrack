@@ -35,7 +35,15 @@ class AIAssistantSessionServiceImpl(
         val actualModel = aiService.resolveModel(model)
         if (context != null) {
             validateContext(context)
+            if (definition.oneSessionPerContext) {
+                repository.lockContext(accountId, definition.id, context)
+                val existing = repository.findSessions(accountId, context).firstOrNull { it.assistant == definition.id }
+                if (existing != null) {
+                    return existing
+                }
+            }
         }
+        definition.checkContext(context)
         val time = Time.now()
         val session = AIAssistantSession(
             id = UUID.randomUUID().toString(),

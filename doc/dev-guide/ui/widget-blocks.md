@@ -223,6 +223,12 @@ publication:
 | GraphQL | query `widgetDefinitionValidation(input) { valid problems { location code message line column } }` |
 | GraphQL | `publishWidgetDefinition(input) { errors problems widgetDefinition }` — `problems` is set when the content is refused |
 
+The widget-designer assistant validates each of its proposals with the same service, the name left
+aside, and gets the blocks from `BlockService` with the shared definitions of the view schema
+(`widget_list_blocks`, `widget_propose_definition`, `doc/dev-guide/backend/ai-engine.md`).
+Publishing or deleting a draft tells the `WidgetDefinitionDraftListener`s, which is how its
+conversation with the assistant ends.
+
 A view with bindings is sent as a GraphQL **variable** of type `JSON`: `$path` and `$item` are not
 names a GraphQL literal accepts.
 

@@ -22,6 +22,9 @@ class WidgetDefinitionServiceIT : AbstractDSLTestSupport() {
     @Autowired
     private lateinit var widgetDefinitionValidationService: WidgetDefinitionValidationService
 
+    @Autowired
+    private lateinit var draftListener: TestWidgetDefinitionDraftListener
+
     private fun content(name: String = uid("wd_")) = WidgetDefinitionContent(
         name = name,
         description = "Promotions of a branch",
@@ -609,6 +612,58 @@ class WidgetDefinitionServiceIT : AbstractDSLTestSupport() {
             ),
             widgetDefinitionValidationService.validate(invalidContent()).map { it.code to it.location }.toSet()
         )
+    }
+
+    @Test
+    fun `The listeners are told that a new draft ends when it is published`() {
+        user().run {
+            val draft = widgetDefinitionService.createDraft(content())
+            assertNull(draftListener.ended[draft.id])
+            widgetDefinitionService.publish(draft.id)
+            assertEquals(draft, draftListener.ended[draft.id])
+        }
+    }
+
+    @Test
+    fun `The listeners are told that a draft opened on a definition ends when it is published`() {
+        val author = user()
+        val published = author.published()
+        author.run {
+            val draft = widgetDefinitionService.openDraft(published.id)
+            widgetDefinitionService.publish(draft.id)
+            assertEquals(draft, draftListener.ended[draft.id])
+        }
+    }
+
+    @Test
+    fun `The listeners are not told of a draft whose publication is refused`() {
+        user().run {
+            val draft = widgetDefinitionService.createDraft(invalidContent())
+            assertFailsWith<WidgetDefinitionInvalidException> {
+                widgetDefinitionService.publish(draft.id)
+            }
+            assertNull(draftListener.ended[draft.id])
+        }
+    }
+
+    @Test
+    fun `The listeners are told that a draft ends when it is deleted`() {
+        user().run {
+            val draft = widgetDefinitionService.createDraft(content())
+            widgetDefinitionService.delete(draft.id)
+            assertEquals(draft, draftListener.ended[draft.id])
+        }
+    }
+
+    @Test
+    fun `The listeners are told that a draft ends when its definition is deleted`() {
+        val author = user()
+        val published = author.published()
+        author.run {
+            val draft = widgetDefinitionService.openDraft(published.id)
+            widgetDefinitionService.delete(published.id)
+            assertEquals(draft, draftListener.ended[draft.id])
+        }
     }
 
 }

@@ -6,6 +6,7 @@ import net.nemerosa.ontrack.model.security.AccountService
 import net.nemerosa.ontrack.model.security.SecurityService
 import net.nemerosa.ontrack.model.security.isGlobalFunctionGranted
 import net.nemerosa.ontrack.model.structure.ID
+import org.springframework.beans.factory.ObjectProvider
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -27,6 +28,7 @@ class WidgetDefinitionServiceImpl(
     private val widgetDefinitionValidationService: WidgetDefinitionValidationService,
     private val dashboardStorageService: DashboardStorageService,
     private val accountService: AccountService,
+    private val draftListeners: ObjectProvider<WidgetDefinitionDraftListener>,
 ) : WidgetDefinitionService {
 
     private val currentAccountId: Int? get() = securityService.currentUser?.account?.id()
@@ -104,6 +106,7 @@ class WidgetDefinitionServiceImpl(
         return if (publishedId == null) {
             val published = draft.publish()
             checkName(published)
+            draftEnd(draft)
             widgetDefinitionStorageService.saveDefinition(published)
         } else {
             val existing = widgetDefinitionStorageService.findDefinitionForUpdate(publishedId)
@@ -113,6 +116,7 @@ class WidgetDefinitionServiceImpl(
             checkEdit(existing)
             val published = draft.publishOver(existing)
             checkName(published)
+            draftEnd(draft)
             widgetDefinitionStorageService.saveDefinition(published)
             widgetDefinitionStorageService.deleteDefinition(draft.id)
             published
@@ -169,8 +173,11 @@ class WidgetDefinitionServiceImpl(
                 throw WidgetDefinitionInUseException(definition, count)
             }
             widgetDefinitionStorageService.findDraftOf(id)?.let {
+                draftEnd(it)
                 widgetDefinitionStorageService.deleteDefinition(it.id)
             }
+        } else {
+            draftEnd(definition)
         }
         widgetDefinitionStorageService.deleteDefinition(id)
     }
@@ -200,6 +207,13 @@ class WidgetDefinitionServiceImpl(
                 null
             }
         }?.let { WidgetDefinitionOwner(id = it.id(), fullName = it.fullName) }
+
+    /**
+     * The draft is published or deleted: the features attached to it let go of it.
+     */
+    private fun draftEnd(draft: WidgetDefinition) {
+        draftListeners.orderedStream().forEach { it.onDraftEnd(draft) }
+    }
 
     private fun requiredAccountId(): Int =
         currentAccountId ?: throw AccessDeniedException("An account is required to edit widget definitions.")
