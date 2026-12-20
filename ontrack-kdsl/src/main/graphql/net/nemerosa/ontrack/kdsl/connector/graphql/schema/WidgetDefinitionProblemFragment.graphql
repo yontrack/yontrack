@@ -1,0 +1,7 @@
+fragment WidgetDefinitionProblemFragment on WidgetDefinitionProblem {
+    location
+    code
+    message
+    line
+    column
+}

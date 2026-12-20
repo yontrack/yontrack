@@ -1,0 +1,7 @@
+mutation PublishWidgetDefinition(
+    $id: String!,
+) {
+    publishWidgetDefinition(input: {id: $id}) {
+        ...WidgetDefinitionPayloadFragment
+    }
+}

@@ -1,0 +1,6 @@
+query UserDashboardsYaml {
+    userDashboards {
+        uuid
+        asYaml
+    }
+}

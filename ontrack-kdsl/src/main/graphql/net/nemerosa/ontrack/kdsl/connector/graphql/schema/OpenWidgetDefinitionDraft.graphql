@@ -1,0 +1,7 @@
+mutation OpenWidgetDefinitionDraft(
+    $id: String!,
+) {
+    openWidgetDefinitionDraft(input: {id: $id}) {
+        ...WidgetDefinitionPayloadFragment
+    }
+}

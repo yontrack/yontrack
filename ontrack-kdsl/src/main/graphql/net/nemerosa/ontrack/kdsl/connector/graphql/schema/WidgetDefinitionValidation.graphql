@@ -1,0 +1,20 @@
+query WidgetDefinitionValidation(
+    $name: String!,
+    $description: String!,
+    $query: String!,
+    $variables: [WidgetDefinitionVariableInput!]!,
+    $view: JSON,
+) {
+    widgetDefinitionValidation(input: {
+        name: $name,
+        description: $description,
+        query: $query,
+        variables: $variables,
+        view: $view,
+    }) {
+        valid
+        problems {
+            ...WidgetDefinitionProblemFragment
+        }
+    }
+}

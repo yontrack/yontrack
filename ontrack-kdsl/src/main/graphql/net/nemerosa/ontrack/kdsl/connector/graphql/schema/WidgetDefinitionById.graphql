@@ -1,0 +1,7 @@
+query WidgetDefinitionById(
+    $id: String!,
+) {
+    widgetDefinition(id: $id) {
+        ...WidgetDefinitionFragment
+    }
+}

@@ -1,0 +1,19 @@
+# The view holds bindings (`$path`, `$item`), which a GraphQL literal does not accept: it is
+# always sent as a variable.
+mutation CreateWidgetDefinitionDraft(
+    $name: String!,
+    $description: String!,
+    $query: String!,
+    $variables: [WidgetDefinitionVariableInput!]!,
+    $view: JSON,
+) {
+    createWidgetDefinitionDraft(input: {
+        name: $name,
+        description: $description,
+        query: $query,
+        variables: $variables,
+        view: $view,
+    }) {
+        ...WidgetDefinitionPayloadFragment
+    }
+}

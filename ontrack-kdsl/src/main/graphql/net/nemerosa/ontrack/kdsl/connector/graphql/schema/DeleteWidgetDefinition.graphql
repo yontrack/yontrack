@@ -1,0 +1,7 @@
+mutation DeleteWidgetDefinition(
+    $id: String!,
+) {
+    deleteWidgetDefinition(input: {id: $id}) {
+        ...PayloadInterfaceUserErrors
+    }
+}

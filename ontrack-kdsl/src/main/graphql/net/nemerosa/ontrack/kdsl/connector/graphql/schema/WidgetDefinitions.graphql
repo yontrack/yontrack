@@ -1,0 +1,8 @@
+query WidgetDefinitions(
+    $state: WidgetDefinitionState,
+    $scope: WidgetDefinitionScope,
+) {
+    widgetDefinitions(state: $state, scope: $scope) {
+        ...WidgetDefinitionFragment
+    }
+}

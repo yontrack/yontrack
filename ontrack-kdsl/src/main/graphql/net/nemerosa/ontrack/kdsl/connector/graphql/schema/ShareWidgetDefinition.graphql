@@ -1,0 +1,7 @@
+mutation ShareWidgetDefinition(
+    $id: String!,
+) {
+    shareWidgetDefinition(input: {id: $id}) {
+        ...WidgetDefinitionPayloadFragment
+    }
+}

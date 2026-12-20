@@ -1,0 +1,23 @@
+# What the dashboards of the current user hold, as opposed to UserDashboards, which only lists them.
+query UserDashboardDetails {
+    userDashboards {
+        uuid
+        name
+        userScope
+        widgets {
+            uuid
+            key
+            config
+            layout {
+                x
+                y
+                w
+                h
+            }
+        }
+        privateWidgetDefinitions {
+            id
+            name
+        }
+    }
+}

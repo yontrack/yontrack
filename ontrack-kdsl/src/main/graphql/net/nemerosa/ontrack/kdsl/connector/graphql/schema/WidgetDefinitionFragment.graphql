@@ -1,0 +1,35 @@
+fragment WidgetDefinitionFragment on WidgetDefinition {
+    id
+    name
+    description
+    query
+    variables {
+        name
+        label
+        type
+        required
+        default
+        choices
+        targets {
+            project
+            branch
+            name
+        }
+    }
+    view
+    state
+    scope
+    draftOf
+    draft {
+        id
+    }
+    owner {
+        id
+        fullName
+    }
+    authorizations {
+        edit
+        share
+        delete
+    }
+}

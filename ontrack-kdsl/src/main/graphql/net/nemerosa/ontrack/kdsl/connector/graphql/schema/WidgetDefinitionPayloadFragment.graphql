@@ -1,0 +1,11 @@
+# What every mutation on a widget definition returns. The problems are only filled in when a
+# publication is refused because of the content of the draft.
+fragment WidgetDefinitionPayloadFragment on WidgetDefinitionPayload {
+    ...PayloadInterfaceUserErrors
+    problems {
+        ...WidgetDefinitionProblemFragment
+    }
+    widgetDefinition {
+        ...WidgetDefinitionFragment
+    }
+}

@@ -1,0 +1,12 @@
+mutation ApplyDashboards(
+    $yaml: String!,
+) {
+    applyDashboards(input: {yaml: $yaml}) {
+        ...PayloadInterfaceUserErrors
+        dashboards {
+            uuid
+            name
+            userScope
+        }
+    }
+}

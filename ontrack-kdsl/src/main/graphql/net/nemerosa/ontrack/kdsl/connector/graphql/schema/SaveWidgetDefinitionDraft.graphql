@@ -1,0 +1,19 @@
+mutation SaveWidgetDefinitionDraft(
+    $id: String!,
+    $name: String!,
+    $description: String!,
+    $query: String!,
+    $variables: [WidgetDefinitionVariableInput!]!,
+    $view: JSON,
+) {
+    saveWidgetDefinitionDraft(input: {
+        id: $id,
+        name: $name,
+        description: $description,
+        query: $query,
+        variables: $variables,
+        view: $view,
+    }) {
+        ...WidgetDefinitionPayloadFragment
+    }
+}

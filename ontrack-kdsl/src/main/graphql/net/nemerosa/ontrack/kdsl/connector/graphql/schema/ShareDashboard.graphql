@@ -1,0 +1,11 @@
+mutation ShareDashboard(
+    $uuid: String!,
+    $shareWidgetDefinitions: Boolean!,
+) {
+    shareDashboard(input: {
+        uuid: $uuid,
+        shareWidgetDefinitions: $shareWidgetDefinitions,
+    }) {
+        ...PayloadInterfaceUserErrors
+    }
+}
