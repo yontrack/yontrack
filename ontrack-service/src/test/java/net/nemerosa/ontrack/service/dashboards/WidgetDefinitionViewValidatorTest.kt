@@ -114,6 +114,24 @@ class WidgetDefinitionViewValidatorTest {
     }
 
     @Test
+    fun `A view may say whether its blocks are padded`() {
+        assertEquals(emptyList(), problems("""{"version": 1, "padding": false, "blocks": []}"""))
+        assertEquals(emptyList(), problems("""{"version": 1, "padding": true, "blocks": []}"""))
+    }
+
+    @Test
+    fun `The padding of a view is a boolean`() {
+        problems("""{"version": 1, "padding": "none", "blocks": []}""")
+            .assertOne(WidgetDefinitionProblemCode.VIEW_INVALID, "/view/padding")
+    }
+
+    @Test
+    fun `A view accepts no other key than its version, its padding and its blocks`() {
+        problems("""{"version": 1, "padding": false, "margin": false, "blocks": []}""")
+            .assertOne(WidgetDefinitionProblemCode.VIEW_INVALID, "/view")
+    }
+
+    @Test
     fun `An unknown block type is a problem, at its type`() {
         val problem = problems("""{"version": 1, "blocks": [{"type": "Stat", "options": {"value": 1}}, {"type": "Gauge"}]}""")
             .assertOne(WidgetDefinitionProblemCode.VIEW_UNKNOWN_BLOCK, "/view/blocks/1/type")

@@ -1,7 +1,6 @@
 import {useContext, useEffect} from "react";
 import {DashboardWidgetCellContext} from "@components/dashboards/DashboardWidgetCellContextProvider";
 import LoadingContainer from "@components/common/LoadingContainer";
-import PaddedContent from "@components/common/PaddedContent";
 import ViewRenderer from "@components/dashboards/view/ViewRenderer";
 import useWidgetDefinition from "@components/dashboards/configurable/useWidgetDefinition";
 import useWidgetDefinitionResult from "@components/dashboards/configurable/useWidgetDefinitionResult";
@@ -72,9 +71,8 @@ export default function ConfigurableWidget({definition, variables}) {
         default:
             return (
                 <LoadingContainer loading={result.status === 'loading'}>
-                    <PaddedContent>
-                        <ViewRenderer view={loadedDefinition.view} data={result.data}/>
-                    </PaddedContent>
+                    {/* The view pads itself, or not: see its `padding` */}
+                    <ViewRenderer view={loadedDefinition.view} data={result.data}/>
                 </LoadingContainer>
             )
     }

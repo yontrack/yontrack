@@ -380,6 +380,30 @@ describe("WidgetDesigner", () => {
         })
     })
 
+    describe("the padding of the preview", () => {
+
+        // The card of the preview pads nothing by itself: the view does, as on a dashboard
+        const cardBody = () => screen.getByTestId("widget-designer-preview-widget").querySelector(".ant-card-body")
+
+        it("is the one of a dashboard by default", async () => {
+            mockGraphQL()
+            renderDesigner()
+
+            const preview = screen.getByTestId("widget-designer-preview-widget")
+            expect(await within(preview).findByTestId("view")).toHaveStyle({padding: "16px"})
+            expect(cardBody()).toHaveStyle({padding: "0px"})
+        })
+
+        it("is none when the view says so", async () => {
+            mockGraphQL()
+            renderDesigner({draft: draft({view: {...view("How many projects"), padding: false}})})
+
+            const preview = screen.getByTestId("widget-designer-preview-widget")
+            expect(await within(preview).findByTestId("view")).toHaveStyle({padding: "0px"})
+            expect(cardBody()).toHaveStyle({padding: "0px"})
+        })
+    })
+
     it("shows the raw result of the query when asked", async () => {
         mockGraphQL()
         renderDesigner()

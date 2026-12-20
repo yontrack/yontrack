@@ -24,9 +24,37 @@ A view is data: you choose blocks and set their options. It is never a template 
 | Field | Required | Description |
 |-------|----------|-------------|
 | `version` | Yes | Always `1`. |
+| `padding` | No | `true` or `false`: is there some space between the blocks and the edges of the widget? `true` when omitted. |
 | `blocks` | Yes | The blocks, displayed one under the other in their order. May be empty. |
 
 Nothing else is accepted at this level.
+
+### Padding
+
+A view is padded by default, which suits a stat, a text or a chart. A view made of a single
+[`Table`](#table) reads better without it, the table going from one edge of the widget to the
+other as the tables of the built-in widgets do:
+
+```json
+{
+  "version": 1,
+  "padding": false,
+  "blocks": [
+    {
+      "type": "Table",
+      "options": {
+        "rows": {"$path": "/projects"},
+        "columns": [
+          {"title": "Project", "cell": {"type": "Text", "options": {"content": {"$item": "/name"}}}}
+        ]
+      }
+    }
+  ]
+}
+```
+
+The padding is all or nothing, and belongs to the view: it has no size, and it is the same wherever
+the widget is placed. The preview of the designer shows it as a dashboard does.
 
 ## A block
 
@@ -287,6 +315,9 @@ A list with one line per item of an array. Each line sets the current item for t
 
 A table with one row per item of an array. Each row sets the current item for the blocks of its
 cells.
+
+A table too wide for its widget scrolls sideways. When it is the only block of the view, set
+[`"padding": false`](#padding) on the view for the table to reach the edges of the widget.
 
 | Option | Required | Kind | Description |
 |--------|----------|------|-------------|

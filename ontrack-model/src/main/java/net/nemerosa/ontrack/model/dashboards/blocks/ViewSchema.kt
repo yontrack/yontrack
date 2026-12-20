@@ -7,7 +7,7 @@ import tools.jackson.databind.JsonNode
  * The JSON schema of the _view_ of a widget definition: the shape of a view, the bindings, and
  * every block it is given.
  *
- * A view is `{"version": 1, "blocks": [...]}` and a block is
+ * A view is `{"version": 1, "blocks": [...]}`, with an optional boolean `padding`, and a block is
  * `{"type": "<key>", "options": {...}, "repeat": <binding>}`. The exact shapes are written down in
  * `doc/dev-guide/ui/widget-blocks.md`, and are the contract between the backend, the frontend
  * renderer and whatever writes a view.
@@ -129,6 +129,10 @@ object ViewSchema {
                 "version" to mapOf(
                     "description" to "Version of the shape of the view",
                     "const" to VERSION,
+                ),
+                "padding" to mapOf(
+                    "description" to "Is there some padding around the blocks? Yes by default. Set to false for a view which must reach the edges of the widget, like a single table.",
+                    "type" to "boolean",
                 ),
                 "blocks" to mapOf(
                     "description" to "Blocks of the view, displayed in this order",

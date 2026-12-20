@@ -69,6 +69,8 @@ export default function WidgetDesignerPreview({name, query, variables, view}) {
                 size="small"
                 title={name || "Widget"}
                 data-testid="widget-designer-preview-widget"
+                // As the cell of a dashboard, the card pads nothing: the view and the notices do
+                styles={{body: {padding: 0}}}
                 extra={
                     <Space size={8}>
                         <label htmlFor="widget-designer-preview-raw">Raw result</label>

@@ -91,6 +91,39 @@ describe("ConfigurableWidget", () => {
         expect(setTitle).toHaveBeenLastCalledWith("Projects like")
     })
 
+    it("pads its view by default", async () => {
+        mockGraphQL({
+            widgetDefinition: definition,
+            answer: () => ({projects: [{name: "yontrack"}]}),
+        })
+        renderWidget({definition: "d-1", variables: {pattern: "yon"}})
+
+        expect(await screen.findByTestId("view")).toHaveStyle({padding: "16px"})
+    })
+
+    it("pads its view when the view asks for it", async () => {
+        mockGraphQL({
+            widgetDefinition: {...definition, view: {...definition.view, padding: true}},
+            answer: () => ({projects: [{name: "yontrack"}]}),
+        })
+        renderWidget({definition: "d-1", variables: {pattern: "yon"}})
+
+        expect(await screen.findByTestId("view")).toHaveStyle({padding: "16px"})
+    })
+
+    it("does not pad its view when the view says so", async () => {
+        mockGraphQL({
+            widgetDefinition: {...definition, view: {...definition.view, padding: false}},
+            answer: () => ({projects: [{name: "yontrack"}]}),
+        })
+        renderWidget({definition: "d-1", variables: {pattern: "yon"}})
+
+        const view = await screen.findByTestId("view")
+        expect(view).toHaveStyle({padding: "0px"})
+        // Nothing around the view pads it either
+        expect(view.parentElement).not.toHaveStyle({padding: "16px"})
+    })
+
     it("shows a notice when the definition does not exist or cannot be seen, and runs nothing", async () => {
         const ran = mockGraphQL({widgetDefinition: null})
         renderWidget({definition: "d-1", variables: {pattern: "yon"}})

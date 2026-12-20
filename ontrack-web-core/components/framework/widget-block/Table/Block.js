@@ -24,6 +24,8 @@ export default function TableBlock({options}) {
             dataSource={dataSource}
             columns={tableColumns}
             pagination={false}
+            // As the built-in table widgets: a table too wide scrolls instead of squeezing its columns
+            scroll={{x: 'max-content'}}
         />
     )
 }

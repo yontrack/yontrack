@@ -93,6 +93,18 @@ class ViewSchemaTest {
     }
 
     @Test
+    fun `A view may say whether its blocks are padded, with a boolean`() {
+        assertValid("""{"version": 1, "padding": false, "blocks": []}""")
+        assertValid("""{"version": 1, "padding": true, "blocks": []}""")
+        assertInvalid("""{"version": 1, "padding": "none", "blocks": []}""", at = "/padding")
+        assertInvalid("""{"version": 1, "padding": 0, "blocks": []}""", at = "/padding")
+        // Optional
+        val schema = ViewSchema.create(id = "https://yontrack.com/refs/schemas/test/widget-view", blocks = emptyList())
+        assertEquals("boolean", schema.path("properties").path("padding").path("type").asString())
+        assertEquals("""["version","blocks"]""", schema.path("required").toString())
+    }
+
+    @Test
     fun `The schema carries its identity`() {
         val schema = ViewSchema.create(id = "https://yontrack.com/refs/schemas/test/widget-view", blocks = emptyList())
         assertEquals("https://json-schema.org/draft/2020-12/schema", schema.path("\$schema").asString())

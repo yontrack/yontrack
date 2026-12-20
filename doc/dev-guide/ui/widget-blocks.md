@@ -30,8 +30,15 @@ instance to another, with the extensions that are installed.
 ```
 
 - `version` is `1` (`ViewSchema.VERSION`). Required.
+- `padding` is a boolean: is there some padding around the blocks? Optional, `true` by default.
+  `false` is for a view which must reach the edges of the widget — a single `Table`, to look like
+  a built-in table widget: `{"version": 1, "padding": false, "blocks": [...]}`. It is all or
+  nothing: no size, no side, and no override where the widget is placed (#2260).
 - `blocks` is displayed in its order. Required, may be empty.
 - Nothing else is accepted at this level.
+
+`padding` was added without changing the `version`: it is optional, and a view without it is
+displayed as before.
 
 ## A block
 
@@ -384,11 +391,19 @@ import ViewRenderer from "@components/dashboards/view/ViewRenderer";
 
 | Prop   | What                                                              |
 |--------|-------------------------------------------------------------------|
-| `view` | The view, `{"version": 1, "blocks": [...]}`                       |
+| `view` | The view, `{"version": 1, "blocks": [...]}`, with its optional `padding` |
 | `data` | The result of the query: the `data` of the GraphQL response       |
 
 It runs no query and knows nothing of dashboards: the configurable widget and the preview of the
-designer give it what they have. It never fails on what it is given:
+designer give it what they have.
+
+**The renderer owns the padding of the view**: 16px around the blocks (`VIEW_PADDING`), none when
+the view says `"padding": false`. Whatever holds it adds none of its own — `ConfigurableWidget`
+does not wrap it in a `PaddedContent`, and the card of `WidgetDesignerPreview` has no body padding
+— so that the preview shows what the dashboard does. The notices of these two (configuration,
+refused query, error) pad themselves, whatever the view says.
+
+It never fails on what it is given:
 
 - no `view` displays nothing, and a `version` it does not know a notice;
 - a block is displayed once, or once per item of its `repeat`; a `repeat` which does not lead to

@@ -67,6 +67,7 @@ query LatestPromotedBuilds($project: String!, $promotion: String!, $count: Int!)
 ```json
 {
   "version": 1,
+  "padding": false,
   "blocks": [
     {
       "type": "Table",
@@ -110,6 +111,9 @@ query LatestPromotedBuilds($project: String!, $promotion: String!, $count: Int!)
 
 What to notice:
 
+* The view is a single `Table`, so it gives up its padding with `"padding": false`: the table
+  reaches the edges of the widget, as the tables of the built-in widgets do. See
+  [Views and blocks](views.md).
 * The rows of the `Table` are the builds, sorted by the binding itself: newest first.
 * In a cell, `$item` reads the build of the row. `{"$item": ""}` is the build itself, which the
   `EntityLink` of kind `BUILD` needs as an object, with its `id` and its `name`.

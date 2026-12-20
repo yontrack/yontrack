@@ -66,6 +66,17 @@ class DemoWidgetDefinitionsSeedTest {
     }
 
     @Test
+    fun `only the definition made of a table gives up the padding of its view`() {
+        // The table goes edge to edge, as a built-in table widget does (#2260)
+        val promoted = definition(DemoContent.PROMOTED_BUILDS_DEFINITION).view
+        assertTrue(promoted.path("padding").isBoolean, "The padding is set")
+        assertFalse(promoted.path("padding").asBoolean())
+        // Padded by default
+        assertFalse(definition(DemoContent.OPEN_FINDINGS_DEFINITION).view.has("padding"))
+        assertFalse(definition(DemoContent.BRANCH_BUILDS_DEFINITION).view.has("padding"))
+    }
+
+    @Test
     fun `each definition shows other blocks`() {
         val promoted = definition(DemoContent.PROMOTED_BUILDS_DEFINITION).view.blockTypes()
         assertEquals(setOf("Table", "EntityLink", "Text", "PromotionBadge"), promoted)

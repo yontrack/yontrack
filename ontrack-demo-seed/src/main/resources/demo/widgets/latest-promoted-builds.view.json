@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "padding": false,
   "blocks": [
     {
       "type": "Table",
