@@ -41,7 +41,7 @@ class DemoScorecardSeedTest {
     fun `the demo dashboard has a project scorecard widget on the scorecard project, on its default set`() {
         val widget = seeded().dashboards()
             .filterIsInstance<InMemoryDemoTarget.InMemoryDashboard>()
-            .single().dashboard.widgets
+            .single { it.dashboard.uuid == DemoContent.DASHBOARD_UUID }.dashboard.widgets
             .single { it.key == "extension/scorecard/ProjectScorecard" }
 
         assertEquals(DemoContent.VISITS, widget.config.path("project").asString())

@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "blocks": [
+    {
+      "type": "Stat",
+      "options": {
+        "title": "Builds",
+        "value": {"$path": "/branches/0/buildsPaginated/pageInfo/totalSize"}
+      }
+    },
+    {
+      "type": "Text",
+      "options": {
+        "content": [
+          "Latest build: ",
+          {"$path": "/branches/0/buildsPaginated/pageItems/0/name"},
+          ", ",
+          {
+            "$path": "/branches/0/buildsPaginated/pageItems/0/creation/time",
+            "format": {"type": "date", "style": "relative"}
+          }
+        ]
+      }
+    }
+  ]
+}

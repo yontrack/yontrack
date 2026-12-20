@@ -1,0 +1,13 @@
+query OpenFindingsBySeverity($project: String!) {
+  projects(name: $project) {
+    id
+    name
+    findingsSummary {
+      openCount
+      open {
+        severity
+        count
+      }
+    }
+  }
+}

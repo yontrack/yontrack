@@ -232,6 +232,18 @@ object DemoContent {
      */
     const val DASHBOARD_UUID = "1c1f9c3e-8bfa-4a1f-8a0b-4e2f0b0d1a01"
 
+    /** The dashboard of the configurable widgets (#2241) - fixed, like [DASHBOARD_UUID]. */
+    const val CONFIGURABLE_DASHBOARD_UUID = "1c1f9c3e-8bfa-4a1f-8a0b-4e2f0b0d1a02"
+
+    /**
+     * The widget definitions of the demo (#2241). A shared definition is found by its name, which
+     * the instance derives its ID from: the name is the fixed identity, and renaming one leaves the
+     * old one behind wherever a dashboard out of the reach of the reset still uses it.
+     */
+    const val PROMOTED_BUILDS_DEFINITION = "Latest promoted builds"
+    const val OPEN_FINDINGS_DEFINITION = "Open findings by severity"
+    const val BRANCH_BUILDS_DEFINITION = "Builds of a branch"
+
     /**
      * Two label categories, not one. A single category would put the same word on every chip
      * and make the `category:name` form look like noise; two of them show what a category is
@@ -403,7 +415,7 @@ object DemoContent {
         ),
         environments = environments(),
         deployments = deployments() + visitsDeployments() + auditTrailDeployments() + vetsDeployments(),
-        dashboard = dashboard(),
+        dashboards = listOf(dashboard(), configurableWidgetsDashboard()),
         estates = estates(),
         agents = agents(),
         httpConfigurations = listOf(HttpConfigurationSpec(DEPLOYMENTS_CONFIG)),
@@ -3022,6 +3034,123 @@ object DemoContent {
                     ),
                 ).asJson(),
                 layout = DemoWidgetLayout(x = 0, y = 220, w = 12, h = 30),
+            ),
+        ),
+    )
+
+    /**
+     * The configurable widgets (#2241): three widget definitions shared with every user, each on
+     * other blocks, and one widget per definition whose variables name what the dataset seeds.
+     *
+     * A dashboard of their own rather than three more rows under the twelve widgets of
+     * "Yontrack demo": what is shown here is that these widgets were written by a user - a query
+     * and a view, in the widget library - and not which data they show.
+     *
+     * The query and the view of each definition are files of `demo/widgets`, see
+     * [WidgetDefinitionFiles].
+     *
+     * - **[PROMOTED_BUILDS_DEFINITION]**, a `Table`: the last builds of a project promoted to a
+     *   level, the newest first (a `sort` transform), each with a link to the build and to its branch
+     *   (`EntityLink`), its age (`Text`, with a relative date) and the promotion itself
+     *   (`PromotionBadge`, a link to its run). Three variables of three types - a project, a text
+     *   and a number - on [SERVICE] and [GOLD], which both its branches grant.
+     * - **[OPEN_FINDINGS_DEFINITION]**, a `Stat` over a `ChartBar`: the open findings of a project,
+     *   and how many of each severity. A chart computes nothing, and the query returns the counts.
+     *   On [SECURITY], the project of the findings.
+     * - **[BRANCH_BUILDS_DEFINITION]**, a `Stat` and a `Text`: how many builds a branch has, and its
+     *   latest one. Its variable is a branch, which feeds two variables of the query. On the
+     *   [MAIN] branch of [SERVICE].
+     */
+    private fun configurableWidgetsDashboard() = DemoDashboard(
+        uuid = CONFIGURABLE_DASHBOARD_UUID,
+        name = "Configurable widgets",
+        widgetDefinitions = listOf(
+            DemoWidgetDefinition(
+                name = PROMOTED_BUILDS_DEFINITION,
+                description = "The last builds of a project promoted to a level, newest first, with their promotion.",
+                query = WidgetDefinitionFiles.query("latest-promoted-builds"),
+                variables = listOf(
+                    DemoWidgetVariable(
+                        name = "project",
+                        label = "Project",
+                        type = DemoWidgetVariableType.PROJECT,
+                        required = true,
+                        targets = DemoWidgetVariableTargets(project = "project"),
+                    ),
+                    DemoWidgetVariable(
+                        name = "promotion",
+                        label = "Promoted at least to",
+                        type = DemoWidgetVariableType.STRING,
+                        required = true,
+                        default = GOLD.asJson(),
+                    ),
+                    DemoWidgetVariable(
+                        name = "count",
+                        label = "Number of builds",
+                        type = DemoWidgetVariableType.NUMBER,
+                        required = true,
+                        default = 5.asJson(),
+                    ),
+                ),
+                view = WidgetDefinitionFiles.view("latest-promoted-builds"),
+            ),
+            DemoWidgetDefinition(
+                name = OPEN_FINDINGS_DEFINITION,
+                description = "The open security findings of a project, and how many of each severity.",
+                query = WidgetDefinitionFiles.query("open-findings-by-severity"),
+                variables = listOf(
+                    DemoWidgetVariable(
+                        name = "project",
+                        label = "Project",
+                        type = DemoWidgetVariableType.PROJECT,
+                        required = true,
+                        targets = DemoWidgetVariableTargets(project = "project"),
+                    ),
+                ),
+                view = WidgetDefinitionFiles.view("open-findings-by-severity"),
+            ),
+            DemoWidgetDefinition(
+                name = BRANCH_BUILDS_DEFINITION,
+                description = "How many builds a branch has, and its latest one.",
+                query = WidgetDefinitionFiles.query("builds-of-a-branch"),
+                variables = listOf(
+                    DemoWidgetVariable(
+                        name = "branch",
+                        label = "Branch",
+                        type = DemoWidgetVariableType.BRANCH,
+                        required = true,
+                        targets = DemoWidgetVariableTargets(project = "project", branch = "branch"),
+                    ),
+                ),
+                view = WidgetDefinitionFiles.view("builds-of-a-branch"),
+            ),
+        ),
+        widgets = listOf(
+            configurableWidget(
+                uuid = "1c1f9c3e-8bfa-4a1f-8a0b-4e2f0b0d1a31",
+                definition = PROMOTED_BUILDS_DEFINITION,
+                variables = mapOf(
+                    "project" to mapOf("project" to SERVICE),
+                    "promotion" to GOLD,
+                    "count" to 5,
+                ),
+                layout = DemoWidgetLayout(x = 0, y = 0, w = 12, h = 20),
+            ),
+            configurableWidget(
+                uuid = "1c1f9c3e-8bfa-4a1f-8a0b-4e2f0b0d1a32",
+                definition = OPEN_FINDINGS_DEFINITION,
+                variables = mapOf(
+                    "project" to mapOf("project" to SECURITY),
+                ),
+                layout = DemoWidgetLayout(x = 0, y = 20, w = 8, h = 20),
+            ),
+            configurableWidget(
+                uuid = "1c1f9c3e-8bfa-4a1f-8a0b-4e2f0b0d1a33",
+                definition = BRANCH_BUILDS_DEFINITION,
+                variables = mapOf(
+                    "branch" to mapOf("project" to SERVICE, "branch" to MAIN),
+                ),
+                layout = DemoWidgetLayout(x = 8, y = 20, w = 4, h = 20),
             ),
         ),
     )

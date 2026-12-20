@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "blocks": [
+    {
+      "type": "Table",
+      "options": {
+        "rows": {
+          "$path": "/builds",
+          "transforms": [{"type": "sort", "by": "/creation/time", "order": "desc"}]
+        },
+        "columns": [
+          {
+            "title": "Build",
+            "cell": {"type": "EntityLink", "options": {"kind": "BUILD", "entity": {"$item": ""}}}
+          },
+          {
+            "title": "Branch",
+            "cell": {"type": "EntityLink", "options": {"kind": "BRANCH", "entity": {"$item": "/branch"}}}
+          },
+          {
+            "title": "Created",
+            "cell": {
+              "type": "Text",
+              "options": {"content": {"$item": "/creation/time", "format": {"type": "date", "style": "relative"}}}
+            }
+          },
+          {
+            "title": "Promotion",
+            "cell": {
+              "type": "PromotionBadge",
+              "options": {
+                "promotionLevel": {"$item": "/promotionRuns/0/promotionLevel"},
+                "promotionRun": {"$item": "/promotionRuns/0"}
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

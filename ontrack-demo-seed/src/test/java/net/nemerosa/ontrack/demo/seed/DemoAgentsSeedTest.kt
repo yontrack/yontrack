@@ -250,7 +250,7 @@ class DemoAgentsSeedTest {
 
     @Test
     fun `the demo dashboard shows the agent activity over the last week`() {
-        val widget = DemoContent.dataset(emptyList()).dashboard!!.widgets
+        val widget = DemoContent.dataset(emptyList()).dashboards.single { it.uuid == DemoContent.DASHBOARD_UUID }.widgets
             .single { it.key == "extension/agents/AgentActivity" }
 
         assertEquals(DemoContent.AGENT_ACTIVITY_WIDGET_UUID, widget.uuid)

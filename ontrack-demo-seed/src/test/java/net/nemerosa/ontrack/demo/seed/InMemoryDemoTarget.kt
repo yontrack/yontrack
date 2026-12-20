@@ -75,6 +75,22 @@ class InMemoryDemoTarget(
     private val dashboards = mutableListOf<InMemoryDashboard>()
 
     /**
+     * Widget definitions, held by the instance and shared: they outlive the dashboards showing them.
+     */
+    private val widgetDefinitions = mutableListOf<InMemoryWidgetDefinition>()
+
+    /**
+     * Names of the widget definitions a dashboard out of reach uses - the private dashboard of
+     * another account, which [dashboards] does not list: the server refuses to delete them.
+     */
+    val widgetDefinitionsUsedOutOfReach = mutableSetOf<String>()
+
+    /**
+     * What the instance has against publishing a widget definition: nothing, unless a test says so.
+     */
+    var refusedWidgetDefinitions: (DemoWidgetDefinition) -> List<String> = { emptyList() }
+
+    /**
      * Labels, held by the instance rather than by the projects — as they are on a real
      * server, where they outlive the projects the reset deletes.
      */
@@ -289,10 +305,32 @@ class InMemoryDemoTarget(
 
     override fun dashboards(): List<DemoDashboardHandle> = dashboards.toList()
 
+    override fun widgetDefinitions(): List<DemoWidgetDefinitionHandle> = widgetDefinitions.toList()
+
+    override fun widgetDefinitionProblems(definition: DemoWidgetDefinition): List<String> =
+        refusedWidgetDefinitions(definition)
+
     override fun saveDashboard(dashboard: DemoDashboard) {
         val sameName = dashboards.find { it.name == dashboard.name }
         require(sameName == null || sameName.dashboard.uuid == dashboard.uuid) {
             "Dashboard ${dashboard.name} already exists under another UUID"
+        }
+        // As `applyDashboards` does: the definitions the dashboard brings first, found by their name
+        // and overwritten, or created
+        dashboard.widgetDefinitions.forEach { definition ->
+            require(refusedWidgetDefinitions(definition).isEmpty()) {
+                "The widget definition \"${definition.name}\" cannot be imported"
+            }
+            journal += "widget definition ${definition.name}"
+            widgetDefinitions.removeIf { it.name == definition.name }
+            widgetDefinitions += InMemoryWidgetDefinition(definition)
+        }
+        // A configurable widget shows a definition the instance has
+        dashboard.widgets.filter { it.key == CONFIGURABLE_WIDGET_KEY }.forEach { widget ->
+            val name = widget.config.path("definition").asString()
+            require(widgetDefinitions.any { it.name == name }) {
+                "Dashboard ${dashboard.name} names the widget definition \"$name\", which does not exist"
+            }
         }
         journal += "dashboard ${dashboard.name}"
         dashboards.removeIf { it.dashboard.uuid == dashboard.uuid }
@@ -426,6 +464,13 @@ class InMemoryDemoTarget(
             add("dashboard ${dashboard.name} (${dashboard.uuid})")
             dashboard.widgets.forEach { add("  widget ${it.key} ${it.layout} ${it.config}") }
         }
+        widgetDefinitions.sortedBy { it.name }.forEach { held ->
+            val definition = held.definition
+            add("widget definition ${definition.name} (${held.id}) \"${definition.description}\"")
+            add("  query ${definition.query}")
+            definition.variables.forEach { add("  variable $it") }
+            add("  view ${definition.view}")
+        }
     }.joinToString("\n")
 
     inner class InMemoryEstate(val spec: EstateSpec) : DemoEstate {
@@ -452,6 +497,28 @@ class InMemoryDemoTarget(
             // As the server does, by cascade on PROJECT_LABEL: a deleted label is gone from
             // every project that carried it.
             projects.forEach { it.removeLabel(display) }
+        }
+    }
+
+    inner class InMemoryWidgetDefinition(val definition: DemoWidgetDefinition) : DemoWidgetDefinitionHandle {
+
+        override val name: String get() = definition.name
+
+        /** As `WidgetDefinition.importedId` on the server: the same ID for the same name. */
+        val id: String =
+            java.util.UUID.nameUUIDFromBytes("widget-definition:$name".toByteArray(Charsets.UTF_8)).toString()
+
+        override fun delete(): Boolean {
+            // As the server does: a definition a dashboard uses is not deleted, whoever asks and
+            // whoever the dashboard belongs to
+            val used = name in widgetDefinitionsUsedOutOfReach || dashboards.any { held ->
+                held.dashboard.widgets.any {
+                    it.key == CONFIGURABLE_WIDGET_KEY && it.config.path("definition").asString() == name
+                }
+            }
+            if (used) return false
+            widgetDefinitions -= this
+            return true
         }
     }
 

@@ -12,7 +12,8 @@ import java.time.LocalDateTime
  * by design, and idempotent because of it — running it twice in a row leaves the same demo.
  *
  * Settings are covered by CasC and users live in Keycloak, so projects, environments, labels,
- * estates, the demo dashboard and the dataset's agents are the only things this has to reset.
+ * estates, dashboards, widget definitions and the dataset's agents are the only things this has to
+ * reset.
  *
  * @param clock Read once per run, so every build creation time in one run shares a
  * reference. Injected so that a test can pin it and compare two runs.
@@ -74,6 +75,17 @@ class DemoSeed(
         val groups = dataset.groups.associate { spec ->
             log("Finding or creating the account group ${spec.name}")
             spec.name to target.accountGroup(spec)
+        }
+        // And the widget definitions: their queries are validated against the schema of the instance
+        // as their dashboard is saved, which is the last thing but the estates
+        val refusedWidgetDefinitions = dataset.dashboards.flatMap { it.widgetDefinitions }.mapNotNull { definition ->
+            target.widgetDefinitionProblems(definition).takeIf { it.isNotEmpty() }?.let { problems ->
+                "- ${definition.name}:\n" + problems.joinToString("\n") { "    $it" }
+            }
+        }
+        check(refusedWidgetDefinitions.isEmpty()) {
+            "This instance would not publish the widget definitions of the dataset. Nothing was deleted.\n" +
+                    refusedWidgetDefinitions.joinToString("\n")
         }
         val now = LocalDateTime.now(clock)
         reset(dataset)
@@ -170,6 +182,16 @@ class DemoSeed(
         target.dashboards().forEach { dashboard ->
             log("Deleting dashboard ${dashboard.name}")
             dashboard.delete()
+        }
+        // After the dashboards: the server refuses to delete a widget definition a dashboard uses.
+        // One it still refuses is used by a dashboard out of reach - the private one of another
+        // account - and is left: a definition of the dataset is overwritten when its dashboard is
+        // saved, and any other one is somebody's, as that dashboard is.
+        target.widgetDefinitions().forEach { definition ->
+            log("Deleting widget definition ${definition.name}")
+            if (!definition.delete()) {
+                log("Leaving the widget definition ${definition.name}: a dashboard out of reach still uses it")
+            }
         }
         // After the projects, and for the same reason as the dashboards: a label belongs to
         // the instance rather than to a project, so deleting every project leaves every label
@@ -439,7 +461,8 @@ class DemoSeed(
             }
         }
 
-        dataset.dashboard?.let { dashboard ->
+        dataset.dashboards.forEach { dashboard ->
+            dashboard.widgetDefinitions.forEach { log("Saving widget definition ${it.name}") }
             log("Saving dashboard ${dashboard.name}")
             target.saveDashboard(dashboard)
         }

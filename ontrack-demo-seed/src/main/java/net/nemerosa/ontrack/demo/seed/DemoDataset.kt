@@ -30,7 +30,11 @@ data class DemoDataset(
      * sequence no per-slot list can express.
      */
     val deployments: List<DeploymentSpec> = emptyList(),
-    val dashboard: DemoDashboard? = null,
+    /**
+     * The dashboards of the demo, shared with every user, each with the widget definitions it
+     * brings. Saved once everything they show exists.
+     */
+    val dashboards: List<DemoDashboard> = emptyList(),
     /**
      * Estates of the delivery scorecard. Created last, once every project carries its labels and
      * every deployment has run, and followed by a recompute of every project's scorecard: a

@@ -1,5 +1,6 @@
 package net.nemerosa.ontrack.demo.seed
 
+import net.nemerosa.ontrack.json.getTextField
 import java.time.LocalDateTime
 
 /**
@@ -767,6 +768,122 @@ fun DemoDataset.validate() {
         }
         if (security.expectedKinds.size != security.expectedKinds.toSet().size) {
             problems += "$where expects the same kind of scan more than once."
+        }
+    }
+
+    // The dashboards last: their configurable widgets name what the projects declare. The server
+    // checks none of the values of a widget - a value naming nothing is a notice in its cell - so
+    // this is the only place where a typo is caught.
+    val dashboardUuids = mutableSetOf<String>()
+    val dashboardNames = mutableSetOf<String>()
+    val widgetDefinitionNames = mutableSetOf<String>()
+    dashboards.forEach { dashboard ->
+        if (!dashboardUuids.add(dashboard.uuid)) {
+            problems += "The dataset declares two dashboards under the UUID ${dashboard.uuid}."
+        }
+        if (!dashboardNames.add(dashboard.name)) {
+            problems += "The dataset declares the dashboard ${dashboard.name} twice, and Yontrack refuses " +
+                    "a second shared dashboard of the same name."
+        }
+        dashboard.widgetDefinitions.forEach { definition ->
+            if (definition.name.isBlank()) {
+                problems += "A widget definition of the dashboard ${dashboard.name} needs a name."
+            } else if (!widgetDefinitionNames.add(definition.name)) {
+                problems += "The dataset declares the widget definition \"${definition.name}\" twice: a shared " +
+                        "definition is found by its name, and the second one would overwrite the first."
+            }
+            if (definition.variables.map { it.name }.toSet().size != definition.variables.size) {
+                problems += "The widget definition \"${definition.name}\" declares a variable twice."
+            }
+            definition.variables.filter { it.type.entity && it.targets == null }.forEach { variable ->
+                problems += "The variable ${variable.name} of the widget definition \"${definition.name}\" is " +
+                        "an entity, and names no variable of the query to receive it."
+            }
+        }
+        dashboard.widgets.filter { it.key == CONFIGURABLE_WIDGET_KEY }.forEach { widget ->
+            val name = widget.config.getTextField("definition")
+            val definition = dashboard.widgetDefinitions.find { it.name == name }
+            if (definition == null) {
+                problems += "A configurable widget of the dashboard ${dashboard.name} names the widget " +
+                        "definition \"$name\", which the dashboard does not declare."
+                return@forEach
+            }
+            val where = "The widget \"${definition.name}\" of the dashboard ${dashboard.name}"
+            val values = widget.config.path("variables")
+            val given = values.properties().map { it.key }.toSet()
+            val declared = definition.variables.map { it.name }.toSet()
+            (declared - given).forEach { variable ->
+                problems += "$where gives no value to the variable $variable of its definition: a widget holds " +
+                        "an entry per variable, null when it has no value."
+            }
+            (given - declared).forEach { variable ->
+                problems += "$where gives a value to $variable, which its definition does not declare."
+            }
+            definition.variables.filter { it.name in given }.forEach { variable ->
+                val value = values.path(variable.name)
+                val what = "$where gives the variable ${variable.name}"
+                if (value.isNull) {
+                    if (variable.required) {
+                        problems += "$what no value, and it is required."
+                    }
+                    return@forEach
+                }
+                when (variable.type) {
+                    DemoWidgetVariableType.STRING ->
+                        if (!value.isString) problems += "$what the value $value, which is not a text."
+
+                    DemoWidgetVariableType.NUMBER ->
+                        if (!value.isNumber) problems += "$what the value $value, which is not a number."
+
+                    DemoWidgetVariableType.BOOLEAN ->
+                        if (!value.isBoolean) problems += "$what the value $value, which is not a boolean."
+
+                    else -> {
+                        // An entity, by names. Exactly the parts its type has: the form of the widget
+                        // would write no other, and the display refuses a value of another shape.
+                        val parts = when (variable.type) {
+                            DemoWidgetVariableType.PROJECT -> setOf("project")
+                            DemoWidgetVariableType.BRANCH -> setOf("project", "branch")
+                            else -> setOf("project", "branch", "name")
+                        }
+                        val valueParts = if (value.isObject) value.properties().map { it.key }.toSet() else emptySet()
+                        if (valueParts != parts) {
+                            problems += "$what the value $value: a ${variable.type} is an object of $parts."
+                            return@forEach
+                        }
+                        val projectName = value.getTextField("project")
+                        val project = projects.find { it.name == projectName }
+                        if (project == null) {
+                            problems += "$what the project $projectName, which the dataset never creates."
+                            return@forEach
+                        }
+                        if (project.requires.isNotEmpty()) {
+                            problems += "$what the project $projectName, which is left out on an instance " +
+                                    "without ${project.requires.joinToString(", ") { it.display }}."
+                        }
+                        if (variable.type == DemoWidgetVariableType.PROJECT) return@forEach
+                        val branchName = value.getTextField("branch")
+                        val branch = project.branches.find { it.name == branchName }
+                        if (branch == null) {
+                            problems += "$what the branch $projectName/$branchName, which the dataset never creates."
+                            return@forEach
+                        }
+                        val entityName = value.getTextField("name")
+                        if (variable.type == DemoWidgetVariableType.PROMOTION_LEVEL &&
+                            branch.promotionLevels.none { it.name == entityName }
+                        ) {
+                            problems += "$what the promotion level $entityName, which $projectName/$branchName " +
+                                    "does not declare."
+                        }
+                        if (variable.type == DemoWidgetVariableType.VALIDATION_STAMP &&
+                            branch.validationStamps.none { it.name == entityName && !it.deleted }
+                        ) {
+                            problems += "$what the validation stamp $entityName, which $projectName/$branchName " +
+                                    "does not declare."
+                        }
+                    }
+                }
+            }
         }
     }
 

@@ -21,7 +21,7 @@ class DemoLastBuildsSeedTest {
     fun `the demo dashboard shows the last builds of the main branch of the service`() {
         val widget = target.dashboards()
             .filterIsInstance<InMemoryDemoTarget.InMemoryDashboard>()
-            .single().dashboard.widgets
+            .single { it.dashboard.uuid == DemoContent.DASHBOARD_UUID }.dashboard.widgets
             .single { it.uuid == DemoContent.LAST_BUILDS_WIDGET_UUID }
 
         assertEquals("home/LastBuildsForBranch", widget.key)

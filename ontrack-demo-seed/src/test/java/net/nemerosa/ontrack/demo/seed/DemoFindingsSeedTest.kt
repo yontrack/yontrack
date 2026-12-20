@@ -316,7 +316,7 @@ class DemoFindingsSeedTest {
         seed(target).run(dataset)
         val widgets = target.dashboards()
             .filterIsInstance<InMemoryDemoTarget.InMemoryDashboard>()
-            .single().dashboard.widgets
+            .single { it.dashboard.uuid == DemoContent.DASHBOARD_UUID }.dashboard.widgets
 
         val projectWidget = widgets.single { it.uuid == DemoContent.FINDINGS_PROJECT_WIDGET_UUID }
         assertEquals("extension/findings/ProjectFindings", projectWidget.key)

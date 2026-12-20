@@ -31,7 +31,7 @@ class DemoHighestPromotionsSeedTest {
 
     private fun widget(uuid: String) = target.dashboards()
         .filterIsInstance<InMemoryDemoTarget.InMemoryDashboard>()
-        .single().dashboard.widgets
+        .single { it.dashboard.uuid == DemoContent.DASHBOARD_UUID }.dashboard.widgets
         .single { it.uuid == uuid }
 
     private fun entries(config: JsonNode): List<Triple<String, String?, String?>> =

@@ -1,0 +1,18 @@
+query BuildsOfABranch($project: String!, $branch: String!) {
+  branches(project: $project, name: $branch) {
+    id
+    name
+    buildsPaginated(size: 1) {
+      pageInfo {
+        totalSize
+      }
+      pageItems {
+        id
+        name
+        creation {
+          time
+        }
+      }
+    }
+  }
+}

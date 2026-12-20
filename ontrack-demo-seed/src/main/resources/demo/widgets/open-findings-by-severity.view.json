@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "blocks": [
+    {
+      "type": "Stat",
+      "options": {
+        "title": "Open findings",
+        "value": {"$path": "/projects/0/findingsSummary/openCount"}
+      }
+    },
+    {
+      "type": "ChartBar",
+      "options": {
+        "data": {"$path": "/projects/0/findingsSummary/open"},
+        "category": "/severity",
+        "series": [
+          {"field": "/count", "label": "Open findings"}
+        ],
+        "height": 220
+      }
+    }
+  ]
+}

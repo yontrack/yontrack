@@ -298,7 +298,7 @@ class DemoSeedTest {
 
         seed(target).run(DemoContent.dataset(changelog))
 
-        assertEquals(listOf("Yontrack demo"), target.dashboards().map { it.name })
+        assertEquals(listOf("Yontrack demo", "Configurable widgets"), target.dashboards().map { it.name })
     }
 
     /**

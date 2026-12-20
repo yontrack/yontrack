@@ -9,15 +9,16 @@ churn, and no dependency on ArgoCD sync timing — a Helm pre-upgrade hook would
 *every* sync, so an unrelated values tweak would silently destroy the demo.
 
 Settings stay covered by CasC and users live in Keycloak, so projects, environments, labels,
-estates, dashboards and the dataset's two registered agents are the only things the seed has to
-reset. What they have in common is that
+estates, dashboards, widget definitions and the dataset's two registered agents are the only things
+the seed has to reset. What they have in common is that
 they outlive a project deletion: a label is global and carried by several projects, so
 deleting every project leaves every label behind. The one HTTP configuration of the dataset,
 `demo-deployments`, outlives them too; rather than deleted, it is overwritten - see
 [The HTTP call](#the-http-call).
 
 The token it runs with needs admin-level rights: it deletes projects, manages environments
-and labels (`LabelManagement`), shares a dashboard (`DashboardSharing`), and creates an account
+and labels (`LabelManagement`), shares dashboards and widget definitions (`DashboardSharing`),
+deletes the shared definitions of anybody (`DashboardGlobal`), and creates an account
 group (`AccountGroupManagement`) which it grants project roles to. It also generates a
 second token for its own account, `ci-demo`, which the audit trail demo is created through, and
 revokes it at the end of the reset - see [The audit trail](#the-audit-trail) below.
@@ -272,9 +273,10 @@ Two rules keep the demo reproducible, and
 - **Nothing varies between runs.** No counters, no random data, no wall-clock names. Build
   creation times are the one exception and are expressed relative to the run
   (`BuildCreation.DaysAgo`), so the demo always reads as recent work.
-- **Anything named has a fixed identity.** The dashboard and its widgets carry hard-coded
+- **Anything named has a fixed identity.** The dashboards and their widgets carry hard-coded
   UUIDs, because Yontrack rejects a second dashboard of the same name unless the UUID
-  matches — a fresh UUID would make the second run fail.
+  matches — a fresh UUID would make the second run fail. A widget definition has its name, which
+  its ID is derived from — see [The configurable widgets](#the-configurable-widgets).
 
 `DemoDatasetValidation` checks the dataset against Yontrack's own rules — legal names, no
 promotion to a level the branch does not declare, no link to a build that is never created,
@@ -623,6 +625,58 @@ fetched, and a link to a real service would lead nowhere.
 `InMemoryDemoTarget` enforces the agent policy, the two gates and the computation of the assisted
 change from the trailers, so that a dataset the server would refuse fails in the unit tests.
 
+### The configurable widgets
+
+A second shared dashboard, "Configurable widgets" (`DemoContent.CONFIGURABLE_DASHBOARD_UUID`), shows
+the widgets a user writes (#2241): three *widget definitions* shared with every user, each placed
+once, with variables naming what the dataset seeds. A dashboard of their own rather than three more
+rows under the twelve widgets of "Yontrack demo": what it shows is that these widgets are a query and
+a view somebody wrote, which the widget library lists and the designer opens.
+
+| Definition | Blocks | Variables | Placed on |
+|------------|--------|-----------|-----------|
+| Latest promoted builds | `Table` over `EntityLink` (build, branch), `Text` with a relative date, `PromotionBadge`; a `sort` transform | `project` (a project), `promotion` (a text), `count` (a number) | `petclinic`, `GOLD`, 5 |
+| Open findings by severity | `Stat` and `ChartBar` | `project` (a project) | `petclinic-billing` |
+| Builds of a branch | `Stat`, and `Text` made of several values | `branch` (a branch, which feeds two variables of the query) | `petclinic` / `main` |
+
+- **A query and a view are files.** `src/main/resources/demo/widgets/<definition>.graphql` and
+  `.view.json`, read by `WidgetDefinitionFiles`: both are full of `$`, and they read as what is
+  typed in the designer. The variables stay in `DemoContent`, with the widgets giving them values.
+- **A chart computes nothing**, so the findings chart draws counts the query already returns
+  (`findingsSummary.open`): there is no transform counting the items of a group.
+- **The name is the identity.** A dashboard bringing definitions (`DemoDashboard.widgetDefinitions`)
+  is saved in one call, `applyDashboards`, from its YAML form (`DemoDashboard.asYaml`): the
+  instance finds each embedded definition by its name and updates it, or creates it shared and
+  published under an ID derived from that name (`WidgetDefinition.importedId`) — the same on every
+  reset, and on every instance. The widgets name their definition, as the YAML form does, and are
+  stored with its ID. Renaming a definition therefore creates another one.
+- **The reset deletes the definitions after the dashboards**, the drafts first: the server refuses
+  to delete a definition a dashboard uses, and deleting a definition takes the draft opened on it.
+  Every definition the seeding account sees goes — the shared ones, its own private ones and its
+  drafts — as every dashboard does.
+- **A definition still in use is left, not a failure.** A visitor may have placed a definition on a
+  private dashboard, which the seeding account cannot see, let alone delete: the server then
+  refuses the deletion (`WidgetDefinitionInUseException`), the seed logs `Leaving the widget
+  definition ...` and goes on. One of the dataset is overwritten in place when its dashboard is
+  saved; any other one stays, as that private dashboard does.
+- **The instance is asked before anything is deleted.** A query is valid against the GraphQL schema
+  of the instance and within its limits (`ontrack.config.graphql.limits.*`), a view against the
+  blocks it registers: the seed runs the validation of a publication on every definition
+  (`widgetDefinitionValidation`, which saves nothing) and stops with every problem and "Nothing was
+  deleted". A field renamed in the schema is caught there, and by nothing in the unit tests.
+- **The values are the dataset's to check.** The server checks no value of a widget — a project
+  which does not exist is a notice in the cell — so `validate` refuses a widget naming a definition
+  its dashboard does not declare, a variable without its entry, a value of another type, and an
+  entity naming a project, a branch, a promotion level or a validation stamp the dataset never
+  creates, or a project which may be left out.
+
+`DemoWidgetDefinitionsSeedTest` pins all of it but what only an instance can say: whether the
+queries return what the views read. That is checked by seeding the dev stack and opening the
+dashboard — `/?dashboard=1c1f9c3e-8bfa-4a1f-8a0b-4e2f0b0d1a02` — and the library,
+`/core/dashboards/widget-library`.
+
+The assistant has nothing seeded: it stays disabled on the public demo.
+
 ### The account group
 
 `petclinic` shows the project permissions page (#2169): the `Release engineers` group holds
@@ -654,6 +708,8 @@ it once, with both roles. `DemoProjectPermissionsSeedTest` pins it.
 | `DemoDatasetValidation` | Rejects a bad dataset before the reset deletes anything.           |
 | `FindingsReports`   | Renders the report of a security scan, in the neutral format or in SARIF. |
 | `EvidenceFiles`     | The files the dataset attaches as evidence, from the module's resources. |
+| `WidgetDefinitionFiles` | The query and the view of the widget definitions, from the module's resources. |
+| `DemoDashboard.asYaml` | A dashboard and its widget definitions, as the one file `applyDashboards` takes. |
 
 The `DemoTarget` seam is what makes the acceptance criterion testable: the unit tests run
 the whole seed twice against an in-memory instance and compare the two states, with no
@@ -661,12 +717,13 @@ server involved.
 
 ## What it does not do
 
-- **The shared dashboard is not selected for visitors.** Yontrack only ever selects a
+- **The shared dashboards are not selected for visitors.** Yontrack only ever selects a
   dashboard for the account that saved it, so a visitor lands on the built-in dashboard and
-  picks `Yontrack demo` from the list.
+  picks `Yontrack demo` or `Configurable widgets` from the list.
 - **Another account's private dashboards survive.** The reset deletes every dashboard the
   seeding account can see: the shared ones and its own. Yontrack does not expose anyone
-  else's private dashboards, so those are out of reach.
+  else's private dashboards, so those are out of reach — and so are another account's private
+  widget definitions and drafts, and the shared definitions such a dashboard uses.
 - **The change log does not survive a backend restart unless the mock SCM is persistent.**
   See above: without `ontrack.config.extension.scm.mock.persistent` the mock SCM holds its
   commits in the memory of each backend only, and the change log fails rather than reads empty

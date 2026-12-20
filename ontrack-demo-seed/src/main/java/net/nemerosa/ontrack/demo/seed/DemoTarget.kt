@@ -1,5 +1,6 @@
 package net.nemerosa.ontrack.demo.seed
 
+import net.nemerosa.ontrack.json.asJson
 import tools.jackson.databind.JsonNode
 import java.time.LocalDateTime
 
@@ -53,6 +54,25 @@ interface DemoTarget {
      * which it does not allow seeing.
      */
     fun dashboards(): List<DemoDashboardHandle>
+
+    /**
+     * Every widget definition the reset can reach: the shared ones, and the private ones and the
+     * drafts of the seeding account. They belong to the instance and outlive the projects, as the
+     * dashboards do. A draft comes before the definition it is opened on, which takes it away.
+     */
+    fun widgetDefinitions(): List<DemoWidgetDefinitionHandle>
+
+    /**
+     * What the instance has against publishing [definition], nothing when it would publish it. It
+     * saves nothing.
+     *
+     * Asked before the reset, for the same reason as [checkScmAvailable]: the query of a definition
+     * is validated against the GraphQL schema of the instance and its limits, and its view against
+     * the blocks the instance registers - none of which the dataset validation knows - and a
+     * refusal when the dashboard is saved, after everything has been deleted, leaves the demo
+     * without it.
+     */
+    fun widgetDefinitionProblems(definition: DemoWidgetDefinition): List<String>
 
     /**
      * Checks the instance can take the mock SCM data a dataset declares, and fails if it
@@ -167,6 +187,10 @@ interface DemoTarget {
     /**
      * Creates or replaces a dashboard. Yontrack rejects a second dashboard with the same
      * name unless the UUID matches, so the seed always names a fixed one.
+     *
+     * The [widget definitions][DemoDashboard.widgetDefinitions] of the dashboard are saved with it,
+     * as shared and published ones, found by their name: one the reset could not delete is
+     * overwritten.
      */
     fun saveDashboard(dashboard: DemoDashboard)
 }
@@ -228,6 +252,22 @@ interface DemoEstate {
 interface DemoDashboardHandle {
     val name: String
     fun delete()
+}
+
+/**
+ * A widget definition held by the instance, as [DemoDashboardHandle] is a dashboard held by it.
+ */
+interface DemoWidgetDefinitionHandle {
+    val name: String
+
+    /**
+     * Deletes the definition.
+     *
+     * @return `false` when the instance refuses because a dashboard still uses the definition. The
+     * reset deletes every dashboard it reaches first, so that one is out of its reach: the private
+     * dashboard of another account.
+     */
+    fun delete(): Boolean
 }
 
 /**
@@ -592,15 +632,24 @@ data class DeploymentTimes(
 )
 
 /**
+ * Key of the configurable widget, the one widget which displays a [DemoWidgetDefinition].
+ */
+const val CONFIGURABLE_WIDGET_KEY = "home/Configurable"
+
+/**
  * A dashboard to publish on the demo, shared with every user.
  *
  * @property uuid Fixed, so that re-seeding updates the dashboard instead of colliding with
  * the one the previous run left behind.
+ * @property widgetDefinitions The widget definitions the dashboard brings with it, which its
+ * [configurable widgets][configurableWidget] name. They are saved with the dashboard, shared with
+ * every user.
  */
 data class DemoDashboard(
     val uuid: String,
     val name: String,
     val widgets: List<DemoWidget>,
+    val widgetDefinitions: List<DemoWidgetDefinition> = emptyList(),
 )
 
 /**
@@ -618,4 +667,81 @@ data class DemoWidgetLayout(
     val y: Int,
     val w: Int,
     val h: Int,
+)
+
+/**
+ * A widget definition of the demo: a GraphQL query, the variables it declares and the view which
+ * displays its result - `doc/dev-guide/ui/widget-blocks.md` is the contract of the view.
+ *
+ * It has no ID: the instance gives a shared definition saved with a dashboard an ID derived from
+ * its [name], the same on every reset and on every instance. The name is its identity.
+ *
+ * @property query One GraphQL query, validated against the schema of the instance
+ * @property view `{"version": 1, "blocks": [...]}`
+ */
+data class DemoWidgetDefinition(
+    val name: String,
+    val description: String,
+    val query: String,
+    val variables: List<DemoWidgetVariable> = emptyList(),
+    val view: JsonNode,
+)
+
+/**
+ * A variable of a [DemoWidgetDefinition], which each widget showing the definition gives a value.
+ *
+ * @property name Name of the variable and, for any type but an entity, of the variable of the
+ * GraphQL query receiving its value
+ * @property targets For an entity, the variables of the GraphQL query receiving each part of it
+ */
+data class DemoWidgetVariable(
+    val name: String,
+    val label: String,
+    val type: DemoWidgetVariableType,
+    val required: Boolean = false,
+    val default: JsonNode? = null,
+    val targets: DemoWidgetVariableTargets? = null,
+)
+
+/**
+ * The types of variable the dataset uses. An entity is valued by names, never by IDs: `{project}`,
+ * `{project, branch}`, and `{project, branch, name}` for a promotion level or a validation stamp.
+ */
+enum class DemoWidgetVariableType(val entity: Boolean = false) {
+    STRING,
+    NUMBER,
+    BOOLEAN,
+    PROJECT(entity = true),
+    BRANCH(entity = true),
+    PROMOTION_LEVEL(entity = true),
+    VALIDATION_STAMP(entity = true),
+}
+
+data class DemoWidgetVariableTargets(
+    val project: String? = null,
+    val branch: String? = null,
+    val name: String? = null,
+)
+
+/**
+ * A configurable widget: a [DemoWidgetDefinition] of its dashboard, with a value for each of its
+ * variables.
+ *
+ * @param definition **Name** of the definition, as in the YAML form of a dashboard: its ID belongs
+ * to the instance
+ * @param variables A value per variable of the definition, by name
+ */
+fun configurableWidget(
+    uuid: String,
+    definition: String,
+    variables: Map<String, Any?>,
+    layout: DemoWidgetLayout,
+) = DemoWidget(
+    uuid = uuid,
+    key = CONFIGURABLE_WIDGET_KEY,
+    config = mapOf(
+        "definition" to definition,
+        "variables" to variables,
+    ).asJson(),
+    layout = layout,
 )

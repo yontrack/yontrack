@@ -1,0 +1,26 @@
+query LatestPromotedBuilds($project: String!, $promotion: String!, $count: Int!) {
+  builds(
+    project: $project
+    buildProjectFilter: {promotionName: $promotion, maximumCount: $count}
+  ) {
+    id
+    name
+    displayName
+    creation {
+      time
+    }
+    branch {
+      id
+      name
+      displayName
+    }
+    promotionRuns(promotion: $promotion, lastPerLevel: true) {
+      id
+      promotionLevel {
+        id
+        name
+        image
+      }
+    }
+  }
+}

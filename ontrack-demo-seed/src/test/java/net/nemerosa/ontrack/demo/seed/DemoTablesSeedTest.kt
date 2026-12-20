@@ -64,7 +64,7 @@ class DemoTablesSeedTest {
 
         val widget = target.dashboards()
             .filterIsInstance<InMemoryDemoTarget.InMemoryDashboard>()
-            .single().dashboard.widgets
+            .single { it.dashboard.uuid == DemoContent.DASHBOARD_UUID }.dashboard.widgets
             .single { it.uuid == DemoContent.E2E_WIDGET_UUID }
         assertEquals("home/BranchStatuses", widget.key)
 

@@ -37,7 +37,17 @@ import net.nemerosa.ontrack.kdsl.spec.labels
 import net.nemerosa.ontrack.kdsl.spec.setLabels
 import net.nemerosa.ontrack.kdsl.spec.dashboards.DashboardWidget
 import net.nemerosa.ontrack.kdsl.spec.dashboards.DashboardWidgetLayout
+import net.nemerosa.ontrack.kdsl.connector.graphql.GraphQLClientException
+import net.nemerosa.ontrack.kdsl.connector.graphql.schema.type.WidgetDefinitionState
+import net.nemerosa.ontrack.kdsl.connector.graphql.schema.type.WidgetDefinitionVariableType
+import net.nemerosa.ontrack.kdsl.spec.dashboards.WidgetDefinitionContent
+import net.nemerosa.ontrack.kdsl.spec.dashboards.WidgetDefinitionVariable
+import net.nemerosa.ontrack.kdsl.spec.dashboards.WidgetDefinitionVariableTargets
+import net.nemerosa.ontrack.kdsl.spec.dashboards.applyDashboards
 import net.nemerosa.ontrack.kdsl.spec.dashboards.dashboards
+import net.nemerosa.ontrack.kdsl.spec.dashboards.deleteWidgetDefinition
+import net.nemerosa.ontrack.kdsl.spec.dashboards.validateWidgetDefinition
+import net.nemerosa.ontrack.kdsl.spec.dashboards.widgetDefinitions
 import net.nemerosa.ontrack.kdsl.spec.dashboards.deleteDashboard
 import net.nemerosa.ontrack.kdsl.spec.dashboards.saveDashboard
 import net.nemerosa.ontrack.kdsl.connector.graphql.schema.type.DashboardContextUserScope
@@ -294,6 +304,52 @@ class KdslDemoTarget(private val ontrack: Ontrack) : DemoTarget {
             .filter { it.userScope != DashboardContextUserScope.BUILT_IN }
             .map { KdslDemoDashboardHandle(ontrack, it.uuid, it.name) }
 
+    override fun widgetDefinitions(): List<DemoWidgetDefinitionHandle> =
+        ontrack.widgetDefinitions()
+            // The drafts first: deleting a definition deletes the draft opened on it, which would
+            // then be missing when its turn comes
+            .sortedBy { it.state != WidgetDefinitionState.DRAFT }
+            .map { KdslDemoWidgetDefinitionHandle(ontrack, it.id, it.name) }
+
+    /**
+     * Asks the validation a publication runs, which saves nothing: the query against the schema
+     * and the limits of the instance, the view against its blocks.
+     */
+    override fun widgetDefinitionProblems(definition: DemoWidgetDefinition): List<String> =
+        try {
+            ontrack.validateWidgetDefinition(
+                WidgetDefinitionContent(
+                    name = definition.name,
+                    description = definition.description,
+                    query = definition.query,
+                    variables = definition.variables.map { variable ->
+                        WidgetDefinitionVariable(
+                            name = variable.name,
+                            label = variable.label,
+                            type = WidgetDefinitionVariableType.valueOf(variable.type.name),
+                            required = variable.required,
+                            default = variable.default,
+                            targets = variable.targets?.let {
+                                WidgetDefinitionVariableTargets(
+                                    project = it.project,
+                                    branch = it.branch,
+                                    name = it.name,
+                                )
+                            },
+                        )
+                    },
+                    view = definition.view,
+                )
+            ).map { problem ->
+                "[${problem.location}] ${problem.message}" +
+                        (problem.line?.let { line -> " (line $line, column ${problem.column})" } ?: "")
+            }
+        } catch (ex: Exception) {
+            // The instance does not know widget definitions, or the token may not ask: as much of
+            // a refusal as a problem of the content, and as worth knowing before the reset
+            listOf("The instance could not check it. The server said: ${ex.message}")
+        }
+
     /**
      * Registers an issue in a throwaway repository and deletes it again — the real calls the
      * seed makes, so this covers the mutations existing at all (they do not, unless the mock
@@ -404,7 +460,18 @@ class KdslDemoTarget(private val ontrack: Ontrack) : DemoTarget {
         )
     }
 
+    /**
+     * A dashboard bringing widget definitions goes through `applyDashboards`, the one call which
+     * saves the definitions and the dashboard together: the definitions are found by name and
+     * updated, or created under an ID derived from their name, shared and published, and the
+     * widgets naming them are stored with that ID. A dashboard without any is saved as it always
+     * was.
+     */
     override fun saveDashboard(dashboard: DemoDashboard) {
+        if (dashboard.widgetDefinitions.isNotEmpty()) {
+            ontrack.applyDashboards(dashboard.asYaml())
+            return
+        }
         ontrack.saveDashboard(
             uuid = dashboard.uuid,
             name = dashboard.name,
@@ -578,6 +645,29 @@ private class KdslDemoDashboardHandle(
 ) : DemoDashboardHandle {
 
     override fun delete() = ontrack.deleteDashboard(uuid)
+}
+
+private class KdslDemoWidgetDefinitionHandle(
+    private val ontrack: Ontrack,
+    private val id: String,
+    override val name: String,
+) : DemoWidgetDefinitionHandle {
+
+    /**
+     * The refusal of a definition in use is a user error of the mutation, which the KDSL reports
+     * with the class of its exception: any other error is one, and stops the reset.
+     */
+    override fun delete(): Boolean =
+        try {
+            ontrack.deleteWidgetDefinition(id)
+            true
+        } catch (ex: GraphQLClientException) {
+            if (IN_USE in ex.message.orEmpty()) false else throw ex
+        }
+
+    private companion object {
+        const val IN_USE = "WidgetDefinitionInUseException"
+    }
 }
 
 private class KdslDemoAccountGroup(val group: AccountGroup) : DemoAccountGroup {
