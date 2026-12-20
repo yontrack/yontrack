@@ -113,6 +113,40 @@ class WidgetListBlocksAITool(
   told so, then stored with the session. Return what the model needs, not whole objects: a smaller
   result is cheaper, and is not truncated.
 
+## The core tools
+
+`ontrack-extension-ai` contributes the tools any assistant can list to explore Yontrack
+(`net.nemerosa.ontrack.extension.ai.tool.core`). The GraphQL schema - about 15 000 lines of SDL - is
+never put in a prompt: the model reads what it needs of it through these tools, which all work from
+the running schema (`GraphQlSource`), and so follow the extensions and the version of the instance.
+
+| Tool                     | What it returns                                                                                           |
+|--------------------------|-----------------------------------------------------------------------------------------------------------|
+| `graphql_search_schema`  | Types and fields whose name or description matches some words, best first, capped (`limit`, 20 by default) |
+| `graphql_describe_type`  | A type: its fields with their arguments, its input fields or its enum values, paged (`offset`, `limit`)   |
+| `yontrack_lookup_entity` | Projects, branches, builds, promotion levels or validation stamps by name or part of it, exact name first |
+| `graphql_run_query`      | The result of a GraphQL query, `data` and `errors`, run in-process                                         |
+
+- **Deprecations** (ADR 0018): a deprecated field, argument, input field or enum value carries
+  `deprecated` with its reason, in the search and in the description, and is ranked after a current
+  one in the search. The descriptions of the tools tell the model never to build on one.
+- **The lookup** uses the name lookups of `StructureService` and `BuildDisplayNameService` for the
+  exact name, and the search (types `project`, `branch` and `build`) for the partial ones. The
+  promotion levels and the validation stamps are not indexed: they are matched in the list of their
+  branch, so they need the `project` and the `branch`.
+- **Running a query** goes through `ExecutionGraphQlService`, the `GraphQlSource` of the `/graphql`
+  endpoint: its instrumentations apply as to any request - the limits of
+  `ontrack.config.graphql.limits` (depth, complexity, aliases, directives), the read-only check, the
+  deprecation warnings. The tool parses the document first and refuses a mutation or a subscription
+  anywhere in it, before anything runs; it runs the query narrowed to read-only itself, on top of
+  the engine. The GraphQL errors are returned as they are. A result over `tool-result-max-size` is
+  cut by `AIToolResultTruncation` - every list to the same number of items, the largest which fits,
+  or the beginning of the text when no list is enough - and says so with `truncated: true` and a
+  `truncation` message, staying valid JSON.
+
+`AIToolResultTruncation` is there for any tool returning lists of unknown size: a tool fitting its
+own result is never cut in the middle of its JSON by the engine.
+
 ## Adding an assistant definition
 
 An assistant implements `net.nemerosa.ontrack.extension.ai.session.AIAssistantDefinition`, as a
@@ -163,3 +197,7 @@ The integration tests use the `mock` provider, whose script gives the reply to e
 included - from the number of model replies already in the conversation: see `AIAssistantTurnLoopIT`
 and its test-only tools and assistant (`TestAITools.kt`). A test of a real tool calls `execute`
 directly, or scripts a call to it through the mock provider and checks the stored `TOOL_RESULTS`.
+
+The core tools are tested that way in `CoreAIToolsIT`, as a user narrowed to read-only. The search
+documents of the projects, branches and builds are written by `ontrack-ui`, which is not on the
+classpath of the module's tests: `TestStructureSearchIndexers.kt` stands in for them.
