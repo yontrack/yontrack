@@ -67,6 +67,10 @@ Three roles are in, one is out.
 agent-trace observability platform, not a code reviewer, not a CI engine. It *records and gates*.
 The one soft edge: Yontrack may *record* a review verdict as a validation; it never produces one.
 
+> **Reversed in part, 2026-12:** "not an LLM host" no longer holds. Role (d), Yontrack using AI itself, starts with the
+> `ai-assistant` initiative, and Yontrack now calls a model itself - see ADR 0025
+> (`docs/adr/0025-yontrack-calls-an-ai-model-itself.md`). The other boundaries stand.
+
 **Persona.** The buyer is the **platform / DevEx team**, as the servants of release managers,
 product owners and compliance teams, who are the ones asking the four questions above. The agent
 is a user of the API, never the buyer.

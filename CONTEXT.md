@@ -725,7 +725,9 @@ _Avoid_: session (collides with login and HTTP sessions), trace, conversation
 The kind of agent that a commit's markers name, such as `Co-Authored-By` with a
 known agent address, `Assisted-by:`, `Claude-Session:` or a known bot login. It is
 a tool name, never a registered agent.
-_Avoid_: co-author, agent (an agent is a registered principal)
+_Avoid_: co-author, agent (an agent is a registered principal). An *AI assistant*
+runs inside Yontrack and is never named by a commit: say *AI assistant* for it,
+and keep the bare *assistant* for this.
 
 **Assisted change**:
 The fact that a build's commits since the previous build on its branch name at
@@ -738,3 +740,36 @@ What a build still lacks to reach a promotion level or a slot: stamps not passed
 promotion checks failing, admission rules not satisfied, a manual step, or the
 agent policy.
 _Avoid_: promotability, eligibility. *Eligible* already means something for slots.
+
+### AI assistant
+
+**AI assistant**:
+A purpose-built use of a model inside Yontrack, defined by an assistant definition:
+a prompt, a set of tools and an output. It reads as the user who calls it, narrowed
+to read-only, never saves, and only proposes an artefact that the user validates -
+the widget designer proposes a widget definition. Yontrack calls the model itself
+(ADR 0025); every feature built on one also works without it.
+_Avoid_: agent, bot, copilot, assistant alone. An *agent* is an external principal
+of `ontrack-extension-agents`, and a bare *assistant* is the tool a commit names.
+
+**Assistant definition**:
+What an extension contributes to declare one AI assistant: its system prompt, the
+tools it may call and the schema of its output. The engine runs every definition
+the same way.
+_Avoid_: assistant type, persona, skill
+
+**Assistant session**:
+One conversation between a user and an AI assistant, made of turns: a turn is a
+message of the user and everything the assistant did to answer it - tool calls,
+intermediate steps, its reply. A session is stored, belongs to its user, and is
+visible to nobody else.
+_Avoid_: chat, thread, agent session. An *agent session* is a reference an external
+agent gives for its own run, which Yontrack never interprets.
+
+**Model provider**:
+The service the model of an AI assistant is reached through - Anthropic (directly
+or on Microsoft Foundry), Amazon Bedrock, an OpenAI-compatible endpoint, or the
+`mock` one of the tests - chosen by the deployer, with its endpoint, credentials and
+allowed models. "Provider" for short, where no other provider is meant.
+_Avoid_: vendor, backend, LLM host. Yontrack is the host: it calls the provider. A
+*search provider* and the *identity provider* are unrelated.
