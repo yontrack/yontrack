@@ -55,6 +55,7 @@ const createPrivateDashboard = async (ontrack) => {
 
 /**
  * Creates a shared dashboard with one configurable widget on a definition, and returns its UUID.
+ * In YAML, a widget refers to its definition by name.
  */
 const createDashboardUsing = async (ontrack, definition) => {
     const yaml = [
@@ -63,7 +64,7 @@ const createDashboardUsing = async (ontrack, definition) => {
         `    - key: "home/Configurable"`,
         `      layout: {x: 0, y: 0, w: 12, h: 25}`,
         `      config:`,
-        `        definition: "${definition.id}"`,
+        `        definition: ${JSON.stringify(definition.name)}`,
         `        variables: {}`,
     ].join('\n')
     const data = await graphQLCallMutation(

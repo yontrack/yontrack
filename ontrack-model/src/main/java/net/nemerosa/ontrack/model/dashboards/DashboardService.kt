@@ -65,19 +65,35 @@ interface DashboardService {
      * Upserts a SHARED dashboard from a definition. Idempotent: matches by UUID then by name.
      * Generates a deterministic UUID from the name when none is supplied. Never deletes others.
      *
+     * The widget definitions the definition embeds are imported first, as shared published ones
+     * ([WidgetDefinitionService.importSharedDefinition]). A configurable widget refers to its
+     * definition by name: one of the embedded ones, or else a published one the current user sees.
+     *
+     * @throws DashboardWidgetDefinitionInvalidException If an embedded widget definition has problems
+     * @throws DashboardWidgetDefinitionDuplicateException If two embedded widget definitions have the same name
+     * @throws DashboardWidgetDefinitionRequiredException If a configurable widget names no definition
+     * @throws DashboardWidgetDefinitionNameNotFoundException If a configurable widget names a
+     * definition which is neither embedded nor an existing published one the current user sees
      * @throws DashboardPrivateWidgetDefinitionsException If the dashboard uses private definitions
-     * of the current user
+     * of the current user which are not embedded
      */
     fun upsertSharedDashboard(definition: DashboardDefinition): Dashboard
 
     /**
      * Applies a YAML list of dashboard definitions, creating or updating SHARED dashboards.
      * Requires [DashboardSharing] permission. Never deletes dashboards not in the list.
+     *
+     * The widget definitions the dashboards embed are created or updated as shared published
+     * definitions, found by name (see [upsertSharedDashboard]). All of it or nothing: one refusal
+     * leaves every dashboard and every definition as they were.
      */
     fun applyDashboards(yaml: String): List<Dashboard>
 
     /**
      * Serializes a dashboard to the YAML format accepted by [applyDashboards].
+     *
+     * The published widget definitions the dashboard uses, and which the current user sees, are
+     * embedded, and its configurable widgets refer to them by name. No draft is ever exported.
      */
     fun dashboardAsYaml(dashboard: Dashboard): String
 

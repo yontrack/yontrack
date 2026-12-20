@@ -1,6 +1,8 @@
 package net.nemerosa.ontrack.service.dashboards
 
+import tools.jackson.databind.JsonNode
 import tools.jackson.databind.node.NullNode
+import tools.jackson.databind.node.ObjectNode
 import net.nemerosa.ontrack.json.asJson
 import net.nemerosa.ontrack.json.parse
 import net.nemerosa.ontrack.model.dashboards.*
@@ -234,7 +236,16 @@ class DashboardServiceImpl(
     override fun findDashboardByUuid(uuid: String): Dashboard? =
         dashboardStorageService.findDashboardByUuid(uuid)
 
+    @Transactional
     override fun upsertSharedDashboard(definition: DashboardDefinition): Dashboard {
+        // The embedded widget definitions first: the dashboard is stored with their IDs
+        val embedded = definition.widgetDefinitions.orEmpty()
+        embedded.groupingBy { it.name }.eachCount().filterValues { it > 1 }.keys.firstOrNull()?.let {
+            throw DashboardWidgetDefinitionDuplicateException(it)
+        }
+        val embeddedIds = embedded.associate {
+            it.name to widgetDefinitionService.importSharedDefinition(it.toContent()).id
+        }
         val definitionUuid = definition.uuid
         val existing = if (!definitionUuid.isNullOrBlank()) {
             dashboardStorageService.findDashboardByUuid(definitionUuid)
@@ -249,7 +260,11 @@ class DashboardServiceImpl(
                 uuid = w.uuid?.takeIf { it.isNotBlank() }
                     ?: UUID.nameUUIDFromBytes("widget:$resolvedUuid:$idx".toByteArray(Charsets.UTF_8)).toString(),
                 key = w.key,
-                config = w.config ?: NullNode.instance,
+                config = if (w.key == ConfigurableWidget.KEY) {
+                    withWidgetDefinitionId(w.config ?: NullNode.instance, embeddedIds)
+                } else {
+                    w.config ?: NullNode.instance
+                },
                 layout = w.layout,
             )
         }
@@ -259,13 +274,37 @@ class DashboardServiceImpl(
             userScope = DashboardContextUserScope.SHARED,
             widgets = widgets,
         )
-        // A shared dashboard uses only shared definitions. The definitions which do not exist, or
-        // which the current user cannot see, are not checked here.
+        // A shared dashboard uses only shared definitions
         checkSharedWidgetDefinitions(dashboard.widgetDefinitionIds)
         dashboardStorageService.saveDashboard(dashboard)
         return dashboard
     }
 
+    /**
+     * In the YAML form, a configurable widget refers to its definition by name: its configuration
+     * is stored with the ID of the definition of the file having this name, or else of the
+     * published one the current user can see.
+     */
+    private fun withWidgetDefinitionId(config: JsonNode, embeddedIds: Map<String, String>): JsonNode {
+        val name = ConfigurableWidgetConfig.definitionIdOf(config)
+            ?: throw DashboardWidgetDefinitionRequiredException()
+        val id = embeddedIds[name]
+            ?: widgetDefinitionService.findPublishedDefinitionByName(name)?.id
+            ?: throw DashboardWidgetDefinitionNameNotFoundException(name)
+        return (config.deepCopy() as ObjectNode).put(ConfigurableWidgetConfig.DEFINITION, id)
+    }
+
+    /**
+     * In the YAML form, the configuration of a configurable widget names its definition. A
+     * definition which cannot be read is left as it is, and is not exported.
+     */
+    private fun withWidgetDefinitionName(config: JsonNode, definitions: Map<String, WidgetDefinition>): JsonNode {
+        val definition = ConfigurableWidgetConfig.definitionIdOf(config)?.let { definitions[it] }
+            ?: return config
+        return (config.deepCopy() as ObjectNode).put(ConfigurableWidgetConfig.DEFINITION, definition.name)
+    }
+
+    @Transactional
     override fun applyDashboards(yaml: String): List<Dashboard> {
         securityService.checkGlobalFunction(DashboardSharing::class.java)
         val yamlUtil = Yaml()
@@ -283,13 +322,27 @@ class DashboardServiceImpl(
     override fun dashboardAsYaml(dashboard: Dashboard): String {
         // No UUID is exported: they are identifiers local to one Yontrack installation and
         // are regenerated deterministically when the YAML is applied back (see [upsertSharedDashboard]).
+        // The published definitions the dashboard uses go with it, and are referred to by name: the
+        // draft opened on one of them is never exported.
+        val definitions = dashboard.widgetDefinitionIds
+            .mapNotNull { widgetDefinitionService.findDefinition(it) }
+            .filter { it.state == WidgetDefinitionState.PUBLISHED }
+            .associateBy { it.id }
         val definition = DashboardDefinition(
             name = dashboard.name,
+            widgetDefinitions = definitions.values
+                .sortedWith(compareBy({ it.name }, { it.id }))
+                .map { DashboardDefinitionWidgetDefinition.of(it) }
+                .takeIf { it.isNotEmpty() },
             widgets = dashboard.widgets.map { w ->
                 DashboardDefinitionWidget(
                     key = w.key,
                     layout = w.layout,
-                    config = w.config.takeIf { !it.isNull },
+                    config = if (w.key == ConfigurableWidget.KEY) {
+                        withWidgetDefinitionName(w.config, definitions)
+                    } else {
+                        w.config
+                    }.takeIf { !it.isNull },
                 )
             },
         )

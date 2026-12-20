@@ -32,7 +32,9 @@ The configuration of a cell:
 ```
 
 - `definition` is the **ID** of a published definition, which is stable across its
-  republications. Never its name.
+  republications. Never its name — except in the YAML form of a dashboard, which names the
+  definition because an ID belongs to one instance
+  ([Export and import](#export-and-import)).
 - `variables` holds **one entry per variable** of the definition, under the `name` of the
   variable — never under the GraphQL variable an entity targets. A variable without a value is
   `null`, and is still there: a missing entry means that the variable was added to the definition
@@ -78,9 +80,9 @@ Three rules, all enforced on the server (`DashboardWidgetDefinitionConsistencyIT
      what would be shared. The dashboard page shows them in the confirmation of "Share current
      dashboard" (`ShareDashboardConfirmation`), and sends `shareWidgetDefinitions` when there is
      at least one.
-   - `applyDashboards` creates shared dashboards: it refuses the private definitions the caller
-     can see in the same way. An ID which resolves to nothing the caller can see is not checked
-     there yet.
+   - `applyDashboards` creates shared dashboards: the definitions a dashboard embeds are imported
+     as shared ones, and it refuses in the same way a private definition of the caller which a
+     widget names without the file embedding it ([Export and import](#export-and-import)).
 2. **A definition in use cannot be deleted**, by anybody — the owner and whoever holds
    `DashboardGlobal` alike. "In use" is one configurable widget of one stored dashboard at least,
    whatever its scope and whoever owns it (`DashboardStorageService.countDashboardsUsingWidgetDefinition`).
@@ -92,6 +94,74 @@ Three rules, all enforced on the server (`DashboardWidgetDefinitionConsistencyIT
 3. **Unsharing does not exist**, for a definition as for a dashboard: no mutation makes a shared
    definition private, and `saveDashboard` refuses to save a shared dashboard as a private one
    (`DashboardCannotUnshareException`). The confirmation of a sharing says so.
+
+## Export and import
+
+A dashboard moves between instances as **one YAML file, its definitions included**
+(`DashboardWidgetDefinitionYamlIT`). There is no CasC context for the definitions, and no file
+format for a definition on its own.
+
+```yaml
+- name: "Delivery"
+  widgetDefinitions:
+  - name: "Projects like"
+    description: "Projects whose name matches a pattern"
+    query: |
+      query($pattern: String) {
+        projects(pattern: $pattern) { name }
+      }
+    variables:
+    - name: "pattern"
+      label: "Pattern"
+      type: "STRING"
+      required: true
+    view:
+      version: 1
+      blocks: []
+  widgets:
+  - key: "home/Configurable"
+    layout: {x: 0, y: 0, w: 12, h: 20}
+    config:
+      definition: "Projects like"
+      variables:
+        pattern: "yon"
+```
+
+- `DashboardDefinition.widgetDefinitions` holds a `DashboardDefinitionWidgetDefinition` per
+  definition: name, description, query, variables and view — the `WidgetDefinitionContent`, and
+  nothing which belongs to one instance (ID, owner, scope, state).
+- In this form, and in this form only, `config.definition` is the **name** of the definition.
+  `DashboardServiceImpl` turns the ID into the name on the way out and the name into the ID on
+  the way in; what is stored never changes.
+- **Export** (`dashboardAsYaml`, `Dashboard.asYaml`): the published definitions the dashboard
+  uses, sorted by name; absent when it uses none. A draft is never exported: a dashboard only
+  ever refers to a published definition, and the draft opened on it is a separate one.
+- **Import** (`applyDashboards`): each embedded definition goes through
+  `WidgetDefinitionService.importSharedDefinition`, which makes it a **shared, published**
+  definition found by its name:
+    1. the shared definition having this name is updated, whoever owns it — it keeps its ID and
+       its owner, and the draft opened on it is not touched;
+    2. otherwise the private definition of the caller having this name is shared and updated;
+    3. otherwise a definition is created, owned by the caller, with an ID derived from its name
+       (`WidgetDefinition.importedId`, as `upsertSharedDashboard` does for a dashboard) — or a
+       random one when a definition renamed since holds that ID.
+- An imported definition goes through `WidgetDefinitionValidationService` the way a publication
+  does. A problem refuses the import with a `DashboardWidgetDefinitionInvalidException`: *The
+  widget definition "Name" cannot be imported, it has 2 problem(s): [/query] … [/view/blocks/0]
+  …*, a user error of the `applyDashboards` payload.
+- A widget may name a definition the file does not embed: a published one the caller sees, found
+  with `WidgetDefinitionService.findPublishedDefinitionByName` (the shared one first). A name
+  which resolves to nothing is a refusal — `DashboardWidgetDefinitionNameNotFoundException`; no
+  definition at all, `DashboardWidgetDefinitionRequiredException`; twice the same name for one
+  dashboard, `DashboardWidgetDefinitionDuplicateException`. So a dashboard is never imported with
+  a widget pointing at nothing.
+- `applyDashboards` is one transaction: a refusal leaves every dashboard and every definition of
+  the file as they were.
+- The values of the variables are copied as they are. An entity is stored by names, so it survives
+  the move; a name which does not exist on the target instance is not an import error, it is what
+  the cell shows once displayed.
+- `WidgetDefinitionVariable` and its targets are written without their `null` fields, in the YAML
+  as in the store.
 
 ## Display
 

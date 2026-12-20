@@ -286,7 +286,7 @@ class DashboardWidgetDefinitionConsistencyIT : AbstractDSLTestSupport() {
                             - key: home/Configurable
                               layout: {x: 0, y: 0, w: 12, h: 20}
                               config:
-                                definition: ${definition.id}
+                                definition: "${definition.name}"
                                 variables: {}
                     """.trimIndent()
                 )

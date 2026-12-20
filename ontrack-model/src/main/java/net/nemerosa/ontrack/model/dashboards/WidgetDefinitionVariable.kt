@@ -1,5 +1,6 @@
 package net.nemerosa.ontrack.model.dashboards
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import tools.jackson.databind.JsonNode
 
 /**
@@ -22,6 +23,7 @@ import tools.jackson.databind.JsonNode
  * @property targets For an entity type, the variables of the GraphQL query receiving each part of
  * the value
  */
+@JsonInclude(JsonInclude.Include.NON_NULL)
 data class WidgetDefinitionVariable(
     val name: String,
     val label: String,
@@ -40,6 +42,7 @@ data class WidgetDefinitionVariable(
  * @property branch Variable receiving the name of the branch (not for a project)
  * @property name Variable receiving the name of the promotion level or of the validation stamp
  */
+@JsonInclude(JsonInclude.Include.NON_NULL)
 data class WidgetDefinitionVariableTargets(
     val project: String? = null,
     val branch: String? = null,

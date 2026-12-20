@@ -128,6 +128,35 @@ class WidgetDefinitionServiceImpl(
         return widgetDefinitionStorageService.saveDefinition(shared)
     }
 
+    @Transactional(readOnly = true)
+    override fun findPublishedDefinitionByName(name: String): WidgetDefinition? =
+        widgetDefinitionStorageService.findVisibleDefinitions(currentAccountId)
+            .filter { it.state == WidgetDefinitionState.PUBLISHED && it.name == name }
+            // The shared one first
+            .minWithOrNull(compareBy({ it.scope != WidgetDefinitionScope.SHARED }, { it.id }))
+
+    override fun importSharedDefinition(content: WidgetDefinitionContent): WidgetDefinition {
+        securityService.checkGlobalFunction(DashboardSharing::class.java)
+        val accountId = requiredAccountId()
+        // Same checks as a publication
+        val problems = widgetDefinitionValidationService.validate(content)
+        if (problems.isNotEmpty()) {
+            throw DashboardWidgetDefinitionInvalidException(content.name, problems)
+        }
+        val existing = findPublishedDefinitionByName(content.name)
+            ?.let { widgetDefinitionStorageService.findDefinitionForUpdate(it.id) }
+        val imported = if (existing != null) {
+            existing.importShared(content)
+        } else {
+            // The same ID for the same name, unless a definition renamed since holds it
+            val id = WidgetDefinition.importedId(content.name)
+                .takeIf { widgetDefinitionStorageService.findDefinition(it) == null }
+                ?: UUID.randomUUID().toString()
+            WidgetDefinition.imported(id = id, owner = accountId, content = content)
+        }
+        return widgetDefinitionStorageService.saveDefinition(imported)
+    }
+
     override fun delete(id: String) {
         val definition = getDefinition(id)
         if (!canDelete(definition)) {

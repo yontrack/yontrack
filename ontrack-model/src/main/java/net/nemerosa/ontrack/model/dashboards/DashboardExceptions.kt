@@ -51,3 +51,36 @@ class DashboardPrivateWidgetDefinitionsException(names: List<String>) : InputExc
 class DashboardCannotUnshareException : InputException(
     "A shared dashboard cannot be made private again."
 )
+
+/**
+ * In the YAML of a dashboard, a configurable widget refers to its definition by name: one the file
+ * embeds, or one which is already there.
+ *
+ * Says the same for a definition which does not exist, which is a draft, and which is private to
+ * somebody else: what the user cannot see is not revealed.
+ */
+class DashboardWidgetDefinitionNameNotFoundException(name: String) : InputException(
+    "The widget definition \"$name\" is neither in the file nor an existing published definition which can be seen."
+)
+
+/**
+ * In the YAML of a dashboard, the name of a widget definition identifies it.
+ */
+class DashboardWidgetDefinitionDuplicateException(name: String) : InputException(
+    "The widget definition \"$name\" is declared several times for the same dashboard."
+)
+
+/**
+ * A widget definition embedded in the YAML of a dashboard cannot be published, which refuses the
+ * whole import.
+ *
+ * @property name Name of the definition
+ * @property problems Every problem of its content
+ */
+class DashboardWidgetDefinitionInvalidException(
+    val name: String,
+    val problems: List<WidgetDefinitionProblem>,
+) : InputException(
+    "The widget definition \"$name\" cannot be imported, it has ${problems.size} problem(s): " +
+            problems.joinToString(" ") { "[${it.location}] ${it.message}" }
+)

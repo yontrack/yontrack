@@ -282,6 +282,115 @@ class DashboardControllerIT : AbstractQLKTITSupport() {
         }
     }
 
+    private val applyDashboards = """
+        mutation ApplyDashboards(${'$'}yaml: String!) {
+            applyDashboards(input: { yaml: ${'$'}yaml }) {
+                dashboards { uuid name asYaml }
+                errors { message }
+            }
+        }
+    """
+
+    /**
+     * YAML of a dashboard embedding the widget definition its only widget displays.
+     */
+    private fun yamlWithWidgetDefinition(dashboard: String, definition: String, query: String) = """
+        - name: "$dashboard"
+          widgetDefinitions:
+            - name: "$definition"
+              description: "Projects by name"
+              query: "$query"
+              variables:
+                - name: pattern
+                  label: Pattern
+                  type: STRING
+              view: {version: 1, blocks: []}
+          widgets:
+            - key: home/Configurable
+              layout: {x: 0, y: 0, w: 12, h: 20}
+              config:
+                definition: "$definition"
+                variables: {pattern: yon}
+    """.trimIndent()
+
+    @Test
+    fun `applyDashboards creates the widget definitions a dashboard embeds, and asYaml exports them back`() {
+        val name = uid("dash_")
+        val definition = uid("wd_")
+        val yaml = yamlWithWidgetDefinition(
+            dashboard = name,
+            definition = definition,
+            query = "query(\$pattern: String) { projects(pattern: \$pattern) { name } }",
+        )
+        asAccountWithGlobalRole(Roles.GLOBAL_ADMINISTRATOR) {
+            run(applyDashboards, mapOf("yaml" to yaml)) { data ->
+                checkGraphQLUserErrors(data, "applyDashboards")
+                val exported = data.path("applyDashboards").path("dashboards").single().getRequiredTextField("asYaml")
+                // Applying the export changes nothing
+                run(applyDashboards, mapOf("yaml" to exported)) { again ->
+                    checkGraphQLUserErrors(again, "applyDashboards")
+                    assertEquals(
+                        exported,
+                        again.path("applyDashboards").path("dashboards").single().getRequiredTextField("asYaml")
+                    )
+                }
+            }
+            run(
+                """{
+                    widgetDefinitions(state: PUBLISHED, scope: SHARED) {
+                        name
+                        description
+                        variables { name label type }
+                    }
+                }"""
+            ) { data ->
+                val definitions = data.path("widgetDefinitions").values()
+                    .filter { it.getRequiredTextField("name") == definition }
+                assertEquals(
+                    listOf(
+                        mapOf(
+                            "name" to definition,
+                            "description" to "Projects by name",
+                            "variables" to listOf(
+                                mapOf("name" to "pattern", "label" to "Pattern", "type" to "STRING")
+                            ),
+                        )
+                    ).asJson(),
+                    definitions.asJson(),
+                    "One shared published definition"
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `applyDashboards refuses a widget definition whose query is not valid, with its problems`() {
+        val name = uid("dash_")
+        val definition = uid("wd_")
+        val yaml = yamlWithWidgetDefinition(
+            dashboard = name,
+            definition = definition,
+            query = "query(\$pattern: String) { projects(pattern: \$pattern) { noSuchField } }",
+        )
+        asAccountWithGlobalRole(Roles.GLOBAL_ADMINISTRATOR) {
+            run(applyDashboards, mapOf("yaml" to yaml)) { data ->
+                val message = data.path("applyDashboards").path("errors").single().getRequiredTextField("message")
+                assertTrue(
+                    message.startsWith("The widget definition \"$definition\" cannot be imported, it has 1 problem(s): [/query] "),
+                    message
+                )
+                assertTrue("noSuchField" in message, message)
+            }
+            assertEquals(null, dashboardService.userDashboards().find { it.name == name }, "No dashboard")
+            run("""{ widgetDefinitions { name } }""") { data ->
+                assertFalse(
+                    data.path("widgetDefinitions").values().any { it.getRequiredTextField("name") == definition },
+                    "No definition"
+                )
+            }
+        }
+    }
+
     private fun withNoDashboard(code: () -> Unit) {
         asAdmin {
             val dashboards = dashboardService.userDashboards()

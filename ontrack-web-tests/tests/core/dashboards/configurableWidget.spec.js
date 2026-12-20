@@ -62,13 +62,13 @@ const createDashboard = async (ontrack, widgets = []) => {
 }
 
 /**
- * Lines of the YAML of a configurable widget.
+ * Lines of the YAML of a configurable widget. In YAML, a widget refers to its definition by name.
  */
-const configurableWidget = (definitionId, variables) => [
+const configurableWidget = (definitionName, variables) => [
     `- key: "home/Configurable"`,
     `  layout: {x: 0, y: 0, w: 12, h: 25}`,
     `  config:`,
-    `    definition: "${definitionId}"`,
+    `    definition: ${JSON.stringify(definitionName)}`,
     `    variables: ${JSON.stringify(variables)}`,
 ]
 
@@ -146,26 +146,13 @@ test('a published widget definition is added to a dashboard, configured and disp
     await expect(widgetCell(page, definition.name).getByRole('link', {name: project.name, exact: true})).toBeVisible()
 })
 
-test('a widget whose definition does not exist shows a notice', async ({page, ontrack}) => {
-    const dashboardUuid = await createDashboard(
-        ontrack,
-        configurableWidget(generate('no-such-definition-'), {pattern: "any"})
-    )
-
-    await login(page, ontrack)
-    await openDashboard(page, ontrack, dashboardUuid)
-
-    await expect(page.getByTestId('widget-definition-unavailable'))
-        .toContainText('The definition of this widget no longer exists, or you cannot see it.')
-})
-
 test('a widget whose values no longer match the variables of its definition shows a configuration notice', async ({page, ontrack}) => {
     const project = await ontrack.createProject()
     const content = projectsDefinition(generate('Projects like '))
     const definition = await createSharedWidgetDefinition(ontrack.connection, content)
     const dashboardUuid = await createDashboard(
         ontrack,
-        configurableWidget(definition.id, {pattern: project.name})
+        configurableWidget(definition.name, {pattern: project.name})
     )
 
     await login(page, ontrack)
@@ -200,7 +187,7 @@ test('a widget whose definition holds a mutation refuses to run it', async ({pag
     )
     const dashboardUuid = await createDashboard(
         ontrack,
-        configurableWidget(definition.id, {pattern: project.name})
+        configurableWidget(definition.name, {pattern: project.name})
     )
 
     // Publishing a definition refuses a mutation: the browser is given one all the same, in place

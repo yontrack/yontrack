@@ -32,6 +32,26 @@ interface WidgetDefinitionService {
     fun getDefinition(id: String): WidgetDefinition
 
     /**
+     * Finds a published definition by its name, among the ones the current user can see: the
+     * shared one if any, their own private one otherwise. A draft is never found.
+     */
+    fun findPublishedDefinitionByName(name: String): WidgetDefinition?
+
+    /**
+     * Imports a definition as a **shared, published** one, found by its name:
+     *
+     * * the shared definition having this name is updated, whoever owns it
+     * * if none, the private definition of the current user having this name is shared and updated
+     * * if none, a definition is created, owned by the current user, with an ID derived from its name
+     *
+     * The content goes through the [WidgetDefinitionValidationService] the way a publication does.
+     * Requires [DashboardSharing].
+     *
+     * @throws DashboardWidgetDefinitionInvalidException If the content has problems
+     */
+    fun importSharedDefinition(content: WidgetDefinitionContent): WidgetDefinition
+
+    /**
      * Gets the draft that the current user has opened on a published definition, if any.
      *
      * @param id ID of the published definition

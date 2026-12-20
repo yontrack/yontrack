@@ -2,6 +2,7 @@ package net.nemerosa.ontrack.model.dashboards
 
 import com.fasterxml.jackson.annotation.JsonIgnore
 import tools.jackson.databind.JsonNode
+import java.util.UUID
 
 /**
  * A _widget definition_ is a named, user-authored description of a widget: a GraphQL query, the
@@ -136,6 +137,22 @@ data class WidgetDefinition(
         return copy(scope = WidgetDefinitionScope.SHARED)
     }
 
+    /**
+     * Importing a content over this published definition: its content is replaced and it is shared,
+     * keeping its ID and its owner. The draft opened on it, if any, is not touched.
+     */
+    fun importShared(content: WidgetDefinitionContent): WidgetDefinition {
+        checkPublished()
+        return copy(
+            name = content.name,
+            description = content.description,
+            scope = WidgetDefinitionScope.SHARED,
+            query = content.query,
+            variables = content.variables,
+            view = content.view,
+        )
+    }
+
     private fun checkDraft() {
         if (state != WidgetDefinitionState.DRAFT) {
             throw WidgetDefinitionNotDraftException(this)
@@ -171,5 +188,27 @@ data class WidgetDefinition(
             view = content.view,
             draftOf = null,
         )
+
+        /**
+         * An imported definition is published and shared at once.
+         */
+        fun imported(id: String, owner: Int, content: WidgetDefinitionContent) = WidgetDefinition(
+            id = id,
+            name = content.name,
+            description = content.description,
+            scope = WidgetDefinitionScope.SHARED,
+            state = WidgetDefinitionState.PUBLISHED,
+            owner = owner,
+            query = content.query,
+            variables = content.variables,
+            view = content.view,
+            draftOf = null,
+        )
+
+        /**
+         * The ID given to an imported definition: the same for the same name, on any instance.
+         */
+        fun importedId(name: String): String =
+            UUID.nameUUIDFromBytes("widget-definition:$name".toByteArray(Charsets.UTF_8)).toString()
     }
 }

@@ -32,7 +32,8 @@ A dashboard YAML file is a **list** of dashboard definitions. Each definition de
 |-------|----------|-------------|
 | `name` | Yes | Display name. Used as the upsert key when no UUID is provided. |
 | `uuid` | No | Stable identifier. Generated deterministically from the name if absent. Preserved across updates. |
-| `widgets` | Yes | List of widget definitions (may be empty). |
+| `widgetDefinitions` | No | The widget definitions the dashboard uses (see [Widget definitions](#widget-definitions) below). |
+| `widgets` | Yes | List of widgets (may be empty). |
 
 ### Widget fields
 
@@ -46,6 +47,62 @@ A dashboard YAML file is a **list** of dashboard definitions. Each definition de
 | `layout.h` | Yes | Height in row units (1 unit = 10 px). |
 | `uuid` | No | Stable widget instance identifier. Generated from the dashboard UUID + widget key if absent. |
 | `config` | No | Widget-specific configuration. See the [Widgets](widgets/index.md) reference for all available keys and their config options. |
+
+---
+
+## Widget definitions
+
+A dashboard can display **widget definitions**: widgets described by a GraphQL query, the variables it declares and a view. So that a dashboard moves from one Yontrack instance to another as a single file, its YAML embeds the definitions it uses, under `widgetDefinitions`, and each widget of key `home/Configurable` refers to its definition **by name**.
+
+```yaml
+- name: "Delivery"
+  widgetDefinitions:
+    - name: "Projects like"
+      description: "Projects whose name matches a pattern"
+      query: |
+        query($pattern: String) {
+          projects(pattern: $pattern) { name }
+        }
+      variables:
+        - name: pattern
+          label: Pattern
+          type: STRING
+          required: true
+      view:
+        version: 1
+        blocks: []
+  widgets:
+    - key: "home/Configurable"
+      layout: {x: 0, y: 0, w: 12, h: 20}
+      config:
+        definition: "Projects like"
+        variables:
+          pattern: "yon"
+```
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `name` | Yes | Name of the definition. It identifies the definition in the file and on the instance. |
+| `description` | No | Description of the definition. |
+| `query` | Yes | GraphQL query. |
+| `variables` | No | Variables declared by the definition: `name`, `label`, `type`, and optionally `required`, `default`, `choices` and `targets`. |
+| `view` | Yes | How the result of the query is displayed. |
+
+In the `config` of a `home/Configurable` widget:
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `definition` | Yes | **Name** of the widget definition: one of the `widgetDefinitions` of the dashboard, or a published definition which already exists and which you can see. |
+| `variables` | No | Value of each variable of the definition, by the name of the variable. A project, a branch, a promotion level or a validation stamp is given by names (`project`, `branch`, `name`), never by ID. |
+
+When the file is applied:
+
+- each embedded definition is created or updated as a **shared, published** definition, matched by its name. A shared definition with this name is updated in place; a private definition of yours with this name is shared and updated; otherwise the definition is created;
+- each embedded definition is validated the way it is when it is published. If one of them has a problem, **nothing is imported** and the problems are listed in the error;
+- a widget naming a definition which is neither in the file nor an existing published one is refused;
+- an entity named by a variable does not have to exist: the widget tells so when it is displayed.
+
+When a dashboard is exported, the definitions it uses are embedded. A draft is never exported: the export always carries the published version of a definition.
 
 ---
 
@@ -109,7 +166,7 @@ The exported YAML is **ready to use**: it is a list containing the one exported 
 
 The `y` key is quoted because a bare `y` is a boolean in YAML 1.1; you can write it unquoted in your own files.
 
-UUIDs are deliberately **omitted** from the export. They identify dashboards and widgets within a single Yontrack installation, so leaving them out keeps the file portable across environments. Re-applying an export matches the existing shared dashboard by `name` (see [Upsert semantics](#upsert-semantics)) and creates it, with a deterministic UUID, where it does not exist yet.
+UUIDs are deliberately **omitted** from the export, and a widget definition is referred to by its name. Identifiers belong to dashboards, widgets and widget definitions within a single Yontrack installation, so leaving them out keeps the file portable across environments. Re-applying an export matches the existing shared dashboard by `name` (see [Upsert semantics](#upsert-semantics)) and creates it, with a deterministic UUID, where it does not exist yet.
 
 ### Via the UI
 
