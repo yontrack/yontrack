@@ -42,7 +42,7 @@ class ReadOnlyTokenPolicyTest {
         assignedGroups = emptyList(),
         mappedGroups = emptyList(),
         idpGroups = emptyList(),
-        readOnlyTokenName = readOnlyTokenName,
+        readOnly = readOnlyTokenName?.let(ReadOnlyStatus::token),
     )
 
     @Test

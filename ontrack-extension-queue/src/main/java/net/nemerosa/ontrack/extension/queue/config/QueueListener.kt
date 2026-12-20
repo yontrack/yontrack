@@ -145,7 +145,7 @@ class QueueListener(
                     val accountId = qp.accountName
                     // A failure to restore the account is recorded like a failure of the processing
                     try {
-                        authenticationStorageService.withAccountId(accountId, qp.actor) {
+                        authenticationStorageService.withAccountId(accountId, qp.actor, qp.readOnly) {
                             meterRegistry.queueProcessTime(qp) {
                                 logger.debug("Processing: {}", payload)
                                 queueProcessor.process(

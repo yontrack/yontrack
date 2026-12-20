@@ -66,9 +66,9 @@ class SecurityServiceImpl : SecurityService {
      * Only on the principal of the call: the reads rely on `asAdmin`, where the policy does not apply.
      */
     private fun checkReadOnlyToken(fn: Class<*>) {
-        val token = (currentUser as? AccountAuthenticatedUser)?.readOnlyTokenName
-        if (token != null && !ReadOnlyTokenPolicy.isGranted(fn)) {
-            throw ReadOnlyTokenException.function(token, fn)
+        val readOnly = (currentUser as? AccountAuthenticatedUser)?.readOnly
+        if (readOnly != null && !ReadOnlyTokenPolicy.isGranted(fn)) {
+            throw ReadOnlyTokenException.function(readOnly, fn)
         }
     }
 
@@ -118,6 +118,30 @@ class SecurityServiceImpl : SecurityService {
     override fun <T> asAdmin(supplier: () -> T): T = runAsAdmin(supplier)()
 
     override fun <T> asAdmin(reason: String, supplier: () -> T): T = runAsAdmin(reason, supplier)()
+
+    override fun <T> asReadOnly(code: () -> T): T {
+        val authentication = SecurityContextHolder.getContext().authentication
+        val user = narrowable(currentUser)
+            ?: throw AccessDeniedException("There is no user to narrow to read-only.")
+        val actor = currentActor
+            ?: throw AccessDeniedException("There is no user to narrow to read-only.")
+        val narrowed = AuthenticatedUserAuthentication(
+            authenticatedUser = user.narrowed(),
+            authorities = authentication?.authorities ?: emptyList(),
+            actor = actor,
+        )
+        return withSecurityContext(code, SecurityContextImpl(narrowed))()
+    }
+
+    /**
+     * The user to narrow: the current user, or, inside `asAdmin`, the user it was entered from.
+     * None for the system, nor when nobody is authenticated.
+     */
+    private tailrec fun narrowable(user: AuthenticatedUser?): AccountAuthenticatedUser? = when (user) {
+        is AccountAuthenticatedUser -> user
+        is RunAsAuthenticatedUser -> narrowable(user.authenticatedUser)
+        else -> null
+    }
 
     override fun <T, R> runner(fn: (T) -> R): (T) -> R {
         // Current context

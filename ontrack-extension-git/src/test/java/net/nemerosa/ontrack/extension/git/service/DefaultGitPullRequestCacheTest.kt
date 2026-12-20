@@ -9,6 +9,7 @@ import net.nemerosa.ontrack.common.Time
 import net.nemerosa.ontrack.extension.git.GitConfigProperties
 import net.nemerosa.ontrack.extension.git.model.GitPullRequest
 import net.nemerosa.ontrack.model.security.AuthenticatedUser
+import net.nemerosa.ontrack.model.security.ReadOnlyStatus
 import net.nemerosa.ontrack.model.security.SecurityService
 import net.nemerosa.ontrack.model.structure.Branch
 import net.nemerosa.ontrack.model.structure.EntityStore
@@ -72,7 +73,7 @@ class DefaultGitPullRequestCacheTest {
     @Test
     fun `A read-only token gets the PR from the SCM, and stores nothing`() {
         every { securityService.currentUser } returns mockk<AuthenticatedUser> {
-            every { readOnlyTokenName } returns "ro"
+            every { readOnly } returns ReadOnlyStatus.token("ro")
         }
         storedEntry(expirationTime = Time.now().minusHours(1))
 

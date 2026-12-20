@@ -20,15 +20,31 @@ interface AuthenticationStorageService {
     fun getActor(): Actor
 
     /**
+     * Gets the read-only status of the current authentication so that it can be restored later on,
+     * `null` when it is not read-only.
+     */
+    fun getReadOnly(): ReadOnlyStatus?
+
+    /**
+     * Given an account ID, executes some code with the associated account ID, not read-only.
+     *
+     * @see withAccountId
+     */
+    fun withAccountId(accountId: String, actor: Actor?, code: () -> Unit) =
+        withAccountId(accountId, actor, readOnly = null, code)
+
+    /**
      * Given an account ID, executes some code with the associated account ID.
      *
      * @param accountId Account ID, as given by [getAccountId]
      * @param actor Actor, as given by [getActor]. When null, or when it is not the actor of this
      * account, the code runs as the account acting as system ([Actor.degraded]), or as the system
      * for a run-as administrator.
+     * @param readOnly Read-only status, as given by [getReadOnly]. When null, the code is not
+     * read-only.
      * @param code Code to run
      */
-    fun withAccountId(accountId: String, actor: Actor?, code: () -> Unit)
+    fun withAccountId(accountId: String, actor: Actor?, readOnly: ReadOnlyStatus?, code: () -> Unit)
 
     companion object {
         /**

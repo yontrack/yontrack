@@ -52,6 +52,7 @@ class QueueDispatcherImpl(
                 accountName = accountId,
                 body = payload,
                 actor = authenticationStorageService.getActor(),
+                readOnly = authenticationStorageService.getReadOnly(),
             )
             queueRecordService.start(queuePayload, source)
 

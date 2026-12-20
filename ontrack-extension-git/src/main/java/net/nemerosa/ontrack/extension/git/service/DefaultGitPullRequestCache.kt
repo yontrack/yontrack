@@ -55,8 +55,8 @@ class DefaultGitPullRequestCache(
                 val reloadedPr = meterRegistry.time(GitPullRequestCacheMetrics.git_pr_cache_time_scm) {
                     prProvider()
                 }
-                // A read-only token changes nothing, not even a cache: the next call asks the SCM again
-                if (reloadedPr != null && securityService.currentUser?.readOnlyTokenName == null) {
+                // A read-only user changes nothing, not even a cache: the next call asks the SCM again
+                if (reloadedPr != null && securityService.currentUser?.readOnly == null) {
                     entityStore.store(
                         branch,
                         STORE,

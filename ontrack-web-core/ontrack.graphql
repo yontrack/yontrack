@@ -7202,6 +7202,8 @@ type QueuePayload {
   id: String!
   "ID of the target processor"
   processor: String!
+  "Why the message is processed read-only, as it was dispatched. When absent, the message is not processed read-only."
+  readOnly: JSON
 }
 
 "QueueRecordFilterInfo"

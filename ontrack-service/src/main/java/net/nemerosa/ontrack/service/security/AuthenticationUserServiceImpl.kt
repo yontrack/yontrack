@@ -37,7 +37,7 @@ class AuthenticationUserServiceImpl(
                 assignedGroups = ownerUser?.assignedGroups ?: emptyList(),
                 mappedGroups = ownerUser?.mappedGroups ?: emptyList(),
                 idpGroups = ownerUser?.idpGroups ?: emptyList(),
-                readOnlyTokenName = readOnlyTokenName,
+                readOnly = readOnlyTokenName?.let(ReadOnlyStatus::token),
             )
         }
         return createHumanAuthenticatedUser(account, readOnlyTokenName)
@@ -56,7 +56,7 @@ class AuthenticationUserServiceImpl(
             assignedGroups = assignedGroups,
             mappedGroups = mappedGroups,
             idpGroups = idpGroups,
-            readOnlyTokenName = readOnlyTokenName,
+            readOnly = readOnlyTokenName?.let(ReadOnlyStatus::token),
         )
     }
 }

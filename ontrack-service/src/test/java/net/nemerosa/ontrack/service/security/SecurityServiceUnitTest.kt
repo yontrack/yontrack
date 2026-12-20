@@ -11,6 +11,7 @@ import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.core.context.SecurityContextImpl
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -162,5 +163,115 @@ class SecurityServiceUnitTest {
         val runner = securityService.runner { _: Unit -> securityService.currentActor }
         SecurityContextHolder.clearContext()
         assertEquals(aliceThroughToken, runner(Unit))
+    }
+
+    private val bob = AccountAuthenticatedUser(
+        account = Account.user("Bob", "bob@yontrack.test"),
+        authorisations = Authorisations().withGlobalRole(
+            GlobalRole(
+                id = Roles.GLOBAL_ADMINISTRATOR,
+                name = "Administrator",
+                description = "",
+                globalFunctions = RolesService.defaultGlobalFunctions.toSet(),
+                projectFunctions = RolesService.defaultProjectFunctions.toSet(),
+            )
+        ),
+        groups = emptyList(),
+        assignedGroups = emptyList(),
+        mappedGroups = emptyList(),
+        idpGroups = emptyList(),
+    )
+
+    @Test
+    fun `Running as read-only keeps the user and the actor, narrowed`() {
+        authenticate(bob, aliceThroughToken)
+        securityService.asReadOnly {
+            val user = assertIs<AccountAuthenticatedUser>(securityService.currentUser)
+            assertEquals("bob@yontrack.test", user.account.email)
+            assertEquals(ReadOnlyStatus.NARROWED, user.readOnly)
+            assertEquals(aliceThroughToken, securityService.currentActor)
+            assertTrue(securityService.isGlobalFunctionGranted(ProjectList::class.java))
+            assertFalse(securityService.isGlobalFunctionGranted(ProjectCreation::class.java))
+            val ex = assertFailsWith<ReadOnlyTokenException> { protectedCall() }
+            assertEquals("read-only context may not use ProjectCreation", ex.message)
+        }
+        // Back to the user
+        assertNull(securityService.currentUser?.readOnly)
+        assertTrue(protectedCall())
+    }
+
+    @Test
+    fun `Running as read-only needs a user`() {
+        assertFailsWith<AccessDeniedException> {
+            securityService.asReadOnly { }
+        }
+    }
+
+    @Test
+    fun `Running as read-only refuses the system, which has no user to narrow`() {
+        assertFailsWith<AccessDeniedException> {
+            securityService.asAdmin { securityService.asReadOnly { } }
+        }
+    }
+
+    @Test
+    fun `Running as read-only inside asAdmin drops the widening and narrows the user`() {
+        authenticate(bob, aliceThroughToken)
+        securityService.asAdmin("reason") {
+            securityService.asAdmin {
+                securityService.asReadOnly {
+                    val user = assertIs<AccountAuthenticatedUser>(securityService.currentUser)
+                    assertEquals("bob@yontrack.test", user.account.email)
+                    assertEquals(ReadOnlyStatus.NARROWED, user.readOnly)
+                    assertFailsWith<ReadOnlyTokenException> { protectedCall() }
+                }
+                // Back to the administrator
+                assertTrue(protectedCall())
+            }
+        }
+    }
+
+    @Test
+    fun `Running as admin inside read-only grants every function and stays read-only`() {
+        authenticate(bob, aliceThroughToken)
+        securityService.asReadOnly {
+            securityService.asAdmin {
+                assertIs<RunAsAuthenticatedUser>(securityService.currentUser)
+                assertEquals(ReadOnlyStatus.NARROWED, securityService.currentUser?.readOnly)
+                assertTrue(protectedCall())
+                // Narrowing again goes back to the narrowed user
+                securityService.asReadOnly {
+                    assertIs<AccountAuthenticatedUser>(securityService.currentUser)
+                    assertFailsWith<ReadOnlyTokenException> { protectedCall() }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `Running as read-only twice is narrowed once`() {
+        authenticate(bob, aliceThroughToken)
+        securityService.asReadOnly {
+            securityService.asReadOnly {
+                assertEquals(ReadOnlyStatus.NARROWED, securityService.currentUser?.readOnly)
+            }
+            assertEquals(ReadOnlyStatus.NARROWED, securityService.currentUser?.readOnly)
+        }
+    }
+
+    @Test
+    fun `A read-only token stays a read-only token when narrowed`() {
+        authenticate(AccountAuthenticatedUser(
+            account = bob.account,
+            authorisations = bob.authorisations,
+            groups = emptyList(),
+            assignedGroups = emptyList(),
+            mappedGroups = emptyList(),
+            idpGroups = emptyList(),
+            readOnly = ReadOnlyStatus.token("ro"),
+        ), aliceThroughToken)
+        securityService.asReadOnly {
+            assertEquals("ro", securityService.currentUser?.readOnlyTokenName)
+        }
     }
 }

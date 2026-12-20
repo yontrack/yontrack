@@ -29,18 +29,23 @@ class AuthenticationStorageServiceImpl(
         securityService.currentActor
             ?: throw AuthenticationStorageServiceNoAuthException()
 
-    override fun withAccountId(accountId: String, actor: Actor?, code: () -> Unit) {
+    override fun getReadOnly(): ReadOnlyStatus? = securityService.currentUser?.readOnly
+
+    override fun withAccountId(accountId: String, actor: Actor?, readOnly: ReadOnlyStatus?, code: () -> Unit) {
         val authentication = if (isRunAsAdministrator(accountId, actor)) {
             RunAsAuthenticatedUser.authentication(
                 authenticatedUser = null,
                 actor = actor?.takeIf { it.isSystem }
                     ?: Actor.system(reason = null),
+                readOnly = readOnly,
             )
         } else {
             val account = securityService.asAdmin {
                 accountService.findAccountByName(accountId)
             } ?: throw AuthenticationStorageServiceAccountNotFoundException(accountId)
-            val user = authenticationUserService.createAuthenticatedUser(account)
+            val user = authenticationUserService.createAuthenticatedUser(account).let { user ->
+                readOnly?.let { user.narrowed(it) } ?: user
+            }
             AuthenticatedUserAuthentication(
                 authenticatedUser = user,
                 authorities = AuthorityUtils.createAuthorityList(SecurityRole.USER.name),

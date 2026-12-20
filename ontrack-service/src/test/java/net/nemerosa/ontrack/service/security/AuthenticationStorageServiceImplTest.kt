@@ -84,4 +84,22 @@ class AuthenticationStorageServiceImplTest {
         }
     }
 
+    @Test
+    fun `The run-as administrator of a read-only context is restored read-only`() {
+        val actor = Actor.system(reason = "assistant")
+        var readOnly: ReadOnlyStatus? = null
+        service.withAccountId(AuthenticationStorageService.RUN_AS_ADMINISTRATOR_ACCOUNT_ID, actor, ReadOnlyStatus.NARROWED) {
+            readOnly = (SecurityContextHolder.getContext().authentication?.principal as? AuthenticatedUser)?.readOnly
+        }
+        assertEquals(ReadOnlyStatus.NARROWED, readOnly)
+    }
+
+    @Test
+    fun `The run-as administrator is not read-only by default`() {
+        val actor = Actor.system(reason = "assistant")
+        assertIs<AuthenticatedUserAuthentication>(restored(AuthenticationStorageService.RUN_AS_ADMINISTRATOR_ACCOUNT_ID, actor)) {
+            assertEquals(null, it.authenticatedUser.readOnly)
+        }
+    }
+
 }

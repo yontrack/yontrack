@@ -7,10 +7,10 @@ package net.nemerosa.ontrack.model.security
  * narrowed by the [agent policy][AgentPolicy]: an agent never holds a function its owner does not
  * hold, nor a function the policy does not allow.
  *
- * Authenticated through a read-only token, every check is further narrowed by the
- * [read-only token policy][ReadOnlyTokenPolicy].
+ * Read-only - authenticated through a read-only token, or [narrowed] by the code - every check is
+ * further narrowed by the [read-only token policy][ReadOnlyTokenPolicy].
  *
- * @property readOnlyTokenName Name of the read-only token this user is authenticated with, `null` otherwise
+ * @property readOnly Why this user is read-only, `null` when it is not
  */
 class AccountAuthenticatedUser(
     override val account: Account,
@@ -19,7 +19,7 @@ class AccountAuthenticatedUser(
     override val assignedGroups: List<AccountGroup>,
     override val mappedGroups: List<AccountGroup>,
     override val idpGroups: List<String>,
-    override val readOnlyTokenName: String? = null,
+    override val readOnly: ReadOnlyStatus? = null,
 ) : AuthenticatedUser {
 
     override fun isGranted(fn: Class<out GlobalFunction>): Boolean =
@@ -37,10 +37,32 @@ class AccountAuthenticatedUser(
         !account.isAgent || AgentPolicy.isGranted(fn)
 
     /**
-     * Without a read-only token, this policy does not apply.
+     * When not read-only, this policy does not apply.
      */
     private fun isAllowedByReadOnlyToken(fn: Class<*>): Boolean =
-        readOnlyTokenName == null || ReadOnlyTokenPolicy.isGranted(fn)
+        readOnly == null || ReadOnlyTokenPolicy.isGranted(fn)
+
+    /**
+     * This user, narrowed to read-only: same account, same grants, intersected with the
+     * [read-only token policy][ReadOnlyTokenPolicy]. Narrowing never widens: a user already
+     * read-only is returned as is, keeping its token.
+     *
+     * @param readOnly Why the user is read-only
+     */
+    fun narrowed(readOnly: ReadOnlyStatus = ReadOnlyStatus.NARROWED): AccountAuthenticatedUser =
+        if (this.readOnly != null) {
+            this
+        } else {
+            AccountAuthenticatedUser(
+                account = account,
+                authorisations = authorisations,
+                groups = groups,
+                assignedGroups = assignedGroups,
+                mappedGroups = mappedGroups,
+                idpGroups = idpGroups,
+                readOnly = readOnly,
+            )
+        }
 
     override fun getName(): String = account.email
 

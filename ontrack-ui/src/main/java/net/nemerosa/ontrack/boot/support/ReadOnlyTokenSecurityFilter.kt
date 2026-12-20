@@ -29,9 +29,9 @@ class ReadOnlyTokenSecurityFilter(
         response: HttpServletResponse,
         filterChain: FilterChain
     ) {
-        val token = securityService.currentUser?.readOnlyTokenName
-        if (token != null && !isRead(request)) {
-            val message = ReadOnlyTokenException.request(token, request.method, path(request)).message ?: ""
+        val readOnly = securityService.currentUser?.readOnly
+        if (readOnly != null && !isRead(request)) {
+            val message = ReadOnlyTokenException.request(readOnly, request.method, path(request)).message ?: ""
             response.status = HttpServletResponse.SC_FORBIDDEN
             response.contentType = MediaType.APPLICATION_JSON_VALUE
             response.characterEncoding = Charsets.UTF_8.name()

@@ -19,6 +19,9 @@ import net.nemerosa.ontrack.model.labels.ProjectLabelManagement
  * that extensions add later. [deniedFunctions] only records the functions which were *decided* to be
  * never granted, so that a test can check that every registered function has been decided upon.
  *
+ * The same policy narrows a user the code narrows to read-only, without any token - see
+ * [SecurityService.asReadOnly] and [ReadOnlyStatus].
+ *
  * This policy does not apply inside `asAdmin`, on which the reads rely: what stops the writes using
  * `asAdmin`, or checking no function, is the refusal of the mutations and of the REST writes on entry.
  *

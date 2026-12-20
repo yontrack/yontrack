@@ -12,7 +12,8 @@ import net.nemerosa.ontrack.model.security.SecurityService
 import org.springframework.stereotype.Component
 
 /**
- * Refuses to a read-only token every document naming a mutation, before any of its fields runs.
+ * Refuses to a read-only user (a read-only token, or a user narrowed by `SecurityService.asReadOnly`)
+ * every document naming a mutation, before any of its fields runs.
  *
  * Working on the document covers the `MutationProvider` beans and the `@MutationMapping` controllers
  * alike, with no exception, and whatever the operation the call selects among several.
@@ -26,13 +27,13 @@ class ReadOnlyTokenInstrumentation(
         parameters: InstrumentationExecuteOperationParameters,
         state: InstrumentationState?,
     ): InstrumentationContext<ExecutionResult>? {
-        val token = securityService.currentUser?.readOnlyTokenName
-        if (token != null) {
+        val readOnly = securityService.currentUser?.readOnly
+        if (readOnly != null) {
             val mutation = parameters.executionContext.document
                 .getDefinitionsOfType(OperationDefinition::class.java)
                 .any { it.operation == OperationDefinition.Operation.MUTATION }
             if (mutation) {
-                throw AbortExecutionException(ReadOnlyTokenException.mutation(token).message)
+                throw AbortExecutionException(ReadOnlyTokenException.mutation(readOnly).message)
             }
         }
         return super.beginExecuteOperation(parameters, state)

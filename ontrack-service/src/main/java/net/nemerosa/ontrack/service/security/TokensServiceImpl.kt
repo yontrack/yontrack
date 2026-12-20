@@ -30,8 +30,8 @@ class TokensServiceImpl(
     }
 
     override fun generateNewToken(options: TokenOptions): Token {
-        // A read-only token never gets a token of any kind: what follows runs as an administrator
-        securityService.currentUser?.readOnlyTokenName?.let {
+        // A read-only user never gets a token of any kind: what follows runs as an administrator
+        securityService.currentUser?.readOnly?.let {
             throw ReadOnlyTokenException.tokenGeneration(it)
         }
         // Gets the current account

@@ -86,6 +86,25 @@ interface SecurityService {
 
 
     /**
+     * Runs some code as the current user, narrowed to read-only: same account, same grants,
+     * intersected with the [read-only token policy][ReadOnlyTokenPolicy], and refused every
+     * GraphQL mutation, REST write and token generation - exactly as a read-only token, without
+     * any token. The actor is kept.
+     *
+     * Narrowing never widens:
+     *
+     * - narrowing a read-only user (a read-only token, or already narrowed) keeps it as it is;
+     * - inside `asAdmin`, the widening is dropped: the code runs as the user `asAdmin` was
+     *   entered from, narrowed. Inside the system, which has no user to narrow, it is refused;
+     * - `asAdmin` inside the narrowed code grants every function, on which the reads rely, but
+     *   stays read-only: the mutations, the REST writes and the token generation are still refused.
+     *
+     * @param code Code to run, narrowed to read-only
+     * @throws org.springframework.security.access.AccessDeniedException when there is no user to narrow
+     */
+    fun <T> asReadOnly(code: () -> T): T
+
+    /**
      * In some asynchronous operations, we need to run a task with the same credentials that initiated the operation.
      * This method creates a wrapping supplier that holds the initial security context.
      *

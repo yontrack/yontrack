@@ -15,6 +15,7 @@ import net.nemerosa.ontrack.json.format
 import net.nemerosa.ontrack.model.security.Actor
 import net.nemerosa.ontrack.model.security.ActorVia
 import net.nemerosa.ontrack.model.security.AuthenticationStorageService
+import net.nemerosa.ontrack.model.security.ReadOnlyStatus
 import net.nemerosa.ontrack.model.security.Roles
 import net.nemerosa.ontrack.test.TestUtils.uid
 import org.junit.jupiter.api.Test
@@ -23,7 +24,9 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.ExperimentalTime
@@ -99,12 +102,18 @@ class QueueActorIT : AbstractDSLTestSupport() {
      *
      * @return ID of the queue record
      */
-    private fun publish(body: ActorQueuePayload, accountName: String, actor: Actor?): String {
+    private fun publish(
+        body: ActorQueuePayload,
+        accountName: String,
+        actor: Actor?,
+        readOnly: ReadOnlyStatus? = null,
+    ): String {
         val queuePayload = QueuePayload.create(
             processor = actorQueueProcessor,
             accountName = accountName,
             body = body,
             actor = actor,
+            readOnly = readOnly,
         )
         val routingKey = queueConfigProperties.getRoutingKey(actorQueueProcessor, body)
         asAdmin {
@@ -159,5 +168,54 @@ class QueueActorIT : AbstractDSLTestSupport() {
         val recordId = publish(ActorQueuePayload(id), accountName = "${uid("u-")}@yontrack.test", actor = null)
         waitForRecordState(recordId, QueueRecordState.ERRORED)
         assertEquals(null, actorQueueProcessor.actor(id), "Not processed")
+    }
+
+    @OptIn(ExperimentalTime::class)
+    private fun processedReadOnly(id: String): ReadOnlyStatus? {
+        waitUntil("Message $id processed", interval = 500.milliseconds, timeout = 30.seconds) {
+            actorQueueProcessor.readOnly(id) != null
+        }
+        return actorQueueProcessor.readOnly(id)!!.readOnly
+    }
+
+    @Test
+    fun `A message is not processed read-only by default`() {
+        val account = asAdmin { doCreateAccountWithGlobalRole(Roles.GLOBAL_AUTOMATION) }
+        val id = uid("m-")
+        asFixedAccount(account) {
+            queueDispatcher.dispatch(actorQueueProcessor, ActorQueuePayload(id), source = null)
+        }
+        assertNull(processedReadOnly(id))
+    }
+
+    @Test
+    fun `A message dispatched read-only is processed read-only, and refused every write`() {
+        val branch = asAdmin { project().branch() }
+        val account = asAdmin { doCreateAccountWithProjectRole(branch.project, Roles.PROJECT_OWNER) }
+        val id = uid("m-")
+        val result = asFixedAccount(account) {
+            securityService.asReadOnly {
+                queueDispatcher.dispatch(actorQueueProcessor, ActorQueuePayload(id, branchId = branch.id()), source = null)
+            }
+        }
+        val recordId = assertNotNull(result.id, "Dispatched to the queue")
+        assertEquals(ReadOnlyStatus.NARROWED, processedReadOnly(id))
+        waitForRecordState(recordId, QueueRecordState.ERRORED)
+        assertNull(actorQueueProcessor.build(id), "No build created")
+        assertFalse(asAdmin { structureService.findBuildByName(branch.project.name, branch.name, id).isPresent })
+    }
+
+    @Test
+    fun `A read-only message published by another Yontrack process is processed read-only`() {
+        val account = asAdmin { doCreateAccountWithGlobalRole(Roles.GLOBAL_AUTOMATION) }
+        val id = uid("m-")
+        val recordId = publish(
+            ActorQueuePayload(id),
+            accountName = account.email,
+            actor = Actor(account = account.email, via = ActorVia.UI),
+            readOnly = ReadOnlyStatus.NARROWED,
+        )
+        assertEquals(ReadOnlyStatus.NARROWED, processedReadOnly(id))
+        waitForRecordState(recordId, QueueRecordState.COMPLETED)
     }
 }

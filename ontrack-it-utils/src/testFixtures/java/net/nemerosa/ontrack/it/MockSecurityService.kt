@@ -32,5 +32,7 @@ class MockSecurityService : SecurityService {
 
     override fun <T> asAdmin(supplier: () -> T): T = supplier()
 
+    override fun <T> asReadOnly(code: () -> T): T = code()
+
     override fun <T, R> runner(fn: (T) -> R): (T) -> R = fn
 }

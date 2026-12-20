@@ -7,6 +7,7 @@ import net.nemerosa.ontrack.json.asJson
 import net.nemerosa.ontrack.json.parse
 import net.nemerosa.ontrack.json.parseInto
 import net.nemerosa.ontrack.model.security.Actor
+import net.nemerosa.ontrack.model.security.ReadOnlyStatus
 import java.util.*
 import kotlin.reflect.KClass
 
@@ -23,6 +24,9 @@ class QueuePayload(
     @APIDescription("Who sent the message, and through which channel. When absent, the message is processed by its account acting as system.")
     @JSONType
     val actor: Actor? = null,
+    @APIDescription("Why the message is processed read-only, as it was dispatched. When absent, the message is not processed read-only.")
+    @JSONType
+    val readOnly: ReadOnlyStatus? = null,
 ) {
     fun <T : Any> parse(payloadType: KClass<out T>): T =
         body.parseInto(payloadType)
@@ -33,6 +37,7 @@ class QueuePayload(
             accountName: String,
             body: T,
             actor: Actor? = null,
+            readOnly: ReadOnlyStatus? = null,
         ) =
             QueuePayload(
                 id = UUID.randomUUID().toString(),
@@ -40,6 +45,7 @@ class QueuePayload(
                 accountName = accountName,
                 body = body.asJson(),
                 actor = actor,
+                readOnly = readOnly,
             )
 
         fun parse(body: JsonNode) = body.parse<QueuePayload>()

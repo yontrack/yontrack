@@ -3,8 +3,18 @@ package net.nemerosa.ontrack.model.security
 import org.springframework.security.core.Authentication
 import org.springframework.security.core.authority.AuthorityUtils
 
+/**
+ * The administrator the system runs as, from the context of a user if any.
+ *
+ * Every function is granted. Run from a [read-only][AuthenticatedUser.readOnly] context, it stays
+ * read-only: the functions are all granted (the reads rely on `asAdmin`), but the mutations, the
+ * REST writes and the token generation are still refused on entry.
+ *
+ * @property authenticatedUser User whose context the system runs from, if any
+ */
 class RunAsAuthenticatedUser private constructor(
-    private val authenticatedUser: AuthenticatedUser?,
+    val authenticatedUser: AuthenticatedUser?,
+    override val readOnly: ReadOnlyStatus?,
 ) : AuthenticatedUser {
 
     override val account: Account? = authenticatedUser?.account
@@ -21,12 +31,19 @@ class RunAsAuthenticatedUser private constructor(
     override val assignedGroups: List<AccountGroup> = authenticatedUser?.assignedGroups ?: emptyList()
     override val mappedGroups: List<AccountGroup> = authenticatedUser?.mappedGroups ?: emptyList()
     override val idpGroups: List<String> = authenticatedUser?.idpGroups ?: emptyList()
-    override val readOnlyTokenName: String? = authenticatedUser?.readOnlyTokenName
 
     companion object {
 
-        fun runAsUser(authenticatedUser: AuthenticatedUser?) = RunAsAuthenticatedUser(
-            authenticatedUser = authenticatedUser
+        /**
+         * @param authenticatedUser User whose context the system runs from, if any
+         * @param readOnly Read-only status of the context, by default the one of [authenticatedUser]
+         */
+        fun runAsUser(
+            authenticatedUser: AuthenticatedUser?,
+            readOnly: ReadOnlyStatus? = authenticatedUser?.readOnly,
+        ) = RunAsAuthenticatedUser(
+            authenticatedUser = authenticatedUser,
+            readOnly = readOnly,
         )
 
         /**
@@ -34,10 +51,15 @@ class RunAsAuthenticatedUser private constructor(
          *
          * @param authenticatedUser User whose context the system runs from, if any
          * @param actor Actor of the system, see [Actor.runAs]
+         * @param readOnly Read-only status of the context, by default the one of [authenticatedUser]
          */
-        fun authentication(authenticatedUser: AuthenticatedUser?, actor: Actor): Authentication {
+        fun authentication(
+            authenticatedUser: AuthenticatedUser?,
+            actor: Actor,
+            readOnly: ReadOnlyStatus? = authenticatedUser?.readOnly,
+        ): Authentication {
             return AuthenticatedUserAuthentication(
-                authenticatedUser = runAsUser(authenticatedUser),
+                authenticatedUser = runAsUser(authenticatedUser, readOnly),
                 authorities = AuthorityUtils.createAuthorityList(SecurityRole.ADMINISTRATOR.name),
                 actor = actor,
             )
