@@ -33,6 +33,10 @@ The two generators write the same format: change both together. Each is unit tes
   text in the directory above. Add the SPDX text as `<SPDX id>.txt` - from
   `https://github.com/spdx/license-list-data/tree/main/text` - or, for a license the SBOM gives by
   name, as `<name>.txt`.
+- **The SBOM gives a wrong label**: the text file is still named after the label, since that is
+  what the task looks up, but it says so at its top and carries the library's real license, taken
+  from upstream. `BSD-4-Clause.txt` is one: the SBOM labels `org.antlr:ST4` BSD-4-Clause, and
+  StringTemplate 4 is BSD 3-clause (#2245).
 - **A library packages no license file and declares no license**: find its license upstream before
   shipping it; there is nothing the notices can say for it.
 - **On the classpath but not in the SBOM** / **in the SBOM but not installed**: the two inventories

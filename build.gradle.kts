@@ -340,6 +340,13 @@ configure(javaProjects) {
     val commonsBeanutilsVersion = "1.11.0"
     val openTelemetryVersion = "1.67.0"
     val fabric8Version = "7.9.0"
+    // Spring AI, for the AI assistant (#2245, ADR 0025). 2.0.x is the line built on Spring
+    // Framework 7.0 / Boot 4.1; 2.1 is built on Framework 7.1 / Boot 4.2 and would lift the Framework
+    // past the Boot BOM. 2.1 comes with the move to Boot 4.2 (doc/dev-guide/backend/ai-spring-ai.md).
+    val springAiVersion = "2.0.4"
+    // Anthropic SDK backend for Claude on Microsoft Foundry: the version of anthropic-java-core
+    // that spring-ai-anthropic brings (2.75.0 for Spring AI 2.0.4, 3.18.0 for 2.1.1). Move them together.
+    val anthropicSdkVersion = "2.75.0"
 
     // The BOMs. The Spring Boot one is what io.spring.dependency-management imported; the other two
     // are the BOMs it imports itself, restated at the versions this build wants, in place of the
@@ -352,6 +359,8 @@ configure(javaProjects) {
         // brings 1.63.0) to clear CVE-2026-118259 of the backend image scan (fixed in 1.67.0).
         // Remove once the Spring Boot BOM manages >= 1.67.0.
         "io.opentelemetry:opentelemetry-bom:$openTelemetryVersion",
+        // Spring AI (#2245, ADR 0025): the model modules of ontrack-extension-ai, never a starter
+        "org.springframework.ai:spring-ai-bom:$springAiVersion",
     )
 
     // The former `dependencyManagement { dependencies { ... } }` entries, one constraint each.
@@ -377,6 +386,8 @@ configure(javaProjects) {
         "io.fabric8:kubernetes-client:$fabric8Version",
         "io.fabric8:kubernetes-httpclient-jdk:$fabric8Version",
         "io.fabric8:kubernetes-server-mock:$fabric8Version",
+        // Claude on Microsoft Foundry, for the AI assistant (#2245). Not in the Spring AI BOM.
+        "com.anthropic:anthropic-java-foundry:$anthropicSdkVersion",
 
         "io.jsonwebtoken:jjwt-api:$jjwtVersion",
         "io.jsonwebtoken:jjwt-impl:$jjwtVersion",

@@ -1,0 +1,25 @@
+package net.nemerosa.ontrack.extension.ai
+
+import net.nemerosa.ontrack.common.api.APIDescription
+import net.nemerosa.ontrack.common.api.APIName
+
+/**
+ * Whether the AI assistant is available to the current user, and with which models.
+ *
+ * Never the endpoint nor the credentials of the provider.
+ */
+@APIName("AIAssistantAvailability")
+@APIDescription("Whether the AI assistant is available to the current user, and with which models")
+data class AIAssistantAvailability(
+    @APIDescription("Whether the assistant is available to the current user: enabled by the deployer and allowed by the licence")
+    val available: Boolean,
+    @APIDescription("Models the user may choose from - empty when the assistant is not available. A user chooses only when there are several.")
+    val models: List<String>,
+    @APIDescription("Model used when the user does not choose one - null when the assistant is not available")
+    val defaultModel: String?,
+) {
+    companion object {
+        /** The assistant is not available */
+        val UNAVAILABLE = AIAssistantAvailability(available = false, models = emptyList(), defaultModel = null)
+    }
+}

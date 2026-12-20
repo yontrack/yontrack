@@ -93,3 +93,17 @@ it follows Boot's patch releases, and its CVEs show up in the backend image scan
 fabric8 8.0 is on Jackson 3, but it is built against Jackson 3.2. Taking it would lift the whole of
 Yontrack's Jackson 3 past the 3.1 line that the Spring Boot BOM manages. The move to fabric8 8,
 which takes Jackson 2 out again, waits until the Boot BOM manages Jackson 3.2.
+
+## Amendment, 2026-12-20: the AI provider SDKs bring more of Jackson 2 (#2245)
+
+The AI assistant ([ADR 0025](0025-yontrack-calls-an-ai-model-itself.md)) calls its models through
+Spring AI, whose own modules are on Jackson 3. The vendor SDKs underneath are not:
+`anthropic-java-core` (through `spring-ai-anthropic`) and `openai-java-core` (through
+`spring-ai-openai`) are built on Jackson 2. On top of what fabric8 already brings, they add
+`jackson-datatype-jdk8` and `jackson-module-kotlin` to the runtime. The AWS SDK of
+`spring-ai-bedrock-converse` brings none: it shades its own.
+
+The SDKs build their own Jackson 2 mappers and keep them to themselves. Nothing registers a
+Jackson 2 `ObjectMapper` bean or an MVC converter, so the single mapper configuration holds, and
+Yontrack's own sources still need no Jackson 2 import. As for fabric8, the Jackson 2 version is the
+one the Spring Boot BOM manages. It stays until those SDKs move to Jackson 3.

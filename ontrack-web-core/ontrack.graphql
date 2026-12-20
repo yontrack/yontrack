@@ -69,6 +69,16 @@ interface ProjectEntity {
 "Information about the promotion of a build"
 union BuildPromotionInfoItemData = PromotionLevel | PromotionRun
 
+"Whether the AI assistant is available to the current user, and with which models"
+type AIAssistantAvailability {
+  "Whether the assistant is available to the current user: enabled by the deployer and allowed by the licence"
+  available: Boolean!
+  "Model used when the user does not choose one - null when the assistant is not available"
+  defaultModel: String
+  "Models the user may choose from - empty when the assistant is not available. A user chooses only when there are several."
+  models: [String!]!
+}
+
 type Account {
   "For an agent, what it did: its events, newest first, on the projects the caller can see (the events without a project for the administrators only). Only the owner of the agent and the administrators read it; anybody else is refused. Empty for a person. A page holds at most 100 events. There is no total count: `pageInfo.nextPage` tells whether there are more events. The events follow the retention of the events. Requires the Agent governance licence (`extension.agents`)."
   agentActivity(
@@ -6515,6 +6525,8 @@ type Query {
     "Restricts the list to the agents of this owner, given by email"
     owner: String
   ): [Account!]!
+  "Whether the AI assistant is available to the current user - enabled by the deployer and allowed by the licence - and which models are listed."
+  aiAssistant: AIAssistantAvailability!
   "Public keys of the instance, with which the endorsements of the entries of its trails are verified - empty while no key exists"
   auditTrailKeys: [AuditTrailKey!]!
   "Status of the audit trail: licence, evidence storage and instance key - requires the global settings"

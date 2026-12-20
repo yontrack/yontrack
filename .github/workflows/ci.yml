@@ -913,6 +913,7 @@ jobs:
               ontrack-extension-scorecard
               ontrack-extension-audit-trail
               ontrack-extension-agents
+              ontrack-extension-ai
           - shard: 4
             modules: >-
               ontrack-extension-auto-versioning

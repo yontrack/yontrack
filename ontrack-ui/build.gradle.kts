@@ -89,6 +89,7 @@ dependencies {
     runtimeOnly(project(":ontrack-extension-scorecard"))
     runtimeOnly(project(":ontrack-extension-audit-trail"))
     runtimeOnly(project(":ontrack-extension-agents"))
+    runtimeOnly(project(":ontrack-extension-ai"))
 }
 
 // `project.version` only ever holds the base version (6.0.1, 6.0.0-beta.7). The release-candidate
