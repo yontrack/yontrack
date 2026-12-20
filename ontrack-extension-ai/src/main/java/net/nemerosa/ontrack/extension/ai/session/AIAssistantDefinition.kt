@@ -1,15 +1,21 @@
 package net.nemerosa.ontrack.extension.ai.session
 
+import net.nemerosa.ontrack.extension.ai.tool.AIToolRegistry
 import net.nemerosa.ontrack.model.exceptions.InputException
 import org.springframework.stereotype.Component
+import tools.jackson.databind.JsonNode
 
 /**
  * Assistant definition: what an extension contributes to declare one AI assistant (ADR 0025).
  *
- * Only what a session needs for now: its ID and its system prompt. The tools it may call and the
- * schema of its output come with the engine loop (#2250).
+ * The engine has no built-in assistant: a definition gives the system prompt, the
+ * [tools][net.nemerosa.ontrack.extension.ai.tool.AITool] the model may call, the schema of the final
+ * answer if any, and what to tell the model about the context of the session.
  *
- * A definition is a Spring bean, the same on every replica: nothing about it is stored.
+ * A definition is a Spring bean, the same on every replica: nothing about it is stored. Its members
+ * are read on every call to the model, as the owner of the session narrowed to read-only.
+ *
+ * See `doc/dev-guide/backend/ai-engine.md`.
  */
 interface AIAssistantDefinition {
 
@@ -27,6 +33,28 @@ interface AIAssistantDefinition {
      * System prompt sent with every call to the model.
      */
     val systemPrompt: String
+
+    /**
+     * Names of the [tools][net.nemerosa.ontrack.extension.ai.tool.AITool] the model may call, in the
+     * order they are declared to it. Each one must be a registered tool: checked at startup. A call
+     * to any other tool is answered with an error.
+     */
+    val tools: List<String> get() = emptyList()
+
+    /**
+     * JSON schema the final answer of the model must follow, if any.
+     */
+    val outputSchema: JsonNode? get() = null
+
+    /**
+     * Hook receiving the context the session was started with, to tell the model what the session
+     * is about - for example the current content of a draft. Called on every call to the model, so
+     * that what it returns is up to date.
+     *
+     * @param context Context of the session
+     * @return Text added to the [system prompt][systemPrompt], or null for none
+     */
+    fun contextPrompt(context: AIAssistantSessionContext): String? = null
 }
 
 /**
@@ -35,11 +63,18 @@ interface AIAssistantDefinition {
 @Component
 class AIAssistantDefinitionRegistry(
     definitions: List<AIAssistantDefinition>,
+    toolRegistry: AIToolRegistry,
 ) {
 
     private val index: Map<String, AIAssistantDefinition> = definitions.associateBy { it.id }.also {
         check(it.size == definitions.size) {
             "Several assistant definitions have the same ID: ${definitions.groupBy { d -> d.id }.filterValues { l -> l.size > 1 }.keys}"
+        }
+        definitions.forEach { definition ->
+            val unknown = definition.tools.filter { toolRegistry.findTool(it) == null }
+            check(unknown.isEmpty()) {
+                "The assistant definition `${definition.id}` uses unknown tools: $unknown"
+            }
         }
     }
 

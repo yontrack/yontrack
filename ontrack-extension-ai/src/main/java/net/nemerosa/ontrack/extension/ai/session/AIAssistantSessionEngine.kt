@@ -2,12 +2,11 @@ package net.nemerosa.ontrack.extension.ai.session
 
 import net.nemerosa.ontrack.common.BaseException
 import net.nemerosa.ontrack.common.Time
+import net.nemerosa.ontrack.extension.ai.AIModelClient
 import net.nemerosa.ontrack.extension.ai.AIService
-import net.nemerosa.ontrack.extension.ai.provider.AIAssistantMessage
 import net.nemerosa.ontrack.extension.ai.provider.AIConversation
-import net.nemerosa.ontrack.extension.ai.provider.AIMessage
-import net.nemerosa.ontrack.extension.ai.provider.AIToolResultMessage
-import net.nemerosa.ontrack.extension.ai.provider.AIUserMessage
+import net.nemerosa.ontrack.extension.ai.tool.AIToolExecutor
+import net.nemerosa.ontrack.extension.ai.tool.AIToolRegistry
 import net.nemerosa.ontrack.model.security.SecurityService
 import org.slf4j.LoggerFactory
 import org.springframework.security.access.AccessDeniedException
@@ -37,14 +36,17 @@ import javax.sql.DataSource
  * A turn runs as the owner of the session, as restored by the queue, narrowed to read-only
  * ([AIService.runTurn]).
  *
- * In this version, a turn is a single call to the model, with no tool: it is over once the reply
- * of the model is stored (#2250 adds the tools and the loop).
+ * A turn is a loop driven by the engine, one call to the model per iteration ([runLoop]): the tools
+ * the model calls are run, and their results fed back, until the model answers without a tool call.
+ * See `doc/dev-guide/backend/ai-engine.md`.
  */
 @Component
 class AIAssistantSessionEngine(
     private val aiService: AIService,
     private val securityService: SecurityService,
     private val definitionRegistry: AIAssistantDefinitionRegistry,
+    private val toolRegistry: AIToolRegistry,
+    private val toolExecutor: AIToolExecutor,
     private val repository: AIAssistantSessionRepository,
     private val dataSource: DataSource,
     transactionManager: PlatformTransactionManager,
@@ -89,24 +91,7 @@ class AIAssistantSessionEngine(
         }
         try {
             aiService.runTurn { client ->
-                val definition = definitionRegistry.getDefinition(session.assistant)
-                val steps = repository.findSteps(sessionId, upToTurn = turn)
-                val conversation = AIConversation(
-                    systemPrompt = definition.systemPrompt,
-                    messages = toMessages(steps),
-                )
-                val reply = client.call(conversation, session.model)
-                repository.addTurnStep(
-                    sessionId = sessionId,
-                    turn = turn,
-                    kind = AIAssistantSessionStepKind.MODEL_REPLY,
-                    time = Time.now(),
-                    text = reply.text,
-                    data = AIAssistantSessionStepData(toolCalls = reply.toolCalls),
-                    usage = reply.usage,
-                    // A single call to the model per turn: the tools and the loop come with #2250
-                    completes = true,
-                )
+                runLoop(session, turn, client)
             }
         } catch (any: Exception) {
             if (isInterrupted(any)) {
@@ -127,17 +112,82 @@ class AIAssistantSessionEngine(
     }
 
     /**
-     * Messages sent to the model, from the stored steps. The errors are not sent.
+     * The turn loop: one call to the model per iteration, until it answers without calling a tool.
+     *
+     * Each iteration reads what is stored, and does the next thing to do:
+     *
+     * - when the last model reply of the turn has tool calls without a result, runs them, storing
+     *   the result of each one as soon as it is there;
+     * - else, calls the model, and stores its reply - which ends the turn when it calls no tool.
+     *
+     * So a turn resumed from its stored steps - a redelivered message - carries on where it stopped:
+     * no step is stored twice, no tool is run again once its result is stored.
+     *
+     * Runs as the owner of the session narrowed to read-only ([AIService.runTurn]): so do the tools.
      */
-    private fun toMessages(steps: List<AIAssistantSessionStep>): List<AIMessage> =
-        steps.mapNotNull { step ->
-            when (step.kind) {
-                AIAssistantSessionStepKind.USER_MESSAGE -> AIUserMessage(step.text ?: "")
-                AIAssistantSessionStepKind.MODEL_REPLY -> AIAssistantMessage(text = step.text, toolCalls = step.toolCalls)
-                AIAssistantSessionStepKind.TOOL_RESULTS -> AIToolResultMessage(step.toolResults)
-                AIAssistantSessionStepKind.ERROR -> null
+    private fun runLoop(session: AIAssistantSession, turn: Int, client: AIModelClient) {
+        val definition = definitionRegistry.getDefinition(session.assistant)
+        while (true) {
+            val steps = repository.findSteps(session.id, upToTurn = turn)
+            val turnSteps = steps.filter { it.turn == turn }
+            val pendingCalls = AIAssistantSessionMessages.pendingToolCalls(turnSteps)
+            if (pendingCalls.isNotEmpty()) {
+                for (call in pendingCalls) {
+                    // Seam of #2251: the cap on the tool calls per turn is checked here
+                    val result = toolExecutor.execute(definition, call)
+                    val stored = repository.addTurnStep(
+                        sessionId = session.id,
+                        turn = turn,
+                        kind = AIAssistantSessionStepKind.TOOL_RESULTS,
+                        time = Time.now(),
+                        text = null,
+                        data = AIAssistantSessionStepData(toolResults = listOf(result)),
+                        completes = false,
+                    )
+                    if (!stored) {
+                        // The session is gone, or the turn is over
+                        return
+                    }
+                }
+            } else {
+                // Seam of #2251: the caps on the turns per session and on the tokens per turn are
+                // checked here, before each call to the model, from the stored steps of the turn
+                val conversation = AIConversation(
+                    systemPrompt = systemPrompt(definition, session),
+                    messages = AIAssistantSessionMessages.toMessages(steps),
+                    tools = toolRegistry.getDeclarations(definition.tools),
+                    outputSchema = definition.outputSchema,
+                )
+                val reply = client.call(conversation, session.model)
+                val completes = reply.toolCalls.isEmpty()
+                val stored = repository.addTurnStep(
+                    sessionId = session.id,
+                    turn = turn,
+                    kind = AIAssistantSessionStepKind.MODEL_REPLY,
+                    time = Time.now(),
+                    text = reply.text,
+                    data = AIAssistantSessionStepData(toolCalls = reply.toolCalls),
+                    usage = reply.usage,
+                    completes = completes,
+                )
+                if (completes || !stored) {
+                    return
+                }
             }
         }
+    }
+
+    /**
+     * System prompt of the assistant, followed by what it says about the context of the session.
+     */
+    private fun systemPrompt(definition: AIAssistantDefinition, session: AIAssistantSession): String {
+        val contextPrompt = session.context?.let { definition.contextPrompt(it) }?.takeIf { it.isNotBlank() }
+        return if (contextPrompt != null) {
+            "${definition.systemPrompt}\n\n$contextPrompt"
+        } else {
+            definition.systemPrompt
+        }
+    }
 
     /**
      * The messages of our own exceptions, and of the provider ones, are meant to be shown. Any

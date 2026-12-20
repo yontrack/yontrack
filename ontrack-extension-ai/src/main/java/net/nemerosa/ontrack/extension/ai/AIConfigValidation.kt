@@ -3,6 +3,7 @@ package net.nemerosa.ontrack.extension.ai
 import net.nemerosa.ontrack.extension.ai.AIConfigProperties.Companion.DEFAULT_MODEL
 import net.nemerosa.ontrack.extension.ai.AIConfigProperties.Companion.MODELS
 import net.nemerosa.ontrack.extension.ai.AIConfigProperties.Companion.PROVIDER
+import net.nemerosa.ontrack.extension.ai.AIConfigProperties.Companion.TOOL_RESULT_MAX_SIZE
 import net.nemerosa.ontrack.extension.ai.provider.AIProvider
 import net.nemerosa.ontrack.extension.ai.provider.AIProviderFactory
 
@@ -51,6 +52,9 @@ object AIConfigValidation {
             problems += "$DEFAULT_MODEL is not set, and $MODELS lists several models"
         } else if (defaultModel.isNotBlank() && defaultModel !in models) {
             problems += "$DEFAULT_MODEL `$defaultModel` is not one of $MODELS"
+        }
+        if (config.toolResultMaxSize <= 0) {
+            problems += "$TOOL_RESULT_MAX_SIZE must be positive"
         }
         if (factory != null) {
             problems += factory.validate(config)

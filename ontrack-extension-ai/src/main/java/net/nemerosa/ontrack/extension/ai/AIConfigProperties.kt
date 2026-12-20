@@ -74,6 +74,13 @@ class AIConfigProperties {
     )
     var maxRetries: Int = 2
 
+    @APIDescription(
+        "Maximum size, in characters, of the result of one tool call. A longer result is truncated " +
+                "before it is stored and sent to the model, which is told so. The results of the tools " +
+                "are real Yontrack data, sent to the provider."
+    )
+    var toolResultMaxSize: Int = 20_000
+
     @APIDescription("Options of the `anthropic` provider")
     var anthropic = AnthropicProperties()
 
@@ -263,5 +270,8 @@ class AIConfigProperties {
 
         /** Property of the number of retries of a call */
         const val MAX_RETRIES = "$PREFIX.max-retries"
+
+        /** Property of the maximum size of a tool result */
+        const val TOOL_RESULT_MAX_SIZE = "$PREFIX.tool-result-max-size"
     }
 }

@@ -11,6 +11,8 @@ dependencies {
     implementation(project(":ontrack-ui-graphql"))
     implementation(project(":ontrack-extension-queue"))
     implementation(project(":ontrack-repository-support"))
+    // Validation of the input of the tools against their schemas
+    implementation("com.networknt:json-schema-validator")
 
     // Spring AI 2.1.x (doc/dev-guide/backend/ai-spring-ai.md): the model modules only, never a
     // `spring-ai-starter-*` nor a `spring-ai-autoconfigure-*`, which would auto-configure chat models,

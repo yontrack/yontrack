@@ -1,0 +1,133 @@
+# The AI assistant engine: tools and assistant definitions
+
+The engine of the AI assistant (`ontrack-extension-ai`, ADR 0025) knows no tool and no assistant:
+both are Spring beans contributed by extensions. This page says how to add one of each, and what the
+engine does with them. [Spring AI](ai-spring-ai.md) covers the providers underneath.
+
+## What a turn does
+
+A message of the user starts a turn, processed through the `ai-assistant-session` queue, under a lock
+on the session (`AIAssistantSessionEngine`). The turn is a loop the engine drives, one call to the
+model per iteration:
+
+1. call the model with the conversation, the system prompt of the assistant and the declarations of
+   its tools;
+2. store its reply as a `MODEL_REPLY` step - the end of the turn when it calls no tool;
+3. for each tool call, in order: check that the assistant lists the tool, validate the input against
+   the tool's schema, run the tool, and store its result as a `TOOL_RESULTS` step **as soon as it is
+   there** - this is what the UI shows while it polls;
+4. go back to 1, with the results.
+
+Every iteration starts from what is stored, never from memory: a turn resumed by a redelivered
+message carries on where it stopped, and a tool whose result is stored is never run again. The
+results of the calls of one reply are stored one step each, and sent to the model as one message.
+
+A tool call never fails the turn. A tool the assistant does not list, an input not following the
+schema, a tool error, a refused write: each is a result, `{"error": "..."}`, which the model reads
+and can act on. Only a failure of the model call itself, or of the checks of the turn (enabled,
+licensed, `AssistantUse`), ends the turn with an `ERROR` step.
+
+The caps on the turns per session, the tool calls per turn and the tokens per turn (#2251) are
+checked in that loop (`AIAssistantSessionEngine.runLoop`, the two places marked *Seam of #2251*).
+
+## Adding a tool
+
+A tool implements `net.nemerosa.ontrack.extension.ai.tool.AITool`, as a `@Component` of its
+extension (the names in the examples are illustrative):
+
+```kotlin
+@Component
+class WidgetListBlocksAITool(
+    private val viewSchemaService: ViewSchemaService,
+) : AITool {
+
+    override val name = "widget_list_blocks"
+
+    override val description = "Lists the blocks a widget view can use, with their options."
+
+    override val inputSchema: JsonNode = """
+        {
+            "type": "object",
+            "properties": {"type": {"type": "string", "description": "Only this type of block"}},
+            "additionalProperties": false
+        }
+    """.parseAsJson()
+
+    override fun execute(input: JsonNode): JsonNode {
+        val type = input.path("type").takeIf { it.isString }?.asString()
+        // ...
+        return result.asJson()
+    }
+}
+```
+
+- **The name** is what the model calls: 1 to 64 letters, digits, `_` or `-`, unique. Prefix it with
+  the extension. The registry (`AIToolRegistry`) checks the names, and compiles the input schemas,
+  at startup: a bad one fails the startup.
+- **The description** is read by the model to decide when to call the tool: say what it returns and
+  when it is the right one.
+- **The input schema** is a JSON schema (draft 2020-12) of a JSON object. The input is validated
+  against it with `json-schema-validator` before `execute` is called, so `execute` can rely on it; an
+  invalid input is answered with the problems, and the model usually corrects itself.
+- **A tool is read-only, and cannot opt out.** It always runs as the owner of the session, narrowed
+  to read-only (`SecurityService.asReadOnly`): it sees what the owner sees, and a write through the
+  services is refused - the refusal becomes the result of the call. Never widen it: no `asAdmin` to
+  write, no system account.
+- **Errors**: throw `AIToolException` with a message for the model. The message of any other
+  `BaseException`, or of an access refusal, is returned as well; any other exception is logged, and
+  the model only learns that the tool failed.
+- **The result is real Yontrack data, sent to the provider.** It is truncated to
+  `ontrack.config.extension.ai.tool-result-max-size` characters (20 000 by default), the model being
+  told so, then stored with the session. Return what the model needs, not whole objects: a smaller
+  result is cheaper, and is not truncated.
+
+## Adding an assistant definition
+
+An assistant implements `net.nemerosa.ontrack.extension.ai.session.AIAssistantDefinition`, as a
+`@Component` of its extension:
+
+```kotlin
+@Component
+class WidgetDesignerAIAssistantDefinition(
+    private val draftService: WidgetDefinitionDraftService,
+) : AIAssistantDefinition {
+
+    override val id = "widget-designer"
+
+    override val name = "Widget designer"
+
+    override val systemPrompt = "You design widget definitions. ..."
+
+    override val tools = listOf("widget_list_blocks", "graphql_describe_type", "graphql_run_query")
+
+    override val outputSchema: JsonNode = widgetDefinitionSchema()
+
+    override fun contextPrompt(context: AIAssistantSessionContext): String? =
+        if (context.type == "widget-definition-draft") {
+            "The current draft is:\n" + draftService.getDraft(context.id).asJson().toPrettyString()
+        } else {
+            null
+        }
+}
+```
+
+- **`id`** is stored with the sessions (at most 100 characters) and given to
+  `startAIAssistantSession`; it must be unique.
+- **`tools`** lists, by name, the tools the model may call, in the order they are declared to it.
+  Each must be a registered tool, which is checked at startup. A call to any other tool, even a
+  registered one, is answered with an error.
+- **`outputSchema`**, optional, is the JSON schema the final answer must follow, passed to the
+  provider.
+- **`contextPrompt`** is the hook receiving the context the session was started with (a type and an
+  ID, which the engine does not interpret). What it returns is added to the system prompt. It is
+  called before every call to the model, as the owner narrowed to read-only, so that it can read the
+  current state of what the session is about.
+
+A definition is the same on every replica, and nothing of it is stored but its ID.
+
+## Testing
+
+The integration tests use the `mock` provider, whose script gives the reply to each call - tool calls
+included - from the number of model replies already in the conversation: see `AIAssistantTurnLoopIT`
+and its test-only tools and assistant (`TestAITools.kt`). A test of a real tool calls `execute`
+directly, or scripts a call to it through the mock provider and checks the stored `TOOL_RESULTS`.

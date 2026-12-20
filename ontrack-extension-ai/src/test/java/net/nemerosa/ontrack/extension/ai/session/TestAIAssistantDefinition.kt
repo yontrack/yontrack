@@ -6,7 +6,7 @@ import org.springframework.stereotype.Component
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Assistant definition of the tests: there is no real one yet (#2250).
+ * Assistant definition of the tests, with no tool: there is no real one yet (#2253).
  *
  * Its system prompt is read by the turns, as the user running them: who that user is, and whether
  * it is read-only, is recorded for the tests to check.

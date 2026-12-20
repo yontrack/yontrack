@@ -124,4 +124,13 @@ class AIConfigValidationTest {
         }
         assertTrue(ex.message!!.contains("- ontrack.config.extension.ai.models lists no model\n- test option is wrong"), ex.message)
     }
+
+    @Test
+    fun `The maximum size of a tool result must be positive`() {
+        val config = config().apply { toolResultMaxSize = 0 }
+        assertEquals(
+            listOf("ontrack.config.extension.ai.tool-result-max-size must be positive"),
+            AIConfigValidation.validate(config, factories)
+        )
+    }
 }
