@@ -35,15 +35,42 @@ class AIServiceImpl(
         }
 
     override fun call(conversation: AIConversation, model: String?): AIReply {
-        val provider = provider() ?: throw AIDisabledException()
-        aiLicense.checkAI()
-        securityService.checkGlobalFunction(AssistantUse::class.java)
+        val provider = checkedProvider()
+        val actualModel = resolveModel(model)
+        return provider.call(actualModel, conversation)
+    }
+
+    override fun checkUse() {
+        checkedProvider()
+    }
+
+    override fun resolveModel(model: String?): String {
         val actualModel = model?.trim()?.takeIf { it.isNotBlank() }
             ?: AIConfigValidation.defaultModel(config)
         if (actualModel !in AIConfigValidation.allowedModels(config)) {
             throw AIModelNotAllowedException(actualModel)
         }
-        return provider.call(actualModel, conversation)
+        return actualModel
+    }
+
+    override fun <T> runTurn(code: (client: AIModelClient) -> T): T {
+        val provider = checkedProvider()
+        val client = AIModelClient { conversation, model ->
+            provider.call(resolveModel(model), conversation)
+        }
+        return securityService.asReadOnly {
+            code(client)
+        }
+    }
+
+    /**
+     * Enabled, licensed, authorized - in this order.
+     */
+    private fun checkedProvider(): AIProvider {
+        val provider = provider() ?: throw AIDisabledException()
+        aiLicense.checkAI()
+        securityService.checkGlobalFunction(AssistantUse::class.java)
+        return provider
     }
 
     private fun provider(): AIProvider? = aiProvider.ifAvailable

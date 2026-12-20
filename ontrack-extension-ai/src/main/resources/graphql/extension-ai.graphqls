@@ -1,0 +1,151 @@
+"""Whether a turn of an assistant session is being processed"""
+enum AIAssistantSessionState {
+    """No turn being processed: the session waits for a message"""
+    IDLE
+    """A turn is being processed, or waiting to be"""
+    RUNNING
+}
+
+"""Kind of a step of an assistant session"""
+enum AIAssistantSessionStepKind {
+    """Message of the user, the first step of a turn"""
+    USER_MESSAGE
+    """Reply of the model to one call: a text, tool calls, or both"""
+    MODEL_REPLY
+    """Results of the tools called by the previous model reply"""
+    TOOL_RESULTS
+    """The turn failed: it is over"""
+    ERROR
+}
+
+"""What an assistant session is about: a type, owned by the feature which started the session, and an ID within that type"""
+type AIAssistantSessionContext {
+    """Type of what the session is about"""
+    type: String!
+    """ID of what the session is about, within the type"""
+    id: String!
+}
+
+"""Call of a tool by the model"""
+type AIAssistantToolCall {
+    """ID given by the model, which the result refers to"""
+    id: String!
+    """Name of the tool"""
+    name: String!
+    """Arguments of the call"""
+    arguments: JSON
+}
+
+"""Result of a tool call"""
+type AIAssistantToolResult {
+    """ID of the tool call"""
+    toolCallId: String!
+    """Name of the tool"""
+    name: String!
+    """Result, as text"""
+    content: String!
+}
+
+"""Step of an assistant session, stored as soon as it happens"""
+type AIAssistantSessionStep {
+    """Order in which the step was stored, from 1, per session. A client polls the steps after the last number it got."""
+    number: Int!
+    """Turn the step belongs to, from 1. The steps are shown by turn, then by number."""
+    turn: Int!
+    kind: AIAssistantSessionStepKind!
+    """When the step was stored: UTC, ISO 8601"""
+    timestamp: String!
+    """Message of the user, text of the model reply, message of an error"""
+    text: String
+    """Tools the model asked to call, for a model reply"""
+    toolCalls: [AIAssistantToolCall!]!
+    """Results of the tools, for tool results"""
+    toolResults: [AIAssistantToolResult!]!
+    """Input tokens of the call to the model, for a model reply"""
+    inputTokens: Int!
+    """Output tokens of the call to the model, for a model reply"""
+    outputTokens: Int!
+}
+
+"""Conversation between a user and an AI assistant, made of turns. Visible to its owner only."""
+type AIAssistantSession {
+    """Unique ID"""
+    id: String!
+    """ID of the assistant"""
+    assistant: String!
+    """Model the turns of the session call"""
+    model: String!
+    state: AIAssistantSessionState!
+    """When the session started: UTC, ISO 8601"""
+    created: String!
+    """Last message of the user, or last step stored: UTC, ISO 8601"""
+    lastActivity: String!
+    """Total of the input tokens of the calls to the model"""
+    inputTokens: Int!
+    """Total of the output tokens of the calls to the model"""
+    outputTokens: Int!
+    """Total of the tokens of the calls to the model"""
+    totalTokens: Int!
+    """What the session is about, if anything"""
+    context: AIAssistantSessionContext
+    """Steps of the session, by turn, then by number"""
+    steps(
+        """Only the steps whose number is greater than this one, for polling"""
+        since: Int
+    ): [AIAssistantSessionStep!]!
+}
+
+"""What an assistant session is about"""
+input AIAssistantSessionContextInput {
+    """Type of what the session is about, at most 100 characters"""
+    type: String!
+    """ID of what the session is about, within the type, at most 200 characters"""
+    id: String!
+}
+
+extend type Query {
+    """Gets an assistant session of the current user, null when it does not exist or belongs to somebody else - administrators included. Refused when the assistant is not available to the current user."""
+    aiAssistantSession(id: String!): AIAssistantSession
+    """Assistant sessions of the current user, the most recently active first. Refused when the assistant is not available to the current user."""
+    aiAssistantSessions(
+        """Only the sessions about this"""
+        context: AIAssistantSessionContextInput
+    ): [AIAssistantSession!]!
+}
+
+input StartAIAssistantSessionInput {
+    """ID of the assistant"""
+    assistant: String!
+    """Model to use, one of the models of the assistant availability - the default model when absent"""
+    model: String
+    """What the session is about, if anything"""
+    context: AIAssistantSessionContextInput
+}
+
+type AIAssistantSessionPayload implements PayloadInterface {
+    "List of errors"
+    errors: [PayloadUserError]
+    """The session"""
+    session: AIAssistantSession
+}
+
+input SendAIAssistantMessageInput {
+    """ID of a session of the current user"""
+    sessionId: String!
+    """Message of the user"""
+    text: String!
+}
+
+input DeleteAIAssistantSessionInput {
+    """ID of a session of the current user"""
+    id: String!
+}
+
+extend type Mutation {
+    """Starts an assistant session for the current user, with no turn yet"""
+    startAIAssistantSession(input: StartAIAssistantSessionInput!): AIAssistantSessionPayload
+    """Sends a message to an assistant session of the current user: a new turn, processed after the previous ones. Returns at once, with the session running: poll its steps."""
+    sendAIAssistantMessage(input: SendAIAssistantMessageInput!): AIAssistantSessionPayload
+    """Deletes an assistant session of the current user, with its steps"""
+    deleteAIAssistantSession(input: DeleteAIAssistantSessionInput!): DeletionPayload
+}
