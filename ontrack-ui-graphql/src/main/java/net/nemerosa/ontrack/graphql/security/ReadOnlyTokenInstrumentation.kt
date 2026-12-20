@@ -33,7 +33,7 @@ class ReadOnlyTokenInstrumentation(
                 .getDefinitionsOfType(OperationDefinition::class.java)
                 .any { it.operation == OperationDefinition.Operation.MUTATION }
             if (mutation) {
-                throw AbortExecutionException(ReadOnlyTokenException.mutation(readOnly).message)
+                throw AbortExecutionException(ReadOnlyTokenException.mutation(readOnly).message!!)
             }
         }
         return super.beginExecuteOperation(parameters, state)

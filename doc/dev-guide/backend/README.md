@@ -5,4 +5,4 @@
 This is where we speak about developing the Ontrack backend, from its API to its database.
 
 * [Recipes](recipes/README.md) - _list of how-tos when dealing with backend of Ontrack_
-* [Spring AI](ai-spring-ai.md) - _the spike of #2244: Spring AI on Boot 4.1 with Jackson 3, the providers, the self-driven tool loop, the footprint and the dependency declarations_
+* [Spring AI](ai-spring-ai.md) - _the spike of #2244 (Spring AI on Boot 4.1, moved to Spring AI 2.1 on Boot 4.2 by #2262) with Jackson 3, the providers, the self-driven tool loop, the footprint and the dependency declarations_

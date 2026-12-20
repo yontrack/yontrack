@@ -33,7 +33,7 @@ class GraphqlSchemaServiceImpl(
         val idlSchema = SchemaGenerator().makeExecutableSchema(typeDefinitionRegistry, runtimeWiring)
 
         val queryType = idlSchema.queryType
-        val mutationType = idlSchema.mutationType
+        val mutationType = checkNotNull(idlSchema.mutationType) { "The IDL schema has no mutation type" }
 
         // All types
         val cache = GQLTypeCache()
@@ -73,7 +73,8 @@ class GraphqlSchemaServiceImpl(
             // Adds all types in the cache
             builder.additionalTypes(cache.types.toSet())
             // Adds all types in the dictionary
-            builder.additionalTypes(dictionary)
+            // Every type of the dictionary is a named one (graphql-java 26 types the set as such)
+            builder.additionalTypes(dictionary.map { it as GraphQLNamedType }.toSet())
         }
     }
 

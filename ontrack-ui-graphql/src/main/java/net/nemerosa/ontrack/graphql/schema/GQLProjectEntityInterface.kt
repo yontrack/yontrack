@@ -23,7 +23,7 @@ constructor(private val creation: GQLTypeCreation) : GQLInterface {
             .fields(baseProjectEntityInterfaceFields())
             // Resolving the interface
             .typeResolver { env ->
-                val entity = env.getObject<ProjectEntity>()
+                val entity = env.getObject<ProjectEntity>()!!
                 val entityTypeName = entity::class.java.simpleName
                 env.schema.getObjectType(entityTypeName)
             }

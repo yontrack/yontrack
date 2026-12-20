@@ -10,7 +10,7 @@ dependencies {
     implementation(project(":ontrack-extension-license"))
     implementation(project(":ontrack-ui-graphql"))
 
-    // Spring AI 2.0.x (doc/dev-guide/backend/ai-spring-ai.md): the model modules only, never a
+    // Spring AI 2.1.x (doc/dev-guide/backend/ai-spring-ai.md): the model modules only, never a
     // `spring-ai-starter-*` nor a `spring-ai-autoconfigure-*`, which would auto-configure chat models,
     // and not `spring-ai-client-chat`, since `ChatClient` is not used. The provider artefacts are
     // for the real providers (#2246).

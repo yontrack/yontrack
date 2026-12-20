@@ -231,9 +231,10 @@ public class StartupStrategy implements FlywayMigrationStrategy {
     }
 
     /**
-     * Old Flyway versions recorded the Java migrations as {@code SPRING_JDBC}, which the current
-     * Flyway refuses: they are relabelled as {@code JDBC}, the type it gives them now (#2050). The
-     * Flyway of 5.x reads {@code JDBC} too.
+     * Old Flyway versions recorded the Java migrations as {@code SPRING_JDBC}, which the Flyway of
+     * Yontrack 6.0 (12.4) refuses: they are relabelled as {@code JDBC}, the type it gives them now (#2050).
+     * Flyway 12.11 (Boot 4.2, #2262) accepts them again, and the relabelling stays so that the history is
+     * the same for both. The Flyway of 5.x reads {@code JDBC} too.
      */
     private void relabelSpringJdbcMigrations(Flyway flyway) {
         Configuration configuration = flyway.getConfiguration();

@@ -32,7 +32,7 @@ class GQLTypeEvidence(
                         // Loaded once per request: the evidence of a build share a few runs
                         val runs = env.graphQlContext.computeIfAbsent(CONTEXT_VALIDATION_RUNS) {
                             ConcurrentHashMap<Int, ValidationRun>()
-                        }
+                        }!!
                         runs.computeIfAbsent(evidence.validationRunId) { id ->
                             structureService.getValidationRun(ID.of(id))
                         }

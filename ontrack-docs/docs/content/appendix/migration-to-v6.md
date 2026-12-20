@@ -58,7 +58,8 @@ Yontrack 6 is built for and runs on **JDK 25**, an LTS release. Yontrack 5 ran o
 
 ### Spring Boot 4
 
-Yontrack 6 runs on Spring Boot 4.1, Spring Framework 7, Spring Security 7 and Kotlin 2.3. JSON is
+Yontrack 6 runs on Spring Boot 4 (4.1 for 6.0, 4.2 from 6.1), Spring Framework 7, Spring Security 7
+and Kotlin 2 (2.3 for 6.0, 2.4 from 6.1). JSON is
 handled by Jackson 3: see [Jackson 3](#jackson-3).
 
 #### For deployers

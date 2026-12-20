@@ -6,6 +6,42 @@ thin interface of our own. This page records what a spike established by trying 
 on 2026-12-20: Spring Boot 4.1.3, Kotlin 2.4.21 (stdlib; compiler plugin 2.3.21), JDK 25, and the
 single Jackson 3 mapper of [ADR 0016](../../../docs/adr/0016-jackson-3-with-jackson-2-defaults-and-one-mapper.md).
 
+## Since then: Spring AI 2.1 on Boot 4.2 (#2262)
+
+The "2.0.x, not 2.1" recommendation below is history. #2262 moved the build to **Spring Boot 4.2.1**
+(Spring Framework 7.1.1, Micrometer 1.18.1, Reactor 2026.0.1 / 3.9.1, Jackson 3.1.9 and Jackson 2
+2.21.9, Kotlin 2.4.21 managed, and the Kotlin compiler plugin with it, from 2.3.21) and
+**Spring AI 2.1.1**, with `anthropic-java-core` and
+`anthropic-java-foundry` **3.18.0**. Spring AI 2.1 is built for Boot 4.2, so neither lifts the other
+any more. Keep it that way: a Spring AI minor moves with the Boot minor it is built on.
+
+What came with it:
+
+- **No Spring AI code to adapt yet.** #2245 only declared the modules: the provider interface and the
+  `mock` provider use no Spring AI type. The real providers (#2246) and the engine (#2250) are
+  written against 2.1, so the 2.1 points of question 4 and 7 are the ones that apply: **one
+  `Generation` per response** for Anthropic and Bedrock (reading every generation still works), the
+  **message parts** (`TextPart`, `ToolCallPart`, `ToolResultPart`, `ReasoningPart`), the
+  **legacy builder setters replace the parts of their type** (`content(...)`, `toolCalls(...)`,
+  `ToolResponseMessage.responses(...)`): build a message once, never `mutate()` and append that way.
+  `temperature`, `topP` and `topK` are gone from `AnthropicChatOptions` (discarded with a `WARN`),
+  and SDK 3.x authenticates with `Authorization: Bearer` (question 7).
+- **`spring-boot-starter-amqp` is the AMQP 1.0 starter since Boot 4.2**: the RabbitMQ (AMQP 0.9)
+  support was renamed `spring-boot-rabbitmq`. `ontrack-rabbitmq` now declares
+  `spring-boot-starter-rabbitmq`; the `spring.rabbitmq.*` properties are unchanged.
+- **graphql-java 26** (Boot 4.2.1 manages 26.2, from 25) carries JSpecify nullness annotations,
+  which `-Xjsr305=strict` enforces: `DataFetchingEnvironment.getObject()`, `getGraphQlContext()`
+  values, `GraphQLSchema.getMutationType()`, `VariableDefinition.getName()` and `TypeName.getName()`
+  are nullable, the `AbortExecutionException` message is not, and `GraphQLSchema.Builder.additionalTypes`
+  takes named types. The Kotlin 2.3.21 compiler crashed on these (a `StackOverflowError` in the FIR
+  substitutor, no source position); 2.4.21 reports them as errors, which is why the compiler moved too.
+  The language version stays 2.3.
+- Two CVE pins went, since Boot 4.2.1 manages fixed versions: the OpenTelemetry BOM (1.67.0; Boot
+  manages 1.68.0) and `graphql-java` (25.2; Boot manages 26.2, which shades Guava 33.8.0-jre).
+- `RestTemplate` and `RestTemplateBuilder` are deprecated by Framework 7.1 / Boot 4.2 (removal
+  planned for Framework 8). Yontrack's REST clients (`ontrack-extension-support`, `ontrack-kdsl`)
+  still build on them: the move to `RestClient` is a change of its own, not part of this upgrade.
+
 ## Verdict: go, on Spring AI 2.0.x
 
 **Go.** Every question has an answer that works on this codebase. One change to the plan, though:

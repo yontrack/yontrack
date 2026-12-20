@@ -154,7 +154,7 @@ class WidgetDefinitionQueryValidation(
                     operationName = null,
                     // Any value stands for a variable which is not a boolean: none is read
                     variables = CoercedVariables.of(
-                        variables.associate { it.name to (if (it.name in booleans) flag else PLACEHOLDER) }
+                        variables.associate { it.name!! to (if (it.name in booleans) flag else PLACEHOLDER) }
                     ),
                 )
             }
@@ -224,7 +224,7 @@ class WidgetDefinitionQueryValidation(
     private fun print(type: Type<*>): String = when (type) {
         is NonNullType -> "${print(type.type)}!"
         is ListType -> "[${print(type.type)}]"
-        is TypeName -> type.name
+        is TypeName -> type.name ?: type.toString()
         else -> type.toString()
     }
 

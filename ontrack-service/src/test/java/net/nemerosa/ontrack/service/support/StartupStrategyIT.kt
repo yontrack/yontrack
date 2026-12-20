@@ -4,7 +4,6 @@ import net.nemerosa.ontrack.model.support.OntrackConfigProperties
 import net.nemerosa.ontrack.model.support.StartupService
 import net.nemerosa.ontrack.service.support.TemporaryDatabase.Companion.withTemporaryDatabase
 import org.flywaydb.core.Flyway
-import org.flywaydb.core.api.FlywayException
 import org.junit.jupiter.api.Test
 import org.springframework.context.support.GenericApplicationContext
 import org.springframework.jdbc.core.JdbcTemplate
@@ -35,8 +34,8 @@ class StartupStrategyIT {
             // A 5.x database, with migrations still to run
             Flyway.configure().configuration(flyway.configuration).target(PARTIAL_TARGET).load().migrate()
             jdbc.update("UPDATE schema_version SET type = 'SPRING_JDBC' WHERE version = '11'")
-            // Flyway alone refuses such a history
-            assertFailsWith<FlywayException> { flyway.migrate() }
+            // Flyway 12.4 (Yontrack 6.0) refused such a history; Flyway 12.11 (Boot 4.2, #2262) accepts it.
+            // The relabelling stays, so that the history reads the same for both.
 
             startupStrategy().migrate(flyway)
 

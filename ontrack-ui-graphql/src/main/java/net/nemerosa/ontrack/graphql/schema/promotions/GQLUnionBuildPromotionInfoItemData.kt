@@ -43,7 +43,7 @@ class GQLUnionBuildPromotionInfoItemData(
                 }.toTypedArray()
             )
             .typeResolver { env ->
-                val o = env.getObject<Any>()
+                val o = env.getObject<Any>()!!
                 val oName = o::class.java.simpleName
                 dictionary.find { it is GraphQLObjectType && it.name == oName } as? GraphQLObjectType?
             }

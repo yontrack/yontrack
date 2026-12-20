@@ -26,9 +26,9 @@ buildscript {
 }
 
 plugins {
-    kotlin("jvm") version "2.3.21"
-    kotlin("plugin.spring") version "2.3.21"
-    id("org.springframework.boot") version "4.1.3" apply false
+    kotlin("jvm") version "2.4.21"
+    kotlin("plugin.spring") version "2.4.21"
+    id("org.springframework.boot") version "4.2.1" apply false
     id("com.avast.gradle.docker-compose") version "0.17.12"
     id("com.google.cloud.tools.jib") version "3.5.1" apply false
     id("com.github.node-gradle.node") version "7.1.0" apply false
@@ -315,7 +315,7 @@ configure(javaProjects) {
     //
     // `platform`, not `enforcedPlatform`: an enforced platform would force org.jetbrains.kotlin:*
     // to the Kotlin the BOM pins with nothing able to lift it again, and this build has compiled
-    // with a newer Kotlin than the BOM's before (Boot 3.5 pinned 1.9.25). Boot 4.1.3 pins 2.3.21,
+    // with a newer Kotlin than the BOM's before (Boot 3.5 pinned 1.9.25). Boot 4.2.1 pins 2.4.21,
     // the version below, so for now the two agree.
     //
     // The BOM property overrides that went with the plugin -- `extra["kotlin.version"]` and
@@ -338,15 +338,14 @@ configure(javaProjects) {
     val jgitVersion = "6.10.1.202505221210-r"
     val msgpackCoreVersion = "0.9.12"
     val commonsBeanutilsVersion = "1.11.0"
-    val openTelemetryVersion = "1.67.0"
     val fabric8Version = "7.9.0"
-    // Spring AI, for the AI assistant (#2245, ADR 0025). 2.0.x is the line built on Spring
-    // Framework 7.0 / Boot 4.1; 2.1 is built on Framework 7.1 / Boot 4.2 and would lift the Framework
-    // past the Boot BOM. 2.1 comes with the move to Boot 4.2 (doc/dev-guide/backend/ai-spring-ai.md).
-    val springAiVersion = "2.0.4"
+    // Spring AI, for the AI assistant (#2245, ADR 0025). Each line is built on one Boot minor: 2.1.x
+    // on Boot 4.2 / Framework 7.1 (#2262). A Spring AI minor ahead of the Boot BOM lifts the Framework
+    // past it, so move the two together (doc/dev-guide/backend/ai-spring-ai.md).
+    val springAiVersion = "2.1.1"
     // Anthropic SDK backend for Claude on Microsoft Foundry: the version of anthropic-java-core
-    // that spring-ai-anthropic brings (2.75.0 for Spring AI 2.0.4, 3.18.0 for 2.1.1). Move them together.
-    val anthropicSdkVersion = "2.75.0"
+    // that spring-ai-anthropic brings (3.18.0 for Spring AI 2.1.1). Move them together.
+    val anthropicSdkVersion = "3.18.0"
 
     // The BOMs. The Spring Boot one is what io.spring.dependency-management imported; the other two
     // are the BOMs it imports itself, restated at the versions this build wants, in place of the
@@ -355,10 +354,6 @@ configure(javaProjects) {
         SpringBootPlugin.BOM_COORDINATES,
         "org.jetbrains.kotlin:kotlin-bom:$kotlinVersion",
         "org.jetbrains.kotlinx:kotlinx-coroutines-bom:$kotlinCoroutinesVersion",
-        // OpenTelemetry pinned past the Spring Boot BOM (4.1.3 manages 1.62.0, elasticsearch-java
-        // brings 1.63.0) to clear CVE-2026-118259 of the backend image scan (fixed in 1.67.0).
-        // Remove once the Spring Boot BOM manages >= 1.67.0.
-        "io.opentelemetry:opentelemetry-bom:$openTelemetryVersion",
         // Spring AI (#2245, ADR 0025): the model modules of ontrack-extension-ai, never a starter
         "org.springframework.ai:spring-ai-bom:$springAiVersion",
     )
@@ -415,10 +410,6 @@ configure(javaProjects) {
         // - commons-beanutils (1.10.0 via opencsv 5.10): CVE-2025-48734 (fixed in 1.11.0).
         //   Remove once opencsv brings commons-beanutils >= 1.11.0.
         "commons-beanutils:commons-beanutils:$commonsBeanutilsVersion",
-        // - graphql-java (Boot BOM 4.1.3 manages 25.1): CVE-2026-102554 in the Guava it shades
-        //   (32.1.2-jre), fixed in 25.2 which shades Guava 33.8.0-jre (graphql-java#4554).
-        //   Remove once the Spring Boot BOM manages >= 25.2.
-        "com.graphql-java:graphql-java:25.2",
     )
 
     // Declared on every dependency bucket of every source set -- main, test, and the testFixtures
