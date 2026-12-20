@@ -1,6 +1,9 @@
 package net.nemerosa.ontrack.extension.ai
 
 import net.nemerosa.ontrack.extension.ai.mock.MockAIProviderFactory
+import net.nemerosa.ontrack.extension.ai.provider.anthropic.AnthropicAIProviderFactory
+import net.nemerosa.ontrack.extension.ai.provider.bedrock.BedrockAIProviderFactory
+import net.nemerosa.ontrack.extension.ai.provider.openai.OpenAICompatibleAIProviderFactory
 import net.nemerosa.ontrack.extension.ai.provider.AIProvider
 import net.nemerosa.ontrack.extension.ai.provider.AIProviderFactory
 import org.junit.jupiter.api.Test
@@ -85,6 +88,68 @@ class AIStartupTest {
                     "The AI assistant is enabled (ontrack.config.extension.ai.enabled) but its configuration is incomplete:\n" +
                             "- ontrack.config.extension.ai.models lists no model\n" +
                             "- ontrack.config.extension.ai.mock.script or ontrack.config.extension.ai.mock.script-file must be set for the mock provider",
+                    cause.message
+                )
+            }
+    }
+
+    /** Every provider kind */
+    private val allKinds = runner.withUserConfiguration(
+        AnthropicAIProviderFactory::class.java,
+        BedrockAIProviderFactory::class.java,
+        OpenAICompatibleAIProviderFactory::class.java,
+    )
+
+    @Test
+    fun `Every kind available - only the one of the configuration is built`() {
+        allKinds
+            .withPropertyValues(
+                "ontrack.config.extension.ai.enabled=true",
+                "ontrack.config.extension.ai.provider=openai-compatible",
+                "ontrack.config.extension.ai.models=llama3",
+                "ontrack.config.extension.ai.openai-compatible.base-url=http://localhost:11434/v1",
+            )
+            .run { context ->
+                assertNull(context.startupFailure)
+                val providers = context.getBeansOfType(AIProvider::class.java).values
+                assertEquals(listOf("openai-compatible"), providers.map { it.kind })
+            }
+    }
+
+    @Test
+    fun `Claude on Foundry - the variant and the authentication are bound case-insensitively`() {
+        allKinds
+            .withPropertyValues(
+                "ontrack.config.extension.ai.enabled=true",
+                "ontrack.config.extension.ai.provider=anthropic",
+                "ontrack.config.extension.ai.models=my-claude-deployment",
+                "ontrack.config.extension.ai.anthropic.variant=foundry",
+                "ontrack.config.extension.ai.anthropic.foundry.resource=my-resource",
+                "ontrack.config.extension.ai.anthropic.foundry.authentication=entra-id",
+                "ontrack.config.extension.ai.anthropic.foundry.entra-id.tenant-id=my-tenant",
+                "ontrack.config.extension.ai.anthropic.foundry.entra-id.client-id=my-client",
+                "ontrack.config.extension.ai.anthropic.foundry.entra-id.client-secret=my-secret",
+            )
+            .run { context ->
+                assertNull(context.startupFailure)
+                assertEquals("anthropic", context.getBean(AIProvider::class.java).kind)
+            }
+    }
+
+    @Test
+    fun `A missing credential fails the startup, rather than being read from the environment`() {
+        allKinds
+            .withPropertyValues(
+                "ontrack.config.extension.ai.enabled=true",
+                "ontrack.config.extension.ai.provider=anthropic",
+                "ontrack.config.extension.ai.models=claude-sonnet",
+            )
+            .run { context ->
+                val failure = assertNotNull(context.startupFailure)
+                val cause = assertIs<AIConfigurationException>(rootCause(failure))
+                assertEquals(
+                    "The AI assistant is enabled (ontrack.config.extension.ai.enabled) but its configuration is incomplete:\n" +
+                            "- ontrack.config.extension.ai.anthropic.api-key must be set for the anthropic provider",
                     cause.message
                 )
             }

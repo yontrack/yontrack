@@ -25,6 +25,8 @@ interface AIProvider {
      * @param model Model to call, one of the allowed models
      * @param conversation Conversation to send
      * @return Reply of the model, with the token usage of this call
+     * @throws AIProviderException When the call fails: one subclass per kind of failure
+     * (authentication, rate limit, unknown model, timeout, any other), with no secret in its message
      */
     fun call(model: String, conversation: AIConversation): AIReply
 

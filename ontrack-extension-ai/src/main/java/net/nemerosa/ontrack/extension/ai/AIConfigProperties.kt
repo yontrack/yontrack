@@ -3,7 +3,10 @@ package net.nemerosa.ontrack.extension.ai
 import net.nemerosa.ontrack.common.api.APIDescription
 import net.nemerosa.ontrack.common.api.APIName
 import org.springframework.boot.context.properties.ConfigurationProperties
+import org.springframework.boot.convert.DurationUnit
 import org.springframework.stereotype.Component
+import java.time.Duration
+import java.time.temporal.ChronoUnit
 
 /**
  * Static configuration of the AI assistant (ADR 0025).
@@ -37,8 +40,11 @@ class AIConfigProperties {
     var enabled: Boolean = false
 
     @APIDescription(
-        "Kind of the model provider. `mock` replays scripted replies, for tests and demonstrations " +
-                "only. Required when the assistant is enabled."
+        "Kind of the model provider: `anthropic` (the Anthropic API, or Claude on Microsoft Foundry), " +
+                "`bedrock` (Amazon Bedrock, Converse API), `openai-compatible` (any Chat Completions API: " +
+                "OpenAI, Azure/Foundry OpenAI, OpenRouter, LiteLLM, vLLM, Ollama...), or `mock`, which " +
+                "replays scripted replies, for tests and demonstrations only. Only the provider of this " +
+                "kind is built. Required when the assistant is enabled."
     )
     var provider: String = ""
 
@@ -54,8 +60,170 @@ class AIConfigProperties {
     )
     var defaultModel: String = ""
 
+    @APIDescription(
+        "Timeout of one call to the model, for the `anthropic`, `bedrock` and `openai-compatible` " +
+                "providers. A call taking longer fails the turn."
+    )
+    @DurationUnit(ChronoUnit.SECONDS)
+    var timeout: Duration = Duration.ofSeconds(120)
+
+    @APIDescription(
+        "Number of times the client of the provider retries a call which failed on a connection " +
+                "error, a timeout, a rate limit or a server error, before the turn fails. 0 disables the " +
+                "retries."
+    )
+    var maxRetries: Int = 2
+
+    @APIDescription("Options of the `anthropic` provider")
+    var anthropic = AnthropicProperties()
+
+    @APIDescription("Options of the `bedrock` provider")
+    var bedrock = BedrockProperties()
+
+    @APIDescription("Options of the `openai-compatible` provider")
+    var openaiCompatible = OpenAICompatibleProperties()
+
     @APIDescription("Options of the `mock` provider")
     var mock = MockProperties()
+
+    /**
+     * Where the `anthropic` provider calls Claude.
+     */
+    enum class AnthropicVariant {
+        /** The Anthropic API */
+        ANTHROPIC,
+
+        /** Claude on Microsoft Foundry */
+        FOUNDRY,
+    }
+
+    /**
+     * Options of the `anthropic` provider.
+     */
+    class AnthropicProperties {
+        @APIDescription(
+            "Where Claude is called: `ANTHROPIC` for the Anthropic API, `FOUNDRY` for Claude on " +
+                    "Microsoft Foundry. The Messages API, the tool calls and the token usage are the same."
+        )
+        var variant: AnthropicVariant = AnthropicVariant.ANTHROPIC
+
+        @APIDescription(
+            "API key. Required, but for Claude on Foundry with the Entra ID authentication. " +
+                    "A secret: it never appears in a log nor in a message."
+        )
+        var apiKey: String = ""
+
+        @APIDescription(
+            "Base URL of the API. For the Anthropic API, `https://api.anthropic.com` when blank. For " +
+                    "Claude on Foundry, the `/anthropic` endpoint of the resource " +
+                    "(`https://<resource>.services.ai.azure.com/anthropic`), when `foundry.resource` is not set."
+        )
+        var baseUrl: String = ""
+
+        @APIDescription("Maximum number of tokens of one reply, which the Messages API requires")
+        var maxTokens: Int = 4096
+
+        @APIDescription("Options of Claude on Microsoft Foundry, used when `variant` is `FOUNDRY`")
+        var foundry = FoundryProperties()
+
+        /**
+         * Options of Claude on Microsoft Foundry.
+         */
+        class FoundryProperties {
+            @APIDescription(
+                "Name of the Foundry resource, giving the endpoint " +
+                        "`https://<resource>.services.ai.azure.com/anthropic`. Exactly one of `resource` and " +
+                        "`base-url` must be set. The models are the names of the deployments."
+            )
+            var resource: String = ""
+
+            @APIDescription(
+                "Authentication to Foundry: `API_KEY` sends `anthropic.api-key`, `ENTRA_ID` gets a token from " +
+                        "Microsoft Entra ID for a service principal (client secret) or a workload identity " +
+                        "(federated token file). Managed identities are not supported."
+            )
+            var authentication: FoundryAuthentication = FoundryAuthentication.API_KEY
+
+            @APIDescription("Microsoft Entra ID, used when `authentication` is `ENTRA_ID`")
+            var entraId = EntraIdProperties()
+        }
+    }
+
+    /**
+     * Authentication to Claude on Microsoft Foundry.
+     */
+    enum class FoundryAuthentication {
+        /** API key of the resource */
+        API_KEY,
+
+        /** Token from Microsoft Entra ID */
+        ENTRA_ID,
+    }
+
+    /**
+     * Microsoft Entra ID: the client credentials flow, with a secret or a federated token.
+     */
+    class EntraIdProperties {
+        @APIDescription("ID of the Entra ID tenant (directory)")
+        var tenantId: String = ""
+
+        @APIDescription("Client ID of the application (service principal) or of the workload identity")
+        var clientId: String = ""
+
+        @APIDescription(
+            "Client secret of the application. Exactly one of `client-secret` and " +
+                    "`federated-token-file` must be set. A secret: it never appears in a log nor in a message."
+        )
+        var clientSecret: String = ""
+
+        @APIDescription(
+            "Path to the federated token of a workload identity (on AKS, the value of " +
+                    "`AZURE_FEDERATED_TOKEN_FILE`), read again at each token request"
+        )
+        var federatedTokenFile: String = ""
+
+        @APIDescription("Entra ID authority host, for the sovereign clouds")
+        var authorityHost: String = "https://login.microsoftonline.com"
+    }
+
+    /**
+     * Options of the `bedrock` provider.
+     */
+    class BedrockProperties {
+        @APIDescription(
+            "AWS region of Bedrock, for example `eu-west-1`. Required. The credentials come from the " +
+                    "standard AWS credentials chain: system properties, environment variables, web " +
+                    "identity, profile, container and instance roles."
+        )
+        var region: String = ""
+
+        @APIDescription(
+            "Endpoint of the Bedrock runtime, to use instead of the one of the region (a VPC " +
+                    "endpoint, for example). Optional."
+        )
+        var endpoint: String = ""
+
+        @APIDescription("Maximum number of tokens of one reply")
+        var maxTokens: Int = 4096
+    }
+
+    /**
+     * Options of the `openai-compatible` provider.
+     */
+    class OpenAICompatibleProperties {
+        @APIDescription(
+            "Base URL of the Chat Completions API, the calls going to `<base-url>/chat/completions`: " +
+                    "`https://api.openai.com/v1`, `https://<resource>.openai.azure.com/openai/v1`, " +
+                    "`https://openrouter.ai/api/v1`, `http://localhost:11434/v1` for Ollama... Required."
+        )
+        var baseUrl: String = ""
+
+        @APIDescription(
+            "API key, sent as a bearer token. Optional: when blank, no `Authorization` header is sent " +
+                    "(Ollama, vLLM or LiteLLM without a key). A secret: it never appears in a log nor in a message."
+        )
+        var apiKey: String = ""
+    }
 
     /**
      * Options of the `mock` provider.
@@ -89,5 +257,11 @@ class AIConfigProperties {
 
         /** Property naming the default model */
         const val DEFAULT_MODEL = "$PREFIX.default-model"
+
+        /** Property of the timeout of a call */
+        const val TIMEOUT = "$PREFIX.timeout"
+
+        /** Property of the number of retries of a call */
+        const val MAX_RETRIES = "$PREFIX.max-retries"
     }
 }
