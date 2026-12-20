@@ -127,7 +127,7 @@ class AIMockIT : AbstractQLKTITSupport() {
 
     @Test
     fun `GraphQL - the assistant is available, with its models`() {
-        asUser {
+        asAdmin {
             run("{ aiAssistant { available models defaultModel } }") { data ->
                 val node = data.path("aiAssistant")
                 assertEquals(true, node.path("available").asBoolean())
@@ -140,7 +140,7 @@ class AIMockIT : AbstractQLKTITSupport() {
     @Test
     fun `GraphQL - licence off, the assistant is unavailable`() {
         withoutAILicence {
-            asUser {
+            asAdmin {
                 run("{ aiAssistant { available models defaultModel } }") { data ->
                     val node = data.path("aiAssistant")
                     assertEquals(false, node.path("available").asBoolean())

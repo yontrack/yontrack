@@ -61,7 +61,7 @@ A read-only token holds only these functions of its owner:
   `NotificationRecordingAccess`, `WorkflowAudit`).
 
 Every other function is denied, including those gating both reads and writes (`AccountManagement`,
-`GlobalSettings`, `ApplicationManagement`). The read-only token of an administrator therefore cannot
+`GlobalSettings`, `ApplicationManagement`), and the use of the AI assistant (`AssistantUse`). The read-only token of an administrator therefore cannot
 list the tokens of other accounts, read the settings, or see the jobs and the recordings these gate.
 
 ### How a client checks

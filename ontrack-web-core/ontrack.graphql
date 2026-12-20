@@ -71,7 +71,7 @@ union BuildPromotionInfoItemData = PromotionLevel | PromotionRun
 
 "Whether the AI assistant is available to the current user, and with which models"
 type AIAssistantAvailability {
-  "Whether the assistant is available to the current user: enabled by the deployer and allowed by the licence"
+  "Whether the assistant is available to the current user: enabled by the deployer, allowed by the licence, and the user holds the AssistantUse function"
   available: Boolean!
   "Model used when the user does not choose one - null when the assistant is not available"
   defaultModel: String
@@ -6525,7 +6525,7 @@ type Query {
     "Restricts the list to the agents of this owner, given by email"
     owner: String
   ): [Account!]!
-  "Whether the AI assistant is available to the current user - enabled by the deployer and allowed by the licence - and which models are listed."
+  "Whether the AI assistant is available to the current user - enabled by the deployer, allowed by the licence, and the user holds the AssistantUse function - and which models are listed."
   aiAssistant: AIAssistantAvailability!
   "Public keys of the instance, with which the endorsements of the entries of its trails are verified - empty while no key exists"
   auditTrailKeys: [AuditTrailKey!]!

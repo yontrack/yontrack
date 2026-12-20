@@ -11,7 +11,7 @@ import net.nemerosa.ontrack.common.api.APIName
 @APIName("AIAssistantAvailability")
 @APIDescription("Whether the AI assistant is available to the current user, and with which models")
 data class AIAssistantAvailability(
-    @APIDescription("Whether the assistant is available to the current user: enabled by the deployer and allowed by the licence")
+    @APIDescription("Whether the assistant is available to the current user: enabled by the deployer, allowed by the licence, and the user holds the AssistantUse function")
     val available: Boolean,
     @APIDescription("Models the user may choose from - empty when the assistant is not available. A user chooses only when there are several.")
     val models: List<String>,

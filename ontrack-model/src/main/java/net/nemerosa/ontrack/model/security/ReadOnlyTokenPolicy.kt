@@ -126,6 +126,8 @@ object ReadOnlyTokenPolicy {
         "$ENVIRONMENTS.SlotPipelineDelete",
         // Operating the auto-versioning
         "$AUTO_VERSIONING.AutoVersioningReschedule",
+        // Using the AI assistant: every turn calls a model and costs money, for people only
+        "net.nemerosa.ontrack.extension.ai.security.AssistantUse",
     )
 
     /**

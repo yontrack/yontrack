@@ -40,7 +40,7 @@ class GQLRootQueryAIAssistant(
             .name("aiAssistant")
             .description(
                 "Whether the AI assistant is available to the current user - enabled by the deployer " +
-                        "and allowed by the licence - and which models are listed."
+                        "allowed by the licence, and the user holds the AssistantUse function - and which models are listed."
             )
             .type(GraphQLNonNull(GraphQLTypeReference(gqlTypeAIAssistantAvailability.typeName)))
             .dataFetcher { aiService.getAvailability() }

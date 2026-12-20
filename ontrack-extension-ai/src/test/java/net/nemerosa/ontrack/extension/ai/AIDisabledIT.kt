@@ -5,6 +5,7 @@ import net.nemerosa.ontrack.extension.ai.provider.AIProvider
 import net.nemerosa.ontrack.extension.ai.provider.AIProviderFactory
 import net.nemerosa.ontrack.extension.ai.provider.AIUserMessage
 import net.nemerosa.ontrack.graphql.AbstractQLKTITSupport
+import net.nemerosa.ontrack.model.security.Roles
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
@@ -38,6 +39,15 @@ class AIDisabledIT : AbstractQLKTITSupport() {
             }
         }
         assertEquals("The AI assistant is not enabled (ontrack.config.extension.ai.enabled).", ex.message)
+    }
+
+    @Test
+    fun `Enabled is checked before the authorization`() {
+        asAccountWithGlobalRole(Roles.GLOBAL_PARTICIPANT) {
+            assertThrows<AIDisabledException> {
+                aiService.call(AIConversation(systemPrompt = "You help.", messages = listOf(AIUserMessage("Hi"))))
+            }
+        }
     }
 
     @Test

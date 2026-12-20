@@ -52,6 +52,15 @@ and [reschedule](../integrations/auto-versioning/auto-versioning.md#rescheduling
 auto-versioning requests targeting any of them. It can do nothing else, and is meant to be held
 together with another role, like _PARTICIPANT_.
 
+An **AI_ASSISTANT_USER** (_AI assistant user_) can use the AI assistant: it holds the `AssistantUse`
+global function, and nothing else. It is meant to be held together with another role, like
+_PARTICIPANT_. Every turn of the assistant calls a model and costs money, so using it is opt-in:
+only the administrators and the accounts and groups given this role hold `AssistantUse` - no other
+built-in role, and no setting grants it to everyone. It is never granted to an
+[agent](../agents/index.md) nor to a [read-only token](tokens.md), whatever their account holds. The
+assistant is used only when it is also enabled by the deployer and allowed by the
+[licence](../appendix/licensing.md), which are checked first.
+
 A **PARTICIPANT** can view all projects, and can add comments to all validation runs.
 
 A **READ_ONLY** can view all projects, but cannot perform any action on them.
