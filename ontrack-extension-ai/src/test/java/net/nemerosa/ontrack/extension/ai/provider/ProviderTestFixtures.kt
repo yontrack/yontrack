@@ -39,12 +39,14 @@ object ProviderTestFixtures {
         )
     )
 
-    /** Configuration with short timeouts and no retry, for the tests */
+    /** Configuration with a test timeout and no retry, for the tests */
     fun config(provider: String, model: String, code: AIConfigProperties.() -> Unit) = AIConfigProperties().apply {
         enabled = true
         this.provider = provider
         models = listOf(model)
-        timeout = Duration.ofMillis(500)
+        // Generous enough for the cold start of an SDK client on a loaded CI runner (the first call of
+        // a test class initialises the SDK, signs, connects); the timeout tests use [SLOW], well above it.
+        timeout = Duration.ofSeconds(5)
         maxRetries = 0
         code()
     }
@@ -61,7 +63,7 @@ object ProviderTestFixtures {
     }
 
     /** Delay longer than the timeout of [config] */
-    val SLOW: Duration = Duration.ofSeconds(3)
+    val SLOW: Duration = Duration.ofSeconds(8)
 
     fun assertUsage(reply: AIReply, input: Long, output: Long) {
         assertEquals(input, reply.usage.inputTokens, "Input tokens")
