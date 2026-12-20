@@ -54,7 +54,7 @@ An instance started without a key stops at once, and its log says where to get o
 | `extension.scorecard`               | Delivery scorecard                  | The [estates](../scorecard/estates.md) and the readings of the projects in them. The [scorecard](../scorecard/scorecard.md) of a project on its own is not licensed. |
 | `extension.audit-trail`             | Audit trail                         | Writing the [audit trail](../audit-trail/index.md) of the builds, and their evidence. A trail already written stays readable. |
 | `extension.agents`                  | Agent governance                    | The rulings on [agents](#agent-governance) and their activity. Recording them is not licensed. |
-| `extension.ai`                      | AI assistant                        | The AI assistant, which calls a model through the provider set by the deployer (`ontrack.config.extension.ai.*`, off by default). What it helps to author works without it. |
+| `extension.ai`                      | AI assistant                        | The [AI assistant](../ai-assistant/index.md), which calls a model through the provider set by the deployer (`ontrack.config.extension.ai.*`, off by default). What it helps to author works without it. |
 
 ## Agent governance
 

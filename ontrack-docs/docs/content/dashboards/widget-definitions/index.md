@@ -97,8 +97,9 @@ that the preview displays something at once and shows what each part does.
 
     When the AI assistant is enabled on your instance and you are allowed to use it, the designer
     has a third area, a conversation in which you describe the widget you want and get a proposal
-    for the query, the variables and the view. It is described in the documentation of the
-    assistant. Everything on this page works without it.
+    for the query, the variables and the view. See [Using the assistant](../../ai-assistant/using.md),
+    and [AI assistant](../../ai-assistant/index.md) for what it sends to its provider. Everything on
+    this page works without it.
 
 ### Saving is automatic
 

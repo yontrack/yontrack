@@ -52,7 +52,7 @@ and [reschedule](../integrations/auto-versioning/auto-versioning.md#rescheduling
 auto-versioning requests targeting any of them. It can do nothing else, and is meant to be held
 together with another role, like _PARTICIPANT_.
 
-An **AI_ASSISTANT_USER** (_AI assistant user_) can use the AI assistant: it holds the `AssistantUse`
+An **AI_ASSISTANT_USER** (_AI assistant user_) can use the [AI assistant](../ai-assistant/index.md): it holds the `AssistantUse`
 global function, and nothing else. It is meant to be held together with another role, like
 _PARTICIPANT_. Every turn of the assistant calls a model and costs money, so using it is opt-in:
 only the administrators and the accounts and groups given this role hold `AssistantUse` - no other
