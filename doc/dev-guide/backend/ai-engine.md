@@ -27,8 +27,40 @@ schema, a tool error, a refused write: each is a result, `{"error": "..."}`, whi
 and can act on. Only a failure of the model call itself, or of the checks of the turn (enabled,
 licensed, `AssistantUse`), ends the turn with an `ERROR` step.
 
-The caps on the turns per session, the tool calls per turn and the tokens per turn (#2251) are
-checked in that loop (`AIAssistantSessionEngine.runLoop`, the two places marked *Seam of #2251*).
+## Caps, usage, audit and retention
+
+The caps are static properties (`ontrack.config.extension.ai.*`, checked at startup):
+
+| Property                  | Default   | Checked                                                         |
+|---------------------------|-----------|-----------------------------------------------------------------|
+| `max-turns-per-session`   | 50        | before each call to the model: the number of the turn           |
+| `max-tool-calls-per-turn` | 25        | before each tool call: the results stored in the turn           |
+| `max-tokens-per-turn`     | 500 000   | before each call to the model: the tokens of the turn's replies |
+| `daily-token-budget`      | 2 000 000 | before each call to the model: the usage of the user today      |
+| `session-retention`       | 30 days   | daily, by the retention job                                     |
+
+All of them are computed from what is stored (ADR 0021), in `AIAssistantCaps`, the loop running
+one tool call per iteration so that the count is always read back. A cap reached ends the turn with
+a `CAP_REACHED` step, whose text says which cap in words for the user and whose `cap` names it; the
+session stays readable, and the next message is a new turn. A cap stops the turn *before* a call,
+never during one: the call which crosses the tokens cap or the budget is not cut short.
+
+**The daily budget** is the UTC day. It is summed from `AI_ASSISTANT_USAGE`, one row per call to the
+model, written in the transaction of its `MODEL_REPLY` step - even when the step is not stored,
+the session having gone meanwhile. The table is not linked to the sessions: deleting a session never
+gives its tokens back. `aiAssistantDailyBudget` gives the user what remains.
+
+**The audit** is one `ai_assistant_session_end` event per session, posted in the transaction which
+deletes it (`AIAssistantSessionEnding`): by its owner (`DELETED`), by the feature owning its context
+(`CLOSED`, `AIAssistantSessionService.closeSessions`) or by the retention (`EXPIRED`). It holds the
+owner, the assistant, the model, the turns and the token totals - never any content. The deletion of
+an account deletes its sessions without an event.
+
+**The retention** (`AIAssistantSessionRetentionJob`, daily) deletes the sessions with no activity for
+`session-retention`, and the usage older than the previous day.
+
+**The metrics** (`AIAssistantMetrics`) count the tokens, the turns, the tool calls, the failures and
+the caps reached, tagged by assistant, provider and model - never by user.
 
 ## Adding a tool
 

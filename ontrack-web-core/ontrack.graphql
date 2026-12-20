@@ -79,6 +79,20 @@ type AIAssistantAvailability {
   models: [String!]!
 }
 
+"Daily token budget of a user, across all their sessions. The day is the UTC day."
+type AIAssistantDailyBudget {
+  "Tokens a user may use in a day, input and output"
+  budget: Int!
+  "Whether nothing remains: the turns stop before calling the model"
+  exhausted: Boolean!
+  "Tokens which remain today, never negative"
+  remaining: Int!
+  "When the budget is renewed, the next midnight: UTC, ISO 8601"
+  resetsAt: String!
+  "Tokens used today, by every session - deleted ones included"
+  used: Int!
+}
+
 "Conversation between a user and an AI assistant, made of turns. Visible to its owner only."
 type AIAssistantSession {
   "ID of the assistant"
@@ -124,6 +138,8 @@ type AIAssistantSessionPayload implements PayloadInterface {
 
 "Step of an assistant session, stored as soon as it happens"
 type AIAssistantSessionStep {
+  "Cap which ended the turn, for a cap reached"
+  cap: AIAssistantCap
   "Input tokens of the call to the model, for a model reply"
   inputTokens: Int!
   kind: AIAssistantSessionStepKind!
@@ -4333,7 +4349,7 @@ type Mutation {
   ): CreateWebhookPayload
   "Creates a widget definition, as a draft private to its author"
   createWidgetDefinitionDraft(input: CreateWidgetDefinitionDraftInput!): WidgetDefinitionPayload
-  "Deletes an assistant session of the current user, with its steps"
+  "Deletes an assistant session of the current user, with its steps. Its tokens stay in the daily budget of the user."
   deleteAIAssistantSession(input: DeleteAIAssistantSessionInput!): DeletionPayload
   "Deletes an account"
   deleteAccount(
@@ -6624,6 +6640,8 @@ type Query {
     "Only the sessions about this"
     context: AIAssistantSessionContextInput
   ): [AIAssistantSession!]!
+  "Daily token budget of the current user: what was used today and what remains. Refused when the assistant is not available to the current user."
+  aiAssistantDailyBudget: AIAssistantDailyBudget!
   "Public keys of the instance, with which the endorsements of the entries of its trails are verified - empty while no key exists"
   auditTrailKeys: [AuditTrailKey!]!
   "Status of the audit trail: licence, evidence storage and instance key - requires the global settings"
@@ -10063,6 +10081,18 @@ type WidgetLayout {
   y: Int!
 }
 
+"Cap on the use of the assistant, set by the configuration"
+enum AIAssistantCap {
+  "Daily token budget of the user"
+  DAILY_BUDGET
+  "Maximum number of tokens in a turn"
+  TOKENS_PER_TURN
+  "Maximum number of tool calls in a turn"
+  TOOL_CALLS_PER_TURN
+  "Maximum number of turns of a session"
+  TURNS_PER_SESSION
+}
+
 "Whether a turn of an assistant session is being processed"
 enum AIAssistantSessionState {
   "No turn being processed: the session waits for a message"
@@ -10073,6 +10103,8 @@ enum AIAssistantSessionState {
 
 "Kind of a step of an assistant session"
 enum AIAssistantSessionStepKind {
+  "A cap was reached: the turn is over, the text says which cap, in words for the user"
+  CAP_REACHED
   "The turn failed: it is over"
   ERROR
   "Reply of the model to one call: a text, tool calls, or both"

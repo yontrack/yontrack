@@ -1,11 +1,17 @@
 package net.nemerosa.ontrack.extension.ai
 
+import net.nemerosa.ontrack.extension.ai.AIConfigProperties.Companion.DAILY_TOKEN_BUDGET
 import net.nemerosa.ontrack.extension.ai.AIConfigProperties.Companion.DEFAULT_MODEL
+import net.nemerosa.ontrack.extension.ai.AIConfigProperties.Companion.MAX_TOKENS_PER_TURN
+import net.nemerosa.ontrack.extension.ai.AIConfigProperties.Companion.MAX_TOOL_CALLS_PER_TURN
+import net.nemerosa.ontrack.extension.ai.AIConfigProperties.Companion.MAX_TURNS_PER_SESSION
 import net.nemerosa.ontrack.extension.ai.AIConfigProperties.Companion.MODELS
 import net.nemerosa.ontrack.extension.ai.AIConfigProperties.Companion.PROVIDER
+import net.nemerosa.ontrack.extension.ai.AIConfigProperties.Companion.SESSION_RETENTION
 import net.nemerosa.ontrack.extension.ai.AIConfigProperties.Companion.TOOL_RESULT_MAX_SIZE
 import net.nemerosa.ontrack.extension.ai.provider.AIProvider
 import net.nemerosa.ontrack.extension.ai.provider.AIProviderFactory
+import java.time.Duration
 
 /**
  * Checks of the static configuration of the assistant, and the building of its provider.
@@ -55,6 +61,21 @@ object AIConfigValidation {
         }
         if (config.toolResultMaxSize <= 0) {
             problems += "$TOOL_RESULT_MAX_SIZE must be positive"
+        }
+        if (config.maxTurnsPerSession <= 0) {
+            problems += "$MAX_TURNS_PER_SESSION must be positive"
+        }
+        if (config.maxToolCallsPerTurn <= 0) {
+            problems += "$MAX_TOOL_CALLS_PER_TURN must be positive"
+        }
+        if (config.maxTokensPerTurn <= 0) {
+            problems += "$MAX_TOKENS_PER_TURN must be positive"
+        }
+        if (config.dailyTokenBudget <= 0) {
+            problems += "$DAILY_TOKEN_BUDGET must be positive"
+        }
+        if (config.sessionRetention < Duration.ofDays(1)) {
+            problems += "$SESSION_RETENTION must be at least one day"
         }
         if (factory != null) {
             problems += factory.validate(config)

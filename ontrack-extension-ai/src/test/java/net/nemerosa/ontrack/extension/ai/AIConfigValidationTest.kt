@@ -133,4 +133,32 @@ class AIConfigValidationTest {
             AIConfigValidation.validate(config, factories)
         )
     }
+
+    @Test
+    fun `The caps must be positive, and the retention at least one day`() {
+        val config = config().apply {
+            maxTurnsPerSession = 0
+            maxToolCallsPerTurn = -1
+            maxTokensPerTurn = 0
+            dailyTokenBudget = 0
+            sessionRetention = java.time.Duration.ofHours(12)
+        }
+        assertEquals(
+            listOf(
+                "ontrack.config.extension.ai.max-turns-per-session must be positive",
+                "ontrack.config.extension.ai.max-tool-calls-per-turn must be positive",
+                "ontrack.config.extension.ai.max-tokens-per-turn must be positive",
+                "ontrack.config.extension.ai.daily-token-budget must be positive",
+                "ontrack.config.extension.ai.session-retention must be at least one day",
+            ),
+            AIConfigValidation.validate(config, factories)
+        )
+    }
+
+    @Test
+    fun `The default caps are valid`() {
+        val config = config()
+        assertEquals(emptyList(), AIConfigValidation.validate(config, factories))
+        assertEquals(java.time.Duration.ofDays(30), config.sessionRetention)
+    }
 }

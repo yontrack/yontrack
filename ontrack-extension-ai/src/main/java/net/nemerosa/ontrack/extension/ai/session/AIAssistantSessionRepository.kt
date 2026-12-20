@@ -12,7 +12,8 @@ import javax.sql.DataSource
 
 /**
  * Storage of the [assistant sessions][AIAssistantSession] and of their [steps][AIAssistantSessionStep]
- * (`AI_ASSISTANT_SESSIONS`, `AI_ASSISTANT_SESSION_STEPS`).
+ * (`AI_ASSISTANT_SESSIONS`, `AI_ASSISTANT_SESSION_STEPS`), and of the usage of the model
+ * (`AI_ASSISTANT_USAGE`), which outlives the sessions.
  *
  * Every write of a step locks the row of its session (`FOR UPDATE`) in the transaction which
  * numbers and stores the step: the steps of a session are numbered in the order they are committed,
@@ -94,15 +95,80 @@ class AIAssistantSessionRepository(
     }
 
     /**
-     * Deletes a session of an account, with its steps.
+     * Deletes a session of an account, with its steps - not its [usage][addTurnStep].
      *
-     * @return Whether the session was found and deleted
+     * @return The session as it was deleted, with the name of its owner, null when there was none:
+     * of two concurrent deletions, only one gets it
      */
-    fun deleteSession(accountId: Int, id: String): Boolean =
+    fun deleteSession(accountId: Int, id: String): Pair<AIAssistantSession, String>? =
+        deleteSessions("s.ID = :id AND s.ACCOUNT_ID = :accountId", mapOf("id" to id, "accountId" to accountId))
+            .firstOrNull()
+
+    /**
+     * Deletes a session, whoever owns it, with its steps - not its usage.
+     *
+     * @return The session as it was deleted, with the name of its owner, null when there was none
+     */
+    fun deleteSessionById(id: String): Pair<AIAssistantSession, String>? =
+        deleteSessions("s.ID = :id", mapOf("id" to id)).firstOrNull()
+
+    /**
+     * Deletes the sessions about something, whoever owns them, with their steps - not their usage.
+     *
+     * @return The sessions as they were deleted, with the names of their owners
+     */
+    fun deleteSessionsByContext(context: AIAssistantSessionContext): List<Pair<AIAssistantSession, String>> =
+        deleteSessions(
+            "s.CONTEXT_TYPE = :contextType AND s.CONTEXT_ID = :contextId",
+            mapOf("contextType" to context.type, "contextId" to context.id),
+        )
+
+    private fun deleteSessions(criteria: String, params: Map<String, Any?>): List<Pair<AIAssistantSession, String>> =
+        namedParameterJdbcTemplate!!.query(
+            """
+                DELETE FROM AI_ASSISTANT_SESSIONS s
+                USING ACCOUNTS a
+                WHERE a.ID = s.ACCOUNT_ID AND $criteria
+                RETURNING s.*, a.EMAIL AS OWNER_NAME
+            """.trimIndent(),
+            params,
+        ) { rs, _ -> toSession(rs) to rs.getString("OWNER_NAME") }
+
+    /**
+     * IDs of the sessions with no activity since [before], whoever owns them.
+     */
+    fun findIdleSessionIds(before: LocalDateTime): List<String> =
+        namedParameterJdbcTemplate!!.queryForList(
+            "SELECT ID FROM AI_ASSISTANT_SESSIONS WHERE LAST_ACTIVITY < :before ORDER BY LAST_ACTIVITY",
+            mapOf("before" to dateTimeForDB(before)),
+            String::class.java,
+        ).filterNotNull()
+
+    /**
+     * Tokens, input and output, of the calls to the model for an account since a time, whatever the
+     * sessions, deleted ones included.
+     */
+    fun getUsedTokens(accountId: Int, since: LocalDateTime): Long =
+        namedParameterJdbcTemplate!!.queryForObject(
+            """
+                SELECT COALESCE(SUM(INPUT_TOKENS + OUTPUT_TOKENS), 0)
+                FROM AI_ASSISTANT_USAGE
+                WHERE ACCOUNT_ID = :accountId AND TIMESTAMP >= :since
+            """.trimIndent(),
+            mapOf("accountId" to accountId, "since" to dateTimeForDB(since)),
+            Long::class.java,
+        ) ?: 0
+
+    /**
+     * Deletes the usage recorded before a time.
+     *
+     * @return Number of records deleted
+     */
+    fun deleteUsageBefore(before: LocalDateTime): Int =
         namedParameterJdbcTemplate!!.update(
-            "DELETE FROM AI_ASSISTANT_SESSIONS WHERE ID = :id AND ACCOUNT_ID = :accountId",
-            mapOf("id" to id, "accountId" to accountId),
-        ) > 0
+            "DELETE FROM AI_ASSISTANT_USAGE WHERE TIMESTAMP < :before",
+            mapOf("before" to dateTimeForDB(before)),
+        )
 
     /**
      * Steps of a session, by turn, then by number.
@@ -176,6 +242,10 @@ class AIAssistantSessionRepository(
      * Stores a step of a turn being processed. The tokens of a model reply are added to the totals
      * of the session.
      *
+     * The [usage] of a call to the model is recorded first, in the same transaction, even when the
+     * step is not stored: the tokens were spent, the session being gone or not.
+     *
+     * @param usage Usage record of the call to the model, for a model reply
      * @param completes Whether this step ends the turn: the session goes back to idle when it was its
      * last turn
      * @return Whether the step was stored - not when the session does not exist any longer, or when
@@ -190,8 +260,12 @@ class AIAssistantSessionRepository(
         text: String?,
         data: AIAssistantSessionStepData = AIAssistantSessionStepData(),
         usage: AITokenUsage = AITokenUsage(),
+        usageRecord: AIAssistantUsageRecord? = null,
         completes: Boolean,
     ): Boolean {
+        if (usageRecord != null) {
+            insertUsage(usageRecord, time, usage)
+        }
         val session = lockSession(sessionId) ?: return false
         if (turn <= session.completedTurn || turn > session.lastTurn) {
             return false
@@ -235,6 +309,28 @@ class AIAssistantSessionRepository(
             )
         )
         return true
+    }
+
+    private fun insertUsage(record: AIAssistantUsageRecord, time: LocalDateTime, usage: AITokenUsage) {
+        namedParameterJdbcTemplate!!.update(
+            """
+                INSERT INTO AI_ASSISTANT_USAGE (
+                    ACCOUNT_ID, SESSION_ID, TIMESTAMP, ASSISTANT, PROVIDER, MODEL, INPUT_TOKENS, OUTPUT_TOKENS
+                ) VALUES (
+                    :accountId, :sessionId, :timestamp, :assistant, :provider, :model, :inputTokens, :outputTokens
+                )
+            """.trimIndent(),
+            mapOf(
+                "accountId" to record.accountId,
+                "sessionId" to record.sessionId,
+                "timestamp" to dateTimeForDB(time),
+                "assistant" to record.assistant,
+                "provider" to record.provider,
+                "model" to record.model,
+                "inputTokens" to usage.inputTokens,
+                "outputTokens" to usage.outputTokens,
+            )
+        )
     }
 
     private fun lockSession(sessionId: String): AIAssistantSession? =
@@ -305,6 +401,7 @@ class AIAssistantSessionRepository(
             toolResults = data.toolResults,
             inputTokens = rs.getLong("INPUT_TOKENS"),
             outputTokens = rs.getLong("OUTPUT_TOKENS"),
+            cap = data.cap,
         )
     }
 }

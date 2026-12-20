@@ -14,7 +14,7 @@ import net.nemerosa.ontrack.json.asJson
 object AIAssistantSessionMessages {
 
     /**
-     * Messages sent to the model, from the stored steps, in order. The errors are not sent.
+     * Messages sent to the model, from the stored steps, in order. The errors and the caps reached are not sent.
      *
      * The result of each tool call is stored as a step of its own: the results of the calls of a
      * model reply are sent as **one** message, in the order of the calls, as the providers expect.
@@ -45,6 +45,8 @@ object AIAssistantSessionMessages {
                 // Results without a reply calling the tools: not sent
                 AIAssistantSessionStepKind.TOOL_RESULTS -> {}
                 AIAssistantSessionStepKind.ERROR -> {}
+                // A cap reached is for the user, not for the model
+                AIAssistantSessionStepKind.CAP_REACHED -> {}
             }
         }
         return messages

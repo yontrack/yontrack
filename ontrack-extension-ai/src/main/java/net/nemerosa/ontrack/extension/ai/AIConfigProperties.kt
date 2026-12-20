@@ -81,6 +81,41 @@ class AIConfigProperties {
     )
     var toolResultMaxSize: Int = 20_000
 
+    @APIDescription(
+        "Maximum number of turns of one session - a turn being a message of the user and everything done " +
+                "to answer it. A message beyond it is answered with a step saying the limit is reached: the " +
+                "user starts a new session."
+    )
+    var maxTurnsPerSession: Int = 50
+
+    @APIDescription(
+        "Maximum number of tool calls in one turn. Once it is reached, the turn stops with a step " +
+                "saying so, before the next tool call."
+    )
+    var maxToolCallsPerTurn: Int = 25
+
+    @APIDescription(
+        "Maximum number of tokens, input and output, of the calls to the model in one turn. Once it is " +
+                "reached, the turn stops with a step saying so, before the next call: the call which crosses " +
+                "it is not cut short."
+    )
+    var maxTokensPerTurn: Long = 500_000
+
+    @APIDescription(
+        "Daily budget of tokens, input and output, of each user, across all their sessions. The day is " +
+                "the UTC day: the budget is renewed at midnight UTC. Computed from the usage stored with each " +
+                "call to the model, which deleting a session does not remove. Once it is used up, the turns " +
+                "stop with a step saying so, before the next call to the model."
+    )
+    var dailyTokenBudget: Long = 2_000_000
+
+    @APIDescription(
+        "Sessions with no activity - no message, no step - for this long are deleted by a daily job, " +
+                "which records their end in the events. In days when no unit is given."
+    )
+    @DurationUnit(ChronoUnit.DAYS)
+    var sessionRetention: Duration = Duration.ofDays(30)
+
     @APIDescription("Options of the `anthropic` provider")
     var anthropic = AnthropicProperties()
 
@@ -273,5 +308,20 @@ class AIConfigProperties {
 
         /** Property of the maximum size of a tool result */
         const val TOOL_RESULT_MAX_SIZE = "$PREFIX.tool-result-max-size"
+
+        /** Property of the maximum number of turns per session */
+        const val MAX_TURNS_PER_SESSION = "$PREFIX.max-turns-per-session"
+
+        /** Property of the maximum number of tool calls per turn */
+        const val MAX_TOOL_CALLS_PER_TURN = "$PREFIX.max-tool-calls-per-turn"
+
+        /** Property of the maximum number of tokens per turn */
+        const val MAX_TOKENS_PER_TURN = "$PREFIX.max-tokens-per-turn"
+
+        /** Property of the daily token budget per user */
+        const val DAILY_TOKEN_BUDGET = "$PREFIX.daily-token-budget"
+
+        /** Property of the retention of the idle sessions */
+        const val SESSION_RETENTION = "$PREFIX.session-retention"
     }
 }

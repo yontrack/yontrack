@@ -1,6 +1,7 @@
 package net.nemerosa.ontrack.extension.ai.graphql
 
 import net.nemerosa.ontrack.common.UserException
+import net.nemerosa.ontrack.extension.ai.session.AIAssistantDailyBudget
 import net.nemerosa.ontrack.extension.ai.session.AIAssistantSession
 import net.nemerosa.ontrack.extension.ai.session.AIAssistantSessionContext
 import net.nemerosa.ontrack.extension.ai.session.AIAssistantSessionService
@@ -31,6 +32,13 @@ class AIAssistantSessionController(
     @QueryMapping
     fun aiAssistantSessions(@Argument context: AIAssistantSessionContextInput?): List<AIAssistantSession> =
         aiAssistantSessionService.findSessions(context?.toContext())
+
+    @QueryMapping
+    fun aiAssistantDailyBudget(): AIAssistantDailyBudget =
+        aiAssistantSessionService.getDailyBudget()
+
+    @SchemaMapping
+    fun resetsAt(budget: AIAssistantDailyBudget): String = budget.resetsAt.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
 
     @SchemaMapping
     fun steps(session: AIAssistantSession, @Argument since: Int?): List<AIAssistantSessionStep> =

@@ -2,8 +2,11 @@ package net.nemerosa.ontrack.extension.ai.session
 
 import net.nemerosa.ontrack.common.BaseException
 import net.nemerosa.ontrack.common.Time
+import net.nemerosa.ontrack.extension.ai.AIConfigProperties
 import net.nemerosa.ontrack.extension.ai.AIModelClient
 import net.nemerosa.ontrack.extension.ai.AIService
+import net.nemerosa.ontrack.extension.ai.metrics.AIAssistantMeters
+import net.nemerosa.ontrack.extension.ai.metrics.AIAssistantMetricsSource
 import net.nemerosa.ontrack.extension.ai.provider.AIConversation
 import net.nemerosa.ontrack.extension.ai.tool.AIToolExecutor
 import net.nemerosa.ontrack.extension.ai.tool.AIToolRegistry
@@ -38,6 +41,10 @@ import javax.sql.DataSource
  *
  * A turn is a loop driven by the engine, one call to the model per iteration ([runLoop]): the tools
  * the model calls are run, and their results fed back, until the model answers without a tool call.
+ * The caps ([AIAssistantCaps]) are checked in that loop, from what is stored: before each tool call,
+ * and before each call to the model. A cap reached ends the turn with a
+ * [CAP_REACHED][AIAssistantSessionStepKind.CAP_REACHED] step.
+ *
  * See `doc/dev-guide/backend/ai-engine.md`.
  */
 @Component
@@ -48,11 +55,16 @@ class AIAssistantSessionEngine(
     private val toolRegistry: AIToolRegistry,
     private val toolExecutor: AIToolExecutor,
     private val repository: AIAssistantSessionRepository,
+    private val config: AIConfigProperties,
+    private val meters: AIAssistantMeters,
+    private val usage: AIAssistantUsage,
     private val dataSource: DataSource,
     transactionManager: PlatformTransactionManager,
 ) {
 
     private val logger = LoggerFactory.getLogger(AIAssistantSessionEngine::class.java)
+
+    private val caps = AIAssistantCaps(config)
 
     private val noTransaction = TransactionTemplate(transactionManager).apply {
         propagationBehavior = TransactionDefinition.PROPAGATION_NOT_SUPPORTED
@@ -99,7 +111,7 @@ class AIAssistantSessionEngine(
                 throw any
             }
             logger.info("Turn $turn of the assistant session $sessionId failed", any)
-            repository.addTurnStep(
+            val stored = repository.addTurnStep(
                 sessionId = sessionId,
                 turn = turn,
                 kind = AIAssistantSessionStepKind.ERROR,
@@ -107,6 +119,11 @@ class AIAssistantSessionEngine(
                 text = errorMessage(any),
                 completes = true,
             )
+            if (stored) {
+                val source = metricsSource(session)
+                meters.failure(source)
+                meters.turn(source)
+            }
         }
         return true
     }
@@ -127,31 +144,40 @@ class AIAssistantSessionEngine(
      */
     private fun runLoop(session: AIAssistantSession, turn: Int, client: AIModelClient) {
         val definition = definitionRegistry.getDefinition(session.assistant)
+        val source = metricsSource(session)
         while (true) {
             val steps = repository.findSteps(session.id, upToTurn = turn)
             val turnSteps = steps.filter { it.turn == turn }
             val pendingCalls = AIAssistantSessionMessages.pendingToolCalls(turnSteps)
             if (pendingCalls.isNotEmpty()) {
-                for (call in pendingCalls) {
-                    // Seam of #2251: the cap on the tool calls per turn is checked here
-                    val result = toolExecutor.execute(definition, call)
-                    val stored = repository.addTurnStep(
-                        sessionId = session.id,
-                        turn = turn,
-                        kind = AIAssistantSessionStepKind.TOOL_RESULTS,
-                        time = Time.now(),
-                        text = null,
-                        data = AIAssistantSessionStepData(toolResults = listOf(result)),
-                        completes = false,
-                    )
-                    if (!stored) {
-                        // The session is gone, or the turn is over
-                        return
-                    }
+                // One call per iteration, so that the cap is checked against what is stored
+                val call = pendingCalls.first()
+                val cap = caps.beforeToolCall(turnSteps)
+                if (cap != null) {
+                    capReached(session, turn, cap, source)
+                    return
                 }
+                val result = toolExecutor.execute(definition, call)
+                val stored = repository.addTurnStep(
+                    sessionId = session.id,
+                    turn = turn,
+                    kind = AIAssistantSessionStepKind.TOOL_RESULTS,
+                    time = Time.now(),
+                    text = null,
+                    data = AIAssistantSessionStepData(toolResults = listOf(result)),
+                    completes = false,
+                )
+                if (!stored) {
+                    // The session is gone, or the turn is over
+                    return
+                }
+                meters.toolCall(source)
             } else {
-                // Seam of #2251: the caps on the turns per session and on the tokens per turn are
-                // checked here, before each call to the model, from the stored steps of the turn
+                val cap = caps.beforeModelCall(turn, turnSteps, usage.dailyBudget(session.accountId))
+                if (cap != null) {
+                    capReached(session, turn, cap, source)
+                    return
+                }
                 val conversation = AIConversation(
                     systemPrompt = systemPrompt(definition, session),
                     messages = AIAssistantSessionMessages.toMessages(steps),
@@ -168,14 +194,51 @@ class AIAssistantSessionEngine(
                     text = reply.text,
                     data = AIAssistantSessionStepData(toolCalls = reply.toolCalls),
                     usage = reply.usage,
+                    usageRecord = AIAssistantUsageRecord(
+                        accountId = session.accountId,
+                        sessionId = session.id,
+                        assistant = session.assistant,
+                        provider = source.provider,
+                        model = session.model,
+                    ),
                     completes = completes,
                 )
+                // The tokens were spent, the reply being stored or not
+                meters.tokens(source, reply.usage.inputTokens, reply.usage.outputTokens)
+                if (completes && stored) {
+                    meters.turn(source)
+                }
                 if (completes || !stored) {
                     return
                 }
             }
         }
     }
+
+    /**
+     * Ends the turn on a cap, with a step saying which one.
+     */
+    private fun capReached(session: AIAssistantSession, turn: Int, cap: AIAssistantCap, source: AIAssistantMetricsSource) {
+        val stored = repository.addTurnStep(
+            sessionId = session.id,
+            turn = turn,
+            kind = AIAssistantSessionStepKind.CAP_REACHED,
+            time = Time.now(),
+            text = caps.message(cap, usage.dailyBudget(session.accountId)),
+            data = AIAssistantSessionStepData(cap = cap),
+            completes = true,
+        )
+        if (stored) {
+            meters.capReached(source, cap)
+            meters.turn(source)
+        }
+    }
+
+    private fun metricsSource(session: AIAssistantSession) = AIAssistantMetricsSource(
+        assistant = session.assistant,
+        provider = config.provider.trim(),
+        model = session.model,
+    )
 
     /**
      * System prompt of the assistant, followed by what it says about the context of the session.

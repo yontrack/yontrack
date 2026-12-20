@@ -20,6 +20,8 @@ class AIAssistantSessionServiceImpl(
     private val repository: AIAssistantSessionRepository,
     private val queuePostCommitDispatcher: QueuePostCommitDispatcher,
     private val queueProcessor: AIAssistantSessionQueueProcessor,
+    private val ending: AIAssistantSessionEnding,
+    private val usage: AIAssistantUsage,
 ) : AIAssistantSessionService {
 
     override fun startSession(
@@ -92,10 +94,19 @@ class AIAssistantSessionServiceImpl(
 
     override fun deleteSession(sessionId: String) {
         aiService.checkUse()
-        if (!repository.deleteSession(currentAccountId(), sessionId)) {
+        if (!ending.deleteSession(currentAccountId(), sessionId, AIAssistantSessionEndReason.DELETED)) {
             throw AIAssistantSessionNotFoundException(sessionId)
         }
     }
+
+    @Transactional(readOnly = true)
+    override fun getDailyBudget(): AIAssistantDailyBudget {
+        aiService.checkUse()
+        return usage.dailyBudget(currentAccountId())
+    }
+
+    override fun closeSessions(context: AIAssistantSessionContext): Int =
+        ending.deleteSessionsByContext(context, AIAssistantSessionEndReason.CLOSED)
 
     private fun currentAccountId(): Int =
         securityService.currentUser?.account?.id()

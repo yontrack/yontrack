@@ -65,9 +65,31 @@ interface AIAssistantSessionService {
     fun findSessions(context: AIAssistantSessionContext? = null): List<AIAssistantSession>
 
     /**
-     * Deletes a session of the current user, with its steps.
+     * Deletes a session of the current user, with its steps, and records its end in the events
+     * (`DELETED`). Its tokens stay in the daily budget of the user.
      *
      * @throws AIAssistantSessionNotFoundException When the current user has no such session
      */
     fun deleteSession(sessionId: String)
+
+    /**
+     * Daily token budget of the current user: what was used of it today, across all their sessions -
+     * deleted ones included - and what remains.
+     */
+    fun getDailyBudget(): AIAssistantDailyBudget
+
+    /**
+     * For the feature owning what sessions are about: deletes the sessions about [context], whoever
+     * owns them, with their steps, and records the end of each one in the events (`CLOSED`) - for
+     * example, at the publication of the draft the sessions are about. Their tokens stay in the daily
+     * budgets.
+     *
+     * Not exposed to the users, and with no check - neither of the availability of the assistant,
+     * since its sessions are deleted even once it is disabled, nor of the owners: the caller is the
+     * feature owning [context], and is responsible for who may close it.
+     *
+     * @param context What the sessions are about
+     * @return Number of sessions deleted
+     */
+    fun closeSessions(context: AIAssistantSessionContext): Int
 }

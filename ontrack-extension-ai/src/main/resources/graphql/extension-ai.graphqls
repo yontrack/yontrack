@@ -16,6 +16,34 @@ enum AIAssistantSessionStepKind {
     TOOL_RESULTS
     """The turn failed: it is over"""
     ERROR
+    """A cap was reached: the turn is over, the text says which cap, in words for the user"""
+    CAP_REACHED
+}
+
+"""Cap on the use of the assistant, set by the configuration"""
+enum AIAssistantCap {
+    """Maximum number of turns of a session"""
+    TURNS_PER_SESSION
+    """Maximum number of tool calls in a turn"""
+    TOOL_CALLS_PER_TURN
+    """Maximum number of tokens in a turn"""
+    TOKENS_PER_TURN
+    """Daily token budget of the user"""
+    DAILY_BUDGET
+}
+
+"""Daily token budget of a user, across all their sessions. The day is the UTC day."""
+type AIAssistantDailyBudget {
+    """Tokens a user may use in a day, input and output"""
+    budget: Int!
+    """Tokens used today, by every session - deleted ones included"""
+    used: Int!
+    """Tokens which remain today, never negative"""
+    remaining: Int!
+    """Whether nothing remains: the turns stop before calling the model"""
+    exhausted: Boolean!
+    """When the budget is renewed, the next midnight: UTC, ISO 8601"""
+    resetsAt: String!
 }
 
 """What an assistant session is about: a type, owned by the feature which started the session, and an ID within that type"""
@@ -65,6 +93,8 @@ type AIAssistantSessionStep {
     inputTokens: Int!
     """Output tokens of the call to the model, for a model reply"""
     outputTokens: Int!
+    """Cap which ended the turn, for a cap reached"""
+    cap: AIAssistantCap
 }
 
 """Conversation between a user and an AI assistant, made of turns. Visible to its owner only."""
@@ -111,6 +141,8 @@ extend type Query {
         """Only the sessions about this"""
         context: AIAssistantSessionContextInput
     ): [AIAssistantSession!]!
+    """Daily token budget of the current user: what was used today and what remains. Refused when the assistant is not available to the current user."""
+    aiAssistantDailyBudget: AIAssistantDailyBudget!
 }
 
 input StartAIAssistantSessionInput {
@@ -146,6 +178,6 @@ extend type Mutation {
     startAIAssistantSession(input: StartAIAssistantSessionInput!): AIAssistantSessionPayload
     """Sends a message to an assistant session of the current user: a new turn, processed after the previous ones. Returns at once, with the session running: poll its steps."""
     sendAIAssistantMessage(input: SendAIAssistantMessageInput!): AIAssistantSessionPayload
-    """Deletes an assistant session of the current user, with its steps"""
+    """Deletes an assistant session of the current user, with its steps. Its tokens stay in the daily budget of the user."""
     deleteAIAssistantSession(input: DeleteAIAssistantSessionInput!): DeletionPayload
 }

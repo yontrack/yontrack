@@ -85,6 +85,7 @@ enum class AIAssistantSessionState {
  * @property toolResults Results of the tools, for tool results
  * @property inputTokens Input tokens of the call to the model, for a model reply
  * @property outputTokens Output tokens of the call to the model, for a model reply
+ * @property cap Cap which ended the turn, for a cap reached
  */
 data class AIAssistantSessionStep(
     val number: Int,
@@ -96,6 +97,7 @@ data class AIAssistantSessionStep(
     val toolResults: List<AIToolResult> = emptyList(),
     val inputTokens: Long = 0,
     val outputTokens: Long = 0,
+    val cap: AIAssistantCap? = null,
 )
 
 /**
@@ -113,6 +115,9 @@ enum class AIAssistantSessionStepKind {
 
     /** The turn failed: it is over */
     ERROR,
+
+    /** A cap was reached: the turn is over, the text says which cap, in words for the user */
+    CAP_REACHED,
 }
 
 /**
@@ -121,7 +126,53 @@ enum class AIAssistantSessionStepKind {
 data class AIAssistantSessionStepData(
     val toolCalls: List<AIToolCall> = emptyList(),
     val toolResults: List<AIToolResult> = emptyList(),
+    val cap: AIAssistantCap? = null,
 ) {
     @JsonIgnore
-    fun isEmpty() = toolCalls.isEmpty() && toolResults.isEmpty()
+    fun isEmpty() = toolCalls.isEmpty() && toolResults.isEmpty() && cap == null
 }
+
+/**
+ * End of a session, as recorded in the events ([AI_ASSISTANT_SESSION_END][net.nemerosa.ontrack.extension.ai.events.AIAssistantEvents.AI_ASSISTANT_SESSION_END]).
+ *
+ * @property session The session, as it was when it was deleted
+ * @property ownerName Name of the account owning it: its email, as for the user of an event
+ * @property reason How it ended
+ */
+data class AIAssistantSessionEnd(
+    val session: AIAssistantSession,
+    val ownerName: String,
+    val reason: AIAssistantSessionEndReason,
+)
+
+/**
+ * How a session ended. It ends when it is deleted - and only then: an idle session can always be
+ * resumed until its retention.
+ */
+enum class AIAssistantSessionEndReason {
+    /** Deleted by its owner */
+    DELETED,
+
+    /** Deleted by the feature owning what it is about - for example, at the publication of a draft */
+    CLOSED,
+
+    /** Deleted by the retention, having had no activity for its period */
+    EXPIRED,
+}
+
+/**
+ * Call to the model, recorded in the usage of its account, from which the daily budget is computed.
+ *
+ * @property accountId Owner of the session
+ * @property sessionId Session the call was made for
+ * @property assistant ID of the assistant
+ * @property provider Kind of the provider
+ * @property model Model called
+ */
+data class AIAssistantUsageRecord(
+    val accountId: Int,
+    val sessionId: String,
+    val assistant: String,
+    val provider: String,
+    val model: String,
+)
