@@ -2,6 +2,7 @@ import React from "react";
 import {fireEvent, render, screen, waitFor, within} from "@testing-library/react";
 import '@testing-library/jest-dom';
 import WidgetDesigner from "@components/dashboards/designer/WidgetDesigner";
+import {UserContext} from "@components/providers/UserProvider";
 
 jest.mock("next-auth/react", () => ({
     signOut: jest.fn(),
@@ -21,6 +22,29 @@ jest.mock("react-ace", () => {
             }),
     }
 })
+
+// The conversation has its own tests: here, what the designer gives it and does with a proposal
+jest.mock("../../../../components/dashboards/designer/assistant/WidgetDesignerAssistant", () => ({
+    __esModule: true,
+    default: ({draftId, resumed, onAccept, beforeSend}) => {
+        const React = require("react")
+        return React.createElement(
+            "button",
+            {
+                "data-testid": "assistant",
+                onClick: async () => {
+                    await beforeSend()
+                    onAccept({
+                        query: "query Accepted { projects { id } }",
+                        variables: [],
+                        view: {version: 1, blocks: [{type: "Stat", options: {title: "Accepted", value: {"$path": "/projects"}}}]},
+                    })
+                },
+            },
+            `${draftId}|${resumed ? "resumed" : "new"}`
+        )
+    },
+}))
 
 Object.defineProperty(window, 'matchMedia', {
     writable: true,
@@ -106,17 +130,19 @@ const mockGraphQL = (answers = {}) => {
     return sent
 }
 
-const renderDesigner = (props = {}) => {
+const renderDesigner = (props = {}, user = {authorizations: {}}) => {
     const onPublished = jest.fn()
     render(
-        <WidgetDesigner
-            draft={draft()}
-            published={null}
-            canShare={false}
-            onPublished={onPublished}
-            saveDelay={10}
-            {...props}
-        />
+        <UserContext.Provider value={user}>
+            <WidgetDesigner
+                draft={draft()}
+                published={null}
+                canShare={false}
+                onPublished={onPublished}
+                saveDelay={10}
+                {...props}
+            />
+        </UserContext.Provider>
     )
     return onPublished
 }
@@ -412,5 +438,28 @@ describe("WidgetDesigner", () => {
         fireEvent.click(screen.getByTestId("widget-designer-preview-raw"))
         const raw = await screen.findByTestId("widget-designer-preview-raw-result")
         await waitFor(() => expect(within(raw).getByTestId("ace-display").value).toContain('"projects"'))
+    })
+
+    it("has no conversation when the user may not use the assistant", async () => {
+        mockGraphQL()
+        renderDesigner()
+        expect(await screen.findByTestId("widget-designer")).toBeInTheDocument()
+        expect(screen.queryByTestId("widget-designer-conversation")).not.toBeInTheDocument()
+        expect(screen.queryByTestId("assistant")).not.toBeInTheDocument()
+    })
+
+    it("loads a proposal the user accepts into the editor and saves the draft", async () => {
+        const sent = mockGraphQL()
+        renderDesigner({resumed: true}, {authorizations: {assistant: {use: true}}})
+
+        const assistant = within(screen.getByTestId("widget-designer-conversation")).getByTestId("assistant")
+        expect(assistant).toHaveTextContent("d-1|resumed")
+        fireEvent.click(assistant)
+
+        await waitFor(() => expect(screen.getByTestId("ace-widget-designer-query")).toHaveValue("query Accepted { projects { id } }"))
+        await waitFor(() => expect(lastOf(sent, "saveWidgetDefinitionDraft")?.variables?.query).toEqual("query Accepted { projects { id } }"))
+        // The name and the description stay the user's
+        expect(lastOf(sent, "saveWidgetDefinitionDraft").variables.name).toEqual("Projects")
+        expect(lastOf(sent, "saveWidgetDefinitionDraft").variables.view.blocks[0].options.title).toEqual("Accepted")
     })
 })

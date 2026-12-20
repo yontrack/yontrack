@@ -135,6 +135,7 @@ export function WidgetDesignerContent({id, dashboard}) {
             published={opened.published}
             canShare={canShare}
             onPublished={onPublished}
+            resumed={opened.resumed === true}
         />
     )
 }

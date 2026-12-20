@@ -159,8 +159,9 @@ export const openDraft = (id) => mutate(
  * - A published definition: the draft opened on it, which is created when there is none.
  *
  * @param id ID of a draft or of a published definition, nothing for a new definition
- * @return `{draft, published}` - `published` being the definition the draft was opened on, `null`
- * for a new definition - or `{refusal}`, or `{notFound: true}` when the user sees no such definition
+ * @return `{draft, published, resumed}` - `published` being the definition the draft was opened on,
+ * `null` for a new definition, and `resumed` true when `id` was the draft itself, which existed
+ * before - or `{refusal}`, or `{notFound: true}` when the user sees no such definition
  */
 export const openDesignerDraft = async (id) => {
     try {
@@ -175,6 +176,7 @@ export const openDesignerDraft = async (id) => {
             return {
                 draft: definition,
                 published: definition.draftOf ? await findDefinition(definition.draftOf) : null,
+                resumed: true,
             }
         } else {
             const {definition: draft, refusal} = await openDraft(id)

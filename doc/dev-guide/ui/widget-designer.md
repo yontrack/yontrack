@@ -14,7 +14,7 @@ reached from, [Widget blocks and views](widget-blocks.md) is what the view tab e
 | Who             | The holders of `DashboardEdition`                                                    |
 | Backend         | Nothing of its own: the mutations and the validation of `WidgetDefinitionController` |
 | Mobile          | Not offered: `mobileRoutes.js` names it for the interstitial                         |
-| UI test         | `ontrack-web-tests/tests/core/dashboards/widgetDesigner.spec.js`, page object `widgetDesigner.js` |
+| UI test         | `ontrack-web-tests/tests/core/dashboards/widgetDesigner.spec.js`, page object `widgetDesigner.js`; the assistant in `widgetDesignerAssistant.spec.js` |
 
 ## The page always works on a draft
 
@@ -44,9 +44,9 @@ published definition alike.
 - **Editor** — three tabs: *Query* (`CodeEditor`, Ace in `graphqlschema` mode), *Variables*
   (`WidgetDesignerVariables`) and *View* (`CodeEditor`, Ace in `json` mode).
 - **Preview** — `WidgetDesignerPreview`.
-- **Conversation** — the area of the assistant (#2254) is the `conversation` prop of
-  `WidgetDesigner` and of the layout: given, it takes a first column; absent, the page is the
-  manual editor, complete as it is.
+- **Conversation** — the area of the assistant, `WidgetDesignerAssistant`, in a first column, only
+  for a user holding `assistant/use` (see [below](#the-conversation-with-the-assistant)). Without
+  it, the page is the manual editor, complete as it is, with no trace of the assistant.
 
 The query editor is `react-ace`, not the editor of `graphiql`. GraphiQL 4 does not expose its
 query editor without its own providers, schema fetching and storage, which is a second
@@ -111,6 +111,48 @@ mutation an author writes in the editor never runs.
 Each variable which has a name gets an input for a **sample value** (`WidgetVariableInput`),
 starting from its default (`sampleValues`). The sample values are not saved. "Raw result" shows
 the JSON the view is bound to.
+
+## The conversation with the assistant
+
+`components/dashboards/designer/assistant/`: `WidgetDesignerAssistant` (the area),
+`DesignerAssistantService` (its calls) and `designerConversation` (what it shows out of the steps,
+pure). [The AI assistant engine](../backend/ai-engine.md) says what the server does.
+
+- **Shown only when the user may use the assistant**: the global `assistant/use` authorization
+  (`UserContext`), which is the same answer as `aiAssistant.available` — enabled, licensed,
+  `AssistantUse` granted. `WidgetDesigner` renders no conversation otherwise.
+- **One session per draft**: `widget-designer`, context `widget-definition-draft` and the ID of the
+  draft. Opening the page loads `aiAssistantSessions(context)` with the steps, and starts the
+  session when there is none (`startAIAssistantSession` gives it back when there is one).
+- **Expired**: a page opened on an existing draft (`resumed`, from `openDesignerDraft`) whose
+  session is gone says so, and the new session starts from the draft as it is. The session being
+  started when the page opens, a draft which has been opened with the assistant has one until the
+  retention or the publication deletes it. A session gone while it is polled is replaced the same
+  way.
+- **Polling, no streaming**: while the session is `RUNNING`, `aiAssistantSession(id) { steps(since) }`
+  every second, with the daily budget; each step is shown as soon as it is stored.
+- **What is shown** (`conversationItems`): the messages, the texts of the replies, each tool call
+  with a summary (`toolSummary`) — running until its result is stored, its error when it failed —
+  the failure of a turn (`ERROR`) and a cap reached (`CAP_REACHED`, the text the server words).
+- **A proposal** is read from the `arguments` of the `widget_propose_definition` call, paired by
+  the ID of the call with its result: offered as a card with a preview (`WidgetDesignerPreview`,
+  under its own `idPrefix`) once the result says `valid: true`; an invalid one is a line saying how
+  many problems went back to the model. **Accepting** replaces the query, the variables and the
+  view of the content — the name and the description stay the user's — which the automatic save
+  then saves. Only the latest valid proposal runs its preview at once.
+- **Before each message**, `draftSaver.flush()`: the assistant reads the draft from the server at
+  each call to the model, and must read what is on the screen.
+- **The model** is chosen only when several are configured, and only before the first message: the
+  empty session is deleted and started again with the other model. Then the model is shown.
+- **The budget** of the day is in the title of the area, refreshed at each poll.
+- **The notice** that the data goes to the configured provider is shown once per session: a
+  `CloseableAlert` whose ID holds the session.
+- **No call breaks the page**: a refusal or an unreachable server is an alert in the area.
+
+**UI tests**: `widgetDesignerAssistant.spec.js` scripts the assistant in the browser
+(`designerAssistant.js`, which answers the assistant operations by name — the drafts and their
+publication go to Yontrack): the test stack enables no assistant yet. Its development licence does
+not grant `extension.ai` and it configures no provider; #2255 wires the `mock` provider into it.
 
 ## From a dashboard and back
 

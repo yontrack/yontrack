@@ -21,8 +21,10 @@ import {previewVariables, sampleValues} from "@components/dashboards/designer/wi
  * @param query GraphQL query
  * @param variables Variables of the definition
  * @param view View, as an object
+ * @param idPrefix Prefix of the IDs and test IDs of the preview: another one for each preview of a
+ * page, a proposal of the assistant having its own beside the one of the designer
  */
-export default function WidgetDesignerPreview({name, query, variables, view}) {
+export default function WidgetDesignerPreview({name, query, variables, view, idPrefix = "widget-designer-preview"}) {
 
     // What the author entered, by name of variable: a value which no longer fits is dropped
     const [entered, setEntered] = useState({})
@@ -34,14 +36,14 @@ export default function WidgetDesignerPreview({name, query, variables, view}) {
     const result = useWidgetDefinitionResult({query, variables: declared}, values)
 
     return (
-        <Space orientation="vertical" style={{width: '100%'}} data-testid="widget-designer-preview">
+        <Space orientation="vertical" style={{width: '100%'}} data-testid={idPrefix}>
             {
                 declared.length > 0 &&
-                <Card size="small" title="Sample values" data-testid="widget-designer-preview-values">
+                <Card size="small" title="Sample values" data-testid={`${idPrefix}-values`}>
                     <Space orientation="vertical" style={{width: '100%'}}>
                         {
                             declared.map(variable => {
-                                const id = `widget-designer-sample-${variable.name}`
+                                const id = `${idPrefix}-sample-${variable.name}`
                                 return (
                                     <Space key={variable.name} orientation="vertical" size={2} style={{width: '100%'}}>
                                         <Typography.Text type="secondary">
@@ -68,15 +70,15 @@ export default function WidgetDesignerPreview({name, query, variables, view}) {
             <Card
                 size="small"
                 title={name || "Widget"}
-                data-testid="widget-designer-preview-widget"
+                data-testid={`${idPrefix}-widget`}
                 // As the cell of a dashboard, the card pads nothing: the view and the notices do
                 styles={{body: {padding: 0}}}
                 extra={
                     <Space size={8}>
-                        <label htmlFor="widget-designer-preview-raw">Raw result</label>
+                        <label htmlFor={`${idPrefix}-raw`}>Raw result</label>
                         <Switch
-                            id="widget-designer-preview-raw"
-                            data-testid="widget-designer-preview-raw"
+                            id={`${idPrefix}-raw`}
+                            data-testid={`${idPrefix}-raw`}
                             size="small"
                             checked={raw}
                             onChange={setRaw}
@@ -87,7 +89,7 @@ export default function WidgetDesignerPreview({name, query, variables, view}) {
                 {
                     result.status === 'configuration' &&
                     <ConfigurableWidgetNotice
-                        id="widget-designer-preview-values-notice"
+                        id={`${idPrefix}-values-notice`}
                         type="info"
                         title="The preview needs sample values."
                         problems={result.problems}
@@ -96,7 +98,7 @@ export default function WidgetDesignerPreview({name, query, variables, view}) {
                 {
                     result.status === 'refused' &&
                     <ConfigurableWidgetNotice
-                        id="widget-designer-preview-refused"
+                        id={`${idPrefix}-refused`}
                         type="error"
                         title="The query was not run."
                         description={result.message}
@@ -105,7 +107,7 @@ export default function WidgetDesignerPreview({name, query, variables, view}) {
                 {
                     result.status === 'error' &&
                     <ConfigurableWidgetNotice
-                        id="widget-designer-preview-error"
+                        id={`${idPrefix}-error`}
                         type="error"
                         title="The query failed."
                         description={result.message}
@@ -120,7 +122,7 @@ export default function WidgetDesignerPreview({name, query, variables, view}) {
             </Card>
             {
                 raw &&
-                <Card size="small" title="Raw result" data-testid="widget-designer-preview-raw-result">
+                <Card size="small" title="Raw result" data-testid={`${idPrefix}-raw-result`}>
                     {
                         result.data
                             ? <JsonDisplay value={JSON.stringify(result.data, null, 2)} height="20em"/>

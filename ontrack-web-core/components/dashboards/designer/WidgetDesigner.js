@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from "react";
+import {useContext, useEffect, useRef, useState} from "react";
 import {Alert, Badge, Button, Card, Col, Input, Modal, Row, Select, Space, Tabs, Typography} from "antd";
 import {FaCheck} from "react-icons/fa";
 import {publishDraft, saveDraft, validateContent} from "@components/dashboards/designer/WidgetDesignerService";
@@ -9,7 +9,10 @@ import {
     parseViewText,
     problemsByArea,
     scopeChoice,
+    viewText,
 } from "@components/dashboards/designer/widgetDesignerModel";
+import {UserContext} from "@components/providers/UserProvider";
+import WidgetDesignerAssistant from "@components/dashboards/designer/assistant/WidgetDesignerAssistant";
 import CodeEditor from "@components/dashboards/designer/CodeEditor";
 import WidgetDesignerLayout from "@components/dashboards/designer/WidgetDesignerLayout";
 import WidgetDesignerPreview from "@components/dashboards/designer/WidgetDesignerPreview";
@@ -39,15 +42,22 @@ const SAVE_STATUS = {
  *   checks again, and its refusal is shown.
  * - The scope is what the definition has once published: sharing is a step of its own on the
  *   server, done right after the publication when the author chose "Shared".
+ * - The conversation with the assistant is there only when the user may use it (`assistant/use`:
+ *   enabled, licensed and granted). Accepting a proposal is an edit like any other: it loads the
+ *   proposal into the tabs, and saves the draft. Before each message, what waits is saved, so that
+ *   the assistant reads the draft as it is on the screen.
  *
  * @param draft The draft: `DesignerDefinition` of `WidgetDesignerService`
  * @param published The published definition the draft was opened on, `null` for a new definition
  * @param canShare If the user can share a definition (`DashboardSharing`)
  * @param onPublished Called with the published definition `{id, name, scope, state}`
- * @param conversation The conversation area of the assistant, when there is one (#2254)
+ * @param resumed If the page was opened on this draft, rather than having just created or opened it
  * @param saveDelay How long the author must have stopped before a save, in milliseconds
  */
-export default function WidgetDesigner({draft, published, canShare, onPublished, conversation, saveDelay = 600}) {
+export default function WidgetDesigner({draft, published, canShare, onPublished, resumed = false, saveDelay = 600}) {
+
+    const user = useContext(UserContext)
+    const canUseAssistant = user?.authorizations?.assistant?.use === true
 
     const [content, setContent] = useState(() => draftContent(draft))
     const [problems, setProblems] = useState([])
@@ -121,6 +131,11 @@ export default function WidgetDesigner({draft, published, canShare, onPublished,
         setContent(changed)
         setRefusal(null)
         saver.schedule(changed)
+    }
+
+    // A proposal of the assistant replaces what it is about: the query, the variables and the view
+    const acceptProposal = ({query, variables, view}) => {
+        change({query, variables, viewText: viewText(view)})
     }
 
     const parsedView = parseViewText(content.viewText)
@@ -335,7 +350,15 @@ export default function WidgetDesigner({draft, published, canShare, onPublished,
             {modalContextHolder}
             <WidgetDesignerLayout
                 header={header}
-                conversation={conversation}
+                conversation={
+                    canUseAssistant &&
+                    <WidgetDesignerAssistant
+                        draftId={draft.id}
+                        resumed={resumed}
+                        onAccept={acceptProposal}
+                        beforeSend={() => saver.flush()}
+                    />
+                }
                 editor={editor}
                 preview={
                     <WidgetDesignerPreview
