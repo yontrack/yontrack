@@ -39,7 +39,7 @@ A dashboard YAML file is a **list** of dashboard definitions. Each definition de
 
 | Field | Required | Description |
 |-------|----------|-------------|
-| `key` | Yes | Widget type identifier (see [Widget reference](#widget-reference) below). |
+| `key` | Yes | Widget type identifier (see the [Widgets](widgets/index.md) reference). |
 | `layout` | Yes | Grid position and size. |
 | `layout.x` | Yes | Column start (0-based, 12-column grid). |
 | `layout.y` | Yes | Row start (0-based). |
@@ -52,7 +52,7 @@ A dashboard YAML file is a **list** of dashboard definitions. Each definition de
 
 ## Widget definitions
 
-A dashboard can display **widget definitions**: widgets described by a GraphQL query, the variables it declares and a view. So that a dashboard moves from one Yontrack instance to another as a single file, its YAML embeds the definitions it uses, under `widgetDefinitions`, and each widget of key `home/Configurable` refers to its definition **by name**.
+A dashboard can display [**widget definitions**](widget-definitions/index.md): widgets described by a GraphQL query, the variables it declares and a view. So that a dashboard moves from one Yontrack instance to another as a single file, its YAML embeds the definitions it uses, under `widgetDefinitions`, and each widget of key `home/Configurable` refers to its definition **by name**.
 
 ```yaml
 - name: "Delivery"
@@ -85,8 +85,8 @@ A dashboard can display **widget definitions**: widgets described by a GraphQL q
 | `name` | Yes | Name of the definition. It identifies the definition in the file and on the instance. |
 | `description` | No | Description of the definition. |
 | `query` | Yes | GraphQL query. |
-| `variables` | No | Variables declared by the definition: `name`, `label`, `type`, and optionally `required`, `default`, `choices` and `targets`. |
-| `view` | Yes | How the result of the query is displayed. |
+| `variables` | No | [Variables](widget-definitions/index.md#variables) declared by the definition: `name`, `label`, `type` (`STRING`, `NUMBER`, `BOOLEAN`, `CHOICE`, `PROJECT`, `BRANCH`, `PROMOTION_LEVEL` or `VALIDATION_STAMP`), and optionally `required`, `default`, `choices` and `targets`. For a project, a branch, a promotion level or a validation stamp, `targets` names the variables of the query receiving each part of the value: `project`, `branch` and `name`. |
+| `view` | Yes | How the result of the query is displayed: see [Views and blocks](widget-definitions/views.md). |
 
 In the `config` of a `home/Configurable` widget:
 
@@ -99,10 +99,11 @@ When the file is applied:
 
 - each embedded definition is created or updated as a **shared, published** definition, matched by its name. A shared definition with this name is updated in place; a private definition of yours with this name is shared and updated; otherwise the definition is created;
 - each embedded definition is validated the way it is when it is published. If one of them has a problem, **nothing is imported** and the problems are listed in the error;
-- a widget naming a definition which is neither in the file nor an existing published one is refused;
-- an entity named by a variable does not have to exist: the widget tells so when it is displayed.
+- a widget naming a definition which is neither in the file nor an existing published one is refused: `The widget definition "<name>" is neither in the file nor an existing published definition which can be seen.`;
+- a private definition of yours which a widget names without the file embedding it is refused as well, since the dashboard is shared: `A shared dashboard uses only shared widget definitions. These ones are private: <names>.`;
+- the values of the variables are not checked. A project or a branch named by a variable does not have to exist: the query of the widget runs with that name, and the widget displays whatever it returns - usually nothing.
 
-When a dashboard is exported, the definitions it uses are embedded. A draft is never exported: the export always carries the published version of a definition.
+When a dashboard is exported, the definitions it uses are embedded. A draft is never exported: the export always carries the published version of a definition. Neither the identifier of a definition, nor its owner, nor its scope are exported.
 
 ---
 

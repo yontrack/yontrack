@@ -22,3 +22,4 @@ Widgets are the building blocks of dashboards. Each widget displays a specific v
 | [Project scorecard](project-scorecard.md) | `extension/scorecard/ProjectScorecard` | Targets met by a project in each of its estates, and its readings |
 | [Findings](findings.md) | `extension/findings/ProjectFindings` · `extension/findings/BranchFindings` | Security findings of a project or of a branch, by severity |
 | [Agent activity](agent-activity.md) | `extension/agents/AgentActivity` | Builds, promotions and deployments by agents, and the assisted share of the builds (licensed) |
+| [Widget definitions](../widget-definitions/index.md) | `home/Configurable` | A widget of your own: a GraphQL query, its variables and a view. It is not listed under this name: each published widget definition is offered as one widget |

@@ -23,7 +23,7 @@ From the **Dashboard** menu you can:
 - **Create a new dashboard** — starts with a blank private dashboard in edit mode
 - **Clone current dashboard** — duplicates the active dashboard as a new private copy
 - **Edit current dashboard** — enter edit mode to add, move, resize, or remove widgets
-- **Share current dashboard** — promote a private dashboard to shared (requires `DashboardSharing`), after a confirmation: sharing cannot be undone
+- **Share current dashboard** — promote a private dashboard to shared (requires `DashboardSharing`), after a confirmation: sharing cannot be undone. The private [widget definitions](widget-definitions/index.md#sharing) the dashboard uses are shared with it
 - **Delete current dashboard** — remove the active dashboard (built-in dashboards cannot be deleted)
 
 In edit mode, every widget displays the name of its type beside its commands, since its title, which may be custom,
@@ -35,4 +35,8 @@ Shared dashboards can be defined and managed as YAML, enabling version-controlle
 
 ## Widgets
 
-See the [Widgets](widgets/build-dependencies-tree.md) section for documentation on individual widget types.
+See the [Widgets](widgets/index.md) section for documentation on individual widget types.
+
+## Widget definitions
+
+When no built-in widget shows what you need, you can write your own, without any code: a **widget definition** is a GraphQL query, the variables it declares and a view made of blocks - stats, tables, charts... Definitions are kept in a library, private or shared like dashboards, and placed on dashboards like any other widget. See [Widget definitions](widget-definitions/index.md).

@@ -115,6 +115,10 @@ nav:
   - Dashboards:
       - Overview: content/dashboards/index.md
       - Dashboards as Code: content/dashboards/dashboards-as-code.md
+      - Widget definitions:
+          - Overview: content/dashboards/widget-definitions/index.md
+          - Views and blocks: content/dashboards/widget-definitions/views.md
+          - Examples: content/dashboards/widget-definitions/examples.md
       - Widgets:
           - Overview: content/dashboards/widgets/index.md
           - Last active projects: content/dashboards/widgets/last-active-projects.md
