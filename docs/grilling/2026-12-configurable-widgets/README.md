@@ -111,7 +111,8 @@ in Yontrack, as the assistant that helps author them. The breakdown into issues 
 | LangChain4j 1.x | Comparable, plus Vertex Anthropic | Separate Boot 4 starters; Jackson 3 opt-in |
 | Koog 1.4 | Fewer | Spring starter in beta, documented for Boot 3 |
 
-- Spring AI does not document Claude on Vertex or Foundry; the Anthropic Java SDK supports both itself.
+- Spring AI does not document Claude on Vertex or Foundry; the Anthropic Java SDK supports both itself
+  (a Foundry backend: the resource's `/anthropic` endpoint, an API key or an Entra ID token).
 - Selecting one provider from a property is not a documented Spring AI pattern: the switch is ours.
 - Spring AI streaming returns a Reactor `Flux`. Whether it works from a servlet MVC controller is
   **not confirmed**.
@@ -227,7 +228,12 @@ server-side template injection cheat sheet; PortSwigger on client-side template 
 - **Spring AI 2.1 behind a thin interface of our own.**
 - **Three provider kinds in the first version**: `anthropic`, `bedrock`, and `openai-compatible` (a
   base URL and a key: OpenAI, Azure/Foundry OpenAI, OpenRouter, LiteLLM, vLLM, Ollama). Gemini/Vertex
-  and Claude on Vertex or Foundry come later.
+  and Claude on Vertex come later.
+- **Claude on Microsoft Foundry is in the first version** (decided on 2026-12-20, reversing "later"),
+  as a variant of the `anthropic` kind rather than a kind of its own: same Messages API, tool calls and
+  usage mapping; what differs is the endpoint (the Foundry resource) and the authentication (an API
+  key; Entra ID if the spike shows it needs no extra Azure SDK). If Spring AI's Anthropic module cannot
+  target Foundry, that variant calls the Anthropic Java SDK directly, behind the same interface.
 - **A user chooses a model only when the deployer lists more than one.**
 - **Accepted cost**: Jackson 2 on the classpath beside Jackson 3.
 - **A `mock` provider kind**, enabled only by a property, replays scripted responses.
