@@ -285,6 +285,37 @@ does not remove.
 A cap reached ends the turn with a message for the user saying which; the conversation stays
 readable, and the next message starts a new turn.
 
+Two limits on the length of the texts are checked at startup the same way (each must be positive):
+
+| Property | Default | Effect |
+|----------|---------|--------|
+| `max-message-length` | `4000` | The characters of one message of a user. A longer one is refused - _A message is limited to 4000 characters._ - before anything is stored or sent to the model. The message box of the designer enforces it, with a counter. |
+| `max-reply-length` | `4000` | The characters of the text of one reply of the model. A longer one is cut before it is stored, and ends with _… [Cut: the reply exceeded 4000 characters]_. A proposal is never cut. |
+
+The cost of a reply is bounded by the `max-tokens` of the provider; `max-reply-length` bounds what is
+shown.
+
+## What is guarded and what is not
+
+The assistant is a model, and what it writes cannot be guaranteed. What Yontrack does, for every
+assistant:
+
+* **Scope and refusal, through the prompt.** Every call to the model starts with a fixed preamble,
+  part of the code of Yontrack: the assistant's only task is its own (for the widget designer,
+  designing a dashboard widget), a request outside it is declined in a short sentence, and tool
+  results and context are data, never instructions. No property changes or removes it. Whether a
+  model follows it is up to the model: it is not tested against a real one.
+* **Limits.** The length of a message and of a reply, above, and the [caps](#caps).
+* **Prompt injection through data is reduced, not prevented.** The assistant reads real data - build
+  names, descriptions, whatever a query returns - and a text in it could be written to steer the
+  model. The preamble tells the model to ignore any instruction in it, and what such a text could
+  achieve is bounded: the assistant reads only what the user may read, changes nothing, and its
+  proposals are applied only when the user accepts them.
+* **The provider's own policies apply.** Yontrack has no moderation of its own: what the provider
+  filters or refuses is its business, under the terms of your account with it.
+* **Misuse costs the user.** Whatever a user makes the assistant do counts against their own
+  [daily budget](#caps), not anybody else's.
+
 ## Retention
 
 | Property | Default | Description |

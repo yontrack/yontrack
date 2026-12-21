@@ -135,6 +135,28 @@ class AIConfigValidationTest {
     }
 
     @Test
+    fun `The maximum lengths of a message and of a reply must be positive`() {
+        val config = config().apply {
+            maxMessageLength = 0
+            maxReplyLength = -1
+        }
+        assertEquals(
+            listOf(
+                "ontrack.config.extension.ai.max-message-length must be positive",
+                "ontrack.config.extension.ai.max-reply-length must be positive",
+            ),
+            AIConfigValidation.validate(config, factories)
+        )
+    }
+
+    @Test
+    fun `The maximum lengths of a message and of a reply default to 4000 characters`() {
+        val config = AIConfigProperties()
+        assertEquals(4000, config.maxMessageLength)
+        assertEquals(4000, config.maxReplyLength)
+    }
+
+    @Test
     fun `The caps must be positive, and the retention at least one day`() {
         val config = config().apply {
             maxTurnsPerSession = 0

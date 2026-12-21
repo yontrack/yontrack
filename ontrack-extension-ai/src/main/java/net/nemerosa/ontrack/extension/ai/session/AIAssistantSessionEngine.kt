@@ -191,7 +191,11 @@ class AIAssistantSessionEngine(
                     turn = turn,
                     kind = AIAssistantSessionStepKind.MODEL_REPLY,
                     time = Time.now(),
-                    text = reply.text,
+                    text = if (definition.outputSchema == null) {
+                        AIAssistantGuardrails.cutReply(reply.text, config.maxReplyLength)
+                    } else {
+                        reply.text
+                    },
                     data = AIAssistantSessionStepData(toolCalls = reply.toolCalls),
                     usage = reply.usage,
                     usageRecord = AIAssistantUsageRecord(
@@ -241,16 +245,11 @@ class AIAssistantSessionEngine(
     )
 
     /**
-     * System prompt of the assistant, followed by what it says about the context of the session.
+     * Preamble of the engine, system prompt of the assistant, then what it says about the context
+     * of the session ([AIAssistantGuardrails]).
      */
-    private fun systemPrompt(definition: AIAssistantDefinition, session: AIAssistantSession): String {
-        val contextPrompt = session.context?.let { definition.contextPrompt(it) }?.takeIf { it.isNotBlank() }
-        return if (contextPrompt != null) {
-            "${definition.systemPrompt}\n\n$contextPrompt"
-        } else {
-            definition.systemPrompt
-        }
-    }
+    private fun systemPrompt(definition: AIAssistantDefinition, session: AIAssistantSession): String =
+        AIAssistantGuardrails.systemPrompt(definition, session.context?.let { definition.contextPrompt(it) })
 
     /**
      * The messages of our own exceptions, and of the provider ones, are meant to be shown. Any

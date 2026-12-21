@@ -1,6 +1,7 @@
 package net.nemerosa.ontrack.extension.ai.session
 
 import net.nemerosa.ontrack.common.Time
+import net.nemerosa.ontrack.extension.ai.AIConfigProperties
 import net.nemerosa.ontrack.extension.ai.AIService
 import net.nemerosa.ontrack.extension.queue.dispatching.QueuePostCommitDispatcher
 import net.nemerosa.ontrack.model.exceptions.InputException
@@ -22,6 +23,7 @@ class AIAssistantSessionServiceImpl(
     private val queueProcessor: AIAssistantSessionQueueProcessor,
     private val ending: AIAssistantSessionEnding,
     private val usage: AIAssistantUsage,
+    private val config: AIConfigProperties,
 ) : AIAssistantSessionService {
 
     override fun startSession(
@@ -69,6 +71,10 @@ class AIAssistantSessionServiceImpl(
         val accountId = currentAccountId()
         if (text.isBlank()) {
             throw AIAssistantSessionInputException("The message must not be blank.")
+        }
+        // Refused before anything is stored: a stored message would be sent to the model in every later turn
+        if (text.length > config.maxMessageLength) {
+            throw AIAssistantSessionInputException("A message is limited to ${config.maxMessageLength} characters.")
         }
         repository.findSession(accountId, sessionId) ?: throw AIAssistantSessionNotFoundException(sessionId)
         val session = repository.addUserMessage(sessionId, text, Time.now())

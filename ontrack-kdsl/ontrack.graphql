@@ -75,6 +75,8 @@ type AIAssistantAvailability {
   available: Boolean!
   "Model used when the user does not choose one - null when the assistant is not available"
   defaultModel: String
+  "Maximum length, in characters, of a message of the user - null when the assistant is not available. A longer message is refused."
+  maxMessageLength: Int
   "Models the user may choose from - empty when the assistant is not available. A user chooses only when there are several."
   models: [String!]!
 }

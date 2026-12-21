@@ -131,6 +131,7 @@ class TestAIToolsAssistantDefinition : AIAssistantDefinition {
 
     override val id = ID
     override val name = "Test assistant with tools"
+    override val scope = "testing the tools of the assistant engine"
     override val systemPrompt = "You are a test assistant with tools."
     override val tools = listOf("test_echo", "test_failing", "test_write", "test_big")
 

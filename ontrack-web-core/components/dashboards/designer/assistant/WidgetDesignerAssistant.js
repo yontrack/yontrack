@@ -282,6 +282,8 @@ export default function WidgetDesignerAssistant({draftId, resumed, onAccept, bef
 
     const models = loaded?.availability?.models ?? []
     const severalModels = models.length > 1
+    // No limit when the server gives none
+    const maxMessageLength = loaded?.availability?.maxMessageLength ?? undefined
     const started = hasTurn(steps)
     const latestProposal = items.filter(it => it.kind === 'proposal' && it.status === 'valid').pop()?.key
 
@@ -458,6 +460,8 @@ export default function WidgetDesignerAssistant({draftId, resumed, onAccept, bef
                                 autoSize={{minRows: 2, maxRows: 6}}
                                 placeholder="A message to the assistant"
                                 value={message}
+                                maxLength={maxMessageLength}
+                                showCount={maxMessageLength !== undefined}
                                 onChange={e => setMessage(e.target.value)}
                                 onPressEnter={e => {
                                     if (!e.shiftKey) {

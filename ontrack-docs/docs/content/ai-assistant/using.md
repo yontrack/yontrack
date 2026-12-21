@@ -22,6 +22,9 @@ type_, _Looks up an entity_, _Runs a GraphQL query_, _Lists the blocks a view ca
 widget definition_), its replies, and finally its answer. There is no streaming: each step appears
 once it is done. While a turn runs, you cannot send another message.
 
+The assistant only designs widgets: a request about anything else is **declined** in a short
+sentence, which still uses your [budget](#limits).
+
 The assistant reads **your draft as it is** each time it calls the model: the draft is saved before
 each of your messages, so the changes you make by hand between two messages are what it works from.
 
@@ -78,13 +81,16 @@ turn stops with a message saying which:
 | Tokens per turn | 500,000 | The turn stops; send a message to go on. |
 | Tool calls per turn | 25 | The turn stops; send a message to go on. |
 | Turns per conversation | 50 | Every further message of the conversation is answered that the limit is reached. |
+| Length of a message | 4,000 characters | The message box shows a counter and stops there. A longer message is refused, and nothing is sent. |
+| Length of a reply | 4,000 characters | A longer reply of the assistant is cut, and says so. A proposal is never cut. |
 
 The title of the area shows **what remains of your budget today**, and its tooltip what was used.
 A limit is checked before each call to the model, never during one: the call which crosses a limit
 completes, so the use can go slightly beyond it.
 
 Deleting a conversation does not give its tokens back: the budget counts what was used, whatever
-became of the conversation.
+became of the conversation. The budget is **yours**: using the assistant for something else than
+designing widgets - or trying to - costs your own tokens, and nobody else's.
 
 !!! note
 

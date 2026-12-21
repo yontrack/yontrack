@@ -56,7 +56,8 @@ const refusalOf = (payload) => payload?.errors?.[0]?.message
  * What the conversation starts from: the models, the daily budget, and the session of the user
  * about the draft, with its steps, if there is one.
  *
- * @return `{availability, budget, session}` - `session` being `null` when there is none - or `{refusal}`
+ * @return `{availability, budget, session}` - `availability` carrying the models and the maximum length
+ *     of a message, `session` being `null` when there is none - or `{refusal}`
  */
 export const loadAssistant = async (draftId) => {
     try {
@@ -67,6 +68,7 @@ export const loadAssistant = async (draftId) => {
                         available
                         models
                         defaultModel
+                        maxMessageLength
                     }
                     ${gqlBudget}
                     aiAssistantSessions(context: $context) {

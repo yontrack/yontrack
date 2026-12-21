@@ -42,7 +42,7 @@ const results = (...list) => ({
  * The assistant on the server, as the GraphQL proxy answers for it: one session per draft, a turn
  * revealed one step per poll.
  */
-const mockAssistant = ({models = ["m1"], turns = [], sessions = []} = {}) => {
+const mockAssistant = ({models = ["m1"], turns = [], sessions = [], maxMessageLength = 4000} = {}) => {
     const state = {sessions: [...sessions], sent: [], operations: [], used: 0}
     const budget = () => ({
         budget: 10000, used: state.used, remaining: Math.max(0, 10000 - state.used),
@@ -61,7 +61,7 @@ const mockAssistant = ({models = ["m1"], turns = [], sessions = []} = {}) => {
     }
     const answers = {
         DesignerAssistant: () => ({
-            aiAssistant: {available: true, models, defaultModel: models[0]},
+            aiAssistant: {available: true, models, defaultModel: models[0], maxMessageLength},
             aiAssistantDailyBudget: budget(),
             aiAssistantSessions: state.sessions.map(it => node(it)),
         }),
@@ -209,6 +209,24 @@ describe("WidgetDesignerAssistant", () => {
         await waitFor(() => expect(screen.queryByTestId("widget-designer-assistant-running")).not.toBeInTheDocument())
         await send("Two")
         expect(await screen.findByTestId("widget-designer-assistant-cap")).toHaveTextContent("The daily token budget is used up.")
+    })
+
+    it("limits the length of a message and counts its characters", async () => {
+        mockAssistant({maxMessageLength: 20})
+        renderAssistant()
+        const input = await screen.findByTestId("widget-designer-assistant-message")
+        expect(input).toHaveAttribute("maxlength", "20")
+        expect(screen.getByText("0 / 20")).toBeInTheDocument()
+        fireEvent.change(input, {target: {value: "Hello"}})
+        expect(screen.getByText("5 / 20")).toBeInTheDocument()
+    })
+
+    it("does not limit a message when the server gives no maximum length", async () => {
+        mockAssistant({maxMessageLength: null})
+        renderAssistant()
+        const input = await screen.findByTestId("widget-designer-assistant-message")
+        expect(input).not.toHaveAttribute("maxlength")
+        expect(screen.queryByText(/\d+ \/ \d+/)).not.toBeInTheDocument()
     })
 
     it("does not break when the assistant cannot be reached", async () => {

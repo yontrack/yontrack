@@ -2,6 +2,8 @@ package net.nemerosa.ontrack.extension.ai
 
 import net.nemerosa.ontrack.extension.ai.AIConfigProperties.Companion.DAILY_TOKEN_BUDGET
 import net.nemerosa.ontrack.extension.ai.AIConfigProperties.Companion.DEFAULT_MODEL
+import net.nemerosa.ontrack.extension.ai.AIConfigProperties.Companion.MAX_MESSAGE_LENGTH
+import net.nemerosa.ontrack.extension.ai.AIConfigProperties.Companion.MAX_REPLY_LENGTH
 import net.nemerosa.ontrack.extension.ai.AIConfigProperties.Companion.MAX_TOKENS_PER_TURN
 import net.nemerosa.ontrack.extension.ai.AIConfigProperties.Companion.MAX_TOOL_CALLS_PER_TURN
 import net.nemerosa.ontrack.extension.ai.AIConfigProperties.Companion.MAX_TURNS_PER_SESSION
@@ -61,6 +63,12 @@ object AIConfigValidation {
         }
         if (config.toolResultMaxSize <= 0) {
             problems += "$TOOL_RESULT_MAX_SIZE must be positive"
+        }
+        if (config.maxMessageLength <= 0) {
+            problems += "$MAX_MESSAGE_LENGTH must be positive"
+        }
+        if (config.maxReplyLength <= 0) {
+            problems += "$MAX_REPLY_LENGTH must be positive"
         }
         if (config.maxTurnsPerSession <= 0) {
             problems += "$MAX_TURNS_PER_SESSION must be positive"

@@ -82,6 +82,19 @@ class AIConfigProperties {
     var toolResultMaxSize: Int = 20_000
 
     @APIDescription(
+        "Maximum length, in characters, of a message of the user. A longer message is refused before " +
+                "anything is stored or sent to the model."
+    )
+    var maxMessageLength: Int = 4_000
+
+    @APIDescription(
+        "Maximum length, in characters, of the text of a reply of the model. A longer text is cut, " +
+                "saying so, before it is stored and shown. The tool calls of a reply - a proposal - are " +
+                "never cut."
+    )
+    var maxReplyLength: Int = 4_000
+
+    @APIDescription(
         "Maximum number of turns of one session - a turn being a message of the user and everything done " +
                 "to answer it. A message beyond it is answered with a step saying the limit is reached: the " +
                 "user starts a new session."
@@ -311,6 +324,12 @@ class AIConfigProperties {
 
         /** Property of the maximum size of a tool result */
         const val TOOL_RESULT_MAX_SIZE = "$PREFIX.tool-result-max-size"
+
+        /** Property of the maximum length of a message of the user */
+        const val MAX_MESSAGE_LENGTH = "$PREFIX.max-message-length"
+
+        /** Property of the maximum length of the text of a reply */
+        const val MAX_REPLY_LENGTH = "$PREFIX.max-reply-length"
 
         /** Property of the maximum number of turns per session */
         const val MAX_TURNS_PER_SESSION = "$PREFIX.max-turns-per-session"

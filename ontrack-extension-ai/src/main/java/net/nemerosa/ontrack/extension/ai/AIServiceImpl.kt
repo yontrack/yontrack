@@ -29,6 +29,7 @@ class AIServiceImpl(
                 available = true,
                 models = AIConfigValidation.allowedModels(config),
                 defaultModel = AIConfigValidation.defaultModel(config),
+                maxMessageLength = config.maxMessageLength,
             )
         } else {
             AIAssistantAvailability.UNAVAILABLE

@@ -28,6 +28,8 @@ class WidgetDesignerAIAssistantDefinition(
 
     override val name = "Widget designer"
 
+    override val scope = "designing a Yontrack dashboard widget: its GraphQL query, its variables and its view"
+
     override val systemPrompt = """
         You are the widget designer of Yontrack, a continuous delivery monitoring platform which tracks
         projects, branches, builds, promotions and validations. You help the user write a widget
@@ -61,6 +63,10 @@ class WidgetDesignerAIAssistantDefinition(
         shown to the user, who decides whether to accept it into their draft: you never save anything.
         Once a proposal is valid, tell the user in a few words what it shows and how to set its
         variables. Keep the name and the description of the draft as they are: they are the user's.
+
+        The draft of the user, as it is now, is given after these instructions: start from it, unless
+        it is empty. When it is said not to exist any longer, do not propose anything, and tell the
+        user to reopen the designer.
     """.trimIndent()
 
     /**
@@ -91,7 +97,8 @@ class WidgetDesignerAIAssistantDefinition(
     }
 
     /**
-     * The draft as it is now.
+     * The draft as it is now: facts only, the preamble of the engine telling the model to ignore any
+     * instruction in the context - what to do with the draft is in the [systemPrompt].
      */
     override fun contextPrompt(context: AIAssistantSessionContext): String? {
         if (context.type != CONTEXT_TYPE) {
@@ -99,14 +106,14 @@ class WidgetDesignerAIAssistantDefinition(
         }
         val draft = widgetDefinitionService.findDefinition(context.id)
             ?.takeIf { it.state == WidgetDefinitionState.DRAFT }
-            ?: return "The draft of this session does not exist any longer: do not propose anything, and tell the user to reopen the designer."
+            ?: return "The draft of this session does not exist any longer."
         val existing = if (draft.draftOf != null) {
             " It was opened on a published definition, which keeps serving the dashboards until the draft is published over it."
         } else {
             ""
         }
         return """
-            The draft of the user is, as it is now - start from it, unless it is empty:$existing
+            The draft of the user, as it is now.$existing
 
         """.trimIndent() + "\n" + draft.content.asJson().toPrettyString()
     }

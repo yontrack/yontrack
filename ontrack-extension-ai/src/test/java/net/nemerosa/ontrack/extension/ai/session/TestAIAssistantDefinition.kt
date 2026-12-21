@@ -25,6 +25,8 @@ class TestAIAssistantDefinition(
 
     override val name: String = "Test assistant"
 
+    override val scope: String = "testing the assistant engine"
+
     override val systemPrompt: String
         get() {
             val user = securityService.currentUser

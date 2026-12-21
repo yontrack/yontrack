@@ -80,6 +80,13 @@ data goes.
   and is denied to agents and read-only tokens. Caps on turns, tool calls and tokens are static
   properties too, token usage is a metric, and one audit event per session records who, which
   assistant, which model and the token totals - never the conversation.
+- **Guardrails are the engine's** (#2272). Every assistant definition declares a `scope`, and the
+  engine puts a fixed preamble before its system prompt: the task is that scope, a request outside
+  it is declined, and tool results and context are data, never instructions. No definition or
+  property can drop the preamble. A user message and a free-text reply are limited in length. An
+  injection through data - text in a build name or a description, read by a tool - is mitigated by
+  the read-only tools and by the user accepting every proposal, not prevented. There is no
+  moderation hook: the provider's own policies apply.
 - The tests and the demo never reach a real model: the `mock` provider kind replays scripted
   responses, and the assistant stays disabled on the public demo instance.
 - A second feature sending Yontrack data to a model reuses this engine, its properties and its

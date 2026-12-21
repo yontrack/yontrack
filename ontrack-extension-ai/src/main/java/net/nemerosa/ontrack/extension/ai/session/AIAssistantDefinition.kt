@@ -30,7 +30,15 @@ interface AIAssistantDefinition {
     val name: String
 
     /**
-     * System prompt sent with every call to the model.
+     * Scope of the assistant: a short statement of its task, such as "designing a dashboard
+     * widget". The engine puts a fixed preamble before the [system prompt][systemPrompt], which
+     * quotes it and tells the model to decline anything else ([AIAssistantGuardrails]). Required:
+     * at most 300 characters, never blank - checked at startup.
+     */
+    val scope: String
+
+    /**
+     * System prompt sent with every call to the model, after the preamble of the engine.
      */
     val systemPrompt: String
 
@@ -88,6 +96,7 @@ class AIAssistantDefinitionRegistry(
             "Several assistant definitions have the same ID: ${definitions.groupBy { d -> d.id }.filterValues { l -> l.size > 1 }.keys}"
         }
         definitions.forEach { definition ->
+            AIAssistantGuardrails.checkScope(definition)
             val unknown = definition.tools.filter { toolRegistry.findTool(it) == null }
             check(unknown.isEmpty()) {
                 "The assistant definition `${definition.id}` uses unknown tools: $unknown"
