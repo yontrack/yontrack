@@ -144,6 +144,13 @@ pure). [The AI assistant engine](../backend/ai-engine.md) says what the server d
   each call to the model, and must read what is on the screen.
 - **The model** is chosen only when several are configured, and only before the first message: the
   empty session is deleted and started again with the other model. Then the model is shown.
+- **A new conversation** (#2264): `deleteAIAssistantSession` then `startAIAssistantSession` with the
+  model of the previous session - no mutation of its own; the end event says `DELETED`. Offered in
+  the alert of the `TURNS_PER_SESSION` cap (the last one only), which puts the refused message
+  (`refusedByTurnsCap`) back in an empty input, and in the header of the area at any time once
+  there is a turn and none is running, behind a `Popconfirm`. A start which fails after the delete
+  shows _Retry_, which starts the session again. When `turnsLeft(session.turns,
+  aiAssistant.maxTurnsPerSession)` is 5 or fewer, the area says so above the input.
 - **The budget** of the day is in the title of the area, refreshed at each poll.
 - **The notice** that the data goes to the configured provider is shown once per session: a
   `CloseableAlert` whose ID holds the session.

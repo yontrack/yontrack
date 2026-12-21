@@ -22,6 +22,7 @@ const gqlSession = gql`
         id
         model
         state
+        turns
     }
 `
 
@@ -69,6 +70,7 @@ export const loadAssistant = async (draftId) => {
                         models
                         defaultModel
                         maxMessageLength
+                        maxTurnsPerSession
                     }
                     ${gqlBudget}
                     aiAssistantSessions(context: $context) {
@@ -188,7 +190,8 @@ export const pollSession = async (sessionId, since) => {
 }
 
 /**
- * Deletes a session: before its first message, to start it again with another model.
+ * Deletes a session: before its first message, to start it again with another model, or to start
+ * a new conversation about the draft.
  *
  * @return `{}` or `{refusal}`
  */

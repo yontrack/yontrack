@@ -68,6 +68,22 @@ A conversation belongs to **one draft**, and a draft has at most **one conversat
   _The previous conversation about this draft no longer exists_, and a new conversation starts,
   from the draft as it is.
 
+### Starting a new conversation
+
+You can leave a conversation behind and start a new one about the same draft:
+
+* **At any time**, with _New conversation_ in the title of the area, once you have sent a message
+  and while the assistant is not working. You are asked to confirm first.
+* **When the conversation reaches its limit of turns** (see [Limits](#limits)), with _Start a new
+  conversation_ in the message saying so. The message the limit refused is put back in the
+  message box, ready to be sent again - or changed.
+
+The current conversation is then deleted, and the new one starts from **the draft as it is**, with
+**the same model** - which you can still change before your first message. What is kept is the
+draft: the assistant does not remember the previous conversation, and a proposal you had not
+accepted is gone with it. The tokens of the previous conversation stay counted in your daily
+budget.
+
 A conversation is visible to you only: nobody else, not even an administrator, can read it.
 
 ## Limits
@@ -80,24 +96,19 @@ turn stops with a message saying which:
 | Daily token budget | 2,000,000 tokens per user | The budget covers all your conversations. It is renewed at **midnight UTC**. Once it is used up, the assistant stops before its next call to the model. |
 | Tokens per turn | 500,000 | The turn stops; send a message to go on. |
 | Tool calls per turn | 25 | The turn stops; send a message to go on. |
-| Turns per conversation | 50 | Every further message of the conversation is answered that the limit is reached. |
+| Turns per conversation | 50 | Every further message of the conversation is answered that the limit is reached: [start a new conversation](#starting-a-new-conversation) to go on, from the draft as it is. |
 | Length of a message | 4,000 characters | The message box shows a counter and stops there. A longer message is refused, and nothing is sent. |
 | Length of a reply | 4,000 characters | A longer reply of the assistant is cut, and says so. A proposal is never cut. |
 
 The title of the area shows **what remains of your budget today**, and its tooltip what was used.
+When **5 turns or fewer** are left in a conversation, the area says how many, above the message
+box.
 A limit is checked before each call to the model, never during one: the call which crosses a limit
 completes, so the use can go slightly beyond it.
 
 Deleting a conversation does not give its tokens back: the budget counts what was used, whatever
 became of the conversation. The budget is **yours**: using the assistant for something else than
 designing widgets - or trying to - costs your own tokens, and nobody else's.
-
-!!! note
-
-    The designer has no command to start a new conversation on the same draft. A draft whose
-    conversation has reached its limit of turns gets a new one once that conversation is deleted:
-    after the retention, or when the draft is published. A new draft always starts a new
-    conversation.
 
 ## When something goes wrong
 

@@ -116,6 +116,8 @@ type AIAssistantSession {
     outputTokens: Int!
     """Total of the tokens of the calls to the model"""
     totalTokens: Int!
+    """Number of turns of the session - the messages sent, the one refused by the cap on the turns included. 0 when there is none."""
+    turns: Int!
     """What the session is about, if anything"""
     context: AIAssistantSessionContext
     """Steps of the session, by turn, then by number"""

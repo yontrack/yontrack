@@ -102,7 +102,7 @@ class AIAssistantSessionIT : AbstractQLKTITSupport() {
                     mutation {
                         startAIAssistantSession(input: {assistant: "test", context: {type: "widget-definition-draft", id: "d-1"}}) {
                             errors { message }
-                            session { id assistant model state totalTokens context { type id } steps { number } }
+                            session { id assistant model state totalTokens turns context { type id } steps { number } }
                         }
                     }
                 """
@@ -113,6 +113,7 @@ class AIAssistantSessionIT : AbstractQLKTITSupport() {
                 assertEquals("mock-small", session.path("model").asString())
                 assertEquals("IDLE", session.path("state").asString())
                 assertEquals(0, session.path("totalTokens").asInt())
+                assertEquals(0, session.path("turns").asInt(), "No turn yet")
                 assertEquals("widget-definition-draft", session.path("context").path("type").asString())
                 assertEquals("d-1", session.path("context").path("id").asString())
                 assertEquals(0, session.path("steps").size())
@@ -128,7 +129,7 @@ class AIAssistantSessionIT : AbstractQLKTITSupport() {
                 """
                     query(${'$'}id: String!) {
                         aiAssistantSession(id: ${'$'}id) {
-                            state inputTokens outputTokens totalTokens
+                            state inputTokens outputTokens totalTokens turns
                             steps { number turn kind text inputTokens outputTokens timestamp toolCalls { id } toolResults { toolCallId } }
                         }
                     }
@@ -139,6 +140,7 @@ class AIAssistantSessionIT : AbstractQLKTITSupport() {
             assertEquals(30, session.path("inputTokens").asInt())
             assertEquals(12, session.path("outputTokens").asInt())
             assertEquals(42, session.path("totalTokens").asInt())
+            assertEquals(2, session.path("turns").asInt())
             val steps = session.path("steps").values().toList()
             assertEquals(
                 listOf(

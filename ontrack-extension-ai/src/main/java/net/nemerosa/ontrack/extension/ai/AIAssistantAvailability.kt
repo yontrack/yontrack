@@ -19,9 +19,11 @@ data class AIAssistantAvailability(
     val defaultModel: String?,
     @APIDescription("Maximum length, in characters, of a message of the user - null when the assistant is not available. A longer message is refused.")
     val maxMessageLength: Int?,
+    @APIDescription("Maximum number of turns of a session - null when the assistant is not available. A client warns before it is reached.")
+    val maxTurnsPerSession: Int?,
 ) {
     companion object {
         /** The assistant is not available */
-        val UNAVAILABLE = AIAssistantAvailability(available = false, models = emptyList(), defaultModel = null, maxMessageLength = null)
+        val UNAVAILABLE = AIAssistantAvailability(available = false, models = emptyList(), defaultModel = null, maxMessageLength = null, maxTurnsPerSession = null)
     }
 }

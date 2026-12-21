@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from "react";
-import {Alert, Button, Card, Input, Select, Space, Spin, Tag, theme, Typography} from "antd";
-import {FaCheck, FaExclamationTriangle, FaPaperPlane, FaTools} from "react-icons/fa";
+import {Alert, Button, Card, Input, Popconfirm, Select, Space, Spin, Tag, theme, Typography} from "antd";
+import {FaCheck, FaExclamationTriangle, FaPaperPlane, FaPlus, FaTools} from "react-icons/fa";
 import LoadingContainer from "@components/common/LoadingContainer";
 import CloseableAlert from "@components/common/CloseableAlert";
 import WidgetDesignerPreview from "@components/dashboards/designer/WidgetDesignerPreview";
@@ -9,6 +9,10 @@ import {
     hasTurn,
     lastStepNumber,
     mergeSteps,
+    refusedByTurnsCap,
+    TURNS_CAP,
+    TURNS_LEFT_WARNING,
+    turnsLeft,
 } from "@components/dashboards/designer/assistant/designerConversation";
 import {
     deleteSession,
@@ -131,6 +135,10 @@ function Proposal({item, accepted, latest, onAccept}) {
  *   loads it into the editor, and saves the draft.
  * - The model is chosen only when several are configured, before the first message: the session
  *   is then started again with the other model.
+ * - A new conversation about the draft (#2264): from the alert of the cap on the turns, the message
+ *   it refused being put back in the input, or from the header at any time once there is a turn,
+ *   after a confirmation. The session is deleted, and a new one started with the same model, from
+ *   the draft as it is. When 5 turns or fewer are left, the area says how many.
  * - No call failing breaks the page: a failure is shown in the conversation area.
  *
  * @param draftId ID of the draft
@@ -150,6 +158,12 @@ export default function WidgetDesignerAssistant({draftId, resumed, onAccept, bef
     const [message, setMessage] = useState("")
     const [sending, setSending] = useState(false)
     const [changingModel, setChangingModel] = useState(false)
+    // A new conversation is being started
+    const [renewing, setRenewing] = useState(false)
+    // A new conversation was started: the area says so
+    const [renewed, setRenewed] = useState(false)
+    // `{model, restore}` when a new conversation could not be started: a retry starts it again
+    const [retry, setRetry] = useState(null)
     const [accepted, setAccepted] = useState([])
     // A poll is done: the next one is scheduled from there
     const [polls, setPolls] = useState(0)
@@ -275,6 +289,58 @@ export default function WidgetDesignerAssistant({draftId, resumed, onAccept, bef
         }
     }
 
+    /**
+     * Starts the new conversation, once the previous one is deleted.
+     *
+     * @param model Model of the previous conversation
+     * @param restore Message to put back in the input, if any - not over a message being typed
+     */
+    const startNewConversation = async (model, restore) => {
+        const started = await startSession(draftId, model)
+        if (started.refusal) {
+            setFailure(started.refusal)
+            setRetry({model, restore})
+        } else {
+            setRetry(null)
+            setSession(started.session)
+            setRenewed(true)
+            setLoaded(previous => ({...previous, expired: false}))
+            if (restore) setMessage(previous => previous.trim() ? previous : restore)
+        }
+    }
+
+    const renewConversation = async ({restore}) => {
+        if (!sessionId || running || renewing) return
+        setRenewing(true)
+        setFailure(null)
+        try {
+            const model = session.model
+            const deleted = await deleteSession(sessionId)
+            if (deleted.refusal) {
+                setFailure(deleted.refusal)
+                return
+            }
+            setSession(null)
+            setSteps([])
+            setAccepted([])
+            setRenewed(false)
+            await startNewConversation(model, restore ? refusedByTurnsCap(steps) : null)
+        } finally {
+            setRenewing(false)
+        }
+    }
+
+    const retryNewConversation = async () => {
+        if (!retry || renewing) return
+        setRenewing(true)
+        setFailure(null)
+        try {
+            await startNewConversation(retry.model, retry.restore)
+        } finally {
+            setRenewing(false)
+        }
+    }
+
     const accept = (item) => {
         setAccepted(previous => [...previous, item.id])
         onAccept?.(item.proposal)
@@ -286,6 +352,10 @@ export default function WidgetDesignerAssistant({draftId, resumed, onAccept, bef
     const maxMessageLength = loaded?.availability?.maxMessageLength ?? undefined
     const started = hasTurn(steps)
     const latestProposal = items.filter(it => it.kind === 'proposal' && it.status === 'valid').pop()?.key
+    const latestTurnsCap = items.filter(it => it.kind === 'cap' && it.cap === TURNS_CAP).pop()?.key
+    const capped = latestTurnsCap !== undefined
+    const turnsRemaining = turnsLeft(session?.turns, loaded?.availability?.maxTurnsPerSession)
+    const canRenew = sessionId && started && !running && !renewing
 
     const renderItem = (item) => {
         switch (item.kind) {
@@ -357,6 +427,21 @@ export default function WidgetDesignerAssistant({draftId, resumed, onAccept, bef
                         title="The assistant stopped"
                         description={item.text}
                         data-testid="widget-designer-assistant-cap"
+                        action={
+                            item.key === latestTurnsCap &&
+                            <Button
+                                type="primary"
+                                size="small"
+                                icon={<FaPlus aria-hidden={true}/>}
+                                data-testid="widget-designer-assistant-cap-new-conversation"
+                                title="Deletes this conversation and starts a new one from the draft as it is, with your last message"
+                                loading={renewing}
+                                disabled={running}
+                                onClick={() => renewConversation({restore: true})}
+                            >
+                                Start a new conversation
+                            </Button>
+                        }
                     />
                 )
             default:
@@ -368,7 +453,33 @@ export default function WidgetDesignerAssistant({draftId, resumed, onAccept, bef
         <Card
             size="small"
             title="Assistant"
-            extra={<DailyBudget budget={budget}/>}
+            extra={
+                <Space>
+                    <DailyBudget budget={budget}/>
+                    {
+                        loaded && !loaded.failed &&
+                        <Popconfirm
+                            title="Start a new conversation?"
+                            description="The current conversation is deleted. The new one starts from the draft as it is, and the assistant will not remember this one."
+                            okText="Yes, start a new conversation"
+                            cancelText="Cancel"
+                            onConfirm={() => renewConversation({restore: false})}
+                            disabled={!canRenew}
+                        >
+                            <Button
+                                size="small"
+                                icon={<FaPlus aria-hidden={true}/>}
+                                data-testid="widget-designer-assistant-new-conversation"
+                                title="Deletes this conversation and starts a new one from the draft as it is"
+                                loading={renewing}
+                                disabled={!canRenew}
+                            >
+                                New conversation
+                            </Button>
+                        </Popconfirm>
+                    }
+                </Space>
+            }
         >
             <LoadingContainer loading={!loaded}>
                 <Space orientation="vertical" style={{width: '100%'}}>
@@ -390,6 +501,17 @@ export default function WidgetDesignerAssistant({draftId, resumed, onAccept, bef
                             title="The previous conversation about this draft no longer exists"
                             description="A conversation is deleted after a time without activity. This new one starts from the draft as it is."
                             data-testid="widget-designer-assistant-expired"
+                        />
+                    }
+                    {
+                        renewed &&
+                        <Alert
+                            type="info"
+                            showIcon={true}
+                            closable={{onClose: () => setRenewed(false)}}
+                            title="New conversation"
+                            description="It starts from the draft as it is; the assistant does not remember the previous one."
+                            data-testid="widget-designer-assistant-renewed"
                         />
                     }
                     {
@@ -449,7 +571,31 @@ export default function WidgetDesignerAssistant({draftId, resumed, onAccept, bef
                             showIcon={true}
                             title={failure}
                             data-testid="widget-designer-assistant-failure"
+                            action={
+                                retry &&
+                                <Button
+                                    size="small"
+                                    data-testid="widget-designer-assistant-retry"
+                                    loading={renewing}
+                                    onClick={retryNewConversation}
+                                >
+                                    Retry
+                                </Button>
+                            }
                         />
+                    }
+                    {
+                        sessionId && !capped && turnsRemaining !== null && turnsRemaining <= TURNS_LEFT_WARNING &&
+                        <Typography.Text
+                            type={turnsRemaining === 0 ? "warning" : "secondary"}
+                            data-testid="widget-designer-assistant-turns-left"
+                        >
+                            {
+                                turnsRemaining === 0
+                                    ? "No turn left in this conversation: start a new one to go on"
+                                    : `${turnsRemaining} ${turnsRemaining === 1 ? "turn" : "turns"} left in this conversation`
+                            }
+                        </Typography.Text>
                     }
                     {
                         sessionId &&

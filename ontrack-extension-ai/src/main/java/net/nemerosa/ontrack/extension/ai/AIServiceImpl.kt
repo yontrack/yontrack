@@ -30,6 +30,7 @@ class AIServiceImpl(
                 models = AIConfigValidation.allowedModels(config),
                 defaultModel = AIConfigValidation.defaultModel(config),
                 maxMessageLength = config.maxMessageLength,
+                maxTurnsPerSession = config.maxTurnsPerSession,
             )
         } else {
             AIAssistantAvailability.UNAVAILABLE

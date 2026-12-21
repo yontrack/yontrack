@@ -42,14 +42,14 @@ const results = (...list) => ({
  * The assistant on the server, as the GraphQL proxy answers for it: one session per draft, a turn
  * revealed one step per poll.
  */
-const mockAssistant = ({models = ["m1"], turns = [], sessions = [], maxMessageLength = 4000} = {}) => {
-    const state = {sessions: [...sessions], sent: [], operations: [], used: 0}
+const mockAssistant = ({models = ["m1"], turns = [], sessions = [], maxMessageLength = 4000, maxTurns = 50, failStarts = 0} = {}) => {
+    const state = {sessions: [...sessions], sent: [], operations: [], started: [], used: 0, failStarts}
     const budget = () => ({
         budget: 10000, used: state.used, remaining: Math.max(0, 10000 - state.used),
         exhausted: state.used >= 10000, resetsAt: "2026-12-21T00:00:00",
     })
     const node = (session, since = 0) => ({
-        id: session.id, model: session.model, state: session.pending.length > 0 ? "RUNNING" : "IDLE",
+        id: session.id, model: session.model, state: session.pending.length > 0 ? "RUNNING" : "IDLE", turns: session.turn,
         steps: session.steps.filter(it => it.number > (since ?? 0)),
     })
     const addStep = (session, fields) => {
@@ -61,11 +61,16 @@ const mockAssistant = ({models = ["m1"], turns = [], sessions = [], maxMessageLe
     }
     const answers = {
         DesignerAssistant: () => ({
-            aiAssistant: {available: true, models, defaultModel: models[0], maxMessageLength},
+            aiAssistant: {available: true, models, defaultModel: models[0], maxMessageLength, maxTurnsPerSession: maxTurns},
             aiAssistantDailyBudget: budget(),
             aiAssistantSessions: state.sessions.map(it => node(it)),
         }),
         DesignerAssistantStart: ({model}) => {
+            state.started.push(model)
+            if (state.failStarts > 0) {
+                state.failStarts--
+                return {startAIAssistantSession: {errors: [{message: "The assistant is busy."}], session: null}}
+            }
             const session = state.sessions[0] ?? {id: `s-${state.operations.length}`, model: model ?? models[0], turn: 0, steps: [], pending: []}
             if (!state.sessions.includes(session)) state.sessions.push(session)
             return {startAIAssistantSession: {errors: null, session: node(session)}}
@@ -75,7 +80,11 @@ const mockAssistant = ({models = ["m1"], turns = [], sessions = [], maxMessageLe
             state.sent.push(text)
             session.turn++
             addStep(session, {kind: "USER_MESSAGE", text})
-            session.pending.push(...(turns[session.turn - 1] ?? []))
+            if (session.turn > maxTurns) {
+                session.pending.push({kind: "CAP_REACHED", text: `This conversation has reached its limit of ${maxTurns} turns.`, cap: "TURNS_PER_SESSION"})
+            } else {
+                session.pending.push(...(turns[session.turn - 1] ?? [reply(`Answer ${session.turn}.`)]))
+            }
             return {sendAIAssistantMessage: {errors: null, session: {...node(session), state: "RUNNING"}}}
         },
         DesignerAssistantPoll: ({id, since}) => {
@@ -106,6 +115,8 @@ const send = async (text) => {
     fireEvent.change(input, {target: {value: text}})
     fireEvent.click(screen.getByTestId("widget-designer-assistant-send"))
 }
+
+const idle = () => waitFor(() => expect(screen.queryByTestId("widget-designer-assistant-running")).not.toBeInTheDocument())
 
 describe("WidgetDesignerAssistant", () => {
 
@@ -206,7 +217,7 @@ describe("WidgetDesignerAssistant", () => {
         renderAssistant()
         await send("One")
         expect(await screen.findByTestId("widget-designer-assistant-error")).toHaveTextContent("The provider did not answer in time.")
-        await waitFor(() => expect(screen.queryByTestId("widget-designer-assistant-running")).not.toBeInTheDocument())
+        await idle()
         await send("Two")
         expect(await screen.findByTestId("widget-designer-assistant-cap")).toHaveTextContent("The daily token budget is used up.")
     })
@@ -227,6 +238,116 @@ describe("WidgetDesignerAssistant", () => {
         const input = await screen.findByTestId("widget-designer-assistant-message")
         expect(input).not.toHaveAttribute("maxlength")
         expect(screen.queryByText(/\d+ \/ \d+/)).not.toBeInTheDocument()
+    })
+
+    describe("a new conversation", () => {
+
+        it("is started from the turns cap, the refused message back in the input", async () => {
+            const assistant = mockAssistant({models: ["m1", "m2"], maxTurns: 1})
+            renderAssistant()
+            fireEvent.mouseDown(await screen.findByRole("combobox"))
+            fireEvent.click(await screen.findByTitle("m2"))
+            await waitFor(() => expect(assistant.started).toEqual([null, "m2"]))
+            await send("First")
+            expect(await screen.findByText("Answer 1.")).toBeInTheDocument()
+            await idle()
+            await send("Second")
+            const cap = await screen.findByTestId("widget-designer-assistant-cap")
+            expect(cap).toHaveTextContent("This conversation has reached its limit of 1 turns.")
+            await idle()
+
+            fireEvent.click(within(cap).getByTestId("widget-designer-assistant-cap-new-conversation"))
+
+            expect(await screen.findByTestId("widget-designer-assistant-renewed"))
+                .toHaveTextContent("It starts from the draft as it is; the assistant does not remember the previous one.")
+            expect(screen.queryByText("Answer 1.")).not.toBeInTheDocument()
+            expect(screen.queryByTestId("widget-designer-assistant-cap")).not.toBeInTheDocument()
+            expect(screen.getByTestId("widget-designer-assistant-message")).toHaveValue("Second")
+            // Same model, which can still be changed: no turn yet
+            expect(assistant.started).toEqual([null, "m2", "m2"])
+            expect(screen.getByTestId("widget-designer-assistant-model")).toHaveTextContent("m2")
+            expect(assistant.sessions).toHaveLength(1)
+            expect(assistant.operations).toContain("DesignerAssistantDelete")
+        })
+
+        it("is offered in the alert of the turns cap only", async () => {
+            mockAssistant({turns: [[{kind: "CAP_REACHED", text: "The daily token budget is used up.", cap: "DAILY_BUDGET"}]]})
+            renderAssistant()
+            await send("One")
+            const cap = await screen.findByTestId("widget-designer-assistant-cap")
+            expect(within(cap).queryByTestId("widget-designer-assistant-cap-new-conversation")).not.toBeInTheDocument()
+        })
+
+        it("is started from the header at any time once there is a turn, after a confirmation", async () => {
+            const assistant = mockAssistant({turns: [[{kind: "MODEL_REPLY", text: "Slow.", toolCalls: [], inputTokens: 1, outputTokens: 1}, reply("Done.")]]})
+            renderAssistant()
+            const button = await screen.findByTestId("widget-designer-assistant-new-conversation")
+            expect(button).toBeDisabled()
+            await send("Hello")
+            await waitFor(() => expect(screen.getByTestId("widget-designer-assistant-running")).toBeInTheDocument())
+            expect(button).toBeDisabled()
+            expect(await screen.findByText("Done.")).toBeInTheDocument()
+            await idle()
+            expect(button).toBeEnabled()
+
+            fireEvent.change(screen.getByTestId("widget-designer-assistant-message"), {target: {value: "Typed"}})
+            fireEvent.click(button)
+            expect(await screen.findByText("The current conversation is deleted. The new one starts from the draft as it is, and the assistant will not remember this one."))
+                .toBeInTheDocument()
+            expect(assistant.operations).not.toContain("DesignerAssistantDelete")
+            fireEvent.click(screen.getByRole("button", {name: "Yes, start a new conversation"}))
+
+            expect(await screen.findByTestId("widget-designer-assistant-renewed")).toBeInTheDocument()
+            expect(screen.queryByText("Done.")).not.toBeInTheDocument()
+            expect(screen.getByTestId("widget-designer-assistant-message")).toHaveValue("Typed")
+            expect(screen.getByTestId("widget-designer-assistant-new-conversation")).toBeDisabled()
+        })
+
+        it("is started again by a retry when its start fails", async () => {
+            const assistant = mockAssistant({maxTurns: 1})
+            renderAssistant()
+            await send("First")
+            expect(await screen.findByText("Answer 1.")).toBeInTheDocument()
+            await idle()
+            await send("Second")
+            const cap = await screen.findByTestId("widget-designer-assistant-cap")
+            await idle()
+            assistant.failStarts = 1
+            fireEvent.click(within(cap).getByTestId("widget-designer-assistant-cap-new-conversation"))
+
+            const failure = await screen.findByTestId("widget-designer-assistant-failure")
+            expect(failure).toHaveTextContent("The assistant is busy.")
+            fireEvent.click(within(failure).getByTestId("widget-designer-assistant-retry"))
+
+            expect(await screen.findByTestId("widget-designer-assistant-renewed")).toBeInTheDocument()
+            expect(screen.queryByTestId("widget-designer-assistant-failure")).not.toBeInTheDocument()
+            expect(screen.getByTestId("widget-designer-assistant-message")).toHaveValue("Second")
+            expect(assistant.sessions).toHaveLength(1)
+        })
+    })
+
+    it("warns when 5 turns or fewer are left", async () => {
+        mockAssistant({maxTurns: 7})
+        renderAssistant()
+        await screen.findByTestId("widget-designer-assistant-message")
+        expect(screen.queryByTestId("widget-designer-assistant-turns-left")).not.toBeInTheDocument()
+        await send("1")
+        expect(await screen.findByText("Answer 1.")).toBeInTheDocument()
+        await idle()
+        expect(screen.queryByTestId("widget-designer-assistant-turns-left")).not.toBeInTheDocument()
+        await send("2")
+        expect(await screen.findByTestId("widget-designer-assistant-turns-left")).toHaveTextContent("5 turns left in this conversation")
+        for (const i of [3, 4, 5, 6]) {
+            await idle()
+            await send(String(i))
+            expect(await screen.findByText(`Answer ${i}.`)).toBeInTheDocument()
+        }
+        expect(screen.getByTestId("widget-designer-assistant-turns-left")).toHaveTextContent("1 turn left in this conversation")
+        await idle()
+        await send("7")
+        expect(await screen.findByText("Answer 7.")).toBeInTheDocument()
+        expect(screen.getByTestId("widget-designer-assistant-turns-left"))
+            .toHaveTextContent("No turn left in this conversation: start a new one to go on")
     })
 
     it("does not break when the assistant cannot be reached", async () => {

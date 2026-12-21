@@ -45,6 +45,9 @@ class AIAssistantSessionController(
         aiAssistantSessionService.getSteps(session.id, since)
 
     @SchemaMapping
+    fun turns(session: AIAssistantSession): Int = session.lastTurn
+
+    @SchemaMapping
     fun created(session: AIAssistantSession): String = session.created.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
 
     @SchemaMapping

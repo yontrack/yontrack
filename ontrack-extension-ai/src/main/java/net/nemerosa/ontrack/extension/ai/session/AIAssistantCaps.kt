@@ -102,7 +102,7 @@ class AIAssistantCaps(
      */
     fun message(cap: AIAssistantCap, budget: AIAssistantDailyBudget): String = when (cap) {
         AIAssistantCap.TURNS_PER_SESSION ->
-            "This conversation has reached its limit of ${config.maxTurnsPerSession} turns. Start a new conversation to go on."
+            "This conversation has reached its limit of ${config.maxTurnsPerSession} turns. Start a new conversation to go on - your draft is kept."
 
         AIAssistantCap.TOOL_CALLS_PER_TURN ->
             "This answer was stopped: it reached the limit of ${config.maxToolCallsPerTurn} tool calls in one turn. Send a message to go on."

@@ -196,7 +196,7 @@ class AIAssistantCapsIT : AbstractQLKTITSupport() {
             assertEquals(listOf("USER_MESSAGE", "CAP_REACHED"), steps.kinds())
             assertEquals(AIAssistantCap.TURNS_PER_SESSION, steps.last().cap)
             assertEquals(
-                "This conversation has reached its limit of 1 turns. Start a new conversation to go on.",
+                "This conversation has reached its limit of 1 turns. Start a new conversation to go on - your draft is kept.",
                 steps.last().text
             )
             // Readable, all of it

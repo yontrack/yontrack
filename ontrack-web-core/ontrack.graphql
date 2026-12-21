@@ -77,6 +77,8 @@ type AIAssistantAvailability {
   defaultModel: String
   "Maximum length, in characters, of a message of the user - null when the assistant is not available. A longer message is refused."
   maxMessageLength: Int
+  "Maximum number of turns of a session - null when the assistant is not available. A client warns before it is reached."
+  maxTurnsPerSession: Int
   "Models the user may choose from - empty when the assistant is not available. A user chooses only when there are several."
   models: [String!]!
 }
@@ -121,6 +123,8 @@ type AIAssistantSession {
   ): [AIAssistantSessionStep!]!
   "Total of the tokens of the calls to the model"
   totalTokens: Int!
+  "Number of turns of the session - the messages sent, the one refused by the cap on the turns included. 0 when there is none."
+  turns: Int!
 }
 
 "What an assistant session is about: a type, owned by the feature which started the session, and an ID within that type"

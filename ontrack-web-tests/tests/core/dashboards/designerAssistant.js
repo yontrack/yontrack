@@ -47,6 +47,7 @@ export const mockDesignerAssistant = async (page, {
         assistant: "widget-designer",
         model: session.model,
         state: session.pending.length > 0 ? "RUNNING" : "IDLE",
+        turns: session.turn,
         context: session.context,
         steps: session.steps.filter(step => step.number > (since ?? 0)),
     })
@@ -77,7 +78,7 @@ export const mockDesignerAssistant = async (page, {
 
     const answers = {
         DesignerAssistant: ({context}) => ({
-            aiAssistant: {available: true, models, defaultModel: models[0]},
+            aiAssistant: {available: true, models, defaultModel: models[0], maxTurnsPerSession: 50},
             aiAssistantDailyBudget: dailyBudget(),
             aiAssistantSessions: [findByContext(context)].filter(it => it).map(it => sessionNode(it)),
         }),

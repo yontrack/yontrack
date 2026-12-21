@@ -102,7 +102,7 @@ class AIAssistantCapsTest {
     @Test
     fun `The messages name the cap and its value in plain words`() {
         assertEquals(
-            "This conversation has reached its limit of 3 turns. Start a new conversation to go on.",
+            "This conversation has reached its limit of 3 turns. Start a new conversation to go on - your draft is kept.",
             caps.message(AIAssistantCap.TURNS_PER_SESSION, budget(0))
         )
         assertEquals(

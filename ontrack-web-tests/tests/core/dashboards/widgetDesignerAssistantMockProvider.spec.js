@@ -122,3 +122,62 @@ test('a user who may not use the assistant gets the manual editor only', async (
     await expect(conversation(page)).toHaveCount(0)
     await expect(page.getByTestId(/^widget-designer-assistant/)).toHaveCount(0)
 })
+
+test('the turns cap of the test stack, and a new conversation going on from the draft with the refused message', async ({page, ontrack}) => {
+    const name = generate('Renewed ')
+
+    await login(page, ontrack)
+    const draftId = await newDraft(page, ontrack)
+    const designer = new WidgetDesignerPage(page, ontrack)
+    await expect(conversation(page)).toBeVisible()
+    await designer.name().fill(name)
+    await expect(page.getByTestId("widget-designer-assistant-new-conversation")).toBeDisabled()
+
+    // The test stack allows 5 turns per session: the area counts them down
+    await sendMessage(page, "[mock:turns] One")
+    await expect(conversation(page).getByText("Turn 1.")).toBeVisible()
+    await expect(page.getByTestId("widget-designer-assistant-turns-left")).toContainText("4 turns left in this conversation")
+    for (const turn of [2, 3, 4, 5]) {
+        await sendMessage(page, `Turn ${turn}`)
+        await expect(conversation(page).getByText(`Turn ${turn}.`)).toBeVisible()
+    }
+    await expect(page.getByTestId("widget-designer-assistant-turns-left"))
+        .toContainText("No turn left in this conversation: start a new one to go on")
+
+    // The engine refuses the next message
+    await sendMessage(page, "[mock:hello] Again")
+    const cap = page.getByTestId("widget-designer-assistant-cap")
+    await expect(cap).toContainText("This conversation has reached its limit of 5 turns. Start a new conversation to go on - your draft is kept.")
+
+    // A new conversation about the same draft, the refused message back in the input
+    await cap.getByTestId("widget-designer-assistant-cap-new-conversation").click()
+    await expect(page.getByTestId("widget-designer-assistant-renewed")).toBeVisible()
+    await expect(conversation(page).getByText("Turn 1.")).toHaveCount(0)
+    await expect(page.getByTestId("widget-designer-assistant-message")).toHaveValue("[mock:hello] Again")
+    await page.getByTestId("widget-designer-assistant-send").click()
+    await expect(conversation(page).getByText("Hello.", {exact: true})).toBeVisible()
+    // Its turns counted from the start again
+    await expect(page.getByTestId("widget-designer-assistant-turns-left")).toContainText("4 turns left in this conversation")
+
+    // One session about the draft, the new one
+    const sessions = await graphQLCall(
+        ontrack.connection,
+        `query Sessions($id: String!) { aiAssistantSessions(context: {type: "widget-definition-draft", id: $id}) { turns } }`,
+        {id: draftId}
+    )
+    expect(sessions.aiAssistantSessions.map(it => it.turns)).toEqual([1])
+
+    // ... and from the header, at any time, after a confirmation
+    await page.getByTestId("widget-designer-assistant-new-conversation").click()
+    await page.getByRole("button", {name: "Yes, start a new conversation", exact: true}).click()
+    await expect(conversation(page).getByText("Hello.", {exact: true})).toHaveCount(0)
+    await expect(page.getByTestId("widget-designer-assistant-new-conversation")).toBeDisabled()
+    await expect.poll(async () => (await graphQLCall(
+        ontrack.connection,
+        `query Sessions($id: String!) { aiAssistantSessions(context: {type: "widget-definition-draft", id: $id}) { turns } }`,
+        {id: draftId}
+    )).aiAssistantSessions.map(it => it.turns)).toEqual([0])
+
+    // The draft went through it all
+    expect((await findWidgetDefinition(ontrack.connection, draftId)).name).toBe(name)
+})

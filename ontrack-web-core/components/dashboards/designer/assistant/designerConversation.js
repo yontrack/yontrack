@@ -40,6 +40,31 @@ export const lastStepNumber = (steps) =>
 export const hasTurn = (steps) =>
     (steps ?? []).some(step => step.kind === 'USER_MESSAGE')
 
+/** Cap on the number of turns of a session */
+export const TURNS_CAP = "TURNS_PER_SESSION"
+
+/**
+ * The message refused by the cap on the turns of the session - the message of the turn stopped by
+ * the last `TURNS_PER_SESSION` cap - or `null` when the cap was not reached.
+ */
+export const refusedByTurnsCap = (steps) => {
+    const cap = (steps ?? []).filter(step => step.kind === 'CAP_REACHED' && step.cap === TURNS_CAP).pop()
+    if (!cap) return null
+    return (steps ?? []).find(step => step.kind === 'USER_MESSAGE' && step.turn === cap.turn)?.text ?? ""
+}
+
+/** The area warns of the turns left once there are this many or fewer */
+export const TURNS_LEFT_WARNING = 5
+
+/**
+ * Number of turns the session has left before its cap, `null` when it is not known. Never negative.
+ *
+ * @param turns Number of turns of the session
+ * @param maxTurns Maximum number of turns of a session
+ */
+export const turnsLeft = (turns, maxTurns) =>
+    typeof turns === 'number' && typeof maxTurns === 'number' ? Math.max(0, maxTurns - turns) : null
+
 const words = (value) => typeof value === 'string' ? value.toLowerCase().replaceAll('_', ' ') : null
 
 /**

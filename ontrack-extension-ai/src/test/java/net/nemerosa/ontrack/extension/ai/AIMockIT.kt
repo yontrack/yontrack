@@ -128,9 +128,10 @@ class AIMockIT : AbstractQLKTITSupport() {
     @Test
     fun `GraphQL - the assistant is available, with its models`() {
         asAdmin {
-            run("{ aiAssistant { available models defaultModel maxMessageLength } }") { data ->
+            run("{ aiAssistant { available models defaultModel maxMessageLength maxTurnsPerSession } }") { data ->
                 val node = data.path("aiAssistant")
                 assertEquals(true, node.path("available").asBoolean())
+                assertEquals(50, node.path("maxTurnsPerSession").asInt(), "The default cap on the turns")
                 assertEquals(listOf("mock-small", "mock-large"), node.path("models").values().map { it.asString() })
                 assertEquals("mock-small", node.path("defaultModel").asString())
                 assertEquals(4000, node.path("maxMessageLength").asInt())
@@ -170,6 +171,7 @@ class AIMockIT : AbstractQLKTITSupport() {
                         "available" to "Boolean!",
                         "defaultModel" to "String",
                         "maxMessageLength" to "Int",
+                        "maxTurnsPerSession" to "Int",
                         "models" to "[String!]!",
                     ),
                     types

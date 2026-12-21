@@ -36,7 +36,7 @@ class ACCDSLAIAssistantCaps : AbstractACCDSLAIAssistantTestSupport() {
         session = session.sendAndWait("One too many")
         session.assertCapReached(AIAssistantCap.TURNS_PER_SESSION, turn = 6)
         assertEquals(
-            "This conversation has reached its limit of 5 turns. Start a new conversation to go on.",
+            "This conversation has reached its limit of 5 turns. Start a new conversation to go on - your draft is kept.",
             session.steps.last().text
         )
         // No call to the model
