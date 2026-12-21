@@ -1,4 +1,4 @@
-package net.nemerosa.ontrack.boot
+package net.nemerosa.ontrack.service.search
 
 import net.nemerosa.ontrack.extension.support.CoreExtensionFeature
 import net.nemerosa.ontrack.json.asJson

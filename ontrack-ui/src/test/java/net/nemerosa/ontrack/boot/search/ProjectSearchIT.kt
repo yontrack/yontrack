@@ -1,6 +1,6 @@
 package net.nemerosa.ontrack.boot.search
 
-import net.nemerosa.ontrack.boot.PROJECT_SEARCH_RESULT_TYPE
+import net.nemerosa.ontrack.service.search.PROJECT_SEARCH_RESULT_TYPE
 import net.nemerosa.ontrack.model.security.Roles
 import net.nemerosa.ontrack.model.structure.NameDescription
 import net.nemerosa.ontrack.model.structure.Project

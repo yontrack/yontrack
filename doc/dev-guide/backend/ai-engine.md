@@ -294,5 +294,7 @@ The widget designer is tested that way in `WidgetDesignerIT`: a scripted turn go
 catalogue of the blocks to an invalid proposal, then a valid one.
 
 The core tools are tested that way in `CoreAIToolsIT`, as a user narrowed to read-only. The search
-documents of the projects, branches and builds are written by `ontrack-ui`, which is not on the
-classpath of the module's tests: `TestStructureSearchIndexers.kt` stands in for them.
+documents of the projects, branches and builds are written by the real indexers of
+`ontrack-service` (`ProjectSearchProvider`, `BranchSearchProvider`, `BuildSearchProvider`), on the
+runtime classpath of the module's tests, and the release property of `ontrack-extension-general`
+gives the builds their display names.

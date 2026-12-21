@@ -1,7 +1,7 @@
 package net.nemerosa.ontrack.boot.search
 
-import net.nemerosa.ontrack.boot.BRANCH_SEARCH_RESULT_TYPE
-import net.nemerosa.ontrack.boot.BUILD_SEARCH_RESULT_TYPE
+import net.nemerosa.ontrack.service.search.BRANCH_SEARCH_RESULT_TYPE
+import net.nemerosa.ontrack.service.search.BUILD_SEARCH_RESULT_TYPE
 import net.nemerosa.ontrack.extension.general.BuildLinkSearchExtension
 import net.nemerosa.ontrack.extension.queue.QueueTestSupport
 import net.nemerosa.ontrack.extension.general.ReleaseSearchExtension

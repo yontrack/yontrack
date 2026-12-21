@@ -1,6 +1,6 @@
 package net.nemerosa.ontrack.boot.search
 
-import net.nemerosa.ontrack.boot.BUILD_SEARCH_RESULT_TYPE
+import net.nemerosa.ontrack.service.search.BUILD_SEARCH_RESULT_TYPE
 import net.nemerosa.ontrack.common.Time
 import net.nemerosa.ontrack.extension.general.ReleasePropertyType
 import net.nemerosa.ontrack.model.security.Roles

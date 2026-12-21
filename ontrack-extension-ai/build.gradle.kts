@@ -27,6 +27,8 @@ dependencies {
     testImplementation(project(":ontrack-test-utils"))
     testImplementation(testFixtures(project(":ontrack-it-utils")))
     testImplementation(testFixtures(project(":ontrack-ui-graphql")))
+    // The release property, as the display name of the builds looked up
+    testImplementation(project(":ontrack-extension-general"))
 
     testRuntimeOnly(project(":ontrack-service"))
     testRuntimeOnly(project(":ontrack-repository-impl"))

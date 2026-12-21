@@ -2,16 +2,22 @@ package net.nemerosa.ontrack.extension.ai.tool.core
 
 import net.nemerosa.ontrack.extension.ai.AIConfigProperties
 import net.nemerosa.ontrack.extension.ai.tool.AIToolException
+import net.nemerosa.ontrack.extension.general.ReleaseProperty
+import net.nemerosa.ontrack.extension.general.ReleasePropertyType
 import net.nemerosa.ontrack.graphql.AbstractQLKTITSupport
 import net.nemerosa.ontrack.json.asJson
 import net.nemerosa.ontrack.model.security.ProjectView
+import net.nemerosa.ontrack.model.structure.Branch
+import net.nemerosa.ontrack.model.structure.Build
 import net.nemerosa.ontrack.model.structure.NameDescription
+import net.nemerosa.ontrack.model.structure.Project
 import net.nemerosa.ontrack.model.support.OntrackConfigProperties
 import net.nemerosa.ontrack.test.TestUtils.uid
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import tools.jackson.databind.JsonNode
+import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -45,6 +51,25 @@ class CoreAIToolsIT : AbstractQLKTITSupport() {
      * Runs the [code] as a user seeing all the projects, narrowed to read-only like in a turn.
      */
     private fun <T> asReadOnlyUser(code: () -> T): T = asUser { securityService.asReadOnly(code) }
+
+    /**
+     * Random name sharing nothing with another one, so that a partial search on one cannot match the other
+     */
+    private fun disjointName() = "r" + UUID.randomUUID().toString().replace("-", "").take(15)
+
+    /**
+     * IDs of the entities of a [type] matched by the lookup of a [name], as a read-only user
+     */
+    private fun lookupIds(type: String, name: String): List<Int> =
+        asReadOnlyUser { lookupEntity.execute(input("type" to type, "name" to name)) }
+            .path("matches").values().map { it.path("id").asInt() }
+
+    /**
+     * Sets the display name of the build, through its release property
+     */
+    private fun Build.release(value: String) {
+        setProperty(this, ReleasePropertyType::class.java, ReleaseProperty(value))
+    }
 
     // Search the schema
 
@@ -338,6 +363,18 @@ class CoreAIToolsIT : AbstractQLKTITSupport() {
     }
 
     @Test
+    fun `Looking up a project hidden to the user by a partial name finds nothing`() = withNoGrantViewToAll {
+        val token = uid("lk")
+        asAdmin { project(NameDescription.nd("$token-hidden", "")) }
+        val result = asUser().call {
+            securityService.asReadOnly {
+                lookupEntity.execute(input("type" to "PROJECT", "name" to "$token-hid"))
+            }
+        }
+        assertEquals(0, result.path("matches").size())
+    }
+
+    @Test
     fun `Looking up a branch by a partial name, in a project`() {
         val token = uid("lk")
         asAdmin {
@@ -373,6 +410,104 @@ class CoreAIToolsIT : AbstractQLKTITSupport() {
                 }
             }
         }
+    }
+
+    @Test
+    fun `Looking up a project by a partial name ignores the case`() {
+        val token = uid("lk")
+        val project = asAdmin { project(NameDescription.nd("$token-Service", "")) }
+        assertEquals(listOf(project.id()), lookupIds("PROJECT", "$token-SERV".lowercase()))
+    }
+
+    @Test
+    fun `Looking up a branch by a partial name, across the projects`() {
+        val token = uid("lk")
+        val (first, second) = asAdmin {
+            project<Branch> { branch("$token-release-1.0") } to project<Branch> { branch("$token-release-2.0") }
+        }
+        assertEquals(setOf(first.id(), second.id()), lookupIds("BRANCH", "$token-release").toSet())
+    }
+
+    @Test
+    fun `Looking up a build by a partial name`() {
+        val token = uid("lk")
+        val build = asAdmin { project<Build> { branch<Build> { build("$token-build-42") } } }
+        val result = asReadOnlyUser {
+            lookupEntity.execute(input("type" to "BUILD", "name" to "$token-build"))
+        }
+        val matches = result.path("matches")
+        assertEquals(listOf(build.id()), matches.values().map { it.path("id").asInt() })
+        assertFalse(matches.first().path("exact").asBoolean())
+    }
+
+    @Test
+    fun `Looking up a build by a partial display name`() {
+        val token = uid("lk")
+        val build = asAdmin {
+            project<Build> { branch<Build> { build("1").apply { release("$token-release-1.0.0") } } }
+        }
+        val result = asReadOnlyUser {
+            lookupEntity.execute(input("type" to "BUILD", "name" to "$token-release"))
+        }
+        val match = result.path("matches").first()
+        assertEquals(build.id(), match.path("id").asInt())
+        assertEquals("1", match.path("name").asString())
+        assertEquals("$token-release-1.0.0", match.path("displayName").asString())
+    }
+
+    @Test
+    fun `Looking up a build by its exact display name`() {
+        val token = uid("lk")
+        val build = asAdmin {
+            project<Build> { branch<Build> { build("1").apply { release("$token-1.0.0") } } }
+        }
+        val result = asReadOnlyUser {
+            lookupEntity.execute(input("type" to "BUILD", "name" to "$token-1.0.0", "project" to build.project.name))
+        }
+        val matches = result.path("matches")
+        assertEquals(build.id(), matches.first().path("id").asInt())
+        assertTrue(matches.first().path("exact").asBoolean())
+        assertEquals(1, matches.count { it.path("id").asInt() == build.id() }, "No duplicate")
+    }
+
+    @Test
+    fun `Looking up a renamed project finds it by its new name only`() {
+        val oldName = disjointName()
+        val newName = disjointName()
+        val project = asAdmin { project(NameDescription.nd(oldName, "")) }
+        asAdmin {
+            structureService.saveProject(
+                Project(project.id, newName, project.description, project.isDisabled, project.signature)
+            )
+        }
+        assertEquals(listOf(project.id()), lookupIds("PROJECT", newName.take(10)))
+        assertEquals(emptyList(), lookupIds("PROJECT", oldName.take(10)))
+    }
+
+    @Test
+    fun `Looking up a renamed branch finds it by its new name only`() {
+        val oldName = disjointName()
+        val newName = disjointName()
+        val branch = asAdmin { project<Branch> { branch(oldName) } }
+        asAdmin {
+            structureService.saveBranch(
+                Branch.of(branch.project, NameDescription.nd(newName, "")).withId(branch.id)
+            )
+        }
+        assertEquals(listOf(branch.id()), lookupIds("BRANCH", newName.take(10)))
+        assertEquals(emptyList(), lookupIds("BRANCH", oldName.take(10)))
+    }
+
+    @Test
+    fun `Looking up a build whose display name changed finds it by its new display name only`() {
+        val oldRelease = disjointName()
+        val newRelease = disjointName()
+        val build = asAdmin {
+            project<Build> { branch<Build> { build("1").apply { release(oldRelease) } } }
+        }
+        asAdmin { build.release(newRelease) }
+        assertEquals(listOf(build.id()), lookupIds("BUILD", newRelease.take(10)))
+        assertEquals(emptyList(), lookupIds("BUILD", oldRelease.take(10)))
     }
 
     @Test

@@ -72,7 +72,7 @@ interface SearchDocumentService {
 5. Add the `framework/search/{type}/Result.js` and `Icon.js` components in `ontrack-web-core`,
    reading the `data` of the result.
 
-`ProjectSearchProvider` (`ontrack-ui`) is the reference, and `BranchSearchProvider` and
+`ProjectSearchProvider` (`ontrack-service`) is the reference, and `BranchSearchProvider` and
 `BuildSearchProvider` next to it show a type with a parent and with display names. For a type
 written from a property type's hooks, see `ReleaseSearchExtension` (`ontrack-extension-general`) or
 `GitBranchSearchIndexer` (`ontrack-extension-git`); for one pointing at two entities,
