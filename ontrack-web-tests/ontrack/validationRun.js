@@ -116,5 +116,40 @@ const validationRunInstance = (ontrack, build, validationStamp, data) => {
         )
     }
 
+    /**
+     * Changes the status of the run, as another user or a CI would do it.
+     *
+     * @param statusId ID of the new status
+     * @param description Optional description of the change
+     */
+    run.changeStatus = async (statusId, description) => {
+        await graphQLCallMutation(
+            ontrack.connection,
+            'changeValidationRunStatus',
+            gql`
+                mutation ChangeValidationRunStatus(
+                    $runId: Int!,
+                    $statusId: String!,
+                    $description: String,
+                ) {
+                    changeValidationRunStatus(input: {
+                        validationRunId: $runId,
+                        validationRunStatusId: $statusId,
+                        description: $description,
+                    }) {
+                        errors {
+                            message
+                        }
+                    }
+                }
+            `,
+            {
+                runId: Number(run.id),
+                statusId,
+                description: description ?? null,
+            }
+        )
+    }
+
     return run
 }

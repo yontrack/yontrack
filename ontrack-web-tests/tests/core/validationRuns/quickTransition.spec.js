@@ -49,6 +49,48 @@ test('WARNING to FIXED in one click from the build page validations table', asyn
     expect(updated.lastStatus.statusID.id).toBe('FIXED')
 })
 
+test('refreshing the popover and the grid after a change made elsewhere', async ({page, ontrack}) => {
+    const {branch, run} = await provisionWarningRun(ontrack)
+
+    await login(page, ontrack)
+    const branchPage = new BranchPage(page, branch)
+    await branchPage.goTo()
+
+    const popover = await branchPage.validationRunQuickTransition(run)
+    // WARNING can go to INTERRUPTED, INVESTIGATING can not
+    await expect(popover.statusButton('Interrupted')).toBeVisible()
+
+    // Changed elsewhere, while the popover is open
+    await run.changeStatus('INVESTIGATING')
+    await popover.refresh()
+
+    // The popover, still open, offers the next statuses of INVESTIGATING
+    await expect(popover.statusButton('Interrupted')).toBeHidden()
+    await expect(popover.statusButton('Explained')).toBeVisible()
+    await expect(popover.popover).toBeVisible()
+    // The grid behind it shows the new status once the popover is closed
+    await popover.close()
+    await expect(branchPage.validationRunCell(run).getByRole('img', {name: 'Investigating'})).toBeVisible()
+})
+
+test('refreshing the popover from the build page validations table', async ({page, ontrack}) => {
+    const {build, run} = await provisionWarningRun(ontrack)
+
+    await login(page, ontrack)
+    const buildPage = new BuildPage(page, build)
+    await buildPage.goTo()
+
+    const popover = await buildPage.validationRunQuickTransition(run)
+    await run.changeStatus('INVESTIGATING')
+    await popover.refresh()
+
+    // The table reloads behind a skeleton: the popover must not go with it
+    await expect(popover.statusButton('Explained')).toBeVisible()
+    await expect(popover.popover).toBeVisible()
+    await popover.close()
+    await expect(buildPage.validationRunStatus(run)).toContainText('Investigating')
+})
+
 test('changing a status with a comment', async ({page, ontrack}) => {
     const {branch, run} = await provisionWarningRun(ontrack)
 

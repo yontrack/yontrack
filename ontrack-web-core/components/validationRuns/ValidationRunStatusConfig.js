@@ -67,9 +67,18 @@
  *    on keyboard focus and does not fire on touch. The compact variant therefore
  *    needs BOTH the tooltip AND the aria-label from (2).
  *
- * 5. TWO SIZE VARIANTS, see `SIZE_VARIANTS` below.
+ * 5. THREE SIZE VARIANTS, see `SIZE_VARIANTS` below.
  *    - 'full'    ~30px mark WITH a visible adjacent text label.
  *    - 'compact' ~22px mark, icon only, tooltip + aria-label.
+ *    - 'inline'  ~16px mark, the height of a line of text, WITH a visible
+ *      adjacent text label - inside a small button, for example (#2275).
+ *
+ * 6. A DECORATIVE MARK HAS NO NAME AT ALL.
+ *    When the mark sits inside a control whose visible text already names the
+ *    status (a status button), its own name would be read a second time
+ *    ("Fixed Fixed"). The `decorative` prop of `ValidationRunStatusIcon` then
+ *    hides the whole mark (`aria-hidden`, no role, no aria-label, no title).
+ *    Only ever use it next to a visible status name.
  *
  * ---------------------------------------------------------------------------
  * CONTRAST BASELINE — verified, all pairs clear WCAG AA (4.5:1)
@@ -108,6 +117,15 @@
  * If TbTool still reads poorly at 13px after the stroke bump, TbSettings or
  * TbWand are simpler silhouettes — but that is a design decision, so it is
  * flagged here rather than silently swapped.
+ *
+ * The inline variant (~11px glyph) is smaller still: it is rendered at
+ * `strokeWidth={2.5}`, and it is only ever used next to the status name, so a
+ * glyph which reads poorly there does not leave the status unnamed. The same
+ * three glyphs are at risk, and the same rule applies: flag, do not swap.
+ *
+ * The squircle radius (9px) would round a 16px box into a circle, losing the
+ * shape distinction of (1); the inline variant therefore carries its own,
+ * smaller `squircleRadius`.
  */
 
 import {
@@ -261,7 +279,7 @@ export const SHAPE_TOKENS = {
 }
 
 /**
- * The two planned size variants.
+ * The size variants.
  *
  * `box`   outer container size in px.
  * `glyph` glyph size in px inside that container.
@@ -269,12 +287,15 @@ export const SHAPE_TOKENS = {
  *   muddying — see the glyph legibility note in the header.
  * `showLabel` whether a visible text label sits next to the mark. When false the
  *   name still MUST be exposed via aria-label; a tooltip alone is not enough.
+ * `squircleRadius` corner radius of the derived and empty squircles at this
+ *   size, when `SHAPE_TOKENS`' one would make them circles.
  *
- * @type {Record<'full'|'compact', {box: number, glyph: number, strokeWidth: number, showLabel: boolean}>}
+ * @type {Record<'full'|'compact'|'inline', {box: number, glyph: number, strokeWidth: number, showLabel: boolean, squircleRadius?: number}>}
  */
 export const SIZE_VARIANTS = {
     full: {box: 30, glyph: 16, strokeWidth: 2, showLabel: true},
     compact: {box: 22, glyph: 13, strokeWidth: 2.25, showLabel: false},
+    inline: {box: 16, glyph: 11, strokeWidth: 2.5, showLabel: true, squircleRadius: 5},
 }
 
 /**

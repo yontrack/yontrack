@@ -34,8 +34,9 @@ import {useTheme} from "@components/providers/ThemeProvider"
  * @param {{id: string, name?: string}} props.statusID Status to render. `name`
  *   is used as the accessible name; when absent the raw `id` is used, so the
  *   mark is never left unnamed.
- * @param {'full'|'compact'} [props.variant] Defaults to 'compact' (~22px), the
- *   size used in dense tables and rows.
+ * @param {'full'|'compact'|'inline'} [props.variant] Defaults to 'compact'
+ *   (~22px), the size used in dense tables and rows. 'inline' (~16px) sits in a
+ *   line of text or a small button, next to the status name.
  * @param {'light'|'dark'} [props.mode] Which side of the derived palette to
  *   use. Defaults to the active theme, read from the theme provider - callers
  *   do not thread it through. Pass it explicitly only to pin the mark to one
@@ -44,6 +45,9 @@ import {useTheme} from "@components/providers/ThemeProvider"
  *   Defaults to on for the compact variant only. Pass `false` when the caller
  *   already supplies its own tooltip (an antd Tooltip/Popover), to avoid
  *   stacking two tooltips on the same element.
+ * @param {boolean} [props.decorative] Hides the whole mark from assistive tech
+ *   (no role, no aria-label, no title), for a mark placed next to a visible
+ *   status name which already names it - a status button, for example.
  * @param {string} [props.className]
  */
 export default function ValidationRunStatusIcon({
@@ -51,6 +55,7 @@ export default function ValidationRunStatusIcon({
                                                     variant = 'compact',
                                                     mode,
                                                     tooltip,
+                                                    decorative = false,
                                                     className,
                                                 }) {
 
@@ -77,7 +82,7 @@ export default function ValidationRunStatusIcon({
 
     // Tooltip is a convenience for the icon-only variant, never the sole
     // carrier of the name - `aria-label` below is always set either way.
-    const showTooltip = tooltip ?? !size.showLabel
+    const showTooltip = !decorative && (tooltip ?? !size.showLabel)
 
     /** @type {import('react').CSSProperties} */
     const style = {
@@ -93,7 +98,7 @@ export default function ValidationRunStatusIcon({
         // On the baseline, the mark would stand on what its glyph gives it, and on its
         // bottom edge when it has none, so the empty mark would sit higher than the others.
         verticalAlign: 'middle',
-        borderRadius: shape.radius,
+        borderRadius: isRoot ? shape.radius : (size.squircleRadius ?? shape.radius),
         backgroundColor: isRoot ? config.fill : 'transparent',
         border: isRoot
             ? undefined
@@ -109,8 +114,9 @@ export default function ValidationRunStatusIcon({
 
     return (
         <span
-            role="img"
-            aria-label={statusName}
+            role={decorative ? undefined : 'img'}
+            aria-label={decorative ? undefined : statusName}
+            aria-hidden={decorative ? 'true' : undefined}
             title={showTooltip ? statusName : undefined}
             className={className}
             data-status={id}

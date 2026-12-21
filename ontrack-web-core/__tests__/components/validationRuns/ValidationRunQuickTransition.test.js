@@ -23,14 +23,19 @@ Object.defineProperty(window, 'matchMedia', {
 
 let runResult = null
 const callGraphQL = jest.fn()
+// The `deps` of each `useQuery` render: a change of them is what reloads the run
+const queryDeps = []
 
 jest.mock("../../../components/services/GraphQL", () => ({
-    useQuery: (query, {dataFn = data => data, initialData = null, condition = true} = {}) => ({
-        data: condition && runResult ? dataFn(runResult) : initialData,
-        loading: false,
-        error: null,
-        finished: condition,
-    }),
+    useQuery: (query, {dataFn = data => data, initialData = null, condition = true, deps = []} = {}) => {
+        queryDeps.push(deps)
+        return {
+            data: condition && runResult ? dataFn(runResult) : initialData,
+            loading: false,
+            error: null,
+            finished: condition,
+        }
+    },
     callGraphQL: (...args) => callGraphQL(...args),
 }))
 
@@ -105,8 +110,11 @@ beforeEach(() => {
     callGraphQL.mockResolvedValue({changeValidationRunStatus: {errors: []}})
     onChange.mockReset()
     historyStart.mockReset()
+    queryDeps.length = 0
     withRun()
 })
+
+const lastDeps = () => JSON.stringify(queryDeps[queryDeps.length - 1])
 
 describe('quickTransitionStatuses', () => {
 
@@ -157,7 +165,7 @@ describe('the quick-transition popover', () => {
         const buttons = within(popover).getAllByRole('button').map(it => it.textContent)
         expect(buttons).toEqual([
             'Fixed', 'Interrupted', 'Investigating', 'Explained', 'Defective',
-            'With comment…', 'History…',
+            'With comment…', 'History…', 'Refresh',
         ])
     })
 
@@ -168,16 +176,16 @@ describe('the quick-transition popover', () => {
         expect(sentVariables()).toEqual({runId: 42, statusId: 'FIXED', description: null})
     })
 
-    it('shows only History… without the status change permission', async () => {
+    it('shows only History… and Refresh without the status change permission', async () => {
         withRun({statusChange: false})
         const popover = await openPopover()
-        expect(within(popover).getAllByRole('button').map(it => it.textContent)).toEqual(['History…'])
+        expect(within(popover).getAllByRole('button').map(it => it.textContent)).toEqual(['History…', 'Refresh'])
     })
 
-    it('shows only History… for a status with no next status', async () => {
+    it('shows only History… and Refresh for a status with no next status', async () => {
         withRun({status: 'FIXED'})
         const popover = await openPopover()
-        expect(within(popover).getAllByRole('button').map(it => it.textContent)).toEqual(['History…'])
+        expect(within(popover).getAllByRole('button').map(it => it.textContent)).toEqual(['History…', 'Refresh'])
     })
 
     it('links to the page of the run', async () => {
@@ -199,6 +207,67 @@ describe('the quick-transition popover', () => {
         const popover = await openPopover()
         fireEvent.click(within(popover).getByRole('button', {name: 'History…'}))
         expect(historyStart).toHaveBeenCalledWith({id: 42})
+    })
+
+    it('shows the mark of each next status in its button, named by the status alone', async () => {
+        const popover = await openPopover()
+        const fixed = within(popover).getByRole('button', {name: 'Fixed'})
+        expect(fixed.querySelector('[data-status="FIXED"]')).toHaveAttribute('aria-hidden', 'true')
+        const defective = within(popover).getByRole('button', {name: 'Defective'})
+        expect(defective.querySelector('[data-status="DEFECTIVE"]')).toBeInTheDocument()
+    })
+
+    it.each([
+        'Refresh', 'History…', 'With comment…',
+    ])('shows an icon in the %s button', async (name) => {
+        const popover = await openPopover()
+        expect(within(popover).getByRole('button', {name}).querySelector('svg')).toBeInTheDocument()
+    })
+
+    it('shows an icon in the Open run link', async () => {
+        const popover = await openPopover()
+        expect(within(popover).getByRole('link', {name: 'Open run'}).querySelector('svg')).toBeInTheDocument()
+    })
+
+    const closeWithEscape = (popover) => fireEvent.keyDown(popover, {key: 'Escape'})
+
+    it('reloads the run on Refresh, staying open', async () => {
+        const popover = await openPopover()
+        const before = lastDeps()
+        fireEvent.click(within(popover).getByRole('button', {name: 'Refresh'}))
+        expect(lastDeps()).not.toEqual(before)
+        expect(screen.getByTestId('validation-run-quick-transition-42')).toBeInTheDocument()
+        // A host may hide its content while it reloads: not while the popover is open
+        expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('refreshes its host when it closes after a Refresh', async () => {
+        const popover = await openPopover()
+        fireEvent.click(within(popover).getByRole('button', {name: 'Refresh'}))
+        closeWithEscape(popover)
+        expect(onChange).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not refresh its host when it closes without a Refresh', async () => {
+        const popover = await openPopover()
+        closeWithEscape(popover)
+        expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('refreshes its host once for a status changed after a Refresh', async () => {
+        const popover = await openPopover()
+        fireEvent.click(within(popover).getByRole('button', {name: 'Refresh'}))
+        fireEvent.click(within(popover).getByRole('button', {name: 'Fixed'}))
+        await waitFor(() => expect(onChange).toHaveBeenCalled())
+        expect(onChange).toHaveBeenCalledTimes(1)
+    })
+
+    it('can be refreshed without the status change permission', async () => {
+        withRun({statusChange: false})
+        const popover = await openPopover()
+        fireEvent.click(within(popover).getByRole('button', {name: 'Refresh'}))
+        closeWithEscape(popover)
+        expect(onChange).toHaveBeenCalled()
     })
 
     it('shows the errors of the mutation', async () => {
@@ -236,6 +305,28 @@ describe('the quick-transition popover', () => {
             fireEvent.click(within(popover).getByRole('button', {name: 'Back'}))
             expect(within(popover).getByRole('button', {name: 'Fixed'})).toBeInTheDocument()
             expect(within(popover).queryByRole('textbox', {name: 'Comment'})).not.toBeInTheDocument()
+        })
+
+        it('shows the mark of each status in its option, named by the status alone', async () => {
+            const popover = await openPopover()
+            fireEvent.click(within(popover).getByRole('button', {name: 'With comment…'}))
+            const option = within(popover).getByRole('radio', {name: 'Explained'})
+            expect(option.closest('label').querySelector('[data-status="EXPLAINED"]')).toHaveAttribute('aria-hidden', 'true')
+        })
+
+        it('forgets the picked status on Refresh, which may not be a next status any longer', async () => {
+            const popover = await openPopover()
+            fireEvent.click(within(popover).getByRole('button', {name: 'With comment…'}))
+            fireEvent.click(within(popover).getByRole('radio', {name: 'Explained'}))
+            expect(within(popover).getByRole('button', {name: 'Confirm'})).toBeEnabled()
+            fireEvent.click(within(popover).getByRole('button', {name: 'Refresh'}))
+            expect(within(popover).getByRole('button', {name: 'Confirm'})).toBeDisabled()
+        })
+
+        it.each(['Back', 'Confirm'])('shows an icon in the %s button', async (name) => {
+            const popover = await openPopover()
+            fireEvent.click(within(popover).getByRole('button', {name: 'With comment…'}))
+            expect(within(popover).getByRole('button', {name}).querySelector('svg')).toBeInTheDocument()
         })
 
         it('cannot be confirmed before a status is picked', async () => {

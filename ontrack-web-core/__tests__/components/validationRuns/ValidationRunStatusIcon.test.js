@@ -150,6 +150,46 @@ describe('ValidationRunStatusIcon', () => {
             expect(svg).toHaveAttribute('stroke-width', String(SIZE_VARIANTS.compact.strokeWidth))
             expect(SIZE_VARIANTS.compact.strokeWidth).toBeGreaterThan(SIZE_VARIANTS.full.strokeWidth)
         })
+
+        it('renders the inline mark at the height of a line of text, next to a label', () => {
+            render(<ValidationRunStatusIcon statusID={FIXED} variant="inline"/>)
+            const el = mark('Fixed')
+            expect(el.style.width).toEqual(`${SIZE_VARIANTS.inline.box}px`)
+            expect(SIZE_VARIANTS.inline.box).toBeLessThan(SIZE_VARIANTS.compact.box)
+            // A label sits beside it: no tooltip
+            expect(el).not.toHaveAttribute('title')
+        })
+
+        it('thickens the stroke at inline size more than at compact size', () => {
+            render(<ValidationRunStatusIcon statusID={FIXED} variant="inline"/>)
+            const svg = mark('Fixed').querySelector('svg')
+            expect(svg).toHaveAttribute('stroke-width', String(SIZE_VARIANTS.inline.strokeWidth))
+            expect(SIZE_VARIANTS.inline.strokeWidth).toBeGreaterThanOrEqual(SIZE_VARIANTS.compact.strokeWidth)
+        })
+
+        it('keeps a derived inline mark a squircle, not a circle', () => {
+            render(<ValidationRunStatusIcon statusID={FIXED} variant="inline"/>)
+            const radius = parseFloat(mark('Fixed').style.borderRadius)
+            expect(radius).toBeGreaterThan(0)
+            expect(radius).toBeLessThan(SIZE_VARIANTS.inline.box / 2 - 1)
+        })
+    })
+
+    describe('decorative mark', () => {
+
+        it('is hidden from assistive tech, the visible label next to it naming the status', () => {
+            const {container} = render(<ValidationRunStatusIcon statusID={FIXED} decorative/>)
+            expect(screen.queryByRole('img')).toBeNull()
+            const el = container.querySelector('[data-status="FIXED"]')
+            expect(el).toHaveAttribute('aria-hidden', 'true')
+            expect(el).not.toHaveAttribute('aria-label')
+            expect(el).not.toHaveAttribute('role')
+        })
+
+        it('has no tooltip, even at compact size', () => {
+            const {container} = render(<ValidationRunStatusIcon statusID={FIXED} decorative/>)
+            expect(container.querySelector('[data-status="FIXED"]')).not.toHaveAttribute('title')
+        })
     })
 
     describe('colours come from the config table', () => {

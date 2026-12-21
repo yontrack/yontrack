@@ -40,6 +40,23 @@ export class ValidationRunQuickTransition {
         await expect(this.popover).toBeHidden()
     }
 
+    refreshButton() {
+        return this.popover.getByRole('button', {name: 'Refresh', exact: true})
+    }
+
+    /**
+     * Loads the run again, the popover staying open.
+     */
+    async refresh() {
+        await this.refreshButton().click()
+        await expect(this.popover).toBeVisible()
+    }
+
+    async close() {
+        await this.page.keyboard.press('Escape')
+        await expect(this.popover).toBeHidden()
+    }
+
     openRunLink() {
         return this.popover.getByRole('link', {name: 'Open run', exact: true})
     }
