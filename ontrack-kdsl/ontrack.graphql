@@ -2423,6 +2423,22 @@ type DeleteValidationStampNonAgentEvidencePropertyPayload implements Payload {
   validationStamp: ValidationStamp
 }
 
+"Output type for the deleteValidationStampValidationSchedulePropertyById mutation."
+type DeleteValidationStampValidationSchedulePropertyByIdPayload implements Payload {
+  "List of errors"
+  errors: [UserError]
+  "Validation stamp updated"
+  validationStamp: ValidationStamp
+}
+
+"Output type for the deleteValidationStampValidationScheduleProperty mutation."
+type DeleteValidationStampValidationSchedulePropertyPayload implements Payload {
+  "List of errors"
+  errors: [UserError]
+  "Validation stamp updated"
+  validationStamp: ValidationStamp
+}
+
 "Output type for the deleteWebhook mutation."
 type DeleteWebhookPayload implements Payload {
   "List of errors"
@@ -4877,6 +4893,16 @@ type Mutation {
     "Input for the mutation"
     input: DeleteValidationStampNonAgentEvidencePropertyByIdInput
   ): DeleteValidationStampNonAgentEvidencePropertyByIdPayload
+  "Deletes the validation schedule property on a validation stamp identified by name."
+  deleteValidationStampValidationScheduleProperty(
+    "Input for the mutation"
+    input: DeleteValidationStampValidationSchedulePropertyInput
+  ): DeleteValidationStampValidationSchedulePropertyPayload
+  "Deletes the validation schedule property on a validation stamp."
+  deleteValidationStampValidationSchedulePropertyById(
+    "Input for the mutation"
+    input: DeleteValidationStampValidationSchedulePropertyByIdInput
+  ): DeleteValidationStampValidationSchedulePropertyByIdPayload
   "Deleting an existing webhook"
   deleteWebhook(
     "Input for the mutation"
@@ -5695,6 +5721,16 @@ type Mutation {
     "Input for the mutation"
     input: SetValidationStampPropertyByIdInput
   ): SetValidationStampPropertyByIdPayload
+  "Set the validation schedule property on a validation stamp identified by name."
+  setValidationStampValidationScheduleProperty(
+    "Input for the mutation"
+    input: SetValidationStampValidationSchedulePropertyInput
+  ): SetValidationStampValidationSchedulePropertyPayload
+  "Set the validation schedule property on a validation stamp."
+  setValidationStampValidationSchedulePropertyById(
+    "Input for the mutation"
+    input: SetValidationStampValidationSchedulePropertyByIdInput
+  ): SetValidationStampValidationSchedulePropertyByIdPayload
   "Creates or updates a CHML validation stamp"
   setupCHMLValidationStamp(
     "Input for the mutation"
@@ -8751,6 +8787,22 @@ type SetValidationStampPropertyPayload implements Payload {
   validationStamp: ValidationStamp
 }
 
+"Output type for the setValidationStampValidationSchedulePropertyById mutation."
+type SetValidationStampValidationSchedulePropertyByIdPayload implements Payload {
+  "List of errors"
+  errors: [UserError]
+  "Validation stamp updated"
+  validationStamp: ValidationStamp
+}
+
+"Output type for the setValidationStampValidationScheduleProperty mutation."
+type SetValidationStampValidationSchedulePropertyPayload implements Payload {
+  "List of errors"
+  errors: [UserError]
+  "Validation stamp updated"
+  validationStamp: ValidationStamp
+}
+
 "Ontrack settings"
 type Settings {
   "List of all settings and their values"
@@ -9643,6 +9695,8 @@ type ValidateJsonWorkflowPayload implements Payload {
 }
 
 type Validation {
+  "Number of validation runs of the build for this validation stamp, per last status of the runs. Statuses without any run are not listed. Computed once per build for all its validation stamps."
+  runStatusCounts: [ValidationRunStatusCount!]!
   "Associated validation runs"
   validationRuns(
     "Maximum number of validation runs"
@@ -9772,6 +9826,14 @@ type ValidationRunStatus implements Authorizable {
   statusID: ValidationRunStatusID
 }
 
+"Number of validation runs having a given last status"
+type ValidationRunStatusCount {
+  "Number of runs"
+  count: Int!
+  "Last status of the runs"
+  statusID: ValidationRunStatusID!
+}
+
 type ValidationRunStatusID {
   "List of following statuses"
   followingStatuses: [String!]!
@@ -9783,6 +9845,21 @@ type ValidationRunStatusID {
   passed: Boolean
   "root field"
   root: Boolean
+}
+
+"Schedule of the runs of a validation stamp"
+type ValidationSchedule {
+  "Cron expression, as entered"
+  cron: String!
+  "Readable form of the cron, such as \"Every 15 minutes\", or the cron itself"
+  description: String!
+  "Next expected run for a build: the first fire time of the cron after the creation of the last run of the build for this validation stamp. Null when the build has no run."
+  nextExpectedRun(
+    "ID of the build"
+    buildId: Int!
+  ): LocalDateTime
+  "Time zone in which the cron is evaluated"
+  timeZone: String!
 }
 
 type ValidationStamp implements Authorizable & ProjectEntity {
@@ -9844,6 +9921,10 @@ type ValidationStamp implements Authorizable & ProjectEntity {
     "Size of the page"
     size: Int = 20
   ): ValidationRunPaginated
+  "Schedule of the runs of the validation stamp, null when it has none"
+  validationSchedule: ValidationSchedule
+  "Cron schedule of the runs of a validation stamp, for validations running again and again, such as a soak test every 15 minutes."
+  validationScheduleProperty: Property
   "Workflows which have been launched by a notification on an event for this entity, most recent first. Resolved by scanning the 100 most recent workflow notification records for this entity, so the list may be truncated on entities which accumulate many of them, like a project or a branch."
   workflowInstances: [WorkflowInstance!]!
 }
@@ -12196,6 +12277,22 @@ input DeleteValidationStampNonAgentEvidencePropertyInput {
   validation: String!
 }
 
+"Input type for the deleteValidationStampValidationSchedulePropertyById mutation."
+input DeleteValidationStampValidationSchedulePropertyByIdInput {
+  "ID of the validation stamp"
+  id: Int!
+}
+
+"Input type for the deleteValidationStampValidationScheduleProperty mutation."
+input DeleteValidationStampValidationSchedulePropertyInput {
+  "Branch name"
+  branch: String!
+  "Project name"
+  project: String!
+  "Validation name"
+  validation: String!
+}
+
 "Input type for the deleteWebhook mutation."
 input DeleteWebhookInput {
   "Name of the webhook to delete"
@@ -14370,6 +14467,30 @@ input SetValidationStampPropertyInput {
   validation: String!
   "JSON for the property value or null to delete the property"
   value: JSON
+}
+
+"Input type for the setValidationStampValidationSchedulePropertyById mutation."
+input SetValidationStampValidationSchedulePropertyByIdInput {
+  "Cron expression of the expected runs: 5 fields, 6 fields (seconds first) or a macro such as @daily"
+  cron: String!
+  "ID of the validation stamp"
+  id: Int!
+  "Time zone in which the cron is evaluated, such as Europe/Brussels. UTC by default."
+  timeZone: String
+}
+
+"Input type for the setValidationStampValidationScheduleProperty mutation."
+input SetValidationStampValidationSchedulePropertyInput {
+  "Branch name"
+  branch: String!
+  "Cron expression of the expected runs: 5 fields, 6 fields (seconds first) or a macro such as @daily"
+  cron: String!
+  "Project name"
+  project: String!
+  "Time zone in which the cron is evaluated, such as Europe/Brussels. UTC by default."
+  timeZone: String
+  "Validation name"
+  validation: String!
 }
 
 "Input type for the setupCHMLValidationStamp mutation."

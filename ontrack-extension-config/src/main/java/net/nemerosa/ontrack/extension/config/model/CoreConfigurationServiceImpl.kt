@@ -122,7 +122,7 @@ class CoreConfigurationServiceImpl(
                 )
             )
 
-        configureValidations(branch, configuration.validations)
+        configureValidations(branch, configuration.validations, env)
         configurePromotions(branch, configuration.promotions)
 
         // Configuration of the branch SCM (using the SCM engine)
@@ -191,6 +191,7 @@ class CoreConfigurationServiceImpl(
     private fun configureValidations(
         branch: Branch,
         validations: List<ValidationStampConfiguration>,
+        env: Map<String, String>,
     ) {
         validations.forEach { config ->
             val vs = structureService.setupValidationStamp(
@@ -213,6 +214,11 @@ class CoreConfigurationServiceImpl(
                     vs.withDataType(null)
                 )
             }
+            configureProperties(
+                entity = vs,
+                defaults = config.properties,
+                env = env,
+            )
         }
     }
 

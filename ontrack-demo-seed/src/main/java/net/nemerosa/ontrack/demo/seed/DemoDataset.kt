@@ -532,6 +532,11 @@ data class ValidationStampSpec(
     val deleted: Boolean = false,
     val nonAgentEvidence: Boolean = false,
     val onPromotion: OnPromotionSpec? = null,
+    /**
+     * Cron of the expected runs of the stamp, for a validation running again and again against the
+     * same build, like a soak test (#2278) - see [BuildSpec.repeatedRuns]
+     */
+    val schedule: String? = null,
 )
 
 /**
@@ -618,6 +623,7 @@ data class BuildSpec(
     val commits: List<CommitSpec> = emptyList(),
     val scans: List<ScanSpec> = emptyList(),
     val tests: List<TestRunSpec> = emptyList(),
+    val repeatedRuns: List<RepeatedRunsSpec> = emptyList(),
     val token: String? = null,
     val tampering: TamperingSpec? = null,
     val agent: AgentSessionSpec? = null,
@@ -702,6 +708,20 @@ sealed interface BuildCreation {
  * @property statusChanges Statuses the run is given after it is created, in order, by the account
  * the seed runs as - a person looking at the run, not the pipeline which posted it.
  */
+/**
+ * Runs of one stamp repeated against the same build, like a soak test running every quarter of an
+ * hour (#2278): one run per status, [interval] apart, oldest first, the last one shortly before the
+ * reset. Seeded after the rest of the build, so that they do not stretch its ladder.
+ *
+ * @property interval Time between two runs, squeezed when the build is too young for all of them
+ */
+data class RepeatedRunsSpec(
+    val validationStamp: String,
+    val interval: java.time.Duration,
+    val statuses: List<ValidationStatus>,
+    val description: String = "",
+)
+
 data class ValidationSpec(
     val validationStamp: String,
     val status: ValidationStatus,

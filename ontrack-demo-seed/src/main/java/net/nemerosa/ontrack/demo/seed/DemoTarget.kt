@@ -428,6 +428,11 @@ interface DemoBranch {
     fun restrictEvidenceToNonAgents(validationStamp: String)
 
     /**
+     * Sets the schedule of the runs of [validationStamp] - see [ValidationStampSpec.schedule].
+     */
+    fun setValidationSchedule(validationStamp: String, cron: String)
+
+    /**
      * @param token Token the build is created through, and everything done to it through the
      * returned handle - its properties, validations, evidence, promotions and links. The account
      * the seed runs as otherwise.

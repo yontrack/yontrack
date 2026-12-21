@@ -1,0 +1,15 @@
+query BuildValidationRunStatusCounts(
+    $buildId: Int!,
+    $validationStamp: String!,
+) {
+    build(id: $buildId) {
+        validations(validationStamp: $validationStamp, size: 1) {
+            runStatusCounts {
+                statusID {
+                    id
+                }
+                count
+            }
+        }
+    }
+}

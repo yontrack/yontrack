@@ -21,9 +21,12 @@ Object.defineProperty(window, 'matchMedia', {
  * focus, and steps aside while the quick transition opened by a click is open.
  */
 
+// History loaded by the hover card (#2278), set by the tests which need one
+let mockHistory = null
+
 jest.mock("../../../components/services/GraphQL", () => ({
     useQuery: (query, {initialData = null, condition = true} = {}) => ({
-        data: initialData,
+        data: condition ? (mockHistory ?? initialData) : initialData,
         loading: false,
         error: null,
         finished: condition,
@@ -99,6 +102,7 @@ beforeEach(() => {
 
 afterEach(() => {
     jest.useRealTimers()
+    mockHistory = null
 })
 
 describe('the hover card of a validation cell', () => {
@@ -193,5 +197,120 @@ describe('the hover card of a validation cell', () => {
         elapse()
         expect(quickTransition()).toBeInTheDocument()
         expect(isShown(card())).toBeFalsy()
+    })
+})
+
+describe('the run history of a validation cell (#2278)', () => {
+
+    const statusID = (id, passed = false) => ({id, name: id.charAt(0) + id.slice(1).toLowerCase(), passed})
+
+    const latest = {...run, lastStatus: {...run.lastStatus, statusID: statusID('PASSED', true)}}
+
+    const withCounts = (runStatusCounts, code) => {
+        const saved = build.validations[0]
+        build.validations[0] = {validationStamp, validationRuns: [latest], runStatusCounts}
+        try {
+            code()
+        } finally {
+            build.validations[0] = saved
+        }
+    }
+
+    const historyRun = (id, status, time) => ({
+        id,
+        creation: {time},
+        runInfo: {runTime: 30},
+        lastStatus: {creation: {time}, description: null, statusID: status},
+    })
+
+    it('shows badges for the earlier warnings and failures, and says them', () => {
+        withCounts([
+            {statusID: statusID('PASSED', true), count: 18},
+            {statusID: statusID('WARNING'), count: 4},
+            {statusID: statusID('FAILED'), count: 2},
+        ], () => {
+            renderCell()
+            expect(screen.getByTestId('validation-run-cell-badge-warning-1-10')).toHaveTextContent('4')
+            expect(screen.getByTestId('validation-run-cell-badge-failed-1-10')).toHaveTextContent('2')
+            expect(screen.getByRole('button', {name: 'security-scan — Passed, 4 earlier warnings, 2 earlier failures'}))
+                .toBeInTheDocument()
+        })
+    })
+
+    it('shows no badge without earlier runs ending differently', () => {
+        withCounts([
+            {statusID: statusID('PASSED', true), count: 1},
+        ], () => {
+            renderCell()
+            expect(screen.queryByTestId('validation-run-cell-badge-warning-1-10')).not.toBeInTheDocument()
+            expect(screen.queryByTestId('validation-run-cell-badge-failed-1-10')).not.toBeInTheDocument()
+            expect(screen.getByRole('button', {name: 'security-scan — Passed'})).toBeInTheDocument()
+        })
+    })
+
+    it('shows the History section with the counts, the bars and the schedule', () => {
+        mockHistory = {
+            runs: [
+                historyRun(1, statusID('PASSED', true), '2026-12-01T10:00:00Z'),
+                historyRun(2, statusID('WARNING'), '2026-12-01T10:15:00Z'),
+                historyRun(3, statusID('FAILED'), '2026-12-01T10:30:00Z'),
+                historyRun(42, statusID('PASSED', true), '2026-12-01T10:45:00Z'),
+            ],
+            totalSize: 4,
+            schedule: {
+                cron: '*/15 * * * *',
+                timeZone: 'UTC',
+                description: 'Every 15 minutes',
+                nextExpectedRun: '2026-12-01T11:00:00Z',
+            },
+        }
+        withCounts([
+            {statusID: statusID('PASSED', true), count: 2},
+            {statusID: statusID('WARNING'), count: 1},
+            {statusID: statusID('FAILED'), count: 1},
+        ], () => {
+            renderCell()
+            fireEvent.mouseEnter(screen.getByRole('button', {name: /security-scan/}))
+            elapse()
+            const history = within(card()).getByTestId('validation-run-cell-card-history')
+            expect(within(history).getByTestId('validation-run-cell-card-history-schedule')).toHaveTextContent('Scheduled · Every 15 minutes')
+            expect(history).toHaveTextContent('4 runs')
+            expect(within(history).getByTestId('validation-run-cell-card-history-passed')).toHaveTextContent('2')
+            expect(within(history).getByTestId('validation-run-cell-card-history-warning')).toHaveTextContent('1')
+            expect(within(history).getByTestId('validation-run-cell-card-history-failed')).toHaveTextContent('1')
+            expect(within(history).getByTestId('validation-run-cell-card-history-pass-rate')).toHaveTextContent('50%')
+            const bars = within(history).getByTestId('validation-run-cell-card-history-bars')
+            expect(within(bars).getAllByRole('link')).toHaveLength(4)
+            expect(within(history).getByTestId('validation-run-cell-card-history-next-run')).toHaveTextContent('Next expected run')
+            expect(within(history).getByRole('button', {name: 'All runs'})).toBeInTheDocument()
+        })
+    })
+
+    it('has no History section for a single run of a stamp without schedule', () => {
+        mockHistory = {
+            runs: [historyRun(42, statusID('PASSED', true), '2026-12-01T10:45:00Z')],
+            totalSize: 1,
+            schedule: null,
+        }
+        renderCell()
+        fireEvent.mouseEnter(trigger())
+        elapse()
+        expect(isShown(card())).toBeTruthy()
+        expect(within(card()).queryByTestId('validation-run-cell-card-history')).not.toBeInTheDocument()
+    })
+
+    it('says when only the latest runs are drawn', () => {
+        mockHistory = {
+            runs: [
+                historyRun(41, statusID('PASSED', true), '2026-12-01T10:30:00Z'),
+                historyRun(42, statusID('PASSED', true), '2026-12-01T10:45:00Z'),
+            ],
+            totalSize: 250,
+            schedule: null,
+        }
+        renderCell()
+        fireEvent.mouseEnter(trigger())
+        elapse()
+        expect(within(card()).getByTestId('validation-run-cell-card-history')).toHaveTextContent('(last 2 of 250 shown)')
     })
 })

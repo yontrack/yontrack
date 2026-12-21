@@ -409,6 +409,39 @@ granted, and failed.
 
     Use the [JSON schema](#json-schema) to see which other types are available.
 
+###### Description and properties of a validation
+
+Besides its data type, a validation accepts two reserved keys: `description`, and `properties`, which sets
+[properties](#properties) on the validation stamp, exactly like the `properties` of a branch or a build - including
+their aliases, and `null` to delete one.
+
+The `schedule` alias sets the
+[validation schedule](../generated/properties/property-net.nemerosa.ontrack.extension.general.ValidationSchedulePropertyType.md)
+of a validation which runs again and again against the same build, like a soak test every 15 minutes. On the
+branch page, its cell then counts the earlier warnings and failures, and its hover card shows the run history and
+the next expected run.
+
+The schedule is a cron expression: 5 fields (minute, hour, day of month, month, day of week) as in most CI tools,
+6 fields (seconds first), or a macro such as `@daily`. It is read with the rules of Spring's cron expressions: one
+restricting both the day of the month and the day of the week fires when both match, where Unix cron fires when either
+does. It is evaluated in UTC, unless a time zone is given:
+
+```yaml
+branch:
+  validations:
+    soak-test:
+      description: Soak test against the canary
+      properties:
+        schedule: "*/15 * * * *"
+    nightly-e2e:
+      tests:
+        warningIfSkipped: true
+      properties:
+        schedule:
+          cron: "0 2 * * *"
+          timeZone: Europe/Brussels
+```
+
 ##### Promotions
 
 The `promotions` property is a map of all the [promotion levels](../concepts/model/index.md#promotion-levels) to define
@@ -1010,7 +1043,7 @@ workflows:
 
 ### Properties
 
-Arbitrary properties can be set on projects, branches and builds.
+Arbitrary properties can be set on projects, branches, builds and [validations](#description-and-properties-of-a-validation).
 
 The general syntax is (for example for a build):
 
@@ -1042,6 +1075,9 @@ For example:
 * `notGrantedMedals` for
   the [not-granted medals property](../generated/properties/property-net.nemerosa.ontrack.extension.general.NotGrantedMedalsPropertyType.md),
   at project and at branch level - see [Seeing the conditions](../concepts/model/auto-promotion.md#seeing-the-conditions)
+* `schedule` for
+  the [validation schedule property](../generated/properties/property-net.nemerosa.ontrack.extension.general.ValidationSchedulePropertyType.md),
+  on validations - see [Description and properties of a validation](#description-and-properties-of-a-validation)
 
 For example, for a project:
 

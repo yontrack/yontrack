@@ -421,6 +421,18 @@ fun DemoDataset.validate() {
                                 "but it is a tests stamp: declare a test run instead."
                     }
                 }
+                build.repeatedRuns.forEach { repeated ->
+                    val where = "The repeated ${repeated.validationStamp} runs of build ${build.name} of " +
+                            "${project.name}/${branch.name}"
+                    if (repeated.validationStamp !in validationStamps) {
+                        problems += "$where name a validation stamp the branch does not declare."
+                    } else if (repeated.validationStamp in findingsStamps || repeated.validationStamp in testsStamps) {
+                        problems += "$where are given statuses, but the stamp computes its own."
+                    }
+                    if (repeated.statuses.isEmpty()) {
+                        problems += "$where declare no run."
+                    }
+                }
                 build.tests.forEach { run ->
                     val where = "The ${run.validationStamp} test run of build ${build.name} of " +
                             "${project.name}/${branch.name}"

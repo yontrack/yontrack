@@ -3,9 +3,12 @@ package net.nemerosa.ontrack.extension.config.schema
 import net.nemerosa.ontrack.model.json.schema.JsonObjectType
 import net.nemerosa.ontrack.model.json.schema.JsonSchemaMapValueTypeProvider
 import net.nemerosa.ontrack.model.json.schema.JsonType
+import net.nemerosa.ontrack.model.json.schema.JsonStringType
 import net.nemerosa.ontrack.model.json.schema.JsonTypeBuilder
+import net.nemerosa.ontrack.model.structure.ProjectEntityType
 import net.nemerosa.ontrack.model.structure.ValidationDataType
 import net.nemerosa.ontrack.model.structure.ValidationDataTypeAlias
+import net.nemerosa.ontrack.extension.config.model.ValidationStampConfiguration
 import org.springframework.stereotype.Component
 
 /**
@@ -15,6 +18,7 @@ import org.springframework.stereotype.Component
 class ValidationJsonSchemaMapValueTypeProvider(
     private val validationDataTypes: List<ValidationDataType<*, *>>,
     private val validationDataTypeAliases: List<ValidationDataTypeAlias>,
+    private val propertiesJsonSchemaTypeProvider: PropertiesJsonSchemaTypeProvider,
 ) : JsonSchemaMapValueTypeProvider {
 
     override fun createType(jsonTypeBuilder: JsonTypeBuilder): JsonType {
@@ -34,13 +38,20 @@ class ValidationJsonSchemaMapValueTypeProvider(
             properties[alias.alias] = existingType
         }
 
+        // Reserved keys
+        properties[ValidationStampConfiguration.DESCRIPTION] = JsonStringType("Description of the validation stamp")
+        properties[ValidationStampConfiguration.PROPERTIES] = propertiesJsonSchemaTypeProvider.createType(
+            ProjectEntityType.VALIDATION_STAMP.name,
+            jsonTypeBuilder
+        )
+
         return JsonObjectType(
             title = "ValidationStampConfiguration",
             description = "Validation stamp configuration",
             properties = properties,
             required = emptyList(),
             additionalProperties = false,
-            maxProperties = 1, // At most one property
+            maxProperties = 3, // The description, the properties and at most one data type
             oneOf = null,
         )
     }

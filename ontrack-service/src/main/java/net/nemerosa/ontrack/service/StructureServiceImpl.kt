@@ -1714,6 +1714,11 @@ class StructureServiceImpl(
         )
     }
 
+    override fun getValidationRunStatusCountsForBuild(build: Build): Map<Int, Map<String, Int>> {
+        securityService.checkProjectFunction(build, ProjectView::class.java)
+        return structureRepository.getValidationRunStatusCountsForBuild(build.id)
+    }
+
     override fun getValidationRunsCountForValidationStamp(validationStampId: ID): Int {
         return structureRepository.getValidationRunsCountForValidationStamp(validationStampId)
     }

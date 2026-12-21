@@ -365,6 +365,16 @@ public interface StructureRepository {
     );
 
     /**
+     * Counts the validation runs of a build, per validation stamp and per last status of the runs,
+     * in one query for all the validation stamps of the build.
+     *
+     * @param buildId ID of the build
+     * @return Index of validation stamp ID to the counts of runs per ID of their last status.
+     * Validation stamps without any run for the build are not indexed.
+     */
+    java.util.Map<Integer, java.util.Map<String, Integer>> getValidationRunStatusCountsForBuild(ID buildId);
+
+    /**
      * Gets the total number of validation runs for a validation stamp
      *
      * @param validationStampId ID of the validation stamp

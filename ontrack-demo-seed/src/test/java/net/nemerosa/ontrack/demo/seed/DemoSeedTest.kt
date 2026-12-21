@@ -269,7 +269,9 @@ class DemoSeedTest {
                             !validation.at.isBefore(build.creation),
                             "Validation ${validation.stamp} of build ${build.name} is dated before the build",
                         )
-                        if (firstPromotion != null) {
+                        // Except a stamp with a schedule (#2278): a soak test runs again and again
+                        // after the build is deployed, so after its promotions - it grants none
+                        if (firstPromotion != null && validation.stamp !in branch.validationSchedules) {
                             assertTrue(
                                 !validation.at.isAfter(firstPromotion),
                                 "Validation ${validation.stamp} of build ${build.name} is dated " +

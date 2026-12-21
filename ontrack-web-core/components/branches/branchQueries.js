@@ -74,11 +74,19 @@ export const gqlBuilds = gql`
                             authorized
                         }
                     }
-                    validations {
+                    validations(size: 1) {
                         validationStamp {
                             ...ValidationChipStamp
                             description
                             annotatedDescription
+                        }
+                        runStatusCounts {
+                            statusID {
+                                id
+                                name
+                                passed
+                            }
+                            count
                         }
                         validationRuns(count: 1) {
                             id
@@ -97,6 +105,7 @@ export const gqlBuilds = gql`
                                 statusID {
                                     id
                                     name
+                                    passed
                                 }
                             }
                         }

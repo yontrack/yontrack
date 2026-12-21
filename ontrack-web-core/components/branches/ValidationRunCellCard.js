@@ -11,6 +11,7 @@ import ActorBadge from "@components/common/actors/ActorBadge";
 import {buildKnownName} from "@components/common/Titles";
 import {validationRunUri} from "@components/common/Links";
 import {useLoadedPopover} from "@components/common/useLoadedPopover";
+import {HistorySection, useValidationRunCellHistory} from "@components/branches/ValidationRunCellHistory";
 
 /**
  * Header: the stamp and its description, the status of the latest run, the build and the time of
@@ -97,13 +98,14 @@ function FooterSection({run}) {
 
 /**
  * The sections of the card, in their order of display. Each one returns `null` when it has
- * nothing to show, and is then not drawn. The State (#2283, #2284), Run data (#2279) and
- * History (#2278) sections come with their own issues, at their place in this list:
+ * nothing to show, and is then not drawn. The State (#2283, #2284) and Run data (#2279)
+ * sections come with their own issues, at their place in this list:
  * Header, State, Run, Run data, History, Footer.
  */
 const SECTIONS = [
     HeaderSection,
     RunSection,
+    HistorySection,
     FooterSection,
 ]
 
@@ -116,18 +118,27 @@ const SECTIONS = [
  * moves into it, so that its links can be clicked. Escape dismisses it. Its links are for the pointer:
  * from the keyboard, the quick transition opened by Enter offers the same navigation ("Open run").
  *
- * A section which needs more data than the branch page loads runs its own query, conditioned on
- * `popover.requested`, and the card is shown once all of them have finished (#2190). None does yet.
+ * A section which needs more data than the branch page loads gets it from a query run here,
+ * conditioned on `popover.requested`, and the card is shown once all of them have finished
+ * (#2190): the History section (#2278).
  *
  * @param build Build of the cell
  * @param validationStamp Validation stamp of the cell
  * @param run Latest run of the stamp for the build
+ * @param runStatusCounts Counts of the runs of the build for the stamp, per last status, if loaded
+ * @param onAllRuns Opens the list of all the runs of the build for the stamp
  * @param hidden Whether the card must stay closed
  * @param children Trigger of the card
  */
-export default function ValidationRunCellCard({build, validationStamp, run, hidden, children}) {
+export default function ValidationRunCellCard({build, validationStamp, run, runStatusCounts, onAllRuns, hidden, children}) {
     const popover = useLoadedPopover()
-    const loaded = true
+    const {history, finished: historyLoaded} = useValidationRunCellHistory({
+        build,
+        validationStamp,
+        run,
+        condition: popover.requested,
+    })
+    const loaded = historyLoaded
     const popoverProps = popover.props(loaded)
 
     const [open, setOpen] = useState(false)
@@ -150,6 +161,12 @@ export default function ValidationRunCellCard({build, validationStamp, run, hidd
         document.addEventListener('keydown', onKeyDown)
         return () => document.removeEventListener('keydown', onKeyDown)
     }, [shown])
+
+    // The card is drawn above a dialog: it closes before opening the list of all the runs
+    const openAllRuns = () => {
+        setOpen(false)
+        onAllRuns?.()
+    }
 
     const onOpenChange = (value) => {
         popoverProps.onOpenChange(value)
@@ -177,6 +194,9 @@ export default function ValidationRunCellCard({build, validationStamp, run, hidd
                                 build={build}
                                 validationStamp={validationStamp}
                                 run={run}
+                                runStatusCounts={runStatusCounts}
+                                history={history}
+                                onAllRuns={openAllRuns}
                             />
                         )}
                     </Space>

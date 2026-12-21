@@ -655,6 +655,8 @@ class InMemoryDemoTarget(
         val assistedBuildsRequire = mutableMapOf<String, List<String>>()
         /** The stamps taking evidence from non-agents only. */
         val nonAgentStamps = mutableSetOf<String>()
+        /** Schedules of the stamps, by name. */
+        val validationSchedules = mutableMapOf<String, String>()
 
         /** A favourite of the seeding account, as [InMemoryProject.favourite] is. */
         var favourite: Boolean = false
@@ -750,6 +752,11 @@ class InMemoryDemoTarget(
         override fun setAssistedBuildsRequire(promotionLevel: String, validationStamps: List<String>) {
             requirePromotionLevel(promotionLevel)
             assistedBuildsRequire[promotionLevel] = validationStamps
+        }
+
+        override fun setValidationSchedule(validationStamp: String, cron: String) {
+            check(validationStamp in validationStamps) { "No validation stamp $validationStamp" }
+            validationSchedules[validationStamp] = cron
         }
 
         override fun restrictEvidenceToNonAgents(validationStamp: String) {

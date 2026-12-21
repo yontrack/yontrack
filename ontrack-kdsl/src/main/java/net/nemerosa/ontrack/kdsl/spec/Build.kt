@@ -152,6 +152,21 @@ class Build(
         } ?: emptyList()
 
     /**
+     * Counts the validation runs of this build for a validation stamp, per last status of the runs (#2278).
+     *
+     * @param validationStamp Name of the validation stamp
+     * @return Number of runs per ID of their last status, without the statuses having no run
+     */
+    fun getValidationRunStatusCounts(
+        validationStamp: String,
+    ): Map<String, Int> =
+        graphqlConnector.query(
+            BuildValidationRunStatusCountsQuery(id.toInt(), validationStamp)
+        )?.build?.validations?.firstOrNull()?.runStatusCounts?.associate {
+            it.statusID.id to it.count
+        } ?: emptyMap()
+
+    /**
      * Gets the list of promotions run for this build and a given promotion level name
      */
     fun getPromotionRunsForPromotionLevel(

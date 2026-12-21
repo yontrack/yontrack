@@ -440,9 +440,17 @@ class GQLTypeBuild(
                 structureService.getValidationStampListForBranch(build.branch.id)
             }
 
+            // Counts of runs per validation stamp and last status, in one query for the build, only when asked for
+            val runStatusCounts: Map<Int, Map<String, Int>> =
+                if (environment.selectionSet.contains("runStatusCounts")) {
+                    structureService.getValidationRunStatusCountsForBuild(build)
+                } else {
+                    emptyMap()
+                }
+
             // Collecting the validations
             validationStamps.map { validationStamp ->
-                buildValidation(validationStamp, build, offset, size)
+                buildValidation(validationStamp, build, offset, size, runStatusCounts[validationStamp.id()] ?: emptyMap())
             }
         }
 
@@ -450,16 +458,18 @@ class GQLTypeBuild(
         validationStamp: ValidationStamp,
         build: Build,
         offset: Int,
-        size: Int
+        size: Int,
+        runStatusCounts: Map<String, Int>,
     ): GQLTypeValidation.GQLTypeValidationData {
         return GQLTypeValidation.GQLTypeValidationData(
-            validationStamp,
-            structureService.getValidationRunsForBuildAndValidationStamp(
+            validationStamp = validationStamp,
+            validationRuns = structureService.getValidationRunsForBuildAndValidationStamp(
                 build,
                 validationStamp,
                 offset,
                 size
-            )
+            ),
+            runStatusCounts = runStatusCounts,
         )
     }
 

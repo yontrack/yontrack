@@ -569,6 +569,16 @@ interface StructureService {
     ): Int
 
     /**
+     * Counts the validation runs of a build, per validation stamp and per last status of the runs,
+     * in one query for all the validation stamps of the build.
+     *
+     * @param build Build to count the runs of
+     * @return Index of validation stamp ID to the counts of runs per ID of their last status.
+     * Validation stamps without any run for the build are not indexed.
+     */
+    fun getValidationRunStatusCountsForBuild(build: Build): Map<Int, Map<String, Int>>
+
+    /**
      * Gets the total number of validation runs for a validation stamp
      *
      * @param validationStampId ID of the validation stamp

@@ -14,6 +14,7 @@ import net.nemerosa.ontrack.demo.seed.DemoContent.silverAuto
 import net.nemerosa.ontrack.demo.seed.DemoContent.tolerantSecurityScan
 import net.nemerosa.ontrack.demo.seed.DemoContent.visitsSilver
 import net.nemerosa.ontrack.demo.seed.ValidationStatus.*
+import java.time.Duration
 import net.nemerosa.ontrack.json.asJson
 
 /**
@@ -141,6 +142,7 @@ object DemoContent {
     const val UNIT_TESTS = "UNIT.TESTS"
     const val INTEGRATION_TESTS = "INTEGRATION.TESTS"
     const val SECURITY_SCAN = "SECURITY.SCAN"
+    const val SOAK_TEST = "SOAK.TEST"
 
     /**
      * The `tests` stamp of [VISITS], of the test summary data type: its runs carry the counts of the
@@ -593,6 +595,16 @@ object DemoContent {
     private val securityScan = ValidationStampSpec(SECURITY_SCAN, "Dependency and container scan.")
 
     /**
+     * A continuous validation (#2278): the soak test runs every quarter of an hour against the build
+     * deployed on the canary, so the head of main has many runs of it - see its `repeatedRuns`.
+     */
+    private val soakTest = ValidationStampSpec(
+        SOAK_TEST,
+        "Soak test against the canary, every 15 minutes.",
+        schedule = "*/15 * * * *",
+    )
+
+    /**
      * SILVER as the full ladder carries it: granted by itself once the build is BRONZE, has built,
      * and has passed every stamp whose name ends in TESTS.
      *
@@ -980,7 +992,7 @@ object DemoContent {
                 promotionLevels = listOf(bronze, silverAuto, goldDeploys, canaryPass, releasable),
                 // The dependency scan on this branch only: the maintenance branch has none, and a branch
                 // which never scanned exposes nothing, so the project is resolved as a whole (#1982)
-                validationStamps = fullValidationStamps + dependencyScan,
+                validationStamps = fullValidationStamps + dependencyScan + soakTest,
                 builds = listOf(
                     BuildSpec(
                         name = "101",
@@ -1116,6 +1128,20 @@ object DemoContent {
                         ),
                         links = listOf(BuildRef(LIBRARY, MAIN, "42")),
                         scans = serviceScans(webMvcFixed = true),
+                        // The soak test, every quarter of an hour since the canary rollout: mostly
+                        // passed, with earlier warnings and failures, which the cell shows as badges
+                        repeatedRuns = listOf(
+                            RepeatedRunsSpec(
+                                validationStamp = SOAK_TEST,
+                                interval = Duration.ofMinutes(15),
+                                statuses = listOf(
+                                    PASSED, PASSED, WARNING, PASSED, PASSED, FAILED,
+                                    PASSED, WARNING, PASSED, PASSED, WARNING, PASSED,
+                                    FAILED, PASSED, PASSED, WARNING, PASSED, PASSED,
+                                ),
+                                description = "Soak test against the canary.",
+                            ),
+                        ),
                         commits = listOf(
                             amaraOkafor.wrote("fix(export): write the CSV in UTF-8, closes PETCLINIC-181"),
                             jonasLindqvist.wrote("ci: run the export tests on the canary pipeline"),

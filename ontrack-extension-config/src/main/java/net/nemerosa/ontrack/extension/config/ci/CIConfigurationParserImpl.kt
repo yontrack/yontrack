@@ -147,15 +147,28 @@ class CIConfigurationParserImpl(
     ): ValidationStampConfiguration {
         return ValidationStampConfiguration(
             name = name,
-            description = config.getTextField("description") ?: "",
+            description = config.getTextField(ValidationStampConfiguration.DESCRIPTION) ?: "",
             validationStampDataConfiguration = convertValidationData(name, config),
+            properties = convertValidationProperties(config),
         )
+    }
+
+    private fun convertValidationProperties(config: JsonNode): List<PropertyConfiguration> {
+        val properties = config.path(ValidationStampConfiguration.PROPERTIES)
+        return if (properties is ObjectNode) {
+            properties.propertyNames().asSequence().map { type ->
+                convertProperty(type, properties.get(type))
+            }.toList()
+        } else {
+            emptyList()
+        }
     }
 
     private fun convertValidationData(name: String, config: JsonNode): ValidationStampDataConfiguration? {
         return if (config is ObjectNode) {
             val names = config.propertyNames().asSequence().toList().toMutableList()
-            names.remove("description")
+            names.remove(ValidationStampConfiguration.DESCRIPTION)
+            names.remove(ValidationStampConfiguration.PROPERTIES)
             if (names.isEmpty()) {
                 null
             } else if (names.size == 1) {

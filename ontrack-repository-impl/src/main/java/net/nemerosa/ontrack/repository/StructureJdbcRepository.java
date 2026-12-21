@@ -1233,6 +1233,24 @@ public class StructureJdbcRepository extends AbstractJdbcRepository implements S
     }
 
     @Override
+    public Map<Integer, Map<String, Integer>> getValidationRunStatusCountsForBuild(ID buildId) {
+        Map<Integer, Map<String, Integer>> index = new LinkedHashMap<>();
+        getNamedParameterJdbcTemplate().query(
+                "SELECT VR.VALIDATIONSTAMPID, VRS.VALIDATIONRUNSTATUSID, COUNT(VR.ID) AS RUN_COUNT " +
+                        "FROM VALIDATION_RUNS VR " +
+                        ValidationRunStatusSql.LAST_STATUS_JOIN +
+                        "WHERE VR.BUILDID = :buildId " +
+                        "GROUP BY VR.VALIDATIONSTAMPID, VRS.VALIDATIONRUNSTATUSID",
+                params("buildId", buildId.get()),
+                (org.springframework.jdbc.core.RowCallbackHandler) rs -> {
+                    index.computeIfAbsent(rs.getInt("VALIDATIONSTAMPID"), ignored -> new LinkedHashMap<>())
+                            .put(rs.getString("VALIDATIONRUNSTATUSID"), rs.getInt("RUN_COUNT"));
+                }
+        );
+        return index;
+    }
+
+    @Override
     public List<ValidationRun> getValidationRunsForValidationStamp(ValidationStamp validationStamp, int offset, int count, Function<String, ValidationRunStatusID> validationRunStatusService) {
         return getNamedParameterJdbcTemplate().query(
                 "SELECT VR.*, VDR.DATA_TYPE_ID, VDR.DATA " +

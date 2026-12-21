@@ -61,6 +61,8 @@ import net.nemerosa.ontrack.kdsl.spec.extension.findings.FindingsReportFormat
 import net.nemerosa.ontrack.kdsl.spec.extension.findings.createFindingsValidationStamp
 import net.nemerosa.ontrack.kdsl.spec.extension.findings.validateWithFindings
 import net.nemerosa.ontrack.kdsl.spec.extension.general.AutoPromotionProperty
+import net.nemerosa.ontrack.kdsl.spec.extension.general.ValidationScheduleProperty
+import net.nemerosa.ontrack.kdsl.spec.extension.general.validationSchedule
 import net.nemerosa.ontrack.kdsl.spec.extension.general.TestSummary
 import net.nemerosa.ontrack.kdsl.spec.extension.general.createOnPromotionValidationStamp
 import net.nemerosa.ontrack.kdsl.spec.extension.general.createTestSummaryValidationStamp
@@ -885,6 +887,10 @@ private class KdslDemoBranch(
 
     override fun restrictEvidenceToNonAgents(validationStamp: String) {
         validationStamps.getValue(validationStamp).nonAgentEvidence = true
+    }
+
+    override fun setValidationSchedule(validationStamp: String, cron: String) {
+        validationStamps.getValue(validationStamp).validationSchedule = ValidationScheduleProperty(cron = cron)
     }
 
     override fun createBuild(name: String, description: String, creation: LocalDateTime, token: DemoToken?): DemoBuild {

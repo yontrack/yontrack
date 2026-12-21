@@ -515,6 +515,7 @@ class DemoSeed(
         spec.promotionLevels.forEach { branch.createPromotionLevel(it.name, it.description, it.workflow) }
         spec.validationStamps.forEach { branch.createValidationStamp(it.name, it.description, it.findings, it.tests, it.chml, it.onPromotion) }
         spec.validationStamps.filter { it.nonAgentEvidence }.forEach { branch.restrictEvidenceToNonAgents(it.name) }
+        spec.validationStamps.forEach { stamp -> stamp.schedule?.let { branch.setValidationSchedule(stamp.name, it) } }
         // A third pass, after both: auto promotion and promotion dependencies name other promotion
         // levels and validation stamps of the same branch, and the property is written with their
         // ids, so all of them have to exist first. Before the builds, so that a build promoted here
@@ -689,6 +690,20 @@ class DemoSeed(
                 )
             }
             if (!promotionsFirst) promote()
+            // Repeated runs (#2278): after the ladder, the series ending shortly before the reset
+            buildSpec.repeatedRuns.forEach { repeated ->
+                val count = repeated.statuses.size.toLong()
+                val interval = minOf(repeated.interval, available.dividedBy(count + 1))
+                val last = now.minus(interval.dividedBy(3))
+                repeated.statuses.forEachIndexed { index, status ->
+                    build.validate(
+                        repeated.validationStamp,
+                        status,
+                        repeated.description,
+                        last.minus(interval.multipliedBy(count - 1 - index)),
+                    )
+                }
+            }
         }
         return branch
     }
