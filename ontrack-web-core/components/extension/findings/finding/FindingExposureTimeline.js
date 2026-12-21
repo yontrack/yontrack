@@ -1,6 +1,5 @@
 import Link from "next/link";
 import {Space, theme, Tooltip, Typography} from "antd";
-import dayjs from "dayjs";
 import {branchUri} from "@components/common/Links";
 import TimestampText from "@components/common/TimestampText";
 import PeriodBuild, {UNKNOWN_BUILD} from "@components/extension/findings/finding/PeriodBuild";
@@ -17,7 +16,22 @@ import {
 const LANE_HEIGHT = 44
 const BAR_TOP = 24
 const BAR_HEIGHT = 10
-const LABEL_WIDTH = 160
+const LABEL_WIDTH = 200
+/** Below this room, in % of the axis, the label of a period is not drawn: its tooltip and the table carry it. */
+const LABEL_MIN_ROOM = 3.5
+/** Space kept, in pixels, between the label of a period and the bar of the next one. */
+const LABEL_GAP = 6
+
+/** Shortest a build of a label gets, in pixels: a couple of characters and an ellipsis. */
+const LABEL_BUILD_MIN_WIDTH = 24
+/** A tick closer than this to an end of the axis, in %, is aligned on that end rather than centred. */
+const TICK_EDGE = 3
+
+/**
+ * One line, cut with an ellipsis. Not antd's `ellipsis`: the parts of the label of a period each
+ * need their own, and to shrink in a given order.
+ */
+const ellipsis = {overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}
 
 function periodLabel(bar, shortName) {
     const {period} = bar
@@ -62,6 +76,69 @@ function PeriodTooltip({bar, shortName}) {
                 <span>{boundaryLabel(bar.boundary, shortName, bar.nextPeriod)}</span>
             }
         </Space>
+    )
+}
+
+/** A build of the label of a period: shrinks down to a few characters, with an ellipsis. */
+function LabelBuild({run, name}) {
+    return (
+        <span style={{flex: '0 1 auto', minWidth: LABEL_BUILD_MIN_WIDTH, ...ellipsis}}>
+            <PeriodBuild run={run} name={name}/>
+        </span>
+    )
+}
+
+/** A part of the label of a period which never shrinks, its spaces kept for the text to read as it shows. */
+const Unshrunk = ({children}) => <span style={{flex: 'none', whiteSpace: 'pre'}}>{children}</span>
+
+const Arrow = () => <Unshrunk> → </Unshrunk>
+
+/**
+ * The label above the bar of a period: its builds, then its status. It never goes beyond the room
+ * of its period, up to the next period of the lane or to the end of the axis: the status is cut
+ * first (it shrinks a thousand times faster), then the builds, each with an ellipsis. The full text
+ * is in its native tooltip, as in the `aria-label` of the bar.
+ */
+function BarLabel({bar, shortName}) {
+    return (
+        <Typography.Text
+            type="secondary"
+            data-testid="finding-exposure-label"
+            title={periodLabel(bar, shortName)}
+            style={{
+                position: 'absolute',
+                top: 0,
+                left: `${bar.left}%`,
+                maxWidth: `calc(${bar.labelRoom}% - ${LABEL_GAP}px)`,
+                display: 'flex',
+                alignItems: 'center',
+                fontSize: 12,
+                ...ellipsis,
+            }}
+        >
+            <LabelBuild run={bar.period.startedBy} name={bar.period.startedInBuild}/>
+            {
+                bar.fixed &&
+                <><Arrow/><LabelBuild run={bar.period.endedBy} name={bar.period.endedInBuild}/></>
+            }
+            {
+                bar.boundary?.status === 'MATCHED' && !bar.onFixingBuild &&
+                <>
+                    <Arrow/>
+                    <Unshrunk>{boundaryStepName(shortName)} in </Unshrunk>
+                    <LabelBuild run={{build: bar.boundary.build}} name={boundaryBuildName(bar.boundary)}/>
+                </>
+            }
+            <span style={{flex: '0 1000 auto', minWidth: 0, ...ellipsis, whiteSpace: 'pre'}}>
+                {bar.accepted.length > 0 && ' · accepted'}
+                {' · '}
+                {
+                    bar.boundary ?
+                        boundaryBarText(bar.period, bar.boundary, shortName) :
+                        formatExposureDuration(bar.period.durationSeconds, bar.period.ongoing)
+                }
+            </span>
+        </Typography.Text>
     )
 }
 
@@ -127,18 +204,25 @@ export default function FindingExposureTimeline({exposures, filter, now = new Da
                             data-testid={`finding-exposure-lane-${lane.branch.name}-${lane.validationStamp.name}`}
                             style={{display: 'flex', alignItems: 'center', height: LANE_HEIGHT}}
                         >
-                            <div style={{width: LABEL_WIDTH, flexShrink: 0, overflow: 'hidden'}}>
-                                <Space orientation="vertical" size={0}>
-                                    <Link href={branchUri(lane.branch)}>{lane.branch.name}</Link>
-                                    {
-                                        lane.showStamp &&
-                                        <Typography.Text type="secondary" style={{fontSize: 12}}>
+                            <div
+                                data-testid="finding-exposure-lane-name"
+                                style={{width: LABEL_WIDTH, flexShrink: 0, minWidth: 0, paddingRight: 12, lineHeight: 1.3}}
+                            >
+                                <div style={ellipsis}>
+                                    <Link href={branchUri(lane.branch)} title={lane.branch.name}>{lane.branch.name}</Link>
+                                </div>
+                                {
+                                    lane.showStamp &&
+                                    <div style={ellipsis}>
+                                        <Typography.Text type="secondary" style={{fontSize: 12}}
+                                                         title={lane.validationStamp.name}>
                                             {lane.validationStamp.name}
                                         </Typography.Text>
-                                    }
-                                </Space>
+                                    </div>
+                                }
                             </div>
-                            <div style={{position: 'relative', flex: 1, height: LANE_HEIGHT}}>
+                            <div data-testid="finding-exposure-track"
+                                 style={{position: 'relative', flex: 1, minWidth: 0, height: LANE_HEIGHT}}>
                                 {
                                     lane.bars.map((bar, index) =>
                                         <div key={index}>
@@ -206,38 +290,10 @@ export default function FindingExposureTimeline({exposures, filter, now = new Da
                                                 bar.matchDot !== null &&
                                                 dot(bar.matchDot, true, 'finding-exposure-fix')
                                             }
-                                            <Typography.Text
-                                                type="secondary"
-                                                style={{
-                                                    position: 'absolute',
-                                                    top: 0,
-                                                    left: `${bar.left}%`,
-                                                    fontSize: 12,
-                                                    whiteSpace: 'nowrap',
-                                                }}
-                                            >
-                                                <PeriodBuild run={bar.period.startedBy} name={bar.period.startedInBuild}/>
-                                                {
-                                                    bar.fixed &&
-                                                    <> → <PeriodBuild run={bar.period.endedBy}
-                                                                      name={bar.period.endedInBuild}/></>
-                                                }
-                                                {
-                                                    bar.boundary?.status === 'MATCHED' && !bar.onFixingBuild &&
-                                                    <> → {boundaryStepName(shortName)} in <PeriodBuild
-                                                        run={{build: bar.boundary.build}}
-                                                        name={boundaryBuildName(bar.boundary)}/></>
-                                                }
-                                                {
-                                                    bar.accepted.length > 0 && <> · accepted</>
-                                                }
-                                                {' · '}
-                                                {
-                                                    bar.boundary ?
-                                                        boundaryBarText(bar.period, bar.boundary, shortName) :
-                                                        formatExposureDuration(bar.period.durationSeconds, bar.period.ongoing)
-                                                }
-                                            </Typography.Text>
+                                            {
+                                                bar.labelRoom >= LABEL_MIN_ROOM &&
+                                                <BarLabel bar={bar} shortName={shortName}/>
+                                            }
                                         </div>
                                     )
                                 }
@@ -262,12 +318,12 @@ export default function FindingExposureTimeline({exposures, filter, now = new Da
                                         position: 'absolute',
                                         top: 2,
                                         left: `${tick.left}%`,
-                                        transform: tick.key === 0 ? 'none' : (tick.left >= 100 ? 'translateX(-100%)' : 'translateX(-50%)'),
+                                        transform: tick.left < TICK_EDGE ? 'none' : (tick.left > 100 - TICK_EDGE ? 'translateX(-100%)' : 'translateX(-50%)'),
                                         fontSize: 11,
                                         whiteSpace: 'nowrap',
                                     }}
                                 >
-                                    {dayjs(tick.time).format('D MMM')}
+                                    {tick.label}
                                 </Typography.Text>
                             )
                         }

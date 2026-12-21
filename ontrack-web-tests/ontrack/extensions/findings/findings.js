@@ -91,10 +91,11 @@ export const finding = ({
  * @param findings Findings of the report, see `finding`
  * @param scanner Name of the scanner
  * @param kind Kind of scan
+ * @param buildName Name of the created build, generated when not given
  * @return The created build
  */
-export const scanWithFindings = async (branch, validationStamp, findings, {scanner = "trivy", kind = "IMAGE"} = {}) => {
-    const {build} = await scanWithFindingsRun(branch, validationStamp, findings, {scanner, kind})
+export const scanWithFindings = async (branch, validationStamp, findings, {scanner = "trivy", kind = "IMAGE", buildName} = {}) => {
+    const {build} = await scanWithFindingsRun(branch, validationStamp, findings, {scanner, kind, buildName})
     return build
 }
 
@@ -105,8 +106,8 @@ export const scanWithFindings = async (branch, validationStamp, findings, {scann
  *
  * @return `{build, validationRun}`, the run with its `id`
  */
-export const scanWithFindingsRun = async (branch, validationStamp, findings, {scanner = "trivy", kind = "IMAGE"} = {}) => {
-    const build = await branch.createBuild()
+export const scanWithFindingsRun = async (branch, validationStamp, findings, {scanner = "trivy", kind = "IMAGE", buildName} = {}) => {
+    const build = await branch.createBuild(buildName)
     const data = await graphQLCallMutation(
         branch.ontrack.connection,
         'validateBuildWithFindings',

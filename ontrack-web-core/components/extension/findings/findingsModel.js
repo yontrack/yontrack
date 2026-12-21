@@ -271,6 +271,8 @@ export function earlierPeriodsSummary(periods = []) {
  *   the matching one (and always without a filter), `null` while the period is open;
  * - `wait` is the hatched stretch, from the scan fix to the matching build, to now, or to the reopening;
  * - `matchDot` is where the matching build is reached, when it is not the fixing one.
+ * - `labelRoom` is the room of the label of the period, in % of the axis: up to the start of the next
+ *   period of the lane, or to the end of the axis.
  *
  * @param {Array} exposures The `exposures` of a finding, with their `periods`
  * @param {Date} now End of the axis
@@ -300,6 +302,7 @@ export function exposureTimeline(exposures = [], now = new Date(), {filtered = f
             const from = time(period.startedAt)
             const to = period.endedAt ? time(period.endedAt) : end
             const nextPeriod = row.periods[index + 1] ?? null
+            const left = at(from)
             const boundary = filtered && period.endedAt ? period.boundary ?? null : null
             const onFixingBuild = isBoundaryOnFixingBuild(period, boundary)
             const waitUntil = boundaryWaitUntil(boundary, onFixingBuild, nextPeriod, end, time)
@@ -312,8 +315,9 @@ export function exposureTimeline(exposures = [], now = new Date(), {filtered = f
                 nextPeriod,
                 boundary,
                 onFixingBuild,
-                left: at(from),
-                width: at(to) - at(from),
+                left,
+                width: at(to) - left,
+                labelRoom: (nextPeriod ? at(time(nextPeriod.startedAt)) : 100) - left,
                 fixed: !!period.endedAt,
                 fixDot,
                 wait: waitUntil !== null ? {left: at(to), width: Math.max(at(waitUntil) - at(to), 0)} : null,
@@ -327,13 +331,61 @@ export function exposureTimeline(exposures = [], now = new Date(), {filtered = f
         }),
     }))
 
-    const TICKS = 6
-    const ticks = Array.from({length: TICKS + 1}, (_, index) => {
-        const t = start + (span * index) / TICKS
-        return {key: index, left: at(t), time: new Date(t)}
-    })
+    const ticks = axisTicks(start, end).map((tick, index) => ({key: index, left: at(tick.time), ...tick}))
 
     return {start: new Date(start), end: new Date(end), lanes, ticks}
+}
+
+const MINUTE_MS = 60 * 1000
+const HOUR_MS = HOUR * 1000
+const DAY_MS = DAY * 1000
+/** Above this span, the axis is graduated in days, below it in hours or minutes. */
+const AXIS_DAYS_FROM = 2 * DAY_MS
+/** At most this many ticks on the axis. */
+const AXIS_MAX_TICKS = 8
+/** Days counted from the epoch, so that a step of days keeps the same days whatever the start of the axis. */
+const EPOCH_DAY = dayjs(0).startOf('day')
+/**
+ * The steps of the axis, the finest first: `unit` is a dayjs unit, `ms` its length, and `aligned`
+ * says whether a time, at the start of its unit, falls on the step.
+ */
+const AXIS_TIME_STEPS = [
+    ...[1, 2, 5, 10, 15, 30].map(step => ({unit: 'minute', step, ms: MINUTE_MS, aligned: t => t.minute() % step === 0})),
+    ...[1, 2, 3, 4, 6, 12].map(step => ({unit: 'hour', step, ms: HOUR_MS, aligned: t => t.hour() % step === 0})),
+]
+const AXIS_DAY_STEPS = [1, 2, 3, 7, 14, 30, 61, 91, 182, 365].map(step => ({
+    unit: 'day', step, ms: DAY_MS,
+    aligned: t => Math.round(t.diff(EPOCH_DAY, 'day', true)) % step === 0,
+}))
+
+/**
+ * The ticks of a time axis, on calendar boundaries in the reader's time zone: on midnights, with
+ * their day, over more than two days, and on round hours or minutes below that, naming the day on
+ * the first tick and wherever the day changes. The finest step giving a handful of ticks is used.
+ *
+ * @param start Start of the axis, in milliseconds
+ * @param end End of the axis, in milliseconds
+ * @return `[{time, label}]`, between the start and the end, included
+ */
+function axisTicks(start, end) {
+    const span = end - start
+    const inDays = span > AXIS_DAYS_FROM
+    const steps = inDays ? AXIS_DAY_STEPS : AXIS_TIME_STEPS
+    const {unit, aligned} = steps.find(it => span / (it.step * it.ms) <= AXIS_MAX_TICKS) ?? steps[steps.length - 1]
+    const ticks = []
+    let t = dayjs(start).startOf(unit)
+    if (t.valueOf() < start) t = t.add(1, unit)
+    let previousDay = null
+    while (t.valueOf() <= end) {
+        if (aligned(t)) {
+            const day = t.format('D MMM')
+            const label = inDays ? day : (day !== previousDay ? `${day} ${t.format('HH:mm')}` : t.format('HH:mm'))
+            previousDay = day
+            ticks.push({time: t.toDate(), label})
+        }
+        t = t.add(1, unit)
+    }
+    return ticks
 }
 
 /**

@@ -45,6 +45,24 @@ export class FindingPage {
         return this.page.getByTestId(`finding-exposure-lane-${branch}-${validationStamp}`)
     }
 
+    /**
+     * Bounding boxes of the parts of a lane of the timeline: the lane itself, its name, its track
+     * and the labels of its periods.
+     */
+    async timelineLaneBoxes(branch, validationStamp) {
+        const lane = this.timelineLane(branch, validationStamp)
+        const labels = lane.getByTestId('finding-exposure-label')
+        return {
+            lane: await lane.boundingBox(),
+            name: await lane.getByTestId('finding-exposure-lane-name').boundingBox(),
+            track: await lane.getByTestId('finding-exposure-track').boundingBox(),
+            labels: await Promise.all((await labels.all()).map(label => label.boundingBox())),
+            // Whether the name of the branch is cut, on its one line, rather than wrapped
+            nameCut: await lane.getByTestId('finding-exposure-lane-name').locator('div').first()
+                .evaluate(element => element.scrollWidth > element.clientWidth),
+        }
+    }
+
     boundaryFilter() {
         return this.page.getByTestId('finding-boundary-filter')
     }

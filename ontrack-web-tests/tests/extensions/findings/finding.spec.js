@@ -146,6 +146,49 @@ test('finding page shows a finding discovered, fixed and reopened, with its buil
     await expect(findingPage.historyEntry('DISCOVERED')).toContainText(`Discovered on main in build ${discovered.name}`)
 })
 
+test('finding page keeps long branch and build names of the timeline within their lane', async ({page, ontrack}) => {
+    const project = await ontrack.createProject()
+    const branchName = `ci-IMM-14594-publish-helm-from-pr-builds-${generate('')}`
+    const branch = await project.createBranch(branchName)
+    const image = await createFindingsValidationStamp(branch, "SECURITY.IMAGE")
+    const externalId = "CVE-2024-38821"
+    const reported = [finding({externalId, severity: "HIGH"})]
+    // Periods following each other closely, on builds with long names
+    for (let index = 0; index < 4; index++) {
+        await scanWithFindings(branch, image, reported, {buildName: `5.3.0-dev.${400 + 2 * index}.647d83a.imm-14594-publish-helm-from-pr-builds`})
+        await scanWithFindings(branch, image, [], {buildName: `5.3.0-dev.${401 + 2 * index}.647d83a.imm-14594-publish-helm-from-pr-builds`})
+    }
+    await scanWithFindings(branch, image, reported, {buildName: '5.3.0-dev.429.647d83a.imm-14594-publish-helm-from-pr-builds'})
+    await login(page, ontrack)
+
+    const findingsPage = new ProjectFindingsPage(page, project)
+    await findingsPage.goTo()
+    await findingsPage.table().getByRole('link', {name: externalId, exact: true}).click()
+    const findingPage = new FindingPage(page, ontrack)
+    await findingPage.expectOnPage(externalId)
+
+    const lane = findingPage.timelineLane(branchName, 'SECURITY.IMAGE')
+    await expect(lane.getByTestId('finding-exposure-bar')).toHaveCount(5)
+    await expect(lane.getByRole('link', {name: branchName})).toHaveAttribute('title', branchName)
+
+    const {lane: laneBox, name, track, labels, nameCut} = await findingPage.timelineLaneBoxes(branchName, 'SECURITY.IMAGE')
+    // The name of the branch stays within its lane, cut on one line rather than wrapped
+    expect(name.y).toBeGreaterThanOrEqual(laneBox.y)
+    expect(name.y + name.height).toBeLessThanOrEqual(laneBox.y + laneBox.height)
+    expect(nameCut).toBe(true)
+    // The labels of the periods stay within the track, and never overlap
+    expect(labels.length).toBeGreaterThanOrEqual(1)
+    const sorted = [...labels].sort((a, b) => a.x - b.x)
+    sorted.forEach((label, index) => {
+        expect(label.x).toBeGreaterThanOrEqual(track.x - 0.5)
+        expect(label.x + label.width).toBeLessThanOrEqual(track.x + track.width + 0.5)
+        if (index > 0) {
+            const previous = sorted[index - 1]
+            expect(previous.x + previous.width).toBeLessThanOrEqual(label.x + 0.5)
+        }
+    })
+})
+
 /**
  * Two findings of one project, fixed by a build which is not promoted, with a promoted build after it.
  */

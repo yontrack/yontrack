@@ -120,16 +120,69 @@ describe('exposureTimeline', () => {
         expect(timeline.lanes.map(it => it.showStamp)).toEqual([true, true, false])
     })
 
-    it('gives the axis ticks from its start to its end', () => {
+    it('gives the label of a period the room up to the next period of its lane, or to the end', () => {
         const timeline = exposureTimeline([
             {
                 branch: main, validationStamp: image, periods: [
-                    {startedAt: day(2), endedAt: null, ongoing: true, acceptedSpans: []},
+                    {startedAt: day(2), endedAt: day(3), ongoing: false, acceptedSpans: []},
+                    {startedAt: day(5), endedAt: day(6), ongoing: false, acceptedSpans: []},
+                    {startedAt: day(8), endedAt: null, ongoing: true, acceptedSpans: []},
                 ],
             },
         ], now)
-        expect(timeline.ticks[0].left).toBeCloseTo(0)
-        expect(timeline.ticks[timeline.ticks.length - 1].left).toBeCloseTo(100)
-        expect(timeline.ticks.length).toBeGreaterThanOrEqual(2)
+        expect(timeline.lanes[0].bars.map(bar => bar.labelRoom)).toEqual([
+            expect.closeTo(30),
+            expect.closeTo(30),
+            expect.closeTo(40),
+        ])
+    })
+
+    describe('axis ticks', () => {
+
+        // Local dates: the ticks follow the calendar of whoever reads the page
+        const local = (y, m, d, h = 0) => new Date(y, m - 1, d, h)
+        const ticksBetween = (from, to) => exposureTimeline([
+            {
+                branch: main, validationStamp: image, periods: [
+                    {startedAt: from.toISOString(), endedAt: null, ongoing: true, acceptedSpans: []},
+                ],
+            },
+        ], to).ticks
+
+        it('fall on midnights, once per day, over a few days', () => {
+            const ticks = ticksBetween(local(2026, 12, 9, 18), local(2026, 12, 15, 6))
+            expect(ticks.map(tick => tick.label)).toEqual(['10 Dec', '11 Dec', '12 Dec', '13 Dec', '14 Dec', '15 Dec'])
+            expect(ticks.map(tick => tick.time.getTime())).toEqual(
+                [10, 11, 12, 13, 14, 15].map(d => local(2026, 12, d).getTime())
+            )
+            expect(ticks[0].left).toBeCloseTo(0.25 / 5.5 * 100)
+            expect(ticks[5].left).toBeCloseTo(5.25 / 5.5 * 100)
+        })
+
+        it('fall on round hours under two days, naming the day where it changes', () => {
+            const ticks = ticksBetween(local(2026, 10, 5, 20), local(2026, 10, 6, 6))
+            expect(ticks.map(tick => tick.label)).toEqual(['5 Oct 20:00', '22:00', '6 Oct 00:00', '02:00', '04:00', '06:00'])
+            expect(ticks[0].left).toBeCloseTo(0)
+            expect(ticks[5].left).toBeCloseTo(100)
+        })
+
+        it('fall on round minutes under an hour', () => {
+            const from = new Date(2026, 9, 5, 9, 12)
+            const to = new Date(2026, 9, 5, 9, 52)
+            const ticks = ticksBetween(from, to)
+            expect(ticks.map(tick => tick.label)).toEqual(['5 Oct 09:15', '09:20', '09:25', '09:30', '09:35', '09:40', '09:45', '09:50'])
+        })
+
+        it('skip days on a long axis, keeping a handful of distinct ticks', () => {
+            const ticks = ticksBetween(local(2026, 8, 1), local(2026, 10, 1))
+            expect(ticks.length).toBeGreaterThanOrEqual(3)
+            expect(ticks.length).toBeLessThanOrEqual(8)
+            expect(new Set(ticks.map(tick => tick.label)).size).toBe(ticks.length)
+            ticks.forEach(tick => {
+                expect(tick.time.getHours()).toBe(0)
+                expect(tick.left).toBeGreaterThanOrEqual(0)
+                expect(tick.left).toBeLessThanOrEqual(100)
+            })
+        })
     })
 })

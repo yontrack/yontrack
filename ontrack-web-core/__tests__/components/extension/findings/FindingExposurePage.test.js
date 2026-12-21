@@ -135,6 +135,38 @@ describe('Exposure timeline', () => {
         expect(screen.getByText('Accepted (still counts as exposed)')).toBeInTheDocument()
     })
 
+    it('keeps the label of a period to its own stretch of the lane, and drops it when there is no room', () => {
+        const longBranch = {id: 13, name: 'ci-IMM-14594-publish-helm-from-pr-builds'}
+        const period = (startedAt, endedAt, startedInBuild, endedInBuild) => ({
+            startedAt, startedBy: null, startedInBuild, endedAt, endedBy: null, endedInBuild,
+            ongoing: !endedAt, durationSeconds: 3600, acceptedSpans: [],
+        })
+        const longStamp = {id: 21, name: 'SECURITY.IMAGE.docker-scout-arm64'}
+        render(<FindingExposureTimeline now={now} exposures={[{
+            branch: longBranch, validationStamp: longStamp, state: 'EXPOSED', accepted: false,
+            periods: [period('2026-10-02T00:00:00', null, '5.3.0-dev.403', null)],
+        }, {
+            branch: longBranch, validationStamp: image, state: 'EXPOSED', accepted: false,
+            // Axis of 6 days and a half: 2 h between the first two periods is 1.3 % of it
+            periods: [
+                period('2026-10-02T00:00:00', '2026-10-02T01:00:00', '5.3.0-dev.403', '5.3.0-dev.404'),
+                period('2026-10-02T02:00:00', '2026-10-05T00:00:00', '5.3.0-dev.405+0e9c2147.imm-14594-publish-helm', '5.3.0-dev.406'),
+                period('2026-10-05T12:00:00', null, '5.3.0-dev.407', null),
+            ],
+        }]}/>)
+        const lane = screen.getByTestId(`finding-exposure-lane-${longBranch.name}-SECURITY.IMAGE`)
+        expect(within(lane).getByRole('link', {name: longBranch.name})).toHaveAttribute('title', longBranch.name)
+        expect(within(lane).getByText(image.name)).toHaveAttribute('title', image.name)
+
+        const labels = within(lane).getAllByTestId('finding-exposure-label')
+        expect(labels).toHaveLength(2)
+        expect(labels[0]).toHaveTextContent('5.3.0-dev.405+0e9c2147.imm-14594-publish-helm → 5.3.0-dev.406')
+        expect(labels[0].style.maxWidth).toMatch(/^calc\(52\.56\d*% - 6px\)$/)
+        expect(labels[1]).toHaveTextContent('5.3.0-dev.407')
+        expect(labels[1].style.maxWidth).toMatch(/^calc\(46\.15\d*% - 6px\)$/)
+        expect(within(lane).queryByText('5.3.0-dev.403')).not.toBeInTheDocument()
+    })
+
     it('draws nothing without any period', () => {
         const {container} = render(<FindingExposureTimeline exposures={[]} now={now}/>)
         expect(container).toBeEmptyDOMElement()
