@@ -40,4 +40,4 @@ jobs:
       # v5 and not v6: from v6 the caching component of gradle/actions is proprietary and using it
       # accepts Gradle's terms of use. See codeql.yml.
       - name: Submit the dependency graph
-        uses: gradle/actions/dependency-submission@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        uses: gradle/actions/dependency-submission@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
