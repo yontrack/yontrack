@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Run data mockups</title>
+<!--
+  #2279 — proposals for a redesign of the 10 validation run data types.
+  For each type: Today (as rendered now by framework/validation-run-data/), Inline (tables, run page, widgets)
+  and Card (the Run data section of the validation cell hover card, 360 px).
+  All data is illustrative. ?theme=dark forces the dark theme.
+-->
+<style>
+:root {
+  --bg: #f5f6f8; --panel: #ffffff; --text: #1f2329; --muted: #6b7280; --border: #e5e7eb; --soft: #f3f4f6;
+  --accent: #1677ff;
+  --pass: #1f8a4c; --pass-bg: #e7f6ec;
+  --warn: #b45309; --warn-bg: #fdf3e1;
+  --fail: #c62828; --fail-bg: #fdecec;
+  --crit: #9b1c1c; --high: #d9480f; --med: #b7791f; --low: #2b6cb0; --unk: #6b7280;
+  --crit-bg: #fbe4e4; --high-bg: #fdebe0; --med-bg: #fbf1dc; --low-bg: #e3eefa; --unk-bg: #eef0f3;
+  --skip: #b7791f;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111318; --panel: #1b1e25; --text: #e6e8eb; --muted: #9aa1ab; --border: #2d323b; --soft: #242832;
+    --accent: #4c8dff;
+    --pass: #4cc38a; --pass-bg: #163325; --warn: #f0a843; --warn-bg: #3a2a10; --fail: #f26b6b; --fail-bg: #3d1a1a;
+    --crit: #ff7b7b; --high: #ff9a5c; --med: #f2c35b; --low: #7fb2f0; --unk: #9aa1ab;
+    --crit-bg: #401b1b; --high-bg: #3f2516; --med-bg: #3a2f14; --low-bg: #182a40; --unk-bg: #262a32;
+    --skip: #f2c35b;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111318; --panel: #1b1e25; --text: #e6e8eb; --muted: #9aa1ab; --border: #2d323b; --soft: #242832;
+  --accent: #4c8dff;
+  --pass: #4cc38a; --pass-bg: #163325; --warn: #f0a843; --warn-bg: #3a2a10; --fail: #f26b6b; --fail-bg: #3d1a1a;
+  --crit: #ff7b7b; --high: #ff9a5c; --med: #f2c35b; --low: #7fb2f0; --unk: #9aa1ab;
+  --crit-bg: #401b1b; --high-bg: #3f2516; --med-bg: #3a2f14; --low-bg: #182a40; --unk-bg: #262a32;
+  --skip: #f2c35b;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1180px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+.lead { color: var(--muted); margin: 0 0 20px; max-width: 820px; }
+.principles { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 18px; margin-bottom: 28px; }
+.principles h2 { font-size: 14px; margin: 4px 0 6px; }
+.principles ul { margin: 0; padding-left: 18px; color: var(--muted); }
+.principles li { margin: 3px 0; }
+section.type { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; margin-bottom: 18px; }
+section.type > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 10px; }
+section.type h2 { font-size: 16px; margin: 0; }
+code.fqcn { font-size: 11.5px; color: var(--muted); }
+.why { color: var(--muted); margin: 0 0 12px; font-size: 13px; }
+.grid { display: grid; grid-template-columns: 1fr 1.3fr 372px; gap: 16px; align-items: start; }
+@media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+.col h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; }
+.col .ex { padding: 8px 0; border-bottom: 1px dashed var(--border); min-height: 34px; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.col .ex:last-child { border-bottom: 0; }
+.col .ex .lbl { font-size: 11px; color: var(--muted); width: 100%; }
+
+/* ---- "today": approximations of antd Tag ---- */
+.atag { display: inline-block; font-size: 12px; line-height: 20px; padding: 0 7px; border-radius: 4px; border: 1px solid var(--border); background: var(--soft); margin-right: 6px; }
+.atag.green { color: #389e0d; background: #f6ffed; border-color: #b7eb8f; }
+.atag.orange { color: #d46b08; background: #fff7e6; border-color: #ffd591; }
+.atag.red { color: #cf1322; background: #fff1f0; border-color: #ffa39e; }
+.atag.blue { color: #0958d9; background: #e6f4ff; border-color: #91caff; }
+.today { opacity: .9; }
+
+/* ---- shared new primitives ---- */
+.num { font-variant-numeric: tabular-nums; }
+.pill { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 20px; padding: 0 8px; border-radius: 999px; font-weight: 600; }
+.pill.pass { color: var(--pass); background: var(--pass-bg); }
+.pill.warn { color: var(--warn); background: var(--warn-bg); }
+.pill.fail { color: var(--fail); background: var(--fail-bg); }
+.pill.neutral { color: var(--muted); background: var(--soft); }
+.sev { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; line-height: 20px; padding: 0 6px; border-radius: 4px; font-weight: 600; }
+.sev b { font-weight: 700; }
+.sev.c { color: var(--crit); background: var(--crit-bg); } .sev.h { color: var(--high); background: var(--high-bg); }
+.sev.m { color: var(--med); background: var(--med-bg); } .sev.l { color: var(--low); background: var(--low-bg); }
+.sev.u { color: var(--unk); background: var(--unk-bg); }
+.sev.zero { color: var(--muted); background: transparent; border: 1px dashed var(--border); font-weight: 500; }
+.bar { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: var(--soft); width: 100%; }
+.bar.thin { height: 6px; }
+.bar > span { display: block; height: 100%; }
+.bar > span + span { border-left: 2px solid var(--panel); }
+.inline-bar { width: 90px; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+.ver { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; padding: 1px 6px; border-radius: 4px; background: var(--soft); border: 1px solid var(--border); }
+a { color: var(--accent); text-decoration: none; }
+
+/* ---- card ---- */
+.card { width: 360px; max-width: 100%; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.08); padding: 12px; font-size: 13px; }
+.card .ctx { color: var(--muted); font-size: 11px; border-bottom: 1px solid var(--border); padding-bottom: 6px; margin-bottom: 10px; display: flex; justify-content: space-between; }
+.card .stitle { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+.card .foot { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 8px; display: flex; justify-content: space-between; font-size: 12px; }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
+.tile { border-radius: 6px; padding: 6px 8px; position: relative; }
+.tile .n { font-size: 20px; font-weight: 700; line-height: 1.1; }
+.tile .k { font-size: 11px; font-weight: 600; }
+.tile.c { background: var(--crit-bg); color: var(--crit); } .tile.h { background: var(--high-bg); color: var(--high); }
+.tile.m { background: var(--med-bg); color: var(--med); } .tile.l { background: var(--low-bg); color: var(--low); }
+.tile.zero { background: transparent; color: var(--muted); border: 1px dashed var(--border); }
+.tile.trip { outline: 2px solid currentColor; outline-offset: 1px; }
+.tile .flag { position: absolute; top: 4px; right: 6px; font-size: 10px; font-weight: 700; }
+.thr { font-size: 12px; color: var(--muted); margin-top: 8px; display: flex; gap: 10px; flex-wrap: wrap; }
+.thr span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; vertical-align: 0; }
+.thr .w::before { background: var(--warn); } .thr .f::before { background: var(--fail); }
+.big { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.big .v { font-size: 26px; font-weight: 700; line-height: 1; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; margin-top: 8px; }
+.legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
+/* gauge with threshold markers */
+.gauge { position: relative; height: 34px; margin: 6px 0 2px; }
+.gauge .track { position: absolute; top: 12px; left: 0; right: 0; height: 8px; border-radius: 999px; overflow: hidden; display: flex; }
+.gauge .track span { height: 100%; }
+.gauge .mark { position: absolute; top: 4px; width: 2px; height: 24px; background: var(--text); border-radius: 1px; }
+.gauge .mark::after { content: attr(data-v); position: absolute; top: 25px; left: 50%; transform: translateX(-50%); font-size: 11px; font-weight: 700; white-space: nowrap; }
+.gauge .tick { position: absolute; top: 0; font-size: 10px; color: var(--muted); transform: translateX(-50%); white-space: nowrap; }
+.kv { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.kv td { padding: 3px 0; border-bottom: 1px solid var(--border); }
+.kv tr:last-child td { border-bottom: 0; }
+.kv td.v { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.quote { border-left: 3px solid var(--border); padding: 4px 10px; color: var(--text); background: var(--soft); border-radius: 0 6px 6px 0; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; }
+.flow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.arrow { color: var(--muted); }
+.medal { display: inline-block; width: 16px; height: 16px; border-radius: 50%; background: linear-gradient(135deg, #f6d365, #c99a1e); vertical-align: -3px; margin-right: 4px; }
+.medal.silver { background: linear-gradient(135deg, #e5e7eb, #9ca3af); }
+.linked { border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; }
+.linked .p { font-size: 11px; color: var(--muted); }
+.linked .b { font-weight: 600; }
+.open { margin-top: 10px; font-size: 12px; color: var(--muted); }
+.open ol { margin: 4px 0 0; padding-left: 18px; }
+</style>
+<script>
+  (function () {
+    try {
+      const t = new URLSearchParams(location.search).get('theme');
+      if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t);
+    } catch (e) { /* ignore */ }
+  })();
+</script>
+</head>
+<body>
+<main>
+  <h1>Validation run data: a redesign of the 10 types</h1>
+  <p class="lead">#2279. For each run data type, three columns. <b>Today</b> is how
+    <code>framework/validation-run-data/</code> renders it now. <b>Inline</b> is the new compact form, for the run
+    tables, the run page, the widgets and the stamp history. <b>Card</b> is the new Run data section of the validation
+    cell hover card (#2277), 360 px wide. All data is illustrative. Add <code>?theme=dark</code> to see the dark theme.</p>
+
+  <div class="principles">
+    <h2>Shared principles</h2>
+    <ul>
+      <li><b>Two sizes per type</b>: <code>inline</code> (one line, in a table cell) and <code>card</code> (a section,
+        with context). Each dispatcher component gets a <code>size</code> prop, <code>inline</code> by default, so every
+        page that uses it today keeps one line.</li>
+      <li><b>Labels, not only colours</b>: a severity says C / H / M / L, a test count says passed / failed. Colour is never the only cue (WCAG 1.4.1).</li>
+      <li><b>Zero reads as zero</b>: a zero count is drawn muted and dashed, not dropped, so "no criticals" is visible at a glance.</li>
+      <li><b>Thresholds next to the value</b>: when the stamp's data type has a config, the card draws it against
+        the value, so it shows why the run warns or fails. The inline size gets the config only as a tooltip.</li>
+      <li><b>Tabular figures</b> everywhere, so that the counts line up in the run tables.</li>
+    </ul>
+  </div>
+
+  <!-- ===================== FINDINGS ===================== -->
+  <section class="type">
+    <header><h2>Findings (security scan)</h2><code class="fqcn">findings.validation.FindingsValidationDataType</code></header>
+    <p class="why">Now: four tags, with a zero count left out. Proposed: C/H/M/L chips with the zeros
+      drawn, a proportional bar, the unknown and accepted findings counted apart, and the scan kind. On the card, the
+      tile that crossed a threshold is outlined.</p>
+    <div class="grid">
+      <div class="col today"><h3>Today</h3>
+        <div class="ex"><span class="atag red">C 2</span><span class="atag orange">H 7</span><span class="atag">M 18</span><span class="atag">L 15</span><span class="atag green">3</span></div>
+        <div class="ex"><span class="atag">M 2</span></div>
+      </div>
+      <div class="col"><h3>Inline</h3>
+        <div class="ex"><span class="lbl">Failed: 42 findings</span>
+          <span class="sev c num">C <b>2</b></span><span class="sev h num">H <b>7</b></span><span class="sev m num">M <b>18</b></span><span class="sev l num">L <b>15</b></span>
+          <span class="muted small">· 3 accepted</span>
+        </div>
+        <div class="ex"><span class="lbl">Passed: 2 findings, zeros kept</span>
+          <span class="sev zero num">C 0</span><span class="sev zero num">H 0</span><span class="sev m num">M <b>2</b></span><span class="sev zero num">L 0</span>
+        </div>
+        <div class="ex"><span class="lbl">Clean</span><span class="pill pass">✓ No findings</span></div>
+      </div>
+      <div class="col"><h3>Card</h3>
+        <div class="card">
+          <div class="ctx"><span>… Header, Run sections</span><span>360 px</span></div>
+          <div class="stitle"><span>Image scan · 42 findings</span><span class="pill fail">Failed</span></div>
+          <div class="tiles">
+            <div class="tile c trip"><div class="k">Critical</div><div class="n num">2</div><span class="flag">≥ 1</span></div>
+            <div class="tile h"><div class="k">High</div><div class="n num">7</div></div>
+            <div class="tile m"><div class="k">Medium</div><div class="n num">18</div></div>
+            <div class="tile l"><div class="k">Low</div><div class="n num">15</div></div>
+          </div>
+          <div class="bar"><span style="width:4.8%;background:var(--crit)"></span><span style="width:16.7%;background:var(--high)"></span><span style="width:42.8%;background:var(--med)"></span><span style="width:35.7%;background:var(--low)"></span></div>
+          <div class="thr"><span class="w">Warns at 5 High</span><span class="f">Fails at 1 Critical</span><span>· 3 accepted · 1 unknown</span></div>
+          <div class="foot"><span class="muted">Click to change the status</span><a href="#">View 42 findings →</a></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== CHML ===================== -->
+  <section class="type">
+    <header><h2>CHML (critical / high / medium / low)</h2><code class="fqcn">general.validation.CHMLValidationDataType</code></header>
+    <p class="why">Now: four unlabelled numbers whose meaning is in the colour alone. Proposed: the same chips, tiles and bar
+      as Findings (one shared <code>SeverityCounts</code> component), with no kind, no accepted count and no findings link.</p>
+    <div class="grid">
+      <div class="col today"><h3>Today</h3>
+        <div class="ex"><span class="atag red">0</span><span class="atag orange">3</span><span class="atag blue">11</span><span class="atag">4</span></div>
+      </div>
+      <div class="col"><h3>Inline</h3>
+        <div class="ex"><span class="sev zero num">C 0</span><span class="sev h num">H <b>3</b></span><span class="sev m num">M <b>11</b></span><span class="sev l num">L <b>4</b></span></div>
+      </div>
+      <div class="col"><h3>Card</h3>
+        <div class="card">
+          <div class="stitle"><span>Issues by severity · 18</span><span class="pill warn">Warning</span></div>
+          <div class="tiles">
+            <div class="tile c zero"><div class="k">Critical</div><div class="n num">0</div></div>
+            <div class="tile h trip"><div class="k">High</div><div class="n num">3</div><span class="flag">≥ 2</span></div>
+            <div class="tile m"><div class="k">Medium</div><div class="n num">11</div></div>
+            <div class="tile l"><div class="k">Low</div><div class="n num">4</div></div>
+          </div>
+          <div class="bar"><span style="width:16.7%;background:var(--high)"></span><span style="width:61.1%;background:var(--med)"></span><span style="width:22.2%;background:var(--low)"></span></div>
+          <div class="thr"><span class="w">Warns at 2 High</span><span class="f">Fails at 1 Critical</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== TEST SUMMARY ===================== -->
+  <section class="type">
+    <header><h2>Test summary</h2><code class="fqcn">general.validation.TestSummaryValidationDataType</code></header>
+    <p class="why">Now: four coloured numbers, the total among them and looking like a fourth outcome. Proposed: a stacked
+      bar with "failed" and "skipped" written out, the total kept apart, and a pass rate on the card.</p>
+    <div class="grid">
+      <div class="col today"><h3>Today</h3>
+        <div class="ex"><span class="atag green">1184</span><span class="atag orange">12</span><span class="atag red">3</span><span class="atag">1199</span></div>
+      </div>
+      <div class="col"><h3>Inline</h3>
+        <div class="ex"><span class="lbl">Failures</span>
+          <div class="bar thin inline-bar"><span style="width:98.7%;background:var(--pass)"></span><span style="width:1%;background:var(--skip)"></span><span style="width:.3%;background:var(--fail)"></span></div>
+          <span class="small num"><b style="color:var(--fail)">3 failed</b> · 12 skipped · 1,199 tests</span>
+        </div>
+        <div class="ex"><span class="lbl">All passed</span>
+          <div class="bar thin inline-bar"><span style="width:100%;background:var(--pass)"></span></div>
+          <span class="small num">All 412 passed</span>
+        </div>
+        <div class="ex"><span class="lbl">No results</span><span class="pill neutral">No tests ran</span></div>
+      </div>
+      <div class="col"><h3>Card</h3>
+        <div class="card">
+          <div class="stitle"><span>Tests · 1,199</span><span class="pill fail">Failed</span></div>
+          <div class="big"><span class="v num">98.7%</span><span class="muted">passed</span></div>
+          <div class="bar"><span style="width:98.7%;background:var(--pass)"></span><span style="width:1%;background:var(--skip)"></span><span style="width:.3%;background:var(--fail)"></span></div>
+          <div class="legend num">
+            <span><i style="background:var(--pass)"></i>1,184 passed</span>
+            <span><i style="background:var(--skip)"></i>12 skipped</span>
+            <span style="color:var(--fail);font-weight:600"><i style="background:var(--fail)"></i>3 failed</span>
+          </div>
+          <div class="thr"><span class="f">Fails on any failure</span><span class="w">Warns on skipped tests</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== THRESHOLD NUMBER ===================== -->
+  <section class="type">
+    <header><h2>Number with thresholds</h2><code class="fqcn">general.validation.ThresholdNumberValidationDataType</code></header>
+    <p class="why">Now: a bare number in a tag. Proposed: the number, and on the card a gauge with the warning and failure
+      thresholds and the direction ("lower is better"), so that "why amber?" answers itself.</p>
+    <div class="grid">
+      <div class="col today"><h3>Today</h3>
+        <div class="ex"><span class="atag">27</span></div>
+      </div>
+      <div class="col"><h3>Inline</h3>
+        <div class="ex"><span class="num" style="font-weight:700">27</span><span class="pill warn">≥ 20</span><span class="muted small">lower is better</span></div>
+      </div>
+      <div class="col"><h3>Card</h3>
+        <div class="card">
+          <div class="stitle"><span>Value</span><span class="pill warn">Warning</span></div>
+          <div class="big"><span class="v num">27</span><span class="muted">lower is better</span></div>
+          <div class="gauge">
+            <div class="track"><span style="width:40%;background:var(--pass-bg)"></span><span style="width:20%;background:var(--warn-bg)"></span><span style="width:40%;background:var(--fail-bg)"></span></div>
+            <span class="tick" style="left:40%">20</span><span class="tick" style="left:60%">30</span>
+            <span class="mark" style="left:54%" data-v="27"></span>
+          </div>
+          <div class="thr" style="margin-top:18px"><span class="w">Warns at 20</span><span class="f">Fails at 30</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== THRESHOLD PERCENTAGE ===================== -->
+  <section class="type">
+    <header><h2>Percentage with thresholds</h2><code class="fqcn">general.validation.ThresholdPercentageValidationDataType</code></header>
+    <p class="why">Now: "81%" in a tag. Proposed: a 0–100 progress bar, which a percentage suits, with the threshold
+      ticks on it; "higher is better" by default.</p>
+    <div class="grid">
+      <div class="col today"><h3>Today</h3>
+        <div class="ex"><span class="atag">81%</span></div>
+      </div>
+      <div class="col"><h3>Inline</h3>
+        <div class="ex"><div class="bar thin inline-bar"><span style="width:81%;background:var(--pass)"></span></div><span class="num" style="font-weight:700">81%</span></div>
+        <div class="ex"><div class="bar thin inline-bar"><span style="width:64%;background:var(--warn)"></span></div><span class="num" style="font-weight:700">64%</span></div>
+      </div>
+      <div class="col"><h3>Card</h3>
+        <div class="card">
+          <div class="stitle"><span>Coverage</span><span class="pill warn">Warning</span></div>
+          <div class="big"><span class="v num">64%</span><span class="muted">higher is better</span></div>
+          <div class="gauge">
+            <div class="track"><span style="width:50%;background:var(--fail-bg)"></span><span style="width:20%;background:var(--warn-bg)"></span><span style="width:30%;background:var(--pass-bg)"></span></div>
+            <span class="tick" style="left:50%">50%</span><span class="tick" style="left:70%">70%</span>
+            <span class="mark" style="left:64%" data-v="64%"></span>
+          </div>
+          <div class="thr" style="margin-top:18px"><span class="w">Warns below 70%</span><span class="f">Fails below 50%</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== FRACTION ===================== -->
+  <section class="type">
+    <header><h2>Fraction</h2><code class="fqcn">general.validation.FractionValidationDataType</code></header>
+    <p class="why">Now: "42/50" in a tag, with the percentage its thresholds are measured on not shown. Proposed: the
+      fraction and its percentage, the same gauge as the percentage type.</p>
+    <div class="grid">
+      <div class="col today"><h3>Today</h3>
+        <div class="ex"><span class="atag">42/50</span></div>
+      </div>
+      <div class="col"><h3>Inline</h3>
+        <div class="ex"><div class="bar thin inline-bar"><span style="width:84%;background:var(--pass)"></span></div><span class="num"><b>42</b> / 50</span><span class="muted small num">84%</span></div>
+      </div>
+      <div class="col"><h3>Card</h3>
+        <div class="card">
+          <div class="stitle"><span>Fraction</span><span class="pill pass">Passed</span></div>
+          <div class="big"><span class="v num">42 <span class="muted" style="font-size:16px;font-weight:500">/ 50</span></span><span class="muted num">84%</span></div>
+          <div class="gauge">
+            <div class="track"><span style="width:60%;background:var(--fail-bg)"></span><span style="width:20%;background:var(--warn-bg)"></span><span style="width:20%;background:var(--pass-bg)"></span></div>
+            <span class="tick" style="left:60%">60%</span><span class="tick" style="left:80%">80%</span>
+            <span class="mark" style="left:84%" data-v="84%"></span>
+          </div>
+          <div class="thr" style="margin-top:18px"><span class="w">Warns below 80%</span><span class="f">Fails below 60%</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== METRICS ===================== -->
+  <section class="type">
+    <header><h2>Metrics</h2><code class="fqcn">general.validation.MetricsValidationDataType</code></header>
+    <p class="why">Now: one tag per metric, which wraps into a wall of tags once there are more than a few. Proposed: inline,
+      the first three metrics and "+N more"; on the card, an aligned name / value table, sorted by name and capped at 8
+      rows with a "+N more" line linking to the run.</p>
+    <div class="grid">
+      <div class="col today"><h3>Today</h3>
+        <div class="ex"><span class="atag"><b>p50</b>: 112.4</span><span class="atag"><b>p95</b>: 381.9</span><span class="atag"><b>p99</b>: 912</span><span class="atag"><b>rps</b>: 1840.2</span><span class="atag"><b>errors</b>: 0.0021</span><span class="atag"><b>heap</b>: 612</span></div>
+      </div>
+      <div class="col"><h3>Inline</h3>
+        <div class="ex"><span class="small num"><span class="muted">errors</span> <b>0.0021</b> · <span class="muted">heap</span> <b>612</b> · <span class="muted">p50</span> <b>112.4</b></span><a class="small" href="#">+3 more</a></div>
+      </div>
+      <div class="col"><h3>Card</h3>
+        <div class="card">
+          <div class="stitle"><span>Metrics · 6</span></div>
+          <table class="kv">
+            <tr><td>errors</td><td class="v">0.0021</td></tr>
+            <tr><td>heap</td><td class="v">612</td></tr>
+            <tr><td>p50</td><td class="v">112.4</td></tr>
+            <tr><td>p95</td><td class="v">381.9</td></tr>
+            <tr><td>p99</td><td class="v">912</td></tr>
+            <tr><td>rps</td><td class="v">1,840.2</td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== TEXT ===================== -->
+  <section class="type">
+    <header><h2>Text</h2><code class="fqcn">general.validation.TextValidationDataType</code></header>
+    <p class="why">Now: italic text, unbounded, with no line breaks kept. Proposed: inline, one line cut with an ellipsis and the full text in
+      a tooltip; on the card, a quoted block that keeps the line breaks and is clamped to 4 lines.</p>
+    <div class="grid">
+      <div class="col today"><h3>Today</h3>
+        <div class="ex"><i>Smoke tests on staging-eu: 3 endpoints slower than baseline (checkout, search, login). See the Grafana board for details.</i></div>
+      </div>
+      <div class="col"><h3>Inline</h3>
+        <div class="ex"><span class="small" style="display:inline-block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="Full text in a tooltip">Smoke tests on staging-eu: 3 endpoints slower than baseline (checkout, sea…</span></div>
+      </div>
+      <div class="col"><h3>Card</h3>
+        <div class="card">
+          <div class="stitle"><span>Text</span></div>
+          <div class="quote small">Smoke tests on staging-eu:
+3 endpoints slower than baseline
+(checkout, search, login).
+See the Grafana board for details.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== AUTO-VERSIONING ===================== -->
+  <section class="type">
+    <header><h2>Auto-versioning</h2><code class="fqcn">av.validation.AutoVersioningValidationDataType</code></header>
+    <p class="why">Now: project, version → latest version, and a red cross or green tick. Proposed: a status pill that says
+      "Up to date" or "Behind" in words, the versions in monospace, and on the card the path and the time of the check.</p>
+    <div class="grid">
+      <div class="col today"><h3>Today</h3>
+        <div class="ex"><b>acme-api</b>&nbsp;<span class="ver">4.2.1</span>&nbsp;→&nbsp;<span class="ver">4.3.0</span>&nbsp;<span style="color:#cf1322">✕</span></div>
+      </div>
+      <div class="col"><h3>Inline</h3>
+        <div class="ex"><b>acme-api</b><span class="ver">4.2.1</span><span class="arrow">→</span><span class="ver">4.3.0</span><span class="pill fail">Behind</span></div>
+        <div class="ex"><b>acme-ui</b><span class="ver">2.0.4</span><span class="pill pass">✓ Up to date</span></div>
+      </div>
+      <div class="col"><h3>Card</h3>
+        <div class="card">
+          <div class="stitle"><span>Dependency version</span><span class="pill fail">Behind</span></div>
+          <div class="flow"><b>acme-api</b></div>
+          <div class="flow" style="margin-top:6px"><span class="muted small">uses</span><span class="ver">4.2.1</span><span class="arrow">→</span><span class="muted small">latest</span><span class="ver">4.3.0</span></div>
+          <div class="muted small" style="margin-top:8px"><span class="mono">gradle.properties</span> · checked 2 h ago</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== ON PROMOTION ===================== -->
+  <section class="type">
+    <header><h2>On promotion</h2><code class="fqcn">general.validation.OnPromotionValidationDataType</code></header>
+    <p class="why">Now: two links, project + build → promotion name. Proposed: the promotion's medal image, and on the card a
+      small block for the linked build, its project above it and the promotion on the right.</p>
+    <div class="grid">
+      <div class="col today"><h3>Today</h3>
+        <div class="ex"><a href="#"><b>acme-api</b> 4.3.0</a>&nbsp;→&nbsp;<a href="#">GOLD</a></div>
+      </div>
+      <div class="col"><h3>Inline</h3>
+        <div class="ex"><a href="#"><span class="muted">acme-api</span> <b>4.3.0</b></a><span class="arrow">·</span><a href="#"><span class="medal"></span>GOLD</a></div>
+      </div>
+      <div class="col"><h3>Card</h3>
+        <div class="card">
+          <div class="stitle"><span>Promoted dependency</span><span class="pill pass">Passed</span></div>
+          <a href="#" class="linked" style="color:inherit">
+            <span class="p">acme-api · release/4.3</span><span></span>
+            <span class="b">4.3.0</span><span><span class="medal"></span><b>GOLD</b></span>
+          </a>
+          <div class="muted small" style="margin-top:8px">Validated when 4.3.0 was promoted to GOLD</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="open">
+    <b>Points this mockup raises</b>
+    <ol>
+      <li>Do the inline forms replace today's rendering everywhere it is used (run tables, run page, Branch statuses widget, stamp history)?</li>
+      <li>Thresholds on the inline form: only as a tooltip, as drawn, or not at all?</li>
+      <li>Metrics: sorted by name, or kept in the order of the run? Should the card's cap of 8 rows be a different number?</li>
+    </ol>
+  </div>
+</main>
+</body>
+</html>

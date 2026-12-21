@@ -16,6 +16,7 @@ states are listed at the top of each file.
 | 0  | #2277 | One hover card per validation cell, built from sections      | [`00-validation-cell-card.html`](00-validation-cell-card.html)                 |
 | 1  | #2278 | Continuous validation stamps: history badges and run history | [`01-continuous-validation-stamp.html`](01-continuous-validation-stamp.html)   |
 | 3  | #2279 | The data of a validation run summarised on hover             | [`03-run-data-hover.html`](03-run-data-hover.html)                             |
+| 3  | #2279 | Run data types: inline and card forms, the reference design  | [`03-run-data-types.html`](03-run-data-types.html)                             |
 | 4  | #2280 | Failed vs missing promotions                                 | [`04-failed-vs-missing-promotions.html`](04-failed-vs-missing-promotions.html) |
 | 5  | #2281 | Change log of one build since a reference build              | [`05-change-log-single-build.html`](05-change-log-single-build.html)           |
 | 6  | #2282 | Select a build by clicking its row                           | [`06-row-click-selection.html`](06-row-click-selection.html)                   |
