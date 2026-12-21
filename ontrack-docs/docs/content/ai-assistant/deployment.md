@@ -329,6 +329,24 @@ deleted. The drafts themselves are never deleted by the retention.
 Each deletion of a conversation is recorded as an event, with no content: see
 [Administering the assistant](administration.md#audit).
 
+## Interrupted turns
+
+A message is processed through a queue. Should its message be lost - the broker unreachable when it
+was sent, for example - the conversation would wait for a reply forever, and its user could not send
+another message.
+
+| Property | Default | Description |
+|----------|---------|-------------|
+| `turn-timeout` | `10` (minutes) | A conversation waiting for a reply with no activity - no message, no step - for this long, and which no replica is processing, has its turn ended with an error. |
+
+A job checks it every 5 minutes. The user sees the turn end with *"This turn was interrupted before
+it completed, and nothing more will come of it. Send your message again."*, and can send a message
+again. Each such turn counts as a failure in the [metrics](#metrics).
+
+A turn whose replica is still processing it is never ended, however long it takes: `turn-timeout`
+is how long a message may wait for a replica to take it - in a busy queue, or redelivered after a
+replica stopped. A message waiting longer has its turn ended before it starts, the same way.
+
 ## Metrics
 
 The assistant exports counters, tagged by `assistant`, `provider` and `model` - **never by user**:

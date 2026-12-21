@@ -238,11 +238,7 @@ class AIAssistantSessionEngine(
         }
     }
 
-    private fun metricsSource(session: AIAssistantSession) = AIAssistantMetricsSource(
-        assistant = session.assistant,
-        provider = config.provider.trim(),
-        model = session.model,
-    )
+    private fun metricsSource(session: AIAssistantSession) = AIAssistantMetricsSource.of(session, config.provider)
 
     /**
      * Preamble of the engine, system prompt of the assistant, then what it says about the context

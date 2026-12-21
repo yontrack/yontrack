@@ -161,6 +161,39 @@ class AIAssistantSessionRepository(
         ).filterNotNull()
 
     /**
+     * IDs of the running sessions with no activity since [before], whoever owns them.
+     */
+    fun findStaleSessionIds(before: LocalDateTime): List<String> =
+        namedParameterJdbcTemplate!!.queryForList(
+            """
+                SELECT ID FROM AI_ASSISTANT_SESSIONS
+                WHERE STATE = :state AND LAST_ACTIVITY < :before
+                ORDER BY LAST_ACTIVITY
+            """.trimIndent(),
+            mapOf("state" to AIAssistantSessionState.RUNNING.name, "before" to dateTimeForDB(before)),
+            String::class.java,
+        ).filterNotNull()
+
+    /**
+     * Gets a session, locking its row until the end of the current transaction - in which a step is
+     * then stored only after this lock is released.
+     */
+    fun lockSessionById(id: String): AIAssistantSession? = lockSession(id)
+
+    /**
+     * Tries to take the advisory lock on the turns of a session ([AIAssistantSessionEngine.LOCK_CLASS]),
+     * until the end of the current transaction, without waiting.
+     *
+     * @return Whether the lock was taken: not when a replica is processing the turns of the session
+     */
+    fun tryLockTurns(sessionId: String): Boolean =
+        namedParameterJdbcTemplate!!.queryForObject(
+            "SELECT pg_try_advisory_xact_lock(:lockClass, hashtext(:id))",
+            mapOf("lockClass" to AIAssistantSessionEngine.LOCK_CLASS, "id" to sessionId),
+            Boolean::class.java,
+        ) == true
+
+    /**
      * Tokens, input and output, of the calls to the model for an account since a time, whatever the
      * sessions, deleted ones included.
      */

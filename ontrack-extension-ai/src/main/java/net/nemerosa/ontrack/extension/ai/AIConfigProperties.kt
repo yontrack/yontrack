@@ -129,6 +129,16 @@ class AIConfigProperties {
     @DurationUnit(ChronoUnit.DAYS)
     var sessionRetention: Duration = Duration.ofDays(30)
 
+    @APIDescription(
+        "A session left running with no activity - no message, no step - for this long, and which no " +
+                "replica is processing, has its pending turns ended with an error, so that its user can " +
+                "send a message again: its queue message was lost. Checked by a job every 5 minutes. A turn " +
+                "being processed is never ended: this is the longest a message may wait for a replica to take " +
+                "it - in a busy queue, or redelivered after a replica stopped. In minutes when no unit is given."
+    )
+    @DurationUnit(ChronoUnit.MINUTES)
+    var turnTimeout: Duration = Duration.ofMinutes(10)
+
     @APIDescription("Options of the `anthropic` provider")
     var anthropic = AnthropicProperties()
 

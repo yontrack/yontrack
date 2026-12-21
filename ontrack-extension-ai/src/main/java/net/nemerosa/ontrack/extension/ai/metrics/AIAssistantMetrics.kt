@@ -9,6 +9,7 @@ import net.nemerosa.ontrack.common.doc.MetricsMeterDocumentation
 import net.nemerosa.ontrack.common.doc.MetricsMeterTag
 import net.nemerosa.ontrack.common.doc.MetricsMeterType
 import net.nemerosa.ontrack.extension.ai.session.AIAssistantCap
+import net.nemerosa.ontrack.extension.ai.session.AIAssistantSession
 import net.nemerosa.ontrack.model.docs.DocumentationIgnore
 import org.springframework.stereotype.Component
 
@@ -112,7 +113,21 @@ data class AIAssistantMetricsSource(
     val assistant: String,
     val provider: String,
     val model: String,
-)
+) {
+    companion object {
+        /**
+         * Source of the metrics of the turns of a session.
+         *
+         * @param session The session
+         * @param provider Kind of the provider, as configured
+         */
+        fun of(session: AIAssistantSession, provider: String) = AIAssistantMetricsSource(
+            assistant = session.assistant,
+            provider = provider.trim(),
+            model = session.model,
+        )
+    }
+}
 
 /**
  * Records the [metrics of the assistant][AIAssistantMetrics].

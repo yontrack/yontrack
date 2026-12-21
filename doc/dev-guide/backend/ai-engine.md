@@ -84,6 +84,7 @@ The caps are static properties (`ontrack.config.extension.ai.*`, checked at star
 | `max-tokens-per-turn`     | 500 000   | before each call to the model: the tokens of the turn's replies |
 | `daily-token-budget`      | 2 000 000 | before each call to the model: the usage of the user today      |
 | `session-retention`       | 30 days   | daily, by the retention job                                     |
+| `turn-timeout`            | 10 min    | every 5 minutes, by the stale turns job (see below)             |
 
 All of them are computed from what is stored (ADR 0021), in `AIAssistantCaps`, the loop running
 one tool call per iteration so that the count is always read back. A cap reached ends the turn with
@@ -104,6 +105,25 @@ an account deletes its sessions without an event.
 
 **The retention** (`AIAssistantSessionRetentionJob`, daily) deletes the sessions with no activity for
 `session-retention`, and the usage older than the previous day.
+
+**Stale turns** (#2266). A session is `RUNNING` from the message of the user until the step ending
+its last turn. When no such step is ever stored, it would stay so: the queue message never
+dispatched (`QueuePostCommitDispatcher` logs and swallows a failure of the broker), or acked without
+the turn being over (the `ERROR` step itself failing to be stored, a failure taking the lock or
+reading the session, a message not run as the owner). `AIAssistantStaleTurnsJob`, every 5 minutes,
+once in the cluster, runs `AIAssistantStaleTurns`, which takes a session as stale when it is
+`RUNNING`, has had no activity for `turn-timeout`, **and** its advisory lock (`AISE`) is free -
+taken with `pg_try_advisory_xact_lock` and held while it is recovered. A replica processing the
+session holds that lock, so a live turn, however long, is left alone. Every pending turn gets an
+`ERROR` step in plain words, counted as a failure and a turn in the metrics; the last one brings the
+session back to `IDLE`.
+
+The queue message is deliberately **not** dispatched again: on most of these paths the turn would
+fail the same way, in a loop. A late delivery of the lost message finds the turns over and stores
+nothing. Since a turn being processed holds the lock, `turn-timeout` bounds only how long a message
+waits for a replica to take it - a busy queue, a redelivery after a replica stopped; it is not
+checked at startup. **Known limit:** a turn hung on a tool call that
+never returns keeps its lock, so it is never recovered - the tool calls have no timeout yet (#2276).
 
 **The metrics** (`AIAssistantMetrics`) count the tokens, the turns, the tool calls, the failures and
 the caps reached, tagged by assistant, provider and model - never by user.
