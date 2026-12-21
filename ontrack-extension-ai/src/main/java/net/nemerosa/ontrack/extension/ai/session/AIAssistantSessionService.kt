@@ -83,10 +83,20 @@ interface AIAssistantSessionService {
     fun getDailyBudget(): AIAssistantDailyBudget
 
     /**
+     * Whether a session of the current user about [context] was deleted by the retention, having had
+     * at least one turn, and no session has started about it since - so that the feature can say
+     * that the previous conversation no longer exists (#2265). Forgotten once the context is closed,
+     * and after the retention period.
+     */
+    fun hasExpiredSession(context: AIAssistantSessionContext): Boolean
+
+    /**
      * For the feature owning what sessions are about: deletes the sessions about [context], whoever
      * owns them, with their steps, and records the end of each one in the events (`CLOSED`) - for
      * example, at the publication of the draft the sessions are about. Their tokens stay in the daily
      * budgets.
+     *
+     * The records of the [expired sessions][hasExpiredSession] about [context] are deleted too.
      *
      * Not exposed to the users, and with no check - neither of the availability of the assistant,
      * since its sessions are deleted even once it is disabled, nor of the owners: the caller is the

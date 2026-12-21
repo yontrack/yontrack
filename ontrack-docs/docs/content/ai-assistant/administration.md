@@ -34,7 +34,8 @@ else is the audit event below.
 
 ## Audit
 
-Each conversation records **one event when it ends**, `ai_assistant_session_end`, in the
+A conversation starts with the first message of its user - opening the widget designer starts
+none. Each conversation records **one event when it ends**, `ai_assistant_session_end`, in the
 [events](../operations/events.md) of the instance. It is about no project, and is seen by the
 holders of the events audit function. It holds:
 

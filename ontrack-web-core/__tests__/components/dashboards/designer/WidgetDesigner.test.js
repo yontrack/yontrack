@@ -26,7 +26,7 @@ jest.mock("react-ace", () => {
 // The conversation has its own tests: here, what the designer gives it and does with a proposal
 jest.mock("../../../../components/dashboards/designer/assistant/WidgetDesignerAssistant", () => ({
     __esModule: true,
-    default: ({draftId, resumed, onAccept, beforeSend}) => {
+    default: ({draftId, onAccept, beforeSend}) => {
         const React = require("react")
         return React.createElement(
             "button",
@@ -41,7 +41,7 @@ jest.mock("../../../../components/dashboards/designer/assistant/WidgetDesignerAs
                     })
                 },
             },
-            `${draftId}|${resumed ? "resumed" : "new"}`
+            draftId
         )
     },
 }))
@@ -450,10 +450,10 @@ describe("WidgetDesigner", () => {
 
     it("loads a proposal the user accepts into the editor and saves the draft", async () => {
         const sent = mockGraphQL()
-        renderDesigner({resumed: true}, {authorizations: {assistant: {use: true}}})
+        renderDesigner({}, {authorizations: {assistant: {use: true}}})
 
         const assistant = within(screen.getByTestId("widget-designer-conversation")).getByTestId("assistant")
-        expect(assistant).toHaveTextContent("d-1|resumed")
+        expect(assistant).toHaveTextContent("d-1")
         fireEvent.click(assistant)
 
         await waitFor(() => expect(screen.getByTestId("ace-widget-designer-query")).toHaveValue("query Accepted { projects { id } }"))

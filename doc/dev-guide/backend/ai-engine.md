@@ -125,6 +125,13 @@ waits for a replica to take it - a busy queue, a redelivery after a replica stop
 checked at startup. **Known limit:** a turn hung on a tool call that
 never returns keeps its lock, so it is never recovered - the tool calls have no timeout yet (#2276).
 
+**Expired sessions** (#2265): a session is started by the first message of its feature, so a context
+with no session may never have had one. When the retention deletes a session about a context which
+had a turn, `AIAssistantSessionEnding` records it for its owner (`AI_ASSISTANT_EXPIRED_SESSIONS`),
+and `AIAssistantSessionService.hasExpiredSession` / `aiAssistantExpiredSession(context)` tell the
+feature. The record is deleted when its owner starts a session about the context, by
+`closeSessions`, and by the retention once older than `session-retention`.
+
 **The metrics** (`AIAssistantMetrics`) count the tokens, the turns, the tool calls, the failures and
 the caps reached, tagged by assistant, provider and model - never by user.
 

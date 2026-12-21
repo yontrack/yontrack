@@ -37,6 +37,8 @@ class AIAssistantSessionServiceImpl(
         val actualModel = aiService.resolveModel(model)
         if (context != null) {
             validateContext(context)
+            // A conversation starts about the context: its previous one expiring is no longer news
+            repository.deleteExpiredSession(accountId, context)
             if (definition.oneSessionPerContext) {
                 repository.lockContext(accountId, definition.id, context)
                 val existing = repository.findSessions(accountId, context).firstOrNull { it.assistant == definition.id }
@@ -119,8 +121,16 @@ class AIAssistantSessionServiceImpl(
         return usage.dailyBudget(currentAccountId())
     }
 
-    override fun closeSessions(context: AIAssistantSessionContext): Int =
-        ending.deleteSessionsByContext(context, AIAssistantSessionEndReason.CLOSED)
+    @Transactional(readOnly = true)
+    override fun hasExpiredSession(context: AIAssistantSessionContext): Boolean {
+        aiService.checkUse()
+        return repository.hasExpiredSession(currentAccountId(), context)
+    }
+
+    override fun closeSessions(context: AIAssistantSessionContext): Int {
+        repository.deleteExpiredSessionsByContext(context)
+        return ending.deleteSessionsByContext(context, AIAssistantSessionEndReason.CLOSED)
+    }
 
     private fun currentAccountId(): Int =
         securityService.currentUser?.account?.id()

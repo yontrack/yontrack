@@ -7,16 +7,16 @@
  * `widgetDesignerAssistantMockProvider.spec.js` goes through it. This stand-in is for the states a
  * shared instance does not reach on demand - a session gone with the retention, a provider failing,
  * a budget nearly used up. It answers with the shapes of `extension-ai.graphqls` and behaves as the
- * engine does: one session per draft, started again when it is gone, a turn stored step after step
- * and polled, the model of a session set once its first message is sent.
+ * engine does: one session per draft, started by the first message (#2265), a turn stored step
+ * after step and polled, the expiry of a conversation recorded until a session starts again.
  *
  * @param page Playwright page
  * @param models Models the user may choose from - the first one is the default
  * @param budget Daily token budget: `{budget, used}`
  * @param turns One entry per turn, the steps stored after the message of the user, each one
  * revealed by one poll: `{kind, text, toolCalls, toolResults, inputTokens, outputTokens, cap}`
- * @return The assistant: its `sessions` by ID, the `messages` the user sent, and `expire(draftId)`,
- * which deletes the session of a draft, as the retention does
+ * @return The assistant: its `sessions` by ID, the `messages` the user sent, the number of `starts()`
+ * of a session, and `expire(draftId)`, which deletes the session of a draft, as the retention does
  */
 export const mockDesignerAssistant = async (page, {
     models = ["mock-model"],
@@ -26,6 +26,9 @@ export const mockDesignerAssistant = async (page, {
 
     const sessions = new Map()
     const messages = []
+    // Drafts whose conversation expired, as the retention records it
+    const expired = new Set()
+    let starts = 0
     const usage = {...budget}
     let counter = 0
 
@@ -81,8 +84,11 @@ export const mockDesignerAssistant = async (page, {
             aiAssistant: {available: true, models, defaultModel: models[0], maxTurnsPerSession: 50},
             aiAssistantDailyBudget: dailyBudget(),
             aiAssistantSessions: [findByContext(context)].filter(it => it).map(it => sessionNode(it)),
+            aiAssistantExpiredSession: expired.has(context.id),
         }),
         DesignerAssistantStart: ({model, context}) => {
+            starts++
+            expired.delete(context.id)
             const existing = findByContext(context)
             if (existing) {
                 return {startAIAssistantSession: {errors: null, session: sessionNode(existing)}}
@@ -148,9 +154,13 @@ export const mockDesignerAssistant = async (page, {
     return {
         sessions,
         messages,
+        starts: () => starts,
         expire: (draftId) => {
             const session = findByContext({type: "widget-definition-draft", id: draftId})
-            if (session) sessions.delete(session.id)
+            if (session) {
+                sessions.delete(session.id)
+                if (session.turn > 0) expired.add(draftId)
+            }
         },
     }
 }

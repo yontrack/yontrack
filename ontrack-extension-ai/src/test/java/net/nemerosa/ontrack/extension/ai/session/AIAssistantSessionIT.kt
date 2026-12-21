@@ -19,10 +19,12 @@ import org.springframework.test.context.TestPropertySource
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import tools.jackson.databind.JsonNode
+import java.util.UUID
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -73,6 +75,9 @@ class AIAssistantSessionIT : AbstractQLKTITSupport() {
 
     @Autowired
     private lateinit var devLicenseService: DevLicenseService
+
+    @Autowired
+    private lateinit var retention: AIAssistantSessionRetention
 
     private fun assistantUser(): Account = asAdmin { doCreateAccountWithGlobalRole(AIRoleContributor.AI_ASSISTANT_USER) }
 
@@ -425,6 +430,7 @@ class AIAssistantSessionIT : AbstractQLKTITSupport() {
         assertThrows<E> { sessionService.findSession(sessionId) }
         assertThrows<E> { sessionService.getSteps(sessionId) }
         assertThrows<E> { sessionService.findSessions() }
+        assertThrows<E> { sessionService.hasExpiredSession(AIAssistantSessionContext(type = "test-context", id = "x")) }
         assertThrows<E> { sessionService.deleteSession(sessionId) }
     }
 
@@ -449,6 +455,123 @@ class AIAssistantSessionIT : AbstractQLKTITSupport() {
                 ),
                 sessionService.getSteps(session.id).summary()
             )
+        }
+    }
+
+    private fun uniqueContext() = AIAssistantSessionContext(type = "test-context", id = UUID.randomUUID().toString())
+
+    /**
+     * A session idle for [idleDays], stored as it is - with a message when [withTurn].
+     */
+    private fun idleSession(owner: Account, context: AIAssistantSessionContext?, idleDays: Long = 31, withTurn: Boolean = true): AIAssistantSession {
+        val time = Time.now().minusDays(idleDays)
+        val session = AIAssistantSession(
+            id = UUID.randomUUID().toString(),
+            accountId = owner.id(),
+            assistant = TestAIAssistantDefinition.ID,
+            model = "mock-small",
+            state = AIAssistantSessionState.IDLE,
+            created = time,
+            lastActivity = time,
+            inputTokens = 0,
+            outputTokens = 0,
+            context = context,
+            lastTurn = 0,
+            completedTurn = 0,
+            lastStep = 0,
+        )
+        repository.createSession(session)
+        if (withTurn) {
+            repository.addUserMessage(session.id, "Hello", time)
+        }
+        return session
+    }
+
+    @Test
+    fun `The expiry of a session with a context and a turn is recorded for its owner, until a session starts on the context`() {
+        val owner = assistantUser()
+        val other = assistantUser()
+        val expired = uniqueContext()
+        val noTurn = uniqueContext()
+        idleSession(owner, expired)
+        idleSession(owner, noTurn, withTurn = false)
+        idleSession(owner, context = null)
+
+        retention.cleanup()
+
+        asFixedAccount(owner) {
+            assertTrue(sessionService.hasExpiredSession(expired), "Expiry recorded")
+            assertFalse(sessionService.hasExpiredSession(noTurn), "No expiry recorded for a session with no turn")
+        }
+        asFixedAccount(other) {
+            assertFalse(sessionService.hasExpiredSession(expired), "The expiry is recorded for the owner only")
+        }
+        asFixedAccount(owner) {
+            startSession(expired)
+            assertFalse(sessionService.hasExpiredSession(expired), "Expiry forgotten once a session starts")
+        }
+    }
+
+    @Test
+    fun `A session deleted by its owner or closed is not recorded as expired, and closing forgets an expiry`() {
+        val owner = assistantUser()
+        val deleted = uniqueContext()
+        asFixedAccount(owner) {
+            val session = startSession(deleted)
+            sessionService.sendMessage(session.id, "Hello")
+            waitForIdle(session.id)
+            sessionService.deleteSession(session.id)
+            assertFalse(sessionService.hasExpiredSession(deleted), "No expiry recorded on a deletion")
+        }
+
+        val closed = uniqueContext()
+        idleSession(owner, closed)
+        retention.cleanup()
+        asFixedAccount(owner) {
+            assertTrue(sessionService.hasExpiredSession(closed))
+        }
+        sessionService.closeSessions(closed)
+        asFixedAccount(owner) {
+            assertFalse(sessionService.hasExpiredSession(closed), "Expiry forgotten when the context is closed")
+        }
+    }
+
+    @Test
+    fun `The retention forgets the expiries older than the retention period`() {
+        val owner = assistantUser()
+        val old = uniqueContext()
+        val recent = uniqueContext()
+        val now = Time.now()
+        repository.recordExpiredSession(owner.id(), old, now.minusDays(31))
+        repository.recordExpiredSession(owner.id(), recent, now.minusDays(29))
+
+        val cleanup = retention.cleanup(now)
+
+        assertTrue(cleanup.expiredSessionRecords >= 1)
+        asFixedAccount(owner) {
+            assertFalse(sessionService.hasExpiredSession(old), "Old expiry forgotten")
+            assertTrue(sessionService.hasExpiredSession(recent), "Recent expiry kept")
+        }
+    }
+
+    @Test
+    fun `GraphQL - whether a session about a context expired`() {
+        val owner = assistantUser()
+        val expired = uniqueContext()
+        val other = uniqueContext()
+        idleSession(owner, expired)
+        retention.cleanup()
+        asFixedAccount(owner) {
+            fun query(context: AIAssistantSessionContext) = run(
+                """
+                    query(${'$'}type: String!, ${'$'}id: String!) {
+                        aiAssistantExpiredSession(context: {type: ${'$'}type, id: ${'$'}id})
+                    }
+                """,
+                mapOf("type" to context.type, "id" to context.id),
+            ).path("aiAssistantExpiredSession").asBoolean()
+            assertTrue(query(expired))
+            assertFalse(query(other))
         }
     }
 }

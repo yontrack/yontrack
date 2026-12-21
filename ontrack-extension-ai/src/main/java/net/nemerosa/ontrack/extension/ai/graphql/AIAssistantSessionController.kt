@@ -34,6 +34,10 @@ class AIAssistantSessionController(
         aiAssistantSessionService.findSessions(context?.toContext())
 
     @QueryMapping
+    fun aiAssistantExpiredSession(@Argument context: AIAssistantSessionContextInput): Boolean =
+        aiAssistantSessionService.hasExpiredSession(context.toContext())
+
+    @QueryMapping
     fun aiAssistantDailyBudget(): AIAssistantDailyBudget =
         aiAssistantSessionService.getDailyBudget()
 

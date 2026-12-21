@@ -13,7 +13,8 @@ import javax.sql.DataSource
 /**
  * Storage of the [assistant sessions][AIAssistantSession] and of their [steps][AIAssistantSessionStep]
  * (`AI_ASSISTANT_SESSIONS`, `AI_ASSISTANT_SESSION_STEPS`), and of the usage of the model
- * (`AI_ASSISTANT_USAGE`), which outlives the sessions.
+ * (`AI_ASSISTANT_USAGE`), which outlives the sessions, and of the expiries of the sessions about a
+ * context (`AI_ASSISTANT_EXPIRED_SESSIONS`).
  *
  * Every write of a step locks the row of its session (`FOR UPDATE`) in the transaction which
  * numbers and stores the step: the steps of a session are numbered in the order they are committed,
@@ -192,6 +193,75 @@ class AIAssistantSessionRepository(
             mapOf("lockClass" to AIAssistantSessionEngine.LOCK_CLASS, "id" to sessionId),
             Boolean::class.java,
         ) == true
+
+    /**
+     * Records that a session of an account about a context expired (`AI_ASSISTANT_EXPIRED_SESSIONS`),
+     * replacing an earlier record about the same context.
+     */
+    fun recordExpiredSession(accountId: Int, context: AIAssistantSessionContext, time: LocalDateTime) {
+        namedParameterJdbcTemplate!!.update(
+            """
+                INSERT INTO AI_ASSISTANT_EXPIRED_SESSIONS (ACCOUNT_ID, CONTEXT_TYPE, CONTEXT_ID, EXPIRED)
+                VALUES (:accountId, :contextType, :contextId, :expired)
+                ON CONFLICT (ACCOUNT_ID, CONTEXT_TYPE, CONTEXT_ID) DO UPDATE SET EXPIRED = EXCLUDED.EXPIRED
+            """.trimIndent(),
+            mapOf(
+                "accountId" to accountId,
+                "contextType" to context.type,
+                "contextId" to context.id,
+                "expired" to dateTimeForDB(time),
+            )
+        )
+    }
+
+    /**
+     * Whether a session of an account about a context expired, and nothing has started on it since.
+     */
+    fun hasExpiredSession(accountId: Int, context: AIAssistantSessionContext): Boolean =
+        namedParameterJdbcTemplate!!.queryForObject(
+            """
+                SELECT EXISTS (
+                    SELECT 1 FROM AI_ASSISTANT_EXPIRED_SESSIONS
+                    WHERE ACCOUNT_ID = :accountId AND CONTEXT_TYPE = :contextType AND CONTEXT_ID = :contextId
+                )
+            """.trimIndent(),
+            mapOf("accountId" to accountId, "contextType" to context.type, "contextId" to context.id),
+            Boolean::class.java,
+        ) == true
+
+    /**
+     * Forgets the expiry of a session of an account about a context.
+     */
+    fun deleteExpiredSession(accountId: Int, context: AIAssistantSessionContext) {
+        namedParameterJdbcTemplate!!.update(
+            """
+                DELETE FROM AI_ASSISTANT_EXPIRED_SESSIONS
+                WHERE ACCOUNT_ID = :accountId AND CONTEXT_TYPE = :contextType AND CONTEXT_ID = :contextId
+            """.trimIndent(),
+            mapOf("accountId" to accountId, "contextType" to context.type, "contextId" to context.id),
+        )
+    }
+
+    /**
+     * Forgets the expiries of the sessions about a context, whoever owned them.
+     */
+    fun deleteExpiredSessionsByContext(context: AIAssistantSessionContext) {
+        namedParameterJdbcTemplate!!.update(
+            "DELETE FROM AI_ASSISTANT_EXPIRED_SESSIONS WHERE CONTEXT_TYPE = :contextType AND CONTEXT_ID = :contextId",
+            mapOf("contextType" to context.type, "contextId" to context.id),
+        )
+    }
+
+    /**
+     * Forgets the expiries recorded before a time.
+     *
+     * @return Number of records deleted
+     */
+    fun deleteExpiredSessionsBefore(before: LocalDateTime): Int =
+        namedParameterJdbcTemplate!!.update(
+            "DELETE FROM AI_ASSISTANT_EXPIRED_SESSIONS WHERE EXPIRED < :before",
+            mapOf("before" to dateTimeForDB(before)),
+        )
 
     /**
      * Tokens, input and output, of the calls to the model for an account since a time, whatever the

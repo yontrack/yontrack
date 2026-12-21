@@ -57,7 +57,8 @@ changes, accept another proposal, and you decide when to [publish](../dashboards
 
 ## Drafts and conversations
 
-A conversation belongs to **one draft**, and a draft has at most **one conversation**:
+A conversation belongs to **one draft**, and a draft has at most **one conversation**. It starts
+with **your first message**: opening the designer, or choosing the model, starts nothing.
 
 * **Resuming**: leave the designer and come back to the draft later, from the widget library: the
   conversation is where you left it.
@@ -65,8 +66,8 @@ A conversation belongs to **one draft**, and a draft has at most **one conversat
   which deletes the draft opened on it, deletes that conversation too.
 * **Expired conversations**: a conversation with no activity for a while - 30 days unless the
   deployer changed it - is deleted. The draft itself is kept. Reopening the draft says
-  _The previous conversation about this draft no longer exists_, and a new conversation starts,
-  from the draft as it is.
+  _The previous conversation about this draft no longer exists_, until your next message starts a
+  new conversation, from the draft as it is.
 
 ### Starting a new conversation
 
@@ -78,8 +79,8 @@ You can leave a conversation behind and start a new one about the same draft:
   conversation_ in the message saying so. The message the limit refused is put back in the
   message box, ready to be sent again - or changed.
 
-The current conversation is then deleted, and the new one starts from **the draft as it is**, with
-**the same model** - which you can still change before your first message. What is kept is the
+The current conversation is then deleted, and the new one starts with your next message, from
+**the draft as it is**, with **the same model** - which you can still change before that message. What is kept is the
 draft: the assistant does not remember the previous conversation, and a proposal you had not
 accepted is gone with it. The tokens of the previous conversation stay counted in your daily
 budget.

@@ -145,6 +145,11 @@ extend type Query {
     ): [AIAssistantSession!]!
     """Daily token budget of the current user: what was used today and what remains. Refused when the assistant is not available to the current user."""
     aiAssistantDailyBudget: AIAssistantDailyBudget!
+    """Whether a session of the current user about this was deleted after a time without activity, having had at least one message, with no session started about it since. Refused when the assistant is not available to the current user."""
+    aiAssistantExpiredSession(
+        """What the session was about"""
+        context: AIAssistantSessionContextInput!
+    ): Boolean!
 }
 
 input StartAIAssistantSessionInput {

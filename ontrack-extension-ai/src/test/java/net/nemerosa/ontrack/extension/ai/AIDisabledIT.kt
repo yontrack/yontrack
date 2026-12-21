@@ -4,6 +4,7 @@ import net.nemerosa.ontrack.extension.ai.provider.AIConversation
 import net.nemerosa.ontrack.extension.ai.provider.AIProvider
 import net.nemerosa.ontrack.extension.ai.provider.AIProviderFactory
 import net.nemerosa.ontrack.extension.ai.provider.AIUserMessage
+import net.nemerosa.ontrack.extension.ai.session.AIAssistantSessionContext
 import net.nemerosa.ontrack.extension.ai.session.AIAssistantSessionService
 import net.nemerosa.ontrack.graphql.AbstractQLKTITSupport
 import net.nemerosa.ontrack.model.security.Roles
@@ -62,6 +63,7 @@ class AIDisabledIT : AbstractQLKTITSupport() {
             assertThrows<AIDisabledException> { aiAssistantSessionService.findSession("any") }
             assertThrows<AIDisabledException> { aiAssistantSessionService.getSteps("any") }
             assertThrows<AIDisabledException> { aiAssistantSessionService.findSessions() }
+            assertThrows<AIDisabledException> { aiAssistantSessionService.hasExpiredSession(AIAssistantSessionContext(type = "test-context", id = "x")) }
             assertThrows<AIDisabledException> { aiAssistantSessionService.deleteSession("any") }
         }
     }

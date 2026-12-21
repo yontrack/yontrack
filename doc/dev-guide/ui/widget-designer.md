@@ -122,13 +122,15 @@ pure). [The AI assistant engine](../backend/ai-engine.md) says what the server d
   (`UserContext`), which is the same answer as `aiAssistant.available` — enabled, licensed,
   `AssistantUse` granted. `WidgetDesigner` renders no conversation otherwise.
 - **One session per draft**: `widget-designer`, context `widget-definition-draft` and the ID of the
-  draft. Opening the page loads `aiAssistantSessions(context)` with the steps, and starts the
-  session when there is none (`startAIAssistantSession` gives it back when there is one).
-- **Expired**: a page opened on an existing draft (`resumed`, from `openDesignerDraft`) whose
-  session is gone says so, and the new session starts from the draft as it is. The session being
-  started when the page opens, a draft which has been opened with the assistant has one until the
-  retention or the publication deletes it. A session gone while it is polled is replaced the same
-  way.
+  draft. Opening the page loads `aiAssistantSessions(context)` with the steps, and starts nothing:
+  the **first message** starts the session (#2265), `startAIAssistantSession` then
+  `sendAIAssistantMessage` — the start gives the session back when there is one. A refused start
+  keeps the message in the input.
+- **Expired**: `aiAssistantExpiredSession(context)`, read with the sessions, is true when the
+  retention deleted a session about the draft which had a turn, and nothing started since — the
+  server records it (`AI_ASSISTANT_EXPIRED_SESSIONS`). The page then says so, until the next
+  message starts a new session from the draft as it is. A session gone while it is polled says so
+  the same way, without asking the server, and the next message starts a new one.
 - **Polling, no streaming**: while the session is `RUNNING`, `aiAssistantSession(id) { steps(since) }`
   every second, with the daily budget; each step is shown as soon as it is stored.
 - **What is shown** (`conversationItems`): the messages, the texts of the replies, each tool call
@@ -142,18 +144,19 @@ pure). [The AI assistant engine](../backend/ai-engine.md) says what the server d
   then saves. Only the latest valid proposal runs its preview at once.
 - **Before each message**, `draftSaver.flush()`: the assistant reads the draft from the server at
   each call to the model, and must read what is on the screen.
-- **The model** is chosen only when several are configured, and only before the first message: the
-  empty session is deleted and started again with the other model. Then the model is shown.
-- **A new conversation** (#2264): `deleteAIAssistantSession` then `startAIAssistantSession` with the
-  model of the previous session - no mutation of its own; the end event says `DELETED`. Offered in
+- **The model** is chosen only when several are configured, and only before the first message: it
+  is kept on the page, and given to the start of the session. Only a session whose first message was
+  refused is deleted when the model changes. Then the model is shown.
+- **A new conversation** (#2264): `deleteAIAssistantSession`, the next message starting the new
+  session with the model of the previous one - no mutation of its own; the end event says
+  `DELETED`. Offered in
   the alert of the `TURNS_PER_SESSION` cap (the last one only), which puts the refused message
   (`refusedByTurnsCap`) back in an empty input, and in the header of the area at any time once
-  there is a turn and none is running, behind a `Popconfirm`. A start which fails after the delete
-  shows _Retry_, which starts the session again. When `turnsLeft(session.turns,
+  there is a turn and none is running, behind a `Popconfirm`. When `turnsLeft(session.turns,
   aiAssistant.maxTurnsPerSession)` is 5 or fewer, the area says so above the input.
 - **The budget** of the day is in the title of the area, refreshed at each poll.
-- **The notice** that the data goes to the configured provider is shown once per session: a
-  `CloseableAlert` whose ID holds the session.
+- **The notice** that the data goes to the configured provider is shown before the first message,
+  once per draft: a `CloseableAlert` whose ID holds the draft.
 - **No call breaks the page**: a refusal or an unreachable server is an alert in the area.
 
 **UI tests**: the test stack runs the assistant on the `mock` provider (#2255, see

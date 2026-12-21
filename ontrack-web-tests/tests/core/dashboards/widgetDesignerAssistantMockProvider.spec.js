@@ -66,6 +66,13 @@ test('from a first message to an accepted proposal and a published definition', 
     await expect(conversation(page)).toBeVisible()
     await expect(page.getByTestId("widget-designer-assistant-notice"))
         .toContainText("sent to the AI provider configured for Yontrack")
+    // Opening the page starts no session: the first message does (#2265)
+    const opened = await graphQLCall(
+        ontrack.connection,
+        `query Sessions($id: String!) { aiAssistantSessions(context: {type: "widget-definition-draft", id: $id}) { id } }`,
+        {id: draftId}
+    )
+    expect(opened.aiAssistantSessions).toEqual([])
     const before = await remainingTokens(ontrack)
     await expect(page.getByTestId("widget-designer-assistant-budget"))
         .toContainText(`${before.toLocaleString('en-US')} tokens left today`)
@@ -173,11 +180,12 @@ test('the turns cap of the test stack, and a new conversation going on from the 
     await page.getByRole("button", {name: "Yes, start a new conversation", exact: true}).click()
     await expect(conversation(page).getByText("Hello.", {exact: true})).toHaveCount(0)
     await expect(page.getByTestId("widget-designer-assistant-new-conversation")).toBeDisabled()
+    // No session until the next message (#2265)
     await expect.poll(async () => (await graphQLCall(
         ontrack.connection,
         `query Sessions($id: String!) { aiAssistantSessions(context: {type: "widget-definition-draft", id: $id}) { turns } }`,
         {id: draftId}
-    )).aiAssistantSessions.map(it => it.turns)).toEqual([0])
+    )).aiAssistantSessions.map(it => it.turns)).toEqual([])
 
     // The draft went through it all
     expect((await findWidgetDefinition(ontrack.connection, draftId)).name).toBe(name)

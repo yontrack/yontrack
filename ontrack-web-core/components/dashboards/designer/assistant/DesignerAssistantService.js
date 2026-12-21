@@ -54,11 +54,12 @@ const draftContext = (draftId) => ({type: DRAFT_CONTEXT_TYPE, id: draftId})
 const refusalOf = (payload) => payload?.errors?.[0]?.message
 
 /**
- * What the conversation starts from: the models, the daily budget, and the session of the user
- * about the draft, with its steps, if there is one.
+ * What the conversation starts from: the models, the daily budget, the session of the user about
+ * the draft, with its steps, if there is one, and whether a previous one expired.
  *
- * @return `{availability, budget, session}` - `availability` carrying the models and the maximum length
- *     of a message, `session` being `null` when there is none - or `{refusal}`
+ * @return `{availability, budget, session, expired}` - `availability` carrying the models and the
+ *     maximum length of a message, `session` being `null` when there is none, `expired` true when a
+ *     conversation about the draft was deleted after a time without activity (#2265) - or `{refusal}`
  */
 export const loadAssistant = async (draftId) => {
     try {
@@ -79,6 +80,7 @@ export const loadAssistant = async (draftId) => {
                             ${gqlSteps}
                         }
                     }
+                    aiAssistantExpiredSession(context: $context)
                 }
                 ${gqlSession}
             `,
@@ -88,6 +90,7 @@ export const loadAssistant = async (draftId) => {
             availability: data.aiAssistant,
             budget: data.aiAssistantDailyBudget,
             session: data.aiAssistantSessions?.[0] ?? null,
+            expired: data.aiAssistantExpiredSession === true,
         }
     } catch (error) {
         return {refusal: messageOf(error)}
@@ -95,7 +98,8 @@ export const loadAssistant = async (draftId) => {
 }
 
 /**
- * Starts the session about the draft - or gets it back, there being one per draft.
+ * Starts the session about the draft - or gets it back, there being one per draft. Called with the
+ * first message only (#2265).
  *
  * @param model Model of the session, the default one when null
  * @return `{session}` - with no steps - or `{refusal}`
@@ -190,8 +194,8 @@ export const pollSession = async (sessionId, since) => {
 }
 
 /**
- * Deletes a session: before its first message, to start it again with another model, or to start
- * a new conversation about the draft.
+ * Deletes a session: before its first turn, to change its model, or to start a new conversation
+ * about the draft - started with the next message.
  *
  * @return `{}` or `{refusal}`
  */

@@ -19,16 +19,20 @@ import java.time.LocalDateTime
  *
  * @property expiredSessions Number of sessions deleted, idle for the retention period
  * @property usageRecords Number of usage records deleted, older than the budget windows
+ * @property expiredSessionRecords Number of records of expired sessions deleted, older than the
+ * retention period
  */
 data class AIAssistantSessionCleanup(
     val expiredSessions: Int,
     val usageRecords: Int,
+    val expiredSessionRecords: Int,
 )
 
 /**
  * Retention of the assistant sessions: deletes the sessions with no activity - no message, no step -
  * for [AIConfigProperties.sessionRetention], each one with its end recorded in the events
- * (`EXPIRED`), and the usage records no budget window needs any longer.
+ * (`EXPIRED`), the usage records no budget window needs any longer, and the records of the expired
+ * sessions older than the retention period (#2265).
  *
  * Runs whether the assistant is enabled or not: the sessions stored while it was are deleted all
  * the same.
@@ -49,18 +53,26 @@ class AIAssistantSessionRetention(
      * @param now Current time
      */
     fun cleanup(now: LocalDateTime = Time.now()): AIAssistantSessionCleanup {
-        val ids = repository.findIdleSessionIds(before = now.minus(config.sessionRetention))
+        val before = now.minus(config.sessionRetention)
+        val ids = repository.findIdleSessionIds(before = before)
         // One transaction per session: a failure does not keep the others
         val expired = ids.count { id ->
             transaction.execute {
-                ending.deleteSessionById(id, AIAssistantSessionEndReason.EXPIRED)
+                ending.deleteSessionById(id, AIAssistantSessionEndReason.EXPIRED, now)
             } == true
         }
         // The current window of the budget, and the previous one, are kept
         val usageRecords = transaction.execute {
             repository.deleteUsageBefore(AIAssistantDailyBudget.windowStart(now).minusDays(1))
         } ?: 0
-        return AIAssistantSessionCleanup(expiredSessions = expired, usageRecords = usageRecords)
+        val expiredSessionRecords = transaction.execute {
+            repository.deleteExpiredSessionsBefore(before)
+        } ?: 0
+        return AIAssistantSessionCleanup(
+            expiredSessions = expired,
+            usageRecords = usageRecords,
+            expiredSessionRecords = expiredSessionRecords,
+        )
     }
 }
 
@@ -87,6 +99,7 @@ class AIAssistantSessionRetentionJob(
             val cleanup = retention.cleanup()
             listener.message("Expired assistant sessions deleted: ${cleanup.expiredSessions}")
             listener.message("Assistant usage records deleted: ${cleanup.usageRecords}")
+            listener.message("Records of expired assistant sessions deleted: ${cleanup.expiredSessionRecords}")
         }
 
         override fun getDescription(): String = "Retention of the AI assistant sessions"

@@ -49,7 +49,7 @@ const newDraft = async (page, ontrack) => {
     return new WidgetDesignerPage(page, ontrack).checkLoaded()
 }
 
-test('reopening a draft shows its conversation, and a new one starts once it is gone', async ({page, ontrack}) => {
+test('reopening a draft shows its conversation, and a new one starts with a message once it is gone', async ({page, ontrack}) => {
     const title = generate('Resumed ')
     const assistant = await mockDesignerAssistant(page, {
         turns: [[reply("A first answer.")], [reply("A second answer.")]],
@@ -61,9 +61,19 @@ test('reopening a draft shows its conversation, and a new one starts once it is 
     // A single model: nothing to choose
     await expect(conversation(page)).toBeVisible()
     await expect(page.getByTestId("widget-designer-assistant-model")).toHaveCount(0)
+    await expect(page.getByTestId("widget-designer-assistant-message")).toBeVisible()
 
+    // Opening and reopening the draft starts no session, nor says that a conversation is gone (#2265)
+    await page.reload()
+    expect(await designer.checkLoaded()).toBe(draftId)
+    await expect(page.getByTestId("widget-designer-assistant-message")).toBeVisible()
+    await expect(page.getByTestId("widget-designer-assistant-expired")).toHaveCount(0)
+    expect(assistant.starts()).toBe(0)
+
+    // The first message starts it
     await sendMessage(page, "A first message")
     await expect(conversation(page).getByText("A first answer.")).toBeVisible()
+    expect(assistant.starts()).toBe(1)
     await designer.setView(proposedView(title))
     await designer.checkSaved()
 
@@ -77,8 +87,8 @@ test('reopening a draft shows its conversation, and a new one starts once it is 
     await sendMessage(page, "A second message")
     await expect(conversation(page).getByText("A second answer.")).toBeVisible()
 
-    // The conversation is gone - the retention deleted it: the page says so, and a new one starts
-    // from the draft as it is
+    // The conversation is gone - the retention deleted it: the page says so, and the next message
+    // starts a new one from the draft as it is
     assistant.expire(draftId)
     await page.reload()
     expect(await designer.checkLoaded()).toBe(draftId)
@@ -87,8 +97,10 @@ test('reopening a draft shows its conversation, and a new one starts once it is 
     await expect(conversation(page).getByText("A first message")).toHaveCount(0)
     await designer.tab('view').click()
     await expect(designer.editor('view')).toContainText(title)
+    expect(assistant.sessions.size).toBe(0)
     await sendMessage(page, "Starting again")
     await expect(conversation(page).getByText("A first answer.")).toBeVisible()
+    await expect(page.getByTestId("widget-designer-assistant-expired")).toHaveCount(0)
     expect(assistant.sessions.size).toBe(1)
 })
 

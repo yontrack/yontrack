@@ -51,10 +51,9 @@ const SAVE_STATUS = {
  * @param published The published definition the draft was opened on, `null` for a new definition
  * @param canShare If the user can share a definition (`DashboardSharing`)
  * @param onPublished Called with the published definition `{id, name, scope, state}`
- * @param resumed If the page was opened on this draft, rather than having just created or opened it
  * @param saveDelay How long the author must have stopped before a save, in milliseconds
  */
-export default function WidgetDesigner({draft, published, canShare, onPublished, resumed = false, saveDelay = 600}) {
+export default function WidgetDesigner({draft, published, canShare, onPublished, saveDelay = 600}) {
 
     const user = useContext(UserContext)
     const canUseAssistant = user?.authorizations?.assistant?.use === true
@@ -354,7 +353,6 @@ export default function WidgetDesigner({draft, published, canShare, onPublished,
                     canUseAssistant &&
                     <WidgetDesignerAssistant
                         draftId={draft.id}
-                        resumed={resumed}
                         onAccept={acceptProposal}
                         beforeSend={() => saver.flush()}
                     />
