@@ -238,10 +238,57 @@ the engine packages never import it.
 
 ## Testing
 
-The integration tests use the `mock` provider, whose script gives the reply to each call - tool calls
-included - from the number of model replies already in the conversation: see `AIAssistantTurnLoopIT`
-and its test-only tools and assistant (`TestAITools.kt`). A test of a real tool calls `execute`
-directly, or scripts a call to it through the mock provider and checks the stored `TOOL_RESULTS`.
+No test calls a model: every test of the assistant runs on the `mock` provider, whose script gives
+the reply to each call - tool calls included - from the number of model replies already in the
+conversation. The script is either one JSON array of replies, the same for every conversation, or a
+JSON object of such arrays by name: a conversation replays the one its first message names with
+`[mock:<name>]`. In the text of a reply, and in any string of the arguments of its tool calls,
+`{{input}}` is replaced by that first message without its marker - the name of a project a test
+created, say. A conversation naming no script, or an unknown one, ends its turn with an `ERROR` step
+saying which scripts there are.
+
+**Integration tests** give their script inline, as one array: see `AIAssistantTurnLoopIT` and its
+test-only tools and assistant (`TestAITools.kt`). A test of a real tool calls `execute` directly, or
+scripts a call to it through the mock provider and checks the stored `TOOL_RESULTS`.
+
+**The KDSL and UI test stack** (`compose/docker-compose-kdsl.yml`) enables the assistant on the
+`mock` provider, the development key granting `extension.ai`. One instance serves every acceptance
+and Playwright test, so its script is a set of named ones, `compose/ai/mock-scripts.json`, each test
+naming its own in its first message: the scripts never depend on the order the tests run in, and a
+new scenario is a new name. `TestStackMockScriptsTest` checks the file, which is otherwise only read
+when the stack starts. The models are `mock-small` (default) and `mock-large`.
+
+One cap of that stack is low, the only one a test reaches through round trips:
+`max-turns-per-session` is 5. The other caps keep their defaults, reached by the `usage` of one
+scripted reply (26 tool calls, 500 000 tokens in a turn, 2 000 000 in a day) at no cost for the other
+tests. The retention cannot be shorter than a day, so the acceptance tests only run its job; the
+expiry is `AIAssistantCapsIT`'s. Every acceptance test works as accounts of its own, so that each has
+its sessions and its daily budget.
+
+| Where                                                    | What                                                                         |
+|----------------------------------------------------------|------------------------------------------------------------------------------|
+| `ACCDSLAIAssistantDesigner`                              | first message to a published definition on a dashboard; no write; visibility |
+| `ACCDSLAIAssistantCaps`                                  | each cap, the daily budget                                                   |
+| `ACCDSLAIAssistantAccess`                                | access refusals; sessions of others; audit; retention job                    |
+| `widgetDesignerAssistantMockProvider.spec.js`            | the designer page, from a first message to a published definition           |
+| `widgetDesignerAssistant.spec.js` (scripted in the page) | the states a shared instance does not reach on demand                        |
+
+The assistant disabled by the configuration is tested by `AIDisabledIT` only, the test stack
+enabling it. The KDSL client of the sessions (`net.nemerosa.ontrack.kdsl.spec.extension.ai`) is for
+the tests: internal, never on the migration page.
+
+**The dev stack** keeps the assistant off. To try it there, on the mock provider, the backend takes
+the properties from the environment of `scripts/dev-stack.sh`:
+
+```bash
+ONTRACK_CONFIG_EXTENSION_AI_ENABLED=true \
+ONTRACK_CONFIG_EXTENSION_AI_PROVIDER=mock \
+ONTRACK_CONFIG_EXTENSION_AI_MODELS=mock-small \
+ONTRACK_CONFIG_EXTENSION_AI_MOCK_SCRIPTFILE="$PWD/compose/ai/mock-scripts.json" \
+scripts/dev-stack.sh restart backend
+```
+
+and a first message such as `[mock:designer] My widget` in the designer page.
 
 The widget designer is tested that way in `WidgetDesignerIT`: a scripted turn going from the
 catalogue of the blocks to an invalid proposal, then a valid one.

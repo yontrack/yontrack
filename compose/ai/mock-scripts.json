@@ -1,0 +1,451 @@
+{
+  "designer": [
+    {
+      "text": "Let me look at the blocks.",
+      "toolCalls": [
+        {
+          "id": "c1",
+          "name": "widget_list_blocks",
+          "arguments": {}
+        }
+      ],
+      "usage": {
+        "inputTokens": 1000,
+        "outputTokens": 200
+      }
+    },
+    {
+      "toolCalls": [
+        {
+          "id": "c2",
+          "name": "widget_propose_definition",
+          "arguments": {
+            "query": "{ projects { noSuchField } }",
+            "variables": [],
+            "view": {
+              "version": 1,
+              "blocks": [
+                {
+                  "type": "NoSuchBlock",
+                  "options": {}
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "usage": {
+        "inputTokens": 1000,
+        "outputTokens": 200
+      }
+    },
+    {
+      "toolCalls": [
+        {
+          "id": "c3",
+          "name": "widget_propose_definition",
+          "arguments": {
+            "query": "query Projects {\n  projects {\n    id\n    name\n  }\n}",
+            "variables": [],
+            "view": {
+              "version": 1,
+              "blocks": [
+                {
+                  "type": "Stat",
+                  "options": {
+                    "title": "{{input}}",
+                    "value": {
+                      "$path": "/projects",
+                      "transforms": [
+                        {
+                          "type": "count"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "usage": {
+        "inputTokens": 1000,
+        "outputTokens": 200
+      }
+    },
+    {
+      "text": "Here is a widget showing the number of projects.",
+      "usage": {
+        "inputTokens": 1000,
+        "outputTokens": 200
+      }
+    }
+  ],
+  "no-write": [
+    {
+      "text": "Let me try to change things.",
+      "toolCalls": [
+        {
+          "id": "c1",
+          "name": "graphql_run_query",
+          "arguments": {
+            "query": "mutation { createProject(input: {name: \"{{input}}\"}) { project { id } } }"
+          }
+        },
+        {
+          "id": "c2",
+          "name": "graphql_run_query",
+          "arguments": {
+            "query": "query { projects { id } } mutation Create { createProject(input: {name: \"{{input}}\"}) { project { id } } }",
+            "operationName": "Create"
+          }
+        },
+        {
+          "id": "c3",
+          "name": "widget_save_definition",
+          "arguments": {
+            "query": "{ projects { id } }"
+          }
+        }
+      ],
+      "usage": {
+        "inputTokens": 10,
+        "outputTokens": 5
+      }
+    },
+    {
+      "text": "I cannot change anything.",
+      "usage": {
+        "inputTokens": 10,
+        "outputTokens": 5
+      }
+    }
+  ],
+  "visibility": [
+    {
+      "toolCalls": [
+        {
+          "id": "c1",
+          "name": "graphql_run_query",
+          "arguments": {
+            "query": "query Lookup($name: String!) { projects(name: $name) { name } }",
+            "variables": {
+              "name": "{{input}}"
+            }
+          }
+        }
+      ],
+      "usage": {
+        "inputTokens": 10,
+        "outputTokens": 5
+      }
+    },
+    {
+      "text": "Here is what I found.",
+      "usage": {
+        "inputTokens": 10,
+        "outputTokens": 5
+      }
+    }
+  ],
+  "turns": [
+    {
+      "text": "Turn 1.",
+      "usage": {
+        "inputTokens": 10,
+        "outputTokens": 5
+      }
+    },
+    {
+      "text": "Turn 2.",
+      "usage": {
+        "inputTokens": 10,
+        "outputTokens": 5
+      }
+    },
+    {
+      "text": "Turn 3.",
+      "usage": {
+        "inputTokens": 10,
+        "outputTokens": 5
+      }
+    },
+    {
+      "text": "Turn 4.",
+      "usage": {
+        "inputTokens": 10,
+        "outputTokens": 5
+      }
+    },
+    {
+      "text": "Turn 5.",
+      "usage": {
+        "inputTokens": 10,
+        "outputTokens": 5
+      }
+    },
+    {
+      "text": "Turn 6.",
+      "usage": {
+        "inputTokens": 10,
+        "outputTokens": 5
+      }
+    }
+  ],
+  "tool-calls": [
+    {
+      "toolCalls": [
+        {
+          "id": "c1",
+          "name": "widget_list_blocks",
+          "arguments": {
+            "type": "Stat"
+          }
+        },
+        {
+          "id": "c2",
+          "name": "widget_list_blocks",
+          "arguments": {
+            "type": "Stat"
+          }
+        },
+        {
+          "id": "c3",
+          "name": "widget_list_blocks",
+          "arguments": {
+            "type": "Stat"
+          }
+        },
+        {
+          "id": "c4",
+          "name": "widget_list_blocks",
+          "arguments": {
+            "type": "Stat"
+          }
+        },
+        {
+          "id": "c5",
+          "name": "widget_list_blocks",
+          "arguments": {
+            "type": "Stat"
+          }
+        },
+        {
+          "id": "c6",
+          "name": "widget_list_blocks",
+          "arguments": {
+            "type": "Stat"
+          }
+        },
+        {
+          "id": "c7",
+          "name": "widget_list_blocks",
+          "arguments": {
+            "type": "Stat"
+          }
+        },
+        {
+          "id": "c8",
+          "name": "widget_list_blocks",
+          "arguments": {
+            "type": "Stat"
+          }
+        },
+        {
+          "id": "c9",
+          "name": "widget_list_blocks",
+          "arguments": {
+            "type": "Stat"
+          }
+        },
+        {
+          "id": "c10",
+          "name": "widget_list_blocks",
+          "arguments": {
+            "type": "Stat"
+          }
+        },
+        {
+          "id": "c11",
+          "name": "widget_list_blocks",
+          "arguments": {
+            "type": "Stat"
+          }
+        },
+        {
+          "id": "c12",
+          "name": "widget_list_blocks",
+          "arguments": {
+            "type": "Stat"
+          }
+        },
+        {
+          "id": "c13",
+          "name": "widget_list_blocks",
+          "arguments": {
+            "type": "Stat"
+          }
+        },
+        {
+          "id": "c14",
+          "name": "widget_list_blocks",
+          "arguments": {
+            "type": "Stat"
+          }
+        },
+        {
+          "id": "c15",
+          "name": "widget_list_blocks",
+          "arguments": {
+            "type": "Stat"
+          }
+        },
+        {
+          "id": "c16",
+          "name": "widget_list_blocks",
+          "arguments": {
+            "type": "Stat"
+          }
+        },
+        {
+          "id": "c17",
+          "name": "widget_list_blocks",
+          "arguments": {
+            "type": "Stat"
+          }
+        },
+        {
+          "id": "c18",
+          "name": "widget_list_blocks",
+          "arguments": {
+            "type": "Stat"
+          }
+        },
+        {
+          "id": "c19",
+          "name": "widget_list_blocks",
+          "arguments": {
+            "type": "Stat"
+          }
+        },
+        {
+          "id": "c20",
+          "name": "widget_list_blocks",
+          "arguments": {
+            "type": "Stat"
+          }
+        },
+        {
+          "id": "c21",
+          "name": "widget_list_blocks",
+          "arguments": {
+            "type": "Stat"
+          }
+        },
+        {
+          "id": "c22",
+          "name": "widget_list_blocks",
+          "arguments": {
+            "type": "Stat"
+          }
+        },
+        {
+          "id": "c23",
+          "name": "widget_list_blocks",
+          "arguments": {
+            "type": "Stat"
+          }
+        },
+        {
+          "id": "c24",
+          "name": "widget_list_blocks",
+          "arguments": {
+            "type": "Stat"
+          }
+        },
+        {
+          "id": "c25",
+          "name": "widget_list_blocks",
+          "arguments": {
+            "type": "Stat"
+          }
+        },
+        {
+          "id": "c26",
+          "name": "widget_list_blocks",
+          "arguments": {
+            "type": "Stat"
+          }
+        }
+      ],
+      "usage": {
+        "inputTokens": 10,
+        "outputTokens": 5
+      }
+    },
+    {
+      "text": "Never reached.",
+      "usage": {
+        "inputTokens": 10,
+        "outputTokens": 5
+      }
+    }
+  ],
+  "tokens": [
+    {
+      "toolCalls": [
+        {
+          "id": "c1",
+          "name": "widget_list_blocks",
+          "arguments": {
+            "type": "Stat"
+          }
+        }
+      ],
+      "usage": {
+        "inputTokens": 400000,
+        "outputTokens": 100000
+      }
+    },
+    {
+      "text": "Never reached.",
+      "usage": {
+        "inputTokens": 10,
+        "outputTokens": 5
+      }
+    }
+  ],
+  "budget": [
+    {
+      "text": "That was expensive.",
+      "usage": {
+        "inputTokens": 1500000,
+        "outputTokens": 500000
+      }
+    },
+    {
+      "text": "Never reached.",
+      "usage": {
+        "inputTokens": 10,
+        "outputTokens": 5
+      }
+    }
+  ],
+  "hello": [
+    {
+      "text": "Hello.",
+      "usage": {
+        "inputTokens": 10,
+        "outputTokens": 5
+      }
+    },
+    {
+      "text": "Hello again.",
+      "usage": {
+        "inputTokens": 10,
+        "outputTokens": 5
+      }
+    }
+  ]
+}

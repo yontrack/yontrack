@@ -3,9 +3,10 @@
  * the browser - everything else, the drafts, their checks and their publication included, goes to
  * Yontrack.
  *
- * The test stack enables no assistant: its development licence does not grant `extension.ai`, and
- * it configures no provider (#2255 wires the `mock` provider into it). Until then the page is tested
- * against this stand-in, which answers with the shapes of `extension-ai.graphqls` and behaves as the
+ * The test stack runs the assistant itself, on the `mock` provider (#2255), and
+ * `widgetDesignerAssistantMockProvider.spec.js` goes through it. This stand-in is for the states a
+ * shared instance does not reach on demand - a session gone with the retention, a provider failing,
+ * a budget nearly used up. It answers with the shapes of `extension-ai.graphqls` and behaves as the
  * engine does: one session per draft, started again when it is gone, a turn stored step after step
  * and polled, the model of a session set once its first message is sent.
  *

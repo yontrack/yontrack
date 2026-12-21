@@ -8,6 +8,7 @@ import net.nemerosa.ontrack.extension.ai.provider.ConditionalOnAIEnabled
 import net.nemerosa.ontrack.json.parse
 import net.nemerosa.ontrack.json.parseAsJson
 import org.springframework.stereotype.Component
+import tools.jackson.databind.JsonNode
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -18,8 +19,10 @@ import java.nio.file.Path
  * other in-backend mocks. It is what the tests of the assistant use, and nothing else: an instance
  * configured with it answers every user with the same script.
  *
- * The script is a JSON array of [AIReply], given inline (`mock.script`) or in a file
- * (`mock.script-file`), and read once, at startup.
+ * The script is a JSON array of [AIReply], for every conversation, or a JSON object of such arrays
+ * by name, a conversation replaying the one its first message names with `[mock:<name>]`
+ * ([MockAIProvider]). It is given inline (`mock.script`) or in a file (`mock.script-file`), and read
+ * once, at startup.
  */
 @Component
 @ConditionalOnAIEnabled
@@ -41,7 +44,7 @@ class MockAIProviderFactory : AIProviderFactory {
                 listOf("$SCRIPT_FILE: no file at $scriptFile")
 
             else -> try {
-                readReplies(config)
+                readScript(config)
                 emptyList()
             } catch (ex: Exception) {
                 val property = if (script.isNotBlank()) SCRIPT else SCRIPT_FILE
@@ -51,22 +54,41 @@ class MockAIProviderFactory : AIProviderFactory {
     }
 
     override fun create(config: AIConfigProperties): AIProvider =
-        MockAIProvider(readReplies(config))
+        MockAIProvider(readScript(config))
 
-    private fun readReplies(config: AIConfigProperties): List<AIReply> {
+    private fun readScript(config: AIConfigProperties): MockAIScript {
         val text = config.mock.script.ifBlank {
             Files.readString(Path.of(config.mock.scriptFile))
         }
         val json = text.parseAsJson()
-        if (!json.isArray) {
-            throw IllegalArgumentException("a JSON array of replies is expected")
+        return when {
+            json.isArray -> MockAIScript.Single(readReplies(json))
+            json.isObject -> MockAIScript.Named(
+                json.properties().associate { (name, replies) ->
+                    require(NAME.matches(name)) {
+                        "the name `$name` is not made of letters, digits, `-` and `_` only"
+                    }
+                    require(replies.isArray) {
+                        "the script `$name` is not a JSON array of replies"
+                    }
+                    name to readReplies(replies)
+                }
+            )
+
+            else -> throw IllegalArgumentException(
+                "a JSON array of replies, or an object of named scripts, is expected"
+            )
         }
-        return json.values().map { it.parse<AIReply>() }
     }
+
+    private fun readReplies(json: JsonNode): List<AIReply> = json.values().map { it.parse<AIReply>() }
 
     companion object {
         /** Kind of the mock provider */
         const val KIND = "mock"
+
+        /** What the name of a script is made of, as in its `[mock:<name>]` marker */
+        private val NAME = Regex("[A-Za-z0-9_-]+")
 
         private const val SCRIPT = "${AIConfigProperties.PREFIX}.mock.script"
         private const val SCRIPT_FILE = "${AIConfigProperties.PREFIX}.mock.script-file"

@@ -3,6 +3,7 @@ package net.nemerosa.ontrack.extension.ai.mock
 import net.nemerosa.ontrack.extension.ai.AIConfigProperties
 import net.nemerosa.ontrack.extension.ai.provider.AIAssistantMessage
 import net.nemerosa.ontrack.extension.ai.provider.AIConversation
+import net.nemerosa.ontrack.extension.ai.provider.AIMessage
 import net.nemerosa.ontrack.extension.ai.provider.AIToolCall
 import net.nemerosa.ontrack.extension.ai.provider.AIToolResult
 import net.nemerosa.ontrack.extension.ai.provider.AIToolResultMessage
@@ -154,10 +155,150 @@ class MockAIProviderTest {
     }
 
     @Test
-    fun `A script which is not an array`() {
+    fun `A script which is neither an array nor an object`() {
         assertEquals(
-            listOf("ontrack.config.extension.ai.mock.script is not a valid script: a JSON array of replies is expected"),
+            listOf("ontrack.config.extension.ai.mock.script is not a valid script: a JSON array of replies, or an object of named scripts, is expected"),
+            factory.validate(config(script = "\"Hello\""))
+        )
+    }
+
+    @Test
+    fun `A named script which is not an array`() {
+        assertEquals(
+            listOf("ontrack.config.extension.ai.mock.script is not a valid script: the script `text` is not a JSON array of replies"),
             factory.validate(config(script = """{"text": "Hello"}"""))
         )
+    }
+
+    @Test
+    fun `An invalid name of script`() {
+        assertEquals(
+            listOf("ontrack.config.extension.ai.mock.script is not a valid script: the name `two words` is not made of letters, digits, `-` and `_` only"),
+            factory.validate(config(script = """{"two words": []}"""))
+        )
+    }
+
+    private val namedScripts = """
+        {
+          "count": [
+            {
+              "toolCalls": [
+                {"id": "call-1", "name": "graphql", "arguments": {"query": "{ projects { name } }"}}
+              ]
+            },
+            {"text": "There is one project."}
+          ],
+          "greet": [
+            {"text": "Hello."},
+            {"text": "Hello again."}
+          ]
+        }
+    """.trimIndent()
+
+    private fun conversation(vararg messages: AIMessage) = AIConversation(
+        systemPrompt = "You help.",
+        messages = messages.toList(),
+    )
+
+    @Test
+    fun `A named script is selected by the marker of the first message of the conversation`() {
+        val provider = factory.create(config(script = namedScripts))
+
+        val greeting = conversation(AIUserMessage("[mock:greet] Hi"))
+        assertEquals("Hello.", provider.call("mock-model", greeting).text)
+        // Second turn: its message carries no marker, the script is still the one of the first message
+        assertEquals(
+            "Hello again.",
+            provider.call(
+                "mock-model",
+                conversation(AIUserMessage("[mock:greet] Hi"), AIAssistantMessage("Hello."), AIUserMessage("Hi again")),
+            ).text
+        )
+
+        // Another conversation, another script, from its first reply
+        val count = conversation(AIUserMessage("How many projects? [mock:count]"))
+        assertEquals("call-1", provider.call("mock-model", count).toolCalls.single().id)
+    }
+
+    @Test
+    fun `With named scripts, a conversation without a marker is an error`() {
+        val provider = factory.create(config(script = namedScripts))
+        val ex = assertThrows<MockAIScriptNotFoundException> {
+            provider.call("mock-model", conversation(AIUserMessage("Hi")))
+        }
+        assertEquals(
+            "The first message of the conversation names no mock AI script: start it with [mock:<name>], " +
+                    "<name> being one of count, greet.",
+            ex.message
+        )
+    }
+
+    @Test
+    fun `With named scripts, a marker naming no script is an error`() {
+        val provider = factory.create(config(script = namedScripts))
+        val ex = assertThrows<MockAIScriptNotFoundException> {
+            provider.call("mock-model", conversation(AIUserMessage("[mock:other] Hi")))
+        }
+        assertEquals(
+            "There is no mock AI script named other: the scripts are count, greet.",
+            ex.message
+        )
+    }
+
+    @Test
+    fun `A named script exhausted is an error`() {
+        val provider = factory.create(config(script = namedScripts))
+        val ex = assertThrows<MockAIScriptExhaustedException> {
+            provider.call(
+                "mock-model",
+                conversation(
+                    AIUserMessage("[mock:greet] Hi"),
+                    AIAssistantMessage("Hello."),
+                    AIUserMessage("Hi"),
+                    AIAssistantMessage("Hello again."),
+                    AIUserMessage("Hi"),
+                ),
+            )
+        }
+        assertEquals("The mock AI script has 2 replies, and the conversation asks for reply #3.", ex.message)
+    }
+
+    @Test
+    fun `The input of the first message replaces the placeholder in the text and in the arguments of the tool calls`() {
+        val provider = factory.create(
+            config(
+                script = """
+                    {
+                      "lookup": [
+                        {
+                          "text": "Looking for {{input}}.",
+                          "toolCalls": [
+                            {
+                              "id": "call-1",
+                              "name": "graphql",
+                              "arguments": {
+                                "query": "query(${'$'}name: String!) { projects(name: ${'$'}name) { name } }",
+                                "variables": {"name": "{{input}}", "names": ["{{input}}", "other"], "count": 1}
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                """.trimIndent()
+            )
+        )
+        val reply = provider.call("mock-model", conversation(AIUserMessage("  [mock:lookup]   my-project  ")))
+        assertEquals("Looking for my-project.", reply.text)
+        assertEquals(
+            """{"query": "query(${'$'}name: String!) { projects(name: ${'$'}name) { name } }", "variables": {"name": "my-project", "names": ["my-project", "other"], "count": 1}}""".parseAsJson(),
+            reply.toolCalls.single().arguments
+        )
+    }
+
+    @Test
+    fun `The placeholder is replaced with a single script too`() {
+        val provider = factory.create(config(script = """[{"text": "You said: {{input}}"}]"""))
+        assertEquals("You said: Hi", provider.call("mock-model", conversation(AIUserMessage("Hi"))).text)
     }
 }

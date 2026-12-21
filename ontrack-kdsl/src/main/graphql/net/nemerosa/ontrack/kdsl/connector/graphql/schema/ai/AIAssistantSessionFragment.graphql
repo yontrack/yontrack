@@ -1,0 +1,36 @@
+# An assistant session, with all its steps.
+fragment AIAssistantSessionFragment on AIAssistantSession {
+    id
+    assistant
+    model
+    state
+    created
+    lastActivity
+    inputTokens
+    outputTokens
+    totalTokens
+    context {
+        type
+        id
+    }
+    steps {
+        number
+        turn
+        kind
+        timestamp
+        text
+        toolCalls {
+            id
+            name
+            arguments
+        }
+        toolResults {
+            toolCallId
+            name
+            content
+        }
+        inputTokens
+        outputTokens
+        cap
+    }
+}

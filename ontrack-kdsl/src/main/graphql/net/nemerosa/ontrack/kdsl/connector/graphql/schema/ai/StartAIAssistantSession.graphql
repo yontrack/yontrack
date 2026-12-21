@@ -1,0 +1,16 @@
+mutation StartAIAssistantSession(
+    $assistant: String!,
+    $model: String,
+    $context: AIAssistantSessionContextInput,
+) {
+    startAIAssistantSession(input: {
+        assistant: $assistant,
+        model: $model,
+        context: $context,
+    }) {
+        ...PayloadInterfaceUserErrors
+        session {
+            ...AIAssistantSessionFragment
+        }
+    }
+}

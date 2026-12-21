@@ -1,0 +1,14 @@
+mutation SendAIAssistantMessage(
+    $sessionId: String!,
+    $text: String!,
+) {
+    sendAIAssistantMessage(input: {
+        sessionId: $sessionId,
+        text: $text,
+    }) {
+        ...PayloadInterfaceUserErrors
+        session {
+            ...AIAssistantSessionFragment
+        }
+    }
+}

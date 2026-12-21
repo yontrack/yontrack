@@ -69,6 +69,116 @@ interface ProjectEntity {
 "Information about the promotion of a build"
 union BuildPromotionInfoItemData = PromotionLevel | PromotionRun
 
+"Whether the AI assistant is available to the current user, and with which models"
+type AIAssistantAvailability {
+  "Whether the assistant is available to the current user: enabled by the deployer, allowed by the licence, and the user holds the AssistantUse function"
+  available: Boolean!
+  "Model used when the user does not choose one - null when the assistant is not available"
+  defaultModel: String
+  "Models the user may choose from - empty when the assistant is not available. A user chooses only when there are several."
+  models: [String!]!
+}
+
+"Daily token budget of a user, across all their sessions. The day is the UTC day."
+type AIAssistantDailyBudget {
+  "Tokens a user may use in a day, input and output"
+  budget: Int!
+  "Whether nothing remains: the turns stop before calling the model"
+  exhausted: Boolean!
+  "Tokens which remain today, never negative"
+  remaining: Int!
+  "When the budget is renewed, the next midnight: UTC, ISO 8601"
+  resetsAt: String!
+  "Tokens used today, by every session - deleted ones included"
+  used: Int!
+}
+
+"Conversation between a user and an AI assistant, made of turns. Visible to its owner only."
+type AIAssistantSession {
+  "ID of the assistant"
+  assistant: String!
+  "What the session is about, if anything"
+  context: AIAssistantSessionContext
+  "When the session started: UTC, ISO 8601"
+  created: String!
+  "Unique ID"
+  id: String!
+  "Total of the input tokens of the calls to the model"
+  inputTokens: Int!
+  "Last message of the user, or last step stored: UTC, ISO 8601"
+  lastActivity: String!
+  "Model the turns of the session call"
+  model: String!
+  "Total of the output tokens of the calls to the model"
+  outputTokens: Int!
+  state: AIAssistantSessionState!
+  "Steps of the session, by turn, then by number"
+  steps(
+    "Only the steps whose number is greater than this one, for polling"
+    since: Int
+  ): [AIAssistantSessionStep!]!
+  "Total of the tokens of the calls to the model"
+  totalTokens: Int!
+}
+
+"What an assistant session is about: a type, owned by the feature which started the session, and an ID within that type"
+type AIAssistantSessionContext {
+  "ID of what the session is about, within the type"
+  id: String!
+  "Type of what the session is about"
+  type: String!
+}
+
+type AIAssistantSessionPayload implements PayloadInterface {
+  "List of errors"
+  errors: [PayloadUserError]
+  "The session"
+  session: AIAssistantSession
+}
+
+"Step of an assistant session, stored as soon as it happens"
+type AIAssistantSessionStep {
+  "Cap which ended the turn, for a cap reached"
+  cap: AIAssistantCap
+  "Input tokens of the call to the model, for a model reply"
+  inputTokens: Int!
+  kind: AIAssistantSessionStepKind!
+  "Order in which the step was stored, from 1, per session. A client polls the steps after the last number it got."
+  number: Int!
+  "Output tokens of the call to the model, for a model reply"
+  outputTokens: Int!
+  "Message of the user, text of the model reply, message of an error"
+  text: String
+  "When the step was stored: UTC, ISO 8601"
+  timestamp: String!
+  "Tools the model asked to call, for a model reply"
+  toolCalls: [AIAssistantToolCall!]!
+  "Results of the tools, for tool results"
+  toolResults: [AIAssistantToolResult!]!
+  "Turn the step belongs to, from 1. The steps are shown by turn, then by number."
+  turn: Int!
+}
+
+"Call of a tool by the model"
+type AIAssistantToolCall {
+  "Arguments of the call"
+  arguments: JSON
+  "ID given by the model, which the result refers to"
+  id: String!
+  "Name of the tool"
+  name: String!
+}
+
+"Result of a tool call"
+type AIAssistantToolResult {
+  "Result, as text"
+  content: String!
+  "Name of the tool"
+  name: String!
+  "ID of the tool call"
+  toolCallId: String!
+}
+
 type Account {
   "For an agent, what it did: its events, newest first, on the projects the caller can see (the events without a project for the administrators only). Only the owner of the agent and the administrators read it; anybody else is refused. Empty for a person. A page holds at most 100 events. There is no total count: `pageInfo.nextPage` tells whether there are more events. The events follow the retention of the events. Requires the Agent governance licence (`extension.agents`)."
   agentActivity(
@@ -4239,6 +4349,8 @@ type Mutation {
   ): CreateWebhookPayload
   "Creates a widget definition, as a draft private to its author"
   createWidgetDefinitionDraft(input: CreateWidgetDefinitionDraftInput!): WidgetDefinitionPayload
+  "Deletes an assistant session of the current user, with its steps. Its tokens stay in the daily budget of the user."
+  deleteAIAssistantSession(input: DeleteAIAssistantSessionInput!): DeletionPayload
   "Deletes an account"
   deleteAccount(
     "Input for the mutation"
@@ -5104,6 +5216,8 @@ type Mutation {
   ): ScheduleAutoVersioningPayload
   "Selects a dashboard"
   selectDashboard(input: SelectDashboardInput!): SelectDashboardPayload
+  "Sends a message to an assistant session of the current user: a new turn, processed after the previous ones. Returns at once, with the session running: poll its steps."
+  sendAIAssistantMessage(input: SendAIAssistantMessageInput!): AIAssistantSessionPayload
   "Sets the auto versioning configuration for a branch"
   setAutoVersioningConfig(
     "Input for the mutation"
@@ -5631,6 +5745,8 @@ type Mutation {
   ): ShareSCMFileChangeFilterPayload
   "Shares a private published widget definition with every user"
   shareWidgetDefinition(input: ShareWidgetDefinitionInput!): WidgetDefinitionPayload
+  "Starts an assistant session for the current user, with no turn yet"
+  startAIAssistantSession(input: StartAIAssistantSessionInput!): AIAssistantSessionPayload
   "Starts a pipeline for a slot and a build"
   startSlotPipeline(
     "Input for the mutation"
@@ -6515,6 +6631,17 @@ type Query {
     "Restricts the list to the agents of this owner, given by email"
     owner: String
   ): [Account!]!
+  "Whether the AI assistant is available to the current user - enabled by the deployer, allowed by the licence, and the user holds the AssistantUse function - and which models are listed."
+  aiAssistant: AIAssistantAvailability!
+  "Gets an assistant session of the current user, null when it does not exist or belongs to somebody else - administrators included. Refused when the assistant is not available to the current user."
+  aiAssistantSession(id: String!): AIAssistantSession
+  "Assistant sessions of the current user, the most recently active first. Refused when the assistant is not available to the current user."
+  aiAssistantSessions(
+    "Only the sessions about this"
+    context: AIAssistantSessionContextInput
+  ): [AIAssistantSession!]!
+  "Daily token budget of the current user: what was used today and what remains. Refused when the assistant is not available to the current user."
+  aiAssistantDailyBudget: AIAssistantDailyBudget!
   "Public keys of the instance, with which the endorsements of the entries of its trails are verified - empty while no key exists"
   auditTrailKeys: [AuditTrailKey!]!
   "Status of the audit trail: licence, evidence storage and instance key - requires the global settings"
@@ -7202,6 +7329,8 @@ type QueuePayload {
   id: String!
   "ID of the target processor"
   processor: String!
+  "Why the message is processed read-only, as it was dispatched. When absent, the message is not processed read-only."
+  readOnly: JSON
 }
 
 "QueueRecordFilterInfo"
@@ -9952,6 +10081,40 @@ type WidgetLayout {
   y: Int!
 }
 
+"Cap on the use of the assistant, set by the configuration"
+enum AIAssistantCap {
+  "Daily token budget of the user"
+  DAILY_BUDGET
+  "Maximum number of tokens in a turn"
+  TOKENS_PER_TURN
+  "Maximum number of tool calls in a turn"
+  TOOL_CALLS_PER_TURN
+  "Maximum number of turns of a session"
+  TURNS_PER_SESSION
+}
+
+"Whether a turn of an assistant session is being processed"
+enum AIAssistantSessionState {
+  "No turn being processed: the session waits for a message"
+  IDLE
+  "A turn is being processed, or waiting to be"
+  RUNNING
+}
+
+"Kind of a step of an assistant session"
+enum AIAssistantSessionStepKind {
+  "A cap was reached: the turn is over, the text says which cap, in words for the user"
+  CAP_REACHED
+  "The turn failed: it is over"
+  ERROR
+  "Reply of the model to one call: a text, tool calls, or both"
+  MODEL_REPLY
+  "Results of the tools called by the previous model reply"
+  TOOL_RESULTS
+  "Message of the user, the first step of a turn"
+  USER_MESSAGE
+}
+
 "Workflow"
 type Workflow {
   "Display name for the workflow"
@@ -10615,6 +10778,14 @@ scalar JSON
 "Local Date Time"
 scalar LocalDateTime
 
+"What an assistant session is about"
+input AIAssistantSessionContextInput {
+  "ID of what the session is about, within the type, at most 200 characters"
+  id: String!
+  "Type of what the session is about, at most 100 characters"
+  type: String!
+}
+
 "Long signed integer"
 scalar Long
 
@@ -11275,6 +11446,11 @@ input CreateWidgetDefinitionDraftInput {
   variables: [WidgetDefinitionVariableInput!]! = []
   "How the result of the query is displayed"
   view: JSON
+}
+
+input DeleteAIAssistantSessionInput {
+  "ID of a session of the current user"
+  id: String!
 }
 
 "Input type for the deleteAccountGroup mutation."
@@ -12999,6 +13175,13 @@ input SelectDashboardInput {
   uuid: String!
 }
 
+input SendAIAssistantMessageInput {
+  "ID of a session of the current user"
+  sessionId: String!
+  "Message of the user"
+  text: String!
+}
+
 "SemanticChangeLogTemplatingServiceConfig"
 input SemanticChangeLogTemplatingServiceConfig {
   "Loop over all qualifiers for the last level of `dependencies`, including the default one. Qualifiers at `dependencies` take precedence."
@@ -14391,6 +14574,15 @@ input StandardBuildFilter {
   withValidationStamp: String
   "... with status"
   withValidationStampStatus: String
+}
+
+input StartAIAssistantSessionInput {
+  "ID of the assistant"
+  assistant: String!
+  "What the session is about, if anything"
+  context: AIAssistantSessionContextInput
+  "Model to use, one of the models of the assistant availability - the default model when absent"
+  model: String
 }
 
 "Input type for the startSlotPipelineDeployment mutation."

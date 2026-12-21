@@ -218,8 +218,10 @@ test('editing a published widget definition leaves the dashboards on the publish
     // "Edit" on a published definition opens a draft beside it
     await page.getByTestId(`widget-definition-edit-${definition.id}`).click()
     const designer = new WidgetDesignerPage(page, ontrack)
-    const draftId = await designer.checkLoaded()
-    expect(draftId).not.toBe(definition.id)
+    // The page is first at the address of the definition, then at the one of its draft
+    await designer.checkLoaded()
+    await expect.poll(() => designer.draftId()).not.toBe(definition.id)
+    const draftId = designer.draftId()
     await expect(page.getByTestId('widget-designer-draft-of')).toContainText(definition.name)
     await expect(designer.name()).toHaveValue(definition.name)
     // A shared definition stays shared

@@ -155,6 +155,19 @@ services:
       ONTRACK_EXTENSION_AUDITTRAIL_STORAGE_PATHSTYLE: "true"
       ONTRACK_EXTENSION_AUDITTRAIL_STORAGE_ACCESSKEY: yontrack-minio
       ONTRACK_EXTENSION_AUDITTRAIL_STORAGE_SECRETKEY: yontrack-minio-secret
+      # ... the AI assistant on the mock provider (#2255), no model anywhere: the scripts of
+      # ai/mock-scripts.json, each test naming its own with [mock:<name>] in its first message.
+      # The development key grants `extension.ai`. One cap is low, the only one a test reaches
+      # through round trips: 5 turns per session. The other caps keep their defaults, reached by
+      # the scripted usage of one reply.
+      ONTRACK_CONFIG_EXTENSION_AI_ENABLED: "true"
+      ONTRACK_CONFIG_EXTENSION_AI_PROVIDER: mock
+      ONTRACK_CONFIG_EXTENSION_AI_MODELS: "mock-small,mock-large"
+      ONTRACK_CONFIG_EXTENSION_AI_DEFAULTMODEL: mock-small
+      ONTRACK_CONFIG_EXTENSION_AI_MOCK_SCRIPTFILE: /yontrack/ai/mock-scripts.json
+      ONTRACK_CONFIG_EXTENSION_AI_MAXTURNSPERSESSION: "5"
+    volumes:
+      - ./ai/mock-scripts.json:/yontrack/ai/mock-scripts.json:ro
 
   ui:
     image: "nemerosa/ontrack-ui:${ONTRACK_VERSION:-latest}"

@@ -1,0 +1,7 @@
+query AIAssistantAvailability {
+    aiAssistant {
+        available
+        models
+        defaultModel
+    }
+}

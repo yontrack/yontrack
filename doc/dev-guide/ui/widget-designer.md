@@ -149,10 +149,14 @@ pure). [The AI assistant engine](../backend/ai-engine.md) says what the server d
   `CloseableAlert` whose ID holds the session.
 - **No call breaks the page**: a refusal or an unreachable server is an alert in the area.
 
-**UI tests**: `widgetDesignerAssistant.spec.js` scripts the assistant in the browser
-(`designerAssistant.js`, which answers the assistant operations by name — the drafts and their
-publication go to Yontrack): the test stack enables no assistant yet. Its development licence does
-not grant `extension.ai` and it configures no provider; #2255 wires the `mock` provider into it.
+**UI tests**: the test stack runs the assistant on the `mock` provider (#2255, see
+[the engine](../backend/ai-engine.md#testing)). `widgetDesignerAssistantMockProvider.spec.js` goes
+through it, from a first message to an accepted proposal and a published definition, and checks
+that a user without the role gets the manual editor only. `widgetDesignerAssistant.spec.js` scripts
+the assistant in the browser instead (`designerAssistant.js`, which answers the assistant
+operations by name — the drafts and their publication go to Yontrack), for the states a shared
+instance does not reach on demand: a session gone with the retention, a provider failing, a budget
+nearly used up.
 
 ## From a dashboard and back
 

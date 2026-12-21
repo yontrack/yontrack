@@ -275,7 +275,10 @@ class AIConfigProperties {
             "Scripted replies, as a JSON array. Each reply has an optional `text`, optional " +
                     "`toolCalls` (`id`, `name`, `arguments`) and an optional `usage` " +
                     "(`inputTokens`, `outputTokens`). The reply to a call is the one whose index " +
-                    "is the number of model replies already in the conversation. Exactly one of " +
+                    "is the number of model replies already in the conversation. A JSON object of " +
+                    "such arrays gives named scripts instead: a conversation replays the one its first " +
+                    "message names with `[mock:<name>]`. `{{input}}`, in a text or in a string of the " +
+                    "arguments, is replaced by that first message, without its marker. Exactly one of " +
                     "`script` and `script-file` must be set."
         )
         var script: String = ""

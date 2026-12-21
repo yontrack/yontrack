@@ -1,0 +1,7 @@
+mutation DeleteAIAssistantSession(
+    $id: String!,
+) {
+    deleteAIAssistantSession(input: {id: $id}) {
+        ...PayloadInterfaceUserErrors
+    }
+}

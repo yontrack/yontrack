@@ -1,0 +1,9 @@
+query AIAssistantDailyBudget {
+    aiAssistantDailyBudget {
+        budget
+        used
+        remaining
+        exhausted
+        resetsAt
+    }
+}
