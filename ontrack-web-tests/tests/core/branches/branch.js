@@ -122,6 +122,34 @@ class BranchPage {
         return popover
     }
 
+    /**
+     * The element of a validation cell which takes the focus: it opens the quick transition on a
+     * click, and the hover card on focus.
+     */
+    validationRunCellTrigger(run) {
+        const name = run.validationStamp.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        return this.page.getByRole('button', {name: new RegExp(`^${name} — `)})
+    }
+
+    validationRunCellCard(run) {
+        return this.page.getByTestId(`validation-run-cell-card-${run.id}`)
+    }
+
+    /**
+     * Retrying the hover, as for the not-granted medals: the rows can move under the mouse just
+     * after the page is loaded.
+     */
+    async hoverValidationRunCell(run) {
+        const cell = this.validationRunCell(run)
+        const card = this.validationRunCellCard(run)
+        await expect(async () => {
+            await this.page.mouse.move(0, 0)
+            await cell.hover()
+            await expect(card).toBeVisible({timeout: 1000})
+        }).toPass()
+        return card
+    }
+
     async validationRunHistory(run) {
         const popover = await this.validationRunQuickTransition(run)
         return await popover.history()

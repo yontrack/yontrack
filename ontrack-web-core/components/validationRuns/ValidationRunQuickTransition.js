@@ -252,8 +252,11 @@ function QuickTransitionContent({run, onChanged, onRefresh, onHistory, onNavigat
  * content with a skeleton while it reloads, which would take the open popover away with it.
  * @param children Trigger of the popover, or a function `({open}) => trigger`, so that the
  * trigger can silence its own hover popover while this one is open
+ * @param wrapTrigger Optional `(trigger, {open}) => element`, to wrap the trigger - the focusable
+ * element and this popover - in another popover, such as the hover card of a validation cell, which
+ * then opens on the focus of the trigger as well as on its hover
  */
-export default function ValidationRunQuickTransition({run, label, onChange, children}) {
+export default function ValidationRunQuickTransition({run, label, onChange, children, wrapTrigger}) {
 
     const [open, setOpen] = useState(false)
     const triggerRef = useRef()
@@ -296,49 +299,53 @@ export default function ValidationRunQuickTransition({run, label, onChange, chil
         historyDialog.start({id: run.id})
     }
 
+    const trigger = (
+        <Popover
+            trigger="click"
+            placement="bottom"
+            open={open}
+            onOpenChange={changeOpen}
+            destroyOnHidden={true}
+            content={
+                <div onKeyDown={e => {
+                    if (e.key === 'Escape') close()
+                }}>
+                    <QuickTransitionContent
+                        run={run}
+                        onChanged={onChanged}
+                        onRefresh={onRefresh}
+                        onHistory={onHistory}
+                        onNavigate={close}
+                    />
+                </div>
+            }
+        >
+            <span
+                ref={triggerRef}
+                role="button"
+                tabIndex={0}
+                aria-label={label}
+                aria-haspopup="dialog"
+                aria-expanded={open}
+                className="ot-action"
+                style={{display: 'inline-block'}}
+                onKeyDown={e => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        changeOpen(!open)
+                    } else if (e.key === 'Escape') {
+                        changeOpen(false)
+                    }
+                }}
+            >
+                {typeof children === 'function' ? children({open}) : children}
+            </span>
+        </Popover>
+    )
+
     return (
         <>
-            <Popover
-                trigger="click"
-                placement="bottom"
-                open={open}
-                onOpenChange={changeOpen}
-                destroyTooltipOnHide={true}
-                content={
-                    <div onKeyDown={e => {
-                        if (e.key === 'Escape') close()
-                    }}>
-                        <QuickTransitionContent
-                            run={run}
-                            onChanged={onChanged}
-                            onRefresh={onRefresh}
-                            onHistory={onHistory}
-                            onNavigate={close}
-                        />
-                    </div>
-                }
-            >
-                <span
-                    ref={triggerRef}
-                    role="button"
-                    tabIndex={0}
-                    aria-label={label}
-                    aria-haspopup="dialog"
-                    aria-expanded={open}
-                    className="ot-action"
-                    style={{display: 'inline-block'}}
-                    onKeyDown={e => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault()
-                            changeOpen(!open)
-                        } else if (e.key === 'Escape') {
-                            changeOpen(false)
-                        }
-                    }}
-                >
-                    {typeof children === 'function' ? children({open}) : children}
-                </span>
-            </Popover>
+            {wrapTrigger ? wrapTrigger(trigger, {open}) : trigger}
             <ValidationRunHistoryDialog dialog={historyDialog} onChange={onChange}/>
         </>
     )
