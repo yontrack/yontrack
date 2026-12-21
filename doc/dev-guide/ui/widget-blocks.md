@@ -224,8 +224,8 @@ publication:
 | GraphQL | `publishWidgetDefinition(input) { errors problems widgetDefinition }` — `problems` is set when the content is refused |
 
 The widget-designer assistant validates each of its proposals with the same service, the name left
-aside, and gets the blocks from `BlockService` with the shared definitions of the view schema
-(`widget_list_blocks`, `widget_propose_definition`, `doc/dev-guide/backend/ai-engine.md`).
+aside, and gets the blocks from `BlockService` in two levels — their index first, then the options
+of the ones it uses with the shared definitions of the view schema they need (`widget_list_blocks`, `widget_propose_definition`, `doc/dev-guide/backend/ai-engine.md`).
 Publishing or deleting a draft tells the `WidgetDefinitionDraftListener`s, which is how its
 conversation with the assistant ends.
 

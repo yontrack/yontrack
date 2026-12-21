@@ -265,7 +265,7 @@ the engine packages never import it.
 | Piece                                 | What it does                                                                                       |
 |---------------------------------------|----------------------------------------------------------------------------------------------------|
 | `WidgetDesignerAIAssistantDefinition` | `widget-designer`: its scope, the system prompt, the core tools and its own two, one session per draft |
-| `WidgetListBlocksAITool`              | `widget_list_blocks`: the blocks of `BlockService`, with their options, and the shared definitions of the view schema |
+| `WidgetListBlocksAITool`              | `widget_list_blocks`: without input, the index of the blocks of `BlockService` (key, name, description) and the shape of the view; with `types`, those blocks with their options and the shared definitions of the view schema they reach, transitively. Two levels so that the catalogue never outgrows `tool-result-max-size`: `WidgetListBlocksAIToolIT` fails when the index, or one block, takes more than half of it |
 | `WidgetProposeDefinitionAITool`       | `widget_propose_definition`: validates a query, variables and view with `WidgetDefinitionValidationService` |
 | `WidgetDesignerDraftListener`         | publishing or deleting the draft closes its session (`CLOSED`)                                      |
 

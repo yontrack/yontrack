@@ -69,6 +69,9 @@ describe("toolSummary", () => {
 
     it("says what each tool of the designer does", () => {
         expect(toolSummary("widget_list_blocks", {})).toBe("Lists the blocks a view can use")
+        expect(toolSummary("widget_list_blocks", {types: ["Stat", "Table"]})).toBe("Describes the blocks Stat, Table")
+        expect(toolSummary("widget_list_blocks", {types: ["Stat", "Table", "List", "Text", "Chart"]}))
+            .toBe("Describes the blocks Stat, Table, List and 2 more")
         expect(toolSummary("graphql_search_schema", {query: "promotion level"})).toBe("Searches the GraphQL schema for \"promotion level\"")
         expect(toolSummary("graphql_describe_type", {type: "Branch"})).toBe("Describes the GraphQL type Branch")
         expect(toolSummary("yontrack_lookup_entity", {type: "PROMOTION_LEVEL", name: "GOLD"})).toBe("Looks up the promotion level \"GOLD\"")

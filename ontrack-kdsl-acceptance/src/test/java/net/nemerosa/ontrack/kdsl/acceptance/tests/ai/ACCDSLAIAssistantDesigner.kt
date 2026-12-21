@@ -50,6 +50,7 @@ class ACCDSLAIAssistantDesigner : AbstractACCDSLAIAssistantTestSupport() {
                 AIAssistantSessionStepKind.USER_MESSAGE,
                 AIAssistantSessionStepKind.MODEL_REPLY,
                 AIAssistantSessionStepKind.TOOL_RESULTS,
+                AIAssistantSessionStepKind.TOOL_RESULTS,
                 AIAssistantSessionStepKind.MODEL_REPLY,
                 AIAssistantSessionStepKind.TOOL_RESULTS,
                 AIAssistantSessionStepKind.MODEL_REPLY,
@@ -61,6 +62,10 @@ class ACCDSLAIAssistantDesigner : AbstractACCDSLAIAssistantTestSupport() {
         )
         // The tools are the real ones: the catalogue of the blocks...
         assertTrue("\"Stat\"" in done.result("c1"), "The blocks are listed: ${done.result("c1")}")
+        assertTrue(
+            done.result("c1b").parseAsJson().path("blocks").path(0).path("options").has("properties"),
+            "The options of Stat are described: ${done.result("c1b")}"
+        )
         // ... an invalid proposal, sent back with its problems...
         val invalid = done.result("c2").parseAsJson()
         assertFalse(invalid.path("valid").asBoolean(), "Invalid: $invalid")

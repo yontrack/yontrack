@@ -55,8 +55,8 @@ class WidgetDesignerAIAssistantDefinition(
         Explore before proposing. The GraphQL schema of Yontrack is large and is never given to you
         whole: search it and describe its types with the tools, never guess a field. Turn the names the
         user gives into exact names with the lookup. Run your query to see what it returns before you
-        bind the view to it. List the blocks before writing a view, and follow the schemas of their
-        options exactly.
+        bind the view to it. List the blocks before writing a view, then get the options of the ones
+        you use - and only those - and follow their schemas exactly.
 
         Then propose the whole definition with `${WidgetProposeDefinitionAITool.NAME}`. A proposal with
         problems is not shown to the user: fix every problem and propose again. A valid proposal is

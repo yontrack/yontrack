@@ -7,6 +7,15 @@
           "id": "c1",
           "name": "widget_list_blocks",
           "arguments": {}
+        },
+        {
+          "id": "c1b",
+          "name": "widget_list_blocks",
+          "arguments": {
+            "types": [
+              "Stat"
+            ]
+          }
         }
       ],
       "usage": {
@@ -200,182 +209,234 @@
           "id": "c1",
           "name": "widget_list_blocks",
           "arguments": {
-            "type": "Stat"
+            "types": [
+              "Stat"
+            ]
           }
         },
         {
           "id": "c2",
           "name": "widget_list_blocks",
           "arguments": {
-            "type": "Stat"
+            "types": [
+              "Stat"
+            ]
           }
         },
         {
           "id": "c3",
           "name": "widget_list_blocks",
           "arguments": {
-            "type": "Stat"
+            "types": [
+              "Stat"
+            ]
           }
         },
         {
           "id": "c4",
           "name": "widget_list_blocks",
           "arguments": {
-            "type": "Stat"
+            "types": [
+              "Stat"
+            ]
           }
         },
         {
           "id": "c5",
           "name": "widget_list_blocks",
           "arguments": {
-            "type": "Stat"
+            "types": [
+              "Stat"
+            ]
           }
         },
         {
           "id": "c6",
           "name": "widget_list_blocks",
           "arguments": {
-            "type": "Stat"
+            "types": [
+              "Stat"
+            ]
           }
         },
         {
           "id": "c7",
           "name": "widget_list_blocks",
           "arguments": {
-            "type": "Stat"
+            "types": [
+              "Stat"
+            ]
           }
         },
         {
           "id": "c8",
           "name": "widget_list_blocks",
           "arguments": {
-            "type": "Stat"
+            "types": [
+              "Stat"
+            ]
           }
         },
         {
           "id": "c9",
           "name": "widget_list_blocks",
           "arguments": {
-            "type": "Stat"
+            "types": [
+              "Stat"
+            ]
           }
         },
         {
           "id": "c10",
           "name": "widget_list_blocks",
           "arguments": {
-            "type": "Stat"
+            "types": [
+              "Stat"
+            ]
           }
         },
         {
           "id": "c11",
           "name": "widget_list_blocks",
           "arguments": {
-            "type": "Stat"
+            "types": [
+              "Stat"
+            ]
           }
         },
         {
           "id": "c12",
           "name": "widget_list_blocks",
           "arguments": {
-            "type": "Stat"
+            "types": [
+              "Stat"
+            ]
           }
         },
         {
           "id": "c13",
           "name": "widget_list_blocks",
           "arguments": {
-            "type": "Stat"
+            "types": [
+              "Stat"
+            ]
           }
         },
         {
           "id": "c14",
           "name": "widget_list_blocks",
           "arguments": {
-            "type": "Stat"
+            "types": [
+              "Stat"
+            ]
           }
         },
         {
           "id": "c15",
           "name": "widget_list_blocks",
           "arguments": {
-            "type": "Stat"
+            "types": [
+              "Stat"
+            ]
           }
         },
         {
           "id": "c16",
           "name": "widget_list_blocks",
           "arguments": {
-            "type": "Stat"
+            "types": [
+              "Stat"
+            ]
           }
         },
         {
           "id": "c17",
           "name": "widget_list_blocks",
           "arguments": {
-            "type": "Stat"
+            "types": [
+              "Stat"
+            ]
           }
         },
         {
           "id": "c18",
           "name": "widget_list_blocks",
           "arguments": {
-            "type": "Stat"
+            "types": [
+              "Stat"
+            ]
           }
         },
         {
           "id": "c19",
           "name": "widget_list_blocks",
           "arguments": {
-            "type": "Stat"
+            "types": [
+              "Stat"
+            ]
           }
         },
         {
           "id": "c20",
           "name": "widget_list_blocks",
           "arguments": {
-            "type": "Stat"
+            "types": [
+              "Stat"
+            ]
           }
         },
         {
           "id": "c21",
           "name": "widget_list_blocks",
           "arguments": {
-            "type": "Stat"
+            "types": [
+              "Stat"
+            ]
           }
         },
         {
           "id": "c22",
           "name": "widget_list_blocks",
           "arguments": {
-            "type": "Stat"
+            "types": [
+              "Stat"
+            ]
           }
         },
         {
           "id": "c23",
           "name": "widget_list_blocks",
           "arguments": {
-            "type": "Stat"
+            "types": [
+              "Stat"
+            ]
           }
         },
         {
           "id": "c24",
           "name": "widget_list_blocks",
           "arguments": {
-            "type": "Stat"
+            "types": [
+              "Stat"
+            ]
           }
         },
         {
           "id": "c25",
           "name": "widget_list_blocks",
           "arguments": {
-            "type": "Stat"
+            "types": [
+              "Stat"
+            ]
           }
         },
         {
           "id": "c26",
           "name": "widget_list_blocks",
           "arguments": {
-            "type": "Stat"
+            "types": [
+              "Stat"
+            ]
           }
         }
       ],
@@ -399,7 +460,9 @@
           "id": "c1",
           "name": "widget_list_blocks",
           "arguments": {
-            "type": "Stat"
+            "types": [
+              "Stat"
+            ]
           }
         }
       ],

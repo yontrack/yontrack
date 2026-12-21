@@ -38,7 +38,7 @@ import kotlin.time.ExperimentalTime
  *
  * The script, the same for every session - its first turn:
  *
- * 1. the blocks are listed;
+ * 1. the index of the blocks is listed, and the `Stat` block is described;
  * 2. an invalid definition is proposed - a field which does not exist, a block which does not exist;
  * 3. a valid definition is proposed - the number of projects;
  * 4. a final answer.
@@ -52,7 +52,7 @@ import kotlin.time.ExperimentalTime
         "ontrack.config.extension.ai.models=mock-widgets",
         // One line: a property source is read as a properties file
         "ontrack.config.extension.ai.mock.script=[" +
-                """{"text": "Let me look at the blocks.", "toolCalls": [{"id": "c1", "name": "widget_list_blocks", "arguments": {}}]}, """ +
+                """{"text": "Let me look at the blocks.", "toolCalls": [{"id": "c1", "name": "widget_list_blocks", "arguments": {}}, {"id": "c1b", "name": "widget_list_blocks", "arguments": {"types": ["Stat"]}}]}, """ +
                 """{"toolCalls": [{"id": "c2", "name": "widget_propose_definition", "arguments": {"query": "{ projects { noSuchField } }", "view": {"version": 1, "blocks": [{"type": "NoSuchBlock"}]}}}]}, """ +
                 """{"toolCalls": [{"id": "c3", "name": "widget_propose_definition", "arguments": {"query": "{ projects { name } }", "variables": [], "view": {"version": 1, "blocks": [{"type": "Stat", "options": {"title": "Projects", "value": {"${'$'}path": "/projects", "transforms": [{"type": "count"}]}}}]}}}]}, """ +
                 """{"text": "Here is a widget showing the number of projects."}""" +
@@ -123,6 +123,7 @@ class WidgetDesignerIT : AbstractQLKTITSupport() {
                     AIAssistantSessionStepKind.USER_MESSAGE,
                     AIAssistantSessionStepKind.MODEL_REPLY,
                     AIAssistantSessionStepKind.TOOL_RESULTS,
+                    AIAssistantSessionStepKind.TOOL_RESULTS,
                     AIAssistantSessionStepKind.MODEL_REPLY,
                     AIAssistantSessionStepKind.TOOL_RESULTS,
                     AIAssistantSessionStepKind.MODEL_REPLY,
@@ -133,16 +134,23 @@ class WidgetDesignerIT : AbstractQLKTITSupport() {
             )
             assertEquals("Here is a widget showing the number of projects.", steps.last().text)
 
-            // The catalogue of the blocks, whole
-            val blocks = steps.result("c1")
-            assertFalse(blocks.has("truncated"), "The catalogue fits in a tool result")
-            val stat = blocks.path("blocks").first { it.path("key").asString() == "Stat" }
-            assertTrue(stat.path("description").asString().isNotBlank())
+            // The index of the blocks: no options, no definitions
+            val index = steps.result("c1")
+            assertFalse(index.has("truncated"), "The index fits in a tool result")
+            val indexed = index.path("blocks").first { it.path("key").asString() == "Stat" }
+            assertTrue(indexed.path("description").asString().isNotBlank())
+            assertFalse(indexed.has("options"))
+            assertFalse(index.has("definitions"))
+            assertTrue(index.path("view").path("properties").has("blocks"))
+
+            // The `Stat` block, with its options and the definitions they need
+            val details = steps.result("c1b")
+            val stat = details.path("blocks").single()
+            assertEquals("Stat", stat.path("key").asString())
             assertTrue(stat.path("options").path("properties").has("value"))
-            assertTrue(blocks.path("definitions").has("binding"))
-            assertTrue(blocks.path("definitions").has("transform"))
-            assertFalse(blocks.path("definitions").properties().any { it.key.startsWith("block") })
-            assertTrue(blocks.path("view").path("properties").has("blocks"))
+            assertTrue(details.path("definitions").has("binding"))
+            assertTrue(details.path("definitions").has("transform"))
+            assertFalse(details.path("definitions").properties().any { it.key.startsWith("block") })
 
             // The invalid proposal: its problems are returned to the model
             val invalid = steps.result("c2")

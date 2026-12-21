@@ -83,6 +83,7 @@ test('from a first message to an accepted proposal and a published definition', 
     // The steps, as the engine stores them: the real tools, an invalid proposal never offered...
     await expect(conversation(page).getByText("Let me look at the blocks.")).toBeVisible()
     await expect(conversation(page).getByText("Lists the blocks a view can use")).toBeVisible()
+    await expect(conversation(page).getByText("Describes the blocks Stat")).toBeVisible()
     await expect(page.getByTestId("widget-designer-assistant-invalid-proposal")).toContainText("problem")
     await expect(page.getByTestId("widget-designer-assistant-proposal-c2")).toHaveCount(0)
     // ... and the valid one, with its preview

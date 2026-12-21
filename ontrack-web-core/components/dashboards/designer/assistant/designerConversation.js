@@ -73,8 +73,16 @@ const words = (value) => typeof value === 'string' ? value.toLowerCase().replace
 export const toolSummary = (name, args) => {
     const input = args ?? {}
     switch (name) {
-        case "widget_list_blocks":
-            return "Lists the blocks a view can use"
+        case "widget_list_blocks": {
+            const types = Array.isArray(input.types) ? input.types.filter(it => typeof it === 'string') : []
+            if (types.length === 0) {
+                return "Lists the blocks a view can use"
+            }
+            const shown = types.slice(0, 3).join(", ")
+            return types.length > 3
+                ? `Describes the blocks ${shown} and ${types.length - 3} more`
+                : `Describes the blocks ${shown}`
+        }
         case "graphql_search_schema":
             return input.query ? `Searches the GraphQL schema for "${input.query}"` : "Searches the GraphQL schema"
         case "graphql_describe_type":
