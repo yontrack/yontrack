@@ -163,8 +163,9 @@ is resolved:
   — is still listed, greyed with a dashed border, after the branches which count, and says why on
   hover and on keyboard focus: *Outside the branch model: does not count toward the project's
   state*. The state of the project and the summary are the ones of the branches which count, so
-  that a project may read *Resolved* while it lists such a branch still exposed. A project without
-  SCM has no branch model: all its branches count;
+  that a project may read *Resolved* while it lists such a branch still exposed. A finding exposed
+  only on such branches has no state in its project, and is not listed. A project without SCM has
+  no branch model: all its branches count;
 * when it was **first seen**.
 
 A [disabled branch](../integrations/findings/findings.md#disabled-branches) is not listed, and a

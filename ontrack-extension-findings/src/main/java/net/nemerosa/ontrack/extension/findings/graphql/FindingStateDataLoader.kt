@@ -13,7 +13,8 @@ import reactor.core.publisher.Mono
  * finding, which would list the branches of a project again for each of its findings.
  *
  * Registered as a **mapped** batch loader: a finding the user cannot see, or exposed only on
- * disabled branches, has no state, and resolves to `null`.
+ * branches which do not count — outside the branch model, or disabled — has no state, and resolves
+ * to `null`.
  */
 @Component
 class FindingStateDataLoader(

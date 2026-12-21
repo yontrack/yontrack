@@ -96,7 +96,7 @@ class GQLTypeFinding(
             }
             .field {
                 it.name(Finding::resolvedAt.name)
-                    .description("Time the finding was resolved in its project, if it is. Null when the finding is exposed only on disabled branches.")
+                    .description("Time the finding was resolved in its project, if it is. Null when the finding is exposed only on branches which do not count: outside the branch model, or disabled.")
                     .type(GQLScalarLocalDateTime.INSTANCE)
                     .dataFetcher { env ->
                         val finding: Finding = env.getSource()!!
@@ -119,7 +119,7 @@ class GQLTypeFinding(
                         "State of the finding in its project, rolled up from its exposure on the branches which count: " +
                                 "the branches matched by the branch model of the project (all of them when it has none), " +
                                 "the disabled branches left out. Evaluated when it is read, so that an acceptance past its expiry stops counting. " +
-                                "Null when the finding is exposed only on disabled branches."
+                                "Null when the finding is exposed only on branches which do not count: outside the branch model, or disabled."
                     )
                     .type(GraphQLTypeReference(FindingState::class.java.simpleName))
                     .dataFetcher { env ->

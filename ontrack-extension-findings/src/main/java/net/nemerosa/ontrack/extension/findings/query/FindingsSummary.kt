@@ -8,7 +8,8 @@ import net.nemerosa.ontrack.model.structure.Branch
  *
  * Every count is by maximum severity, as the filter of the findings is, so that a count and the
  * list it leads to agree. Neither the disabled branches nor the findings exposed only on them are
- * counted.
+ * counted, and neither are the findings exposed only outside the branch model: they have no state.
+ * The branches outside the branch model are listed, with their own counts, marked as not counting.
  *
  * @property open Open findings of the project, by maximum severity, every severity present
  * @property acceptedCount Number of accepted findings of the project

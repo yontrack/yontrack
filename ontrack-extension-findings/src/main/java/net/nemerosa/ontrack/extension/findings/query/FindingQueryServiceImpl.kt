@@ -73,7 +73,7 @@ class FindingQueryServiceImpl(
                         )
             }
         } else {
-            // A finding exposed only on disabled branches has no state, and is not listed
+            // A finding exposed only on branches which do not count has no state, and is not listed
             val states = findingStateService.getFindingStates(project, findings, date)
             findings = findings.filter { finding ->
                 val state = states[finding.id]
@@ -162,20 +162,24 @@ class FindingQueryServiceImpl(
         if (!canSeeFindings(project.id())) return null
         val allFindings = findingRepository.findFindingsByProject(project.id())
         val states = findingStateService.getFindingStates(project, allFindings, date)
-        // A finding exposed only on disabled branches has no state, and is not counted
+        // A finding exposed only on branches which do not count has no state, and is not counted
+        // for the project
         val findings = allFindings.filter { it.id in states }
-        val byId = findings.associateBy { it.id }
+        val byId = allFindings.associateBy { it.id }
         // Exposure per branch: open on a branch when exposed there for one of its stamps at least,
-        // as the filter on a branch gives it
-        val exposures = if (findings.isEmpty()) {
+        // as the filter on a branch gives it - whether the finding has a state in the project or not
+        val disabledBranches = findingStateService.getDisabledBranchIds(project)
+        val exposures = if (allFindings.isEmpty()) {
             emptyList()
         } else {
-            findingRepository.findExposuresByFindings(findings.map { it.id })
+            findingRepository.findExposuresByFindings(allFindings.map { it.id })
+                .filter { it.branchId !in disabledBranches }
         }
         val countingBranches = findingStateService.getCountingBranchIds(project)
-        val disabledBranches = findingStateService.getDisabledBranchIds(project)
+        // Listed somewhere: with a state in the project, or on one of its enabled branches
+        val exposed = exposures.map { it.findingId }.toSet()
+        val listed = allFindings.filter { it.id in states || it.id in exposed }
         val branches = exposures
-            .filter { it.branchId !in disabledBranches }
             .groupBy { it.branchId }
             .map { (branchId, branchExposures) ->
                 val open = branchExposures.groupBy { it.findingId }
@@ -196,7 +200,7 @@ class FindingQueryServiceImpl(
             acceptedCount = findings.count { states[it.id] == FindingState.ACCEPTED },
             resolvedCount = findings.count { states[it.id] == FindingState.RESOLVED },
             branches = branches,
-            scanners = findings.map { it.scanner }.distinct().sorted(),
+            scanners = listed.map { it.scanner }.distinct().sorted(),
         )
     }
 
@@ -225,7 +229,7 @@ class FindingQueryServiceImpl(
         val projects = findings.map { it.projectId }.distinct()
             .mapNotNull { projectId -> visibleProject(projectId) }
             .associateBy { it.id() }
-        // A finding exposed only on disabled branches has no state, and is not listed
+        // A finding exposed only on branches which do not count has no state, and is not listed
         val listed = findings.groupBy { it.projectId }.flatMap { (projectId, projectFindings) ->
             projects[projectId]?.let { project ->
                 val states = findingStateService.getFindingStates(project, projectFindings)

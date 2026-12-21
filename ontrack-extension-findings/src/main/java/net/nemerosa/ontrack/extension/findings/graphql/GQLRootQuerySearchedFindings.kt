@@ -27,7 +27,7 @@ class GQLRootQuerySearchedFindings(
                         "one per external ID, open, accepted or resolved, ranked by the number of projects in which they " +
                         "are open, then by severity, the highest first, then by external ID. A blank text finds nothing. " +
                         "Only the projects whose findings the user is granted the view of are searched. " +
-                        "The findings exposed only on disabled branches are left out."
+                        "The findings exposed only on branches which do not count — outside the branch model, or disabled — are left out."
             )
             .argument(stringArgument(ARG_TEXT, "Text the external IDs contain, ignoring case", nullable = false))
             .argument(

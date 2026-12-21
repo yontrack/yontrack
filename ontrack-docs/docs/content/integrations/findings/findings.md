@@ -133,7 +133,10 @@ At the level of the project, a finding is:
 Only some branches count for this roll-up:
 
 * when the project has a branching model, only the branches matching it count. A finding exposed
-  only outside of it is still listed, and reads as `RESOLVED`.
+  only outside of it has no state, as one exposed only on disabled branches: nothing was fixed, so
+  it does not read as `RESOLVED`. It is in neither the counts of the project, its findings page
+  unfiltered, the search nor the estates — only in the views of its branches, such as the findings
+  page filtered on one of them, and the page of the finding itself, with no state.
 * a [disabled branch](#disabled-branches) is not taken into account at all.
 * a **deleted branch** takes its exposure with it. Nothing was fixed, so no
   [resolution event](#events) is sent.
@@ -601,7 +604,10 @@ In the UI:
 
 * the **Security** section of the project page shows the open findings by severity, the number of
   accepted and resolved ones, and the branches with open findings. Each figure opens the findings
-  page, filtered.
+  page, filtered. The branches outside the [branching model](#project-roll-up) of the project come
+  last, greyed, under *Outside the branch model, not counted in the totals*: their findings are
+  not in the counts above, so that no branch which counts ever shows more findings of a severity
+  than the project.
 
     ![Security section of a project](findings-project-security.png)
 

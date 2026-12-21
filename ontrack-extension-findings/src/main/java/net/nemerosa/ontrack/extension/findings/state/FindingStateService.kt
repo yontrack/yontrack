@@ -11,8 +11,9 @@ import java.time.LocalDate
  * count: the branches matched by the branch model of the project (all of them when it has
  * none), the disabled branches left out.
  *
- * A finding exposed only on disabled branches has no state at all, rather than reading as resolved:
- * nothing was fixed. Enabling one of these branches gives it back its state. A finding without any
+ * A finding exposed only on branches which do not count — outside the branch model, or disabled —
+ * has no state at all, rather than reading as resolved: nothing was fixed. Enabling one of these
+ * branches, or bringing it into the branch model, gives it back its state. A finding without any
  * exposure left, its branches having been deleted, is resolved.
  *
  * The state is evaluated when it is read: an acceptance past its expiry stops counting then,
@@ -27,7 +28,7 @@ interface FindingStateService {
      *
      * @param finding Finding
      * @param date Day against which the expiry of the acceptances is evaluated
-     * @return State of the finding, `null` when it is exposed only on disabled branches
+     * @return State of the finding, `null` when it is exposed only on branches which do not count
      */
     fun getFindingState(finding: Finding, date: LocalDate = Time.now.toLocalDate()): FindingState?
 
@@ -37,7 +38,7 @@ interface FindingStateService {
      * @param project Project the findings belong to
      * @param findings Findings of this project
      * @param date Day against which the expiry of the acceptances is evaluated
-     * @return State per finding ID, the findings exposed only on disabled branches left out
+     * @return State per finding ID, the findings exposed only on branches which do not count left out
      */
     fun getFindingStates(
         project: Project,

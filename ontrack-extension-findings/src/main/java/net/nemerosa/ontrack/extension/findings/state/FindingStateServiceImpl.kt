@@ -32,17 +32,16 @@ class FindingStateServiceImpl(
     ): Map<Int, FindingState> {
         if (findings.isEmpty()) return emptyMap()
         val counting = getCountingBranchIds(project)
-        val disabled = getDisabledBranchIds(project)
         val exposures = findingRepository.findExposuresByFindings(findings.map { it.id })
             .groupBy { it.findingId }
         return findings.mapNotNull { finding ->
             val findingExposures = exposures[finding.id] ?: emptyList()
-            if (findingExposures.isNotEmpty() && findingExposures.all { it.branchId in disabled }) {
+            val countingExposures = findingExposures.filter { it.branchId in counting }
+            // Exposed, but on no branch which counts - outside the branch model or disabled: no state
+            if (findingExposures.isNotEmpty() && countingExposures.isEmpty()) {
                 null
             } else {
-                val state = FindingExposureState.of(
-                    findingExposures.filter { it.branchId in counting }.map { it.stateOn(date) }
-                )
+                val state = FindingExposureState.of(countingExposures.map { it.stateOn(date) })
                 finding.id to FindingState.of(state)
             }
         }.toMap()

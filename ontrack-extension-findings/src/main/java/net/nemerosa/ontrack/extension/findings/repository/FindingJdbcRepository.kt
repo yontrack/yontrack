@@ -174,14 +174,16 @@ class FindingJdbcRepository(
     ): List<RankedFinding> {
         if (size <= 0) return emptyList()
         // No branch ID is -1: a project without any branch which counts has none of its findings
-        // open or accepted, which a search must still find, resolved
+        // open or accepted. Its findings exposed on its other branches have no state; the ones
+        // without any exposure left are still found, resolved
         val branchIds = countingBranchIds.values.flatten().distinct().ifEmpty { listOf(-1) }
         val searched = if (text != null) "AND F.EXTERNAL_ID ILIKE :pattern ESCAPE '\\'" else ""
         val ranked = if (text != null) "" else "HAVING COUNT(*) FILTER (WHERE STATE_RANK = $STATE_OPEN) > 0"
         // State of each finding on the branches which count, as FindingState rolls it up: open as soon
         // as one of its exposures is, else accepted as soon as one is, else resolved, including
-        // when it has no exposure there. Then each project counted once per external ID, by its
-        // most exposed finding.
+        // when it has no exposure left at all. A finding exposed only on branches which do not
+        // count has no state, and is left out. Then each project counted once per external ID, by
+        // its most exposed finding.
         return namedParameterJdbcTemplate!!.query(
             """
                 WITH FINDING_STATES AS (
@@ -195,7 +197,7 @@ class FindingJdbcRepository(
                     FROM FINDINGS F
                     LEFT JOIN FINDING_EXPOSURES E ON E.FINDING_ID = F.ID AND E.BRANCH_ID IN (:branchIds)
                     WHERE F.PROJECT_ID IN (:projectIds) $searched
-                    AND NOT $EXPOSED_ONLY_ON_DISABLED_BRANCHES
+                    AND NOT $EXPOSED_ONLY_ON_BRANCHES_NOT_COUNTING
                     GROUP BY F.ID
                 ),
                 PROJECT_STATES AS (
@@ -575,15 +577,15 @@ class FindingJdbcRepository(
             "E.ACCEPTED AND (E.ACCEPTANCE_EXPIRES_AT IS NULL OR E.ACCEPTANCE_EXPIRES_AT >= :date)"
 
         /**
-         * Whether a finding is exposed on disabled branches only: it has no state, see
+         * Whether a finding is exposed on branches which do not count only — outside the branch
+         * model, or disabled — `:branchIds` being the branches which count: it has no state, see
          * [FindingStateService][net.nemerosa.ontrack.extension.findings.state.FindingStateService].
          */
-        private const val EXPOSED_ONLY_ON_DISABLED_BRANCHES = """(
+        private const val EXPOSED_ONLY_ON_BRANCHES_NOT_COUNTING = """(
             EXISTS (SELECT 1 FROM FINDING_EXPOSURES X WHERE X.FINDING_ID = F.ID)
             AND NOT EXISTS (
                 SELECT 1 FROM FINDING_EXPOSURES X
-                INNER JOIN BRANCHES B ON B.ID = X.BRANCH_ID
-                WHERE X.FINDING_ID = F.ID AND NOT B.DISABLED
+                WHERE X.FINDING_ID = F.ID AND X.BRANCH_ID IN (:branchIds)
             )
         )"""
 

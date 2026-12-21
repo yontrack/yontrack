@@ -31,6 +31,7 @@ export const gqlProjectFindingsSummary = gql`
                         count
                     }
                     openCount
+                    counting
                 }
             }
         }
@@ -39,7 +40,8 @@ export const gqlProjectFindingsSummary = gql`
 
 /**
  * The Security section of the project page: the open findings of the project by severity, and
- * their exposure per branch, each count linking to the findings page filtered on it.
+ * their exposure per branch, each count linking to the findings page filtered on it. The branches
+ * outside the branch model of the project come last, marked as not counted in the totals.
  *
  * Named for what it holds — the security findings of every kind — and not for CVEs. Hidden from a
  * user who is not granted the view of the findings of the project (`findings/view` among the

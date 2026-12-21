@@ -26,8 +26,8 @@ interface FindingQueryService {
 
     /**
      * Findings of a project, by default the most severe first, then the most recently seen. The
-     * findings exposed only on disabled branches are left out, unless the filter asks for one of
-     * these branches by its name.
+     * findings exposed only on branches which do not count — outside the branch model, or
+     * disabled — are left out, unless the filter asks for one of these branches by its name.
      *
      * @param project Project
      * @param filter Filter on the findings
@@ -63,7 +63,8 @@ interface FindingQueryService {
 
     /**
      * Summary of the findings of a project: its open findings by severity, and their exposure
-     * per branch. Neither the disabled branches nor the findings exposed only on them are counted.
+     * per branch. Neither the disabled branches nor the findings exposed only on branches which do
+     * not count are counted.
      *
      * @param project Project
      * @param date Day against which the expiry of the acceptances is evaluated
@@ -89,7 +90,8 @@ interface FindingQueryService {
 
     /**
      * Findings having a given external ID, across all the projects, by project name. The findings
-     * exposed only on disabled branches are left out.
+     * exposed only on branches which do not count — outside the branch model, or disabled — are
+     * left out.
      *
      * @param externalId External ID of the findings
      * @param projectIds IDs of the projects to look into, `null` for all of them. Whatever they
@@ -119,7 +121,7 @@ interface FindingQueryService {
     /**
      * The external IDs of the findings of the given projects containing a text, ignoring case,
      * whatever their state: open, accepted or resolved. Ranked as [getRankedFindings] ranks them.
-     * The findings exposed only on disabled branches are left out.
+     * The findings exposed only on branches which do not count are left out.
      *
      * @param projectIds IDs of the projects to look into. The projects whose findings the user
      * cannot see are left out.
@@ -163,7 +165,8 @@ interface FindingQueryService {
     fun getValidationRunFindings(run: ValidationRun): List<FindingObservationView>
 
     /**
-     * State of a finding in its project, `null` when it is exposed only on disabled branches.
+     * State of a finding in its project, `null` when it is exposed only on branches which do not
+     * count: outside the branch model, or disabled.
      */
     fun getFindingState(finding: Finding, date: LocalDate = Time.now.toLocalDate()): FindingState?
 
@@ -174,7 +177,7 @@ interface FindingQueryService {
      * @param findings Findings, of one or several projects
      * @param date Day against which the expiry of the acceptances is evaluated
      * @return By finding ID. The findings the user cannot see, and the ones exposed only on
-     * disabled branches, are left out.
+     * branches which do not count, are left out.
      */
     fun getFindingStates(
         findings: Collection<Finding>,

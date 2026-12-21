@@ -491,7 +491,7 @@ class EstateFindingsIT : EstatesTestSupport() {
     }
 
     @Test
-    fun `A finding of a project without any branch which counts is found, resolved`() {
+    fun `A finding exposed only outside the branch model has no state, and is not found`() {
         val externalId = uid("CVE-")
         asAdmin {
             val label = label()
@@ -502,7 +502,8 @@ class EstateFindingsIT : EstatesTestSupport() {
                 scannedBranch("feature-x").scanEntries(entry(externalId))
             }
             val estate = estate(label)
-            assertEquals(listOf("$externalId: 0/0/1"), searchedFindings(estate.name, externalId.lowercase()).counts())
+            assertEquals(emptyList(), searchedFindings(estate.name, externalId.lowercase()).counts())
+            assertEquals(0, estateFindings(estate.name, externalId).size())
         }
     }
 

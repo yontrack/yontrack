@@ -431,8 +431,10 @@ _Avoid_: open (the project-level roll-up), affected
 
 A disabled branch is retired: wherever findings data is read — the findings
 extension, estates, scorecards, widgets, search — its exposure is not taken into
-account. A finding exposed only on disabled branches has no state, and is listed
-nowhere rather than reading as resolved, though its page opens from a direct link.
+account. A finding exposed only on branches which do not count — disabled, or
+outside the branch model of its project — has no state, and is listed nowhere
+rather than reading as resolved, though its page opens from a direct link and the
+views of its branches still list it.
 Scans on such a branch are still stored, and enabling it brings everything back.
 Only a view asking about that branch by its name still reads it.
 

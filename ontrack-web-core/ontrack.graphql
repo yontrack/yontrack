@@ -2963,13 +2963,13 @@ type Finding {
   ): FindingObservationPaginated
   "Project the finding belongs to"
   project: Project!
-  "Time the finding was resolved in its project, if it is. Null when the finding is exposed only on disabled branches."
+  "Time the finding was resolved in its project, if it is. Null when the finding is exposed only on branches which do not count: outside the branch model, or disabled."
   resolvedAt: LocalDateTime
   "Where and when the finding resolved in its project: the latest end of a period of its exposures on the branches which count, with its branch, its stamp, its run and its build. Null unless the finding is resolved in its project."
   resolvedIn: FindingSighting
   "Name of the scanner which reported the finding"
   scanner: String!
-  "State of the finding in its project, rolled up from its exposure on the branches which count: the branches matched by the branch model of the project (all of them when it has none), the disabled branches left out. Evaluated when it is read, so that an acceptance past its expiry stops counting. Null when the finding is exposed only on disabled branches."
+  "State of the finding in its project, rolled up from its exposure on the branches which count: the branches matched by the branch model of the project (all of them when it has none), the disabled branches left out. Evaluated when it is read, so that an acceptance past its expiry stops counting. Null when the finding is exposed only on branches which do not count: outside the branch model, or disabled."
   state: FindingState
   "Short description of the finding"
   title: String!
@@ -6210,7 +6210,7 @@ type Project implements Authorizable & ProjectEntity {
   disabled: Boolean!
   "Is this project a favourite of the current user?"
   favourite: Boolean
-  "Security findings of the project, by default the most severe first, then the most recently seen. The findings exposed only on disabled branches are left out, unless the filter asks for one of these branches. Empty for a user who is not granted the view of the findings of the project."
+  "Security findings of the project, by default the most severe first, then the most recently seen. The findings exposed only on branches which do not count — outside the branch model, or disabled — are left out, unless the filter asks for one of these branches. Empty for a user who is not granted the view of the findings of the project."
   findings(
     "Filter on the findings"
     filter: FindingFilter,
@@ -6823,7 +6823,7 @@ type Query {
     "ID of the finding"
     id: Int!
   ): Finding
-  "Security findings having the given external ID (a CVE, a rule ID) across all the projects, by project name. Only the projects whose findings the user is granted the view of are searched. The findings exposed only on disabled branches are left out."
+  "Security findings having the given external ID (a CVE, a rule ID) across all the projects, by project name. Only the projects whose findings the user is granted the view of are searched. The findings exposed only on branches which do not count — outside the branch model, or disabled — are left out."
   findings(
     "External ID of the findings"
     externalId: String!
@@ -7187,7 +7187,7 @@ type Query {
   ): SearchResults!
   "List of types of search results"
   searchResultTypes: [SearchResultType!]!
-  "Security findings of all the projects whose external ID contains the given text, ignoring case, one per external ID, open, accepted or resolved, ranked by the number of projects in which they are open, then by severity, the highest first, then by external ID. A blank text finds nothing. Only the projects whose findings the user is granted the view of are searched. The findings exposed only on disabled branches are left out."
+  "Security findings of all the projects whose external ID contains the given text, ignoring case, one per external ID, open, accepted or resolved, ranked by the number of projects in which they are open, then by severity, the highest first, then by external ID. A blank text finds nothing. Only the projects whose findings the user is granted the view of are searched. The findings exposed only on branches which do not count — outside the branch model, or disabled — are left out."
   searchedFindings(
     "Maximum number of findings to return, at most 100"
     size: Int = 20,

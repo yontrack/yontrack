@@ -1,6 +1,5 @@
 package net.nemerosa.ontrack.extension.findings.graphql
 
-import net.nemerosa.ontrack.extension.api.support.TestBranchModelMatcherProvider
 import net.nemerosa.ontrack.extension.findings.ingestion.FindingsIngestionRequest
 import net.nemerosa.ontrack.extension.findings.ingestion.FindingsIngestionService
 import net.nemerosa.ontrack.extension.findings.repository.FindingRepository
@@ -36,9 +35,6 @@ class FindingsDisabledBranchesIT : AbstractQLKTITSupport() {
 
     @Autowired
     private lateinit var findingRepository: FindingRepository
-
-    @Autowired
-    private lateinit var testBranchModelMatcherProvider: TestBranchModelMatcherProvider
 
     @Test
     fun `The exposures of a finding leave out the disabled branches, and counts only reflects the branch model`() {
@@ -266,27 +262,6 @@ class FindingsDisabledBranchesIT : AbstractQLKTITSupport() {
                 .path("findings").toList().map { it.path("project").path("name").asText() }
             assertEquals(listOf(exposed.name), projects)
             assertTrue(retired.name !in projects)
-        }
-    }
-
-    @Test
-    fun `A finding exposed only outside the branch model keeps being listed, resolved`() {
-        testBranchModelMatcherProvider.branchPattern = "main|release-.*"
-        asAdmin {
-            project {
-                testBranchModelMatcherProvider.projects += name
-                val feature = branch("feature-x")
-                feature.scan(feature.findingsStamp(), entry("CVE-1"))
-
-                assertEquals(listOf("CVE-1"), findingIds(this, "{state: RESOLVED}"))
-                val finding = finding(this, "CVE-1")
-                assertEquals("RESOLVED", finding.path("state").asText())
-                assertEquals(
-                    listOf("feature-x" to false),
-                    finding.path("exposures").toList()
-                        .map { it.path("branch").path("name").asText() to it.path("counts").asBoolean() }
-                )
-            }
         }
     }
 

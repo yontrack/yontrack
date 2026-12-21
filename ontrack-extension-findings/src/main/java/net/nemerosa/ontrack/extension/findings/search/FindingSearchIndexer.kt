@@ -27,8 +27,9 @@ import org.springframework.stereotype.Component
  * title is the text, and its last sighting its recency.
  *
  * The document carries the enabled branches the finding is exposed on, and the state of the finding
- * in its project. A finding exposed only on disabled branches has no document. It is written again,
- * or deleted, whenever they may change, in the transaction of the change:
+ * in its project. A finding exposed only on branches which do not count — outside the branch model,
+ * or disabled — has no state and no document. It is written again, or deleted, whenever they may
+ * change, in the transaction of the change:
  *
  * - by the ingestion of a scan, for the findings it reports or resolves;
  * - when a branch is updated — which enabling or disabling it is as well, and so is changing its
@@ -72,8 +73,9 @@ class FindingSearchIndexer(
 
     /**
      * 2: the disabled branches and the findings exposed only on them are left out
+     * 3: the findings exposed only outside the branch model are left out as well
      */
-    override val documentVersion: Int = 2
+    override val documentVersion: Int = 3
 
     /**
      * Daily reconciliation, for what changes without an event: the expiry of the acceptances, the
@@ -103,7 +105,7 @@ class FindingSearchIndexer(
             findings.chunked(CHUNK).forEach { chunk ->
                 val documents = documents(project, chunk, deletedBranchId)
                 searchDocumentService.index(documents)
-                // Exposed only on disabled branches: no longer found
+                // Exposed only on branches which do not count: no longer found
                 val keys = documents.map { it.key }.toSet()
                 chunk.map { it.id.toString() }.filter { it !in keys }.forEach { key ->
                     searchDocumentService.delete(FINDING_SEARCH_RESULT_TYPE, key)
@@ -142,7 +144,7 @@ class FindingSearchIndexer(
 
     /**
      * Documents of findings of a project, with their exposure, as of today. A finding exposed only
-     * on disabled branches has none.
+     * on branches which do not count — outside the branch model, or disabled — has none.
      *
      * Built as administrator: the documents are what all the users may see, their access being
      * filtered by the search.

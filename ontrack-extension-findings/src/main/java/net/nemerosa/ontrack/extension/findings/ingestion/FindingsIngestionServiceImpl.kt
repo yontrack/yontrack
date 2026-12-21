@@ -249,8 +249,9 @@ class FindingsIngestionServiceImpl(
         val findings = touched.associate { finding ->
             val resolvedAt = when (states[finding.id]) {
                 FindingState.RESOLVED -> finding.resolvedAt ?: time
-                // Exposed only on disabled branches: followed as if they were enabled, for enabling
-                // them to bring it back. It is not read while they are disabled.
+                // Exposed only on branches which do not count - outside the branch model, or
+                // disabled: followed as if they counted, for bringing them into the branch model or
+                // enabling them to bring it back. It is not read while they do not count.
                 null -> if (withoutState[finding.id].orEmpty().all { it.resolvedAt != null }) {
                     finding.resolvedAt ?: time
                 } else {

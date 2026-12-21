@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom"
 import {render, screen, within} from "@testing-library/react"
-import ProjectSecuritySection from "@components/extension/findings/project/ProjectSecuritySection"
+import ProjectSecuritySection, {gqlProjectFindingsSummary} from "@components/extension/findings/project/ProjectSecuritySection"
 
 // antd's Table asks for the media queries of its responsive columns, which jsdom does not answer
 Object.defineProperty(window, 'matchMedia', {
@@ -38,9 +38,9 @@ const summary = {
     resolvedCount: 3,
     scanners: ['trivy'],
     branches: [
-        {branch: {id: 10, name: 'main'}, open: counts(1, 1, 0, 0, 0), openCount: 2},
-        {branch: {id: 11, name: 'release/1.0'}, open: counts(0, 2, 0, 1, 0), openCount: 3},
-        {branch: {id: 12, name: 'feature'}, open: counts(0, 0, 0, 0, 0), openCount: 0},
+        {branch: {id: 10, name: 'main'}, open: counts(1, 1, 0, 0, 0), openCount: 2, counting: true},
+        {branch: {id: 11, name: 'release/1.0'}, open: counts(0, 2, 0, 1, 0), openCount: 3, counting: true},
+        {branch: {id: 12, name: 'feature'}, open: counts(0, 0, 0, 0, 0), openCount: 0, counting: true},
     ],
 }
 
@@ -93,6 +93,87 @@ describe('Security section of the project page', () => {
             .toHaveAttribute('href', '/extension/findings/project/7?severity=HIGH&state=OPEN&branch=release%2F1.0')
         expect(screen.getByTestId('security-branch-release/1.0-total')).toHaveTextContent('3')
         expect(within(table).queryByText('feature')).not.toBeInTheDocument()
+    })
+
+    it('asks whether each branch counts for the project', () => {
+        expect(gqlProjectFindingsSummary).toMatch(/branches\s*{[\s\S]*counting/)
+    })
+
+    it('lists the branches outside the branch model after the ones which count, marked as not counted in the totals', () => {
+        renderSection({
+            data: {
+                ...summary,
+                open: counts(0, 2, 0, 1, 0),
+                openCount: 3,
+                branches: [
+                    // As the server sorts them: the most exposed first, whether they count or not
+                    {branch: {id: 20, name: 'ci-feature'}, open: counts(6, 9, 0, 0, 0), openCount: 15, counting: false},
+                    {branch: {id: 11, name: 'release/1.0'}, open: counts(0, 2, 0, 1, 0), openCount: 3, counting: true},
+                    {branch: {id: 21, name: 'test-feature'}, open: counts(6, 0, 0, 0, 0), openCount: 6, counting: false},
+                    {branch: {id: 10, name: 'main'}, open: counts(0, 1, 0, 0, 0), openCount: 1, counting: true},
+                ],
+            }
+        })
+        const table = screen.getByTestId('security-branches')
+        const marker = within(table).getByTestId('security-branches-not-counting')
+        expect(marker).toHaveTextContent('Outside the branch model, not counted in the totals')
+        const rows = within(table).getAllByRole('row').map(row => row.textContent)
+        const at = text => rows.findIndex(it => it.includes(text))
+        // Counting branches first, in the order of the server
+        expect(at('release/1.0')).toBeLessThan(at('main'))
+        expect(at('main')).toBeLessThan(at('Outside the branch model'))
+        expect(at('Outside the branch model')).toBeLessThan(at('ci-feature'))
+        expect(at('ci-feature')).toBeLessThan(at('test-feature'))
+        // Their counts still link to their findings
+        expect(screen.getByTestId('security-branch-ci-feature-CRITICAL')).toHaveTextContent('C 6')
+        expect(screen.getByTestId('security-branch-ci-feature-CRITICAL').closest('a'))
+            .toHaveAttribute('href', '/extension/findings/project/7?severity=CRITICAL&state=OPEN&branch=ci-feature')
+        expect(within(table).getByRole('link', {name: 'ci-feature'}).closest('tr'))
+            .toHaveAttribute('data-counting', 'false')
+        expect(within(table).getByRole('link', {name: 'main'}).closest('tr'))
+            .toHaveAttribute('data-counting', 'true')
+    })
+
+    it('never counts a branch of the branch model above the totals of the project', () => {
+        const data = {
+            ...summary,
+            branches: [
+                ...summary.branches,
+                {branch: {id: 20, name: 'ci-feature'}, open: counts(6, 9, 0, 0, 0), openCount: 15, counting: false},
+            ],
+        }
+        renderSection({data})
+        const total = severity => data.open.find(it => it.severity === severity).count
+        data.branches.filter(it => it.counting && it.openCount > 0).forEach(({branch, open}) => {
+            open.forEach(({severity, count}) => {
+                expect(count).toBeLessThanOrEqual(total(severity))
+                expect(screen.getByTestId(`security-branch-${branch.name}-${severity}`)).toHaveTextContent(`${count}`)
+            })
+        })
+    })
+
+    it('lists the branches outside the branch model when every finding is exposed on them only', () => {
+        renderSection({
+            data: {
+                open: counts(0, 0, 0, 0, 0),
+                openCount: 0,
+                acceptedCount: 0,
+                resolvedCount: 0,
+                scanners: ['trivy'],
+                branches: [
+                    {branch: {id: 20, name: 'ci-feature'}, open: counts(6, 0, 0, 0, 0), openCount: 6, counting: false},
+                ],
+            }
+        })
+        expect(screen.queryByText('No security finding has been reported for this project')).not.toBeInTheDocument()
+        expect(screen.getByTestId('security-open-CRITICAL')).toHaveTextContent('Critical 0')
+        expect(screen.getByTestId('security-branches-not-counting')).toBeInTheDocument()
+        expect(screen.getByTestId('security-branch-ci-feature-CRITICAL')).toHaveTextContent('C 6')
+    })
+
+    it('has no marker when every branch counts', () => {
+        renderSection()
+        expect(screen.queryByTestId('security-branches-not-counting')).not.toBeInTheDocument()
     })
 
     it('says when no finding is open on any branch', () => {

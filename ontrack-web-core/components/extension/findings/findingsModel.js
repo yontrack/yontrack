@@ -107,10 +107,14 @@ export const highestOpenSeverity = (open) =>
 
 /**
  * Whether a summary of findings — of a project or of a branch — has any finding at all, open,
- * accepted or resolved.
+ * accepted or resolved, or, for a project, exposed on one of its branches: a finding exposed only
+ * outside the branch model of the project has no state in it, but is still listed on its branches.
  */
 export const hasReportedFindings = (summary) =>
-    !!summary && (summary.openCount + summary.acceptedCount + summary.resolvedCount) > 0
+    !!summary && (
+        (summary.openCount + summary.acceptedCount + summary.resolvedCount) > 0 ||
+        (summary.branches ?? []).length > 0
+    )
 
 /** "1 finding", "2 findings". */
 export const findingsCountText = (count, qualifier = '') =>
