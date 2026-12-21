@@ -176,7 +176,7 @@ export default function ValidationRunView({id}) {
                     }
                     {
                         run.data &&
-                        <ValidationRunData data={run.data}/>
+                        <ValidationRunData data={run.data} dataType={run.validationStamp?.dataType}/>
                     }
                     {
                         !run.data && <Empty description="No data associated with this validation."/>

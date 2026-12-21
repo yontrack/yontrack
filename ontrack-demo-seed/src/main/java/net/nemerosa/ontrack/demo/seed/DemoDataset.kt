@@ -507,9 +507,9 @@ data class WorkflowRun(
  * @property tests Whether this is a `tests` stamp - of the test summary data type - whose runs are
  * posted with the counts of the tests, [BuildSpec.tests], rather than with a status: any failed test
  * makes a failed run. It is what the test readings of the delivery scorecard read.
- * @property chml CHML thresholds of the stamp, when it carries this data type. The demo's runs only
- * ever give a status, never CHML counts, so the thresholds are there for what the stamp *says* - its
- * configuration and, through [CHMLSpec.warningPassesAutoPromotion], how the auto promotion reads it.
+ * @property chml CHML thresholds of the stamp, when it carries this data type: what the stamp *says* -
+ * its configuration and, through [CHMLSpec.warningPassesAutoPromotion], how the auto promotion reads
+ * it - and what its runs are measured against, when they declare their counts in [ValidationSpec.data].
  */
 /**
  * @property deleted Whether the stamp is deleted once the whole dataset is seeded. Its runs go with
@@ -537,6 +537,22 @@ data class ValidationStampSpec(
      * same build, like a soak test (#2278) - see [BuildSpec.repeatedRuns]
      */
     val schedule: String? = null,
+    /**
+     * Any other data type of the stamp (#2279), with its config - for the types which have no spec
+     * of their own. Its runs declare their data in [ValidationSpec.data].
+     */
+    val dataType: DataTypeSpec? = null,
+)
+
+/**
+ * A validation data type of a stamp, by the FQCN of its class, with its configuration in the shape of
+ * its form - which is what `createValidationStampById` parses.
+ *
+ * @property config Configuration, `null` for a type which takes none (metrics, text)
+ */
+data class DataTypeSpec(
+    val id: String,
+    val config: Map<String, Any?>? = null,
 )
 
 /**
@@ -575,6 +591,9 @@ data class CHMLSpec(
     val warningValue: Int,
     val warningPassesAutoPromotion: Boolean = false,
 )
+
+/** FQCN of the CHML validation data type. */
+const val CHML_DATA_TYPE_ID = "net.nemerosa.ontrack.extension.general.validation.CHMLValidationDataType"
 
 /**
  * CHML severity levels, as `CHML` on the server side.
@@ -728,6 +747,12 @@ data class ValidationSpec(
     val description: String = "",
     val evidence: List<EvidenceSpec> = emptyList(),
     val statusChanges: List<StatusChangeSpec> = emptyList(),
+    /**
+     * Data of the run (#2279), in the shape of the form of the data type of the stamp - a CHML one,
+     * or [ValidationStampSpec.dataType]. The status is still the declared one: it must be the one the
+     * stamp computes from the data.
+     */
+    val data: Map<String, Any?>? = null,
 )
 
 /**

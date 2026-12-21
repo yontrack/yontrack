@@ -8,6 +8,7 @@ import Duration from "@components/common/Duration";
 import {buildKnownName} from "@components/common/Titles";
 import {validationRunUri} from "@components/common/Links";
 import {bucketCounts, bucketOf, passRate} from "@components/branches/validationRunHistory";
+import {STATUS_COLORS} from "@components/framework/validation-run-data/runDataModel";
 
 /**
  * Maximum number of runs drawn in the History section
@@ -19,9 +20,9 @@ export const HISTORY_MAX_RUNS = 100
  * backgrounds, and of 4.5:1 for a white text on them (WCAG 2.2 AA).
  */
 export const BUCKET_COLORS = {
-    passed: '#237804',
-    warning: '#ad6800',
-    failed: '#cf1322',
+    passed: STATUS_COLORS.PASSED,
+    warning: STATUS_COLORS.WARNING,
+    failed: STATUS_COLORS.FAILED,
 }
 
 const BUCKET_LABELS = {

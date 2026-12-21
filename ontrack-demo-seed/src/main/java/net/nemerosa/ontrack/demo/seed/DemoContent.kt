@@ -143,6 +143,11 @@ object DemoContent {
     const val INTEGRATION_TESTS = "INTEGRATION.TESTS"
     const val SECURITY_SCAN = "SECURITY.SCAN"
     const val SOAK_TEST = "SOAK.TEST"
+    const val BUNDLE_SIZE = "BUNDLE.SIZE"
+    const val COVERAGE = "COVERAGE"
+    const val A11Y_CHECKS = "A11Y.CHECKS"
+    const val WEB_VITALS = "WEB.VITALS"
+    const val RELEASE_NOTES = "RELEASE.NOTES"
 
     /**
      * The `tests` stamp of [VISITS], of the test summary data type: its runs carry the counts of the
@@ -745,6 +750,61 @@ object DemoContent {
     )
 
     /**
+     * The checks of [UI] whose runs carry data (#2279), one per data type the seed posts: the hover
+     * card of a cell summarises it, against the thresholds of the stamp. None of them gates a
+     * promotion.
+     */
+    private const val GENERAL_VALIDATION = "net.nemerosa.ontrack.extension.general.validation"
+
+    private val bundleSize = ValidationStampSpec(
+        BUNDLE_SIZE,
+        "Size of the production bundle, in kB. Warns above 250, fails above 300.",
+        dataType = DataTypeSpec(
+            "$GENERAL_VALIDATION.ThresholdNumberValidationDataType",
+            mapOf("warningThreshold" to 250, "failureThreshold" to 300, "okIfGreater" to false),
+        ),
+    )
+
+    private val coverage = ValidationStampSpec(
+        COVERAGE,
+        "Line coverage of the unit tests. Warns below 80%, fails below 70%.",
+        dataType = DataTypeSpec(
+            "$GENERAL_VALIDATION.ThresholdPercentageValidationDataType",
+            mapOf("warningThreshold" to 80, "failureThreshold" to 70, "okIfGreater" to true),
+        ),
+    )
+
+    private val a11yChecks = ValidationStampSpec(
+        A11Y_CHECKS,
+        "Accessibility checks passed, out of all of them. Warns below 95%, fails below 90%.",
+        dataType = DataTypeSpec(
+            "$GENERAL_VALIDATION.FractionValidationDataType",
+            mapOf("warningThreshold" to 95, "failureThreshold" to 90, "okIfGreater" to true),
+        ),
+    )
+
+    private val webVitals = ValidationStampSpec(
+        WEB_VITALS,
+        "Core web vitals of the home page, measured on the staging build.",
+        dataType = DataTypeSpec("$GENERAL_VALIDATION.MetricsValidationDataType"),
+    )
+
+    private val releaseNotes = ValidationStampSpec(
+        RELEASE_NOTES,
+        "Release notes written for the build.",
+        dataType = DataTypeSpec("$GENERAL_VALIDATION.TextValidationDataType"),
+    )
+
+    /** The data of a [webVitals] run, in the shape of the form of the metrics type. */
+    private fun webVitalsData(vararg metrics: Pair<String, Double>) = mapOf(
+        "metrics" to metrics.map { (name, value) -> mapOf("name" to name, "value" to value.toString()) },
+    )
+
+    /** The data of a [tolerantSecurityScan] run, in the shape of the form of the CHML type. */
+    private fun chmlData(critical: Int, high: Int, medium: Int, low: Int) =
+        mapOf("CRITICAL" to critical, "HIGH" to high, "MEDIUM" to medium, "LOW" to low)
+
+    /**
      * BRONZE on [UI]: granted by itself once the build has built and its security scan is not red -
      * a [tolerantSecurityScan] in WARNING counts as passed, which is what build 59 shows.
      *
@@ -1255,7 +1315,10 @@ object DemoContent {
                 name = MAIN,
                 description = "Main development branch.",
                 promotionLevels = listOf(bronzeAuto, silver),
-                validationStamps = listOf(buildStamp, unitTests, tolerantSecurityScan),
+                validationStamps = listOf(
+                    buildStamp, unitTests, tolerantSecurityScan,
+                    bundleSize, coverage, a11yChecks, webVitals, releaseNotes,
+                ),
                 builds = listOf(
                     BuildSpec(
                         name = "58",
@@ -1266,7 +1329,22 @@ object DemoContent {
                         validations = listOf(
                             ValidationSpec(BUILD, PASSED),
                             ValidationSpec(UNIT_TESTS, PASSED),
-                            ValidationSpec(SECURITY_SCAN, PASSED),
+                            ValidationSpec(SECURITY_SCAN, PASSED, data = chmlData(0, 0, 3, 5)),
+                            ValidationSpec(BUNDLE_SIZE, PASSED, data = mapOf("value" to 238)),
+                            ValidationSpec(COVERAGE, PASSED, data = mapOf("value" to 82)),
+                            // 3 checks out of 50 failed: 94%, under the 95% of the warning
+                            ValidationSpec(
+                                A11Y_CHECKS, WARNING, "Three images without a text alternative.",
+                                data = mapOf("numerator" to 47, "denominator" to 50),
+                            ),
+                            ValidationSpec(
+                                WEB_VITALS, PASSED,
+                                data = webVitalsData("lcp_ms" to 1840.0, "inp_ms" to 120.0, "cls" to 0.04, "ttfb_ms" to 310.0, "fcp_ms" to 980.0),
+                            ),
+                            ValidationSpec(
+                                RELEASE_NOTES, PASSED,
+                                data = mapOf("value" to "Owner search results:\n- results in a grid on wide screens\n- the pet names next to their owner"),
+                            ),
                         ),
                         links = listOf(BuildRef(SERVICE, MAIN, "104")),
                     ),
@@ -1280,7 +1358,23 @@ object DemoContent {
                             ValidationSpec(BUILD, PASSED),
                             ValidationSpec(UNIT_TESTS, PASSED),
                             // Accepted by the stamp: BRONZE is granted all the same
-                            ValidationSpec(SECURITY_SCAN, WARNING, "One high advisory in a transitive dependency."),
+                            ValidationSpec(
+                                SECURITY_SCAN, WARNING, "One high advisory in a transitive dependency.",
+                                data = chmlData(0, 1, 4, 6),
+                            ),
+                            // The calendar theme grew the bundle past the 250 kB of the warning
+                            ValidationSpec(BUNDLE_SIZE, WARNING, data = mapOf("value" to 271)),
+                            // The dark mode came without its tests: 67%, under the 70% of the failure
+                            ValidationSpec(COVERAGE, FAILED, "The dark mode components have no tests yet.", data = mapOf("value" to 67)),
+                            ValidationSpec(A11Y_CHECKS, PASSED, data = mapOf("numerator" to 50, "denominator" to 50)),
+                            ValidationSpec(
+                                WEB_VITALS, PASSED,
+                                data = webVitalsData("lcp_ms" to 1910.0, "inp_ms" to 135.0, "cls" to 0.05, "ttfb_ms" to 305.0, "fcp_ms" to 1010.0),
+                            ),
+                            ValidationSpec(
+                                RELEASE_NOTES, PASSED,
+                                data = mapOf("value" to "Dark mode for the visit calendar, following the system theme.\nThe contrast of the past visits is fixed in both themes."),
+                            ),
                         ),
                         links = listOf(BuildRef(SERVICE, MAIN, "105")),
                     ),

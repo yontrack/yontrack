@@ -21,12 +21,15 @@ Object.defineProperty(window, 'matchMedia', {
  * focus, and steps aside while the quick transition opened by a click is open.
  */
 
-// History loaded by the hover card (#2278), set by the tests which need one
+// History (#2278) and run data (#2279) loaded by the hover card, set by the tests which need them
 let mockHistory = null
+let mockRunData = null
 
 jest.mock("../../../components/services/GraphQL", () => ({
     useQuery: (query, {initialData = null, condition = true} = {}) => ({
-        data: condition ? (mockHistory ?? initialData) : initialData,
+        data: condition ?
+            ((String(query).includes('ValidationRunCellRunData') ? mockRunData : mockHistory) ?? initialData) :
+            initialData,
         loading: false,
         error: null,
         finished: condition,
@@ -103,6 +106,7 @@ beforeEach(() => {
 afterEach(() => {
     jest.useRealTimers()
     mockHistory = null
+    mockRunData = null
 })
 
 describe('the hover card of a validation cell', () => {
@@ -312,5 +316,44 @@ describe('the run history of a validation cell (#2278)', () => {
         fireEvent.mouseEnter(trigger())
         elapse()
         expect(within(card()).getByTestId('validation-run-cell-card-history')).toHaveTextContent('(last 2 of 250 shown)')
+    })
+})
+
+describe('the run data of a validation cell (#2279)', () => {
+
+    const FINDINGS = 'net.nemerosa.ontrack.extension.findings.validation.FindingsValidationDataType'
+    const TESTS = 'net.nemerosa.ontrack.extension.general.validation.TestSummaryValidationDataType'
+
+    const openCard = () => {
+        renderCell()
+        fireEvent.mouseEnter(trigger())
+        elapse()
+    }
+
+    it('has no Run data section for a run without data', () => {
+        openCard()
+        expect(isShown(card())).toBeTruthy()
+        expect(within(card()).queryByTestId('validation-run-cell-card-run-data')).not.toBeInTheDocument()
+        expect(within(card()).getByRole('link', {name: /Run details/})).toHaveAttribute('href', '/validationRun/42')
+    })
+
+    it('shows the findings of a scan, and links to them in place of the run details', async () => {
+        mockRunData = {
+            descriptor: {id: FINDINGS},
+            data: {levels: {CRITICAL: 2, HIGH: 7, MEDIUM: 18, LOW: 15}, unknown: 0, accepted: 0, kind: 'IMAGE'},
+        }
+        openCard()
+        const section = within(card()).getByTestId('validation-run-cell-card-run-data')
+        expect(await within(section).findByText('Image scan · 42 findings')).toBeInTheDocument()
+        expect(within(card()).getByRole('link', {name: /View 42 findings/})).toHaveAttribute('href', '/validationRun/42')
+        expect(within(card()).queryByRole('link', {name: /Run details/})).not.toBeInTheDocument()
+    })
+
+    it('shows the data of any other type, a passed run included, and keeps the run details', async () => {
+        mockRunData = {descriptor: {id: TESTS}, data: {passed: 412, skipped: 0, failed: 0, total: 412}}
+        openCard()
+        const section = within(card()).getByTestId('validation-run-cell-card-run-data')
+        expect(await within(section).findByText('Tests · 412')).toBeInTheDocument()
+        expect(within(card()).getByRole('link', {name: /Run details/})).toBeInTheDocument()
     })
 })

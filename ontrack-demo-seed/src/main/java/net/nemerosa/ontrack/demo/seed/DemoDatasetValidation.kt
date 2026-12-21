@@ -162,6 +162,14 @@ fun DemoDataset.validate() {
             branch.validationStamps.forEach { checkName(it.name, "Validation stamp") }
             val findingsStamps = branch.validationStamps.filter { it.findings != null }.map { it.name }.toSet()
             val testsStamps = branch.validationStamps.filter { it.tests }.map { it.name }.toSet()
+            // The stamps whose runs may declare their data (#2279)
+            val dataStamps = branch.validationStamps.filter { it.dataType != null || it.chml != null }.map { it.name }.toSet()
+            branch.validationStamps.filter { it.dataType != null }.forEach { stamp ->
+                if (stamp.findings != null || stamp.tests || stamp.chml != null || stamp.onPromotion != null) {
+                    problems += "Validation stamp ${stamp.name} of ${project.name}/${branch.name} declares a data " +
+                            "type, but has one already."
+                }
+            }
             (findingsStamps intersect testsStamps).forEach { stamp ->
                 problems += "Validation stamp $stamp of ${project.name}/${branch.name} is both a " +
                         "security-findings stamp and a tests one; a stamp has one data type."
@@ -419,6 +427,9 @@ fun DemoDataset.validate() {
                         problems += "Build ${build.name} of ${project.name}/${branch.name} " +
                                 "is validated against ${validation.validationStamp} with a status, " +
                                 "but it is a tests stamp: declare a test run instead."
+                    } else if (validation.data != null && validation.validationStamp !in dataStamps) {
+                        problems += "The ${validation.validationStamp} validation of build ${build.name} of " +
+                                "${project.name}/${branch.name} declares data, but the stamp has no data type."
                     }
                 }
                 build.repeatedRuns.forEach { repeated ->

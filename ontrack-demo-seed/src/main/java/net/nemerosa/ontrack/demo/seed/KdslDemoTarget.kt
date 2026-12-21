@@ -540,7 +540,7 @@ class KdslDemoTarget(private val ontrack: Ontrack) : DemoTarget {
          * The CHML validation data type, by its FQCN - `createValidationStampById` does not read the
          * `chml` alias the CI configuration accepts.
          */
-        const val CHML_DATA_TYPE = "net.nemerosa.ontrack.extension.general.validation.CHMLValidationDataType"
+        const val CHML_DATA_TYPE = CHML_DATA_TYPE_ID
 
         /**
          * The event a promotion level's workflow subscription listens to, so that promoting a
@@ -818,6 +818,7 @@ private class KdslDemoBranch(
         tests: Boolean,
         chml: CHMLSpec?,
         onPromotion: OnPromotionSpec?,
+        dataType: DataTypeSpec?,
     ) {
         validationStamps[name] = if (tests) {
             branch.createTestSummaryValidationStamp(name = name, description = description)
@@ -842,7 +843,7 @@ private class KdslDemoBranch(
             branch.createValidationStamp(
                 name = name,
                 description = description,
-                dataType = chml?.let { KdslDemoTarget.CHML_DATA_TYPE },
+                dataType = chml?.let { KdslDemoTarget.CHML_DATA_TYPE } ?: dataType?.id,
                 // The form shape, which is what `createValidationStampById` parses
                 dataTypeConfig = chml?.let {
                     mapOf(
@@ -852,7 +853,7 @@ private class KdslDemoBranch(
                         "warningValue" to it.warningValue,
                         "warningPassesAutoPromotion" to it.warningPassesAutoPromotion,
                     )
-                },
+                } ?: dataType?.config,
             )
         }
     }
@@ -1005,11 +1006,25 @@ private class KdslDemoBuild(val build: Build, private val admin: Ontrack) : Demo
         description: String,
         at: LocalDateTime,
         byPerson: Boolean,
-    ): DemoValidationRun =
-        KdslDemoValidationRun(
-            (if (byPerson) build.asSeenBy(admin) else build).validate(validationStamp, status.name, description, at),
+        data: RunDataSpec?,
+    ): DemoValidationRun {
+        val validator = if (byPerson) build.asSeenBy(admin) else build
+        return KdslDemoValidationRun(
+            if (data != null) {
+                validator.validateWithData(
+                    validationStamp = validationStamp,
+                    dataTypeId = data.dataTypeId,
+                    data = data.data,
+                    status = status.name,
+                    description = description,
+                    dateTime = at,
+                )
+            } else {
+                validator.validate(validationStamp, status.name, description, at)
+            },
             admin,
         )
+    }
 
     /**
      * Polls the property, as the account the seed runs as: the server writes it in the background

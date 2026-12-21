@@ -657,6 +657,8 @@ class InMemoryDemoTarget(
         val nonAgentStamps = mutableSetOf<String>()
         /** Schedules of the stamps, by name. */
         val validationSchedules = mutableMapOf<String, String>()
+        /** Data types of the stamps whose runs may carry data, CHML or other, by name (#2279). */
+        val dataTypeStamps = mutableMapOf<String, String>()
 
         /** A favourite of the seeding account, as [InMemoryProject.favourite] is. */
         var favourite: Boolean = false
@@ -703,15 +705,18 @@ class InMemoryDemoTarget(
             tests: Boolean,
             chml: CHMLSpec?,
             onPromotion: OnPromotionSpec?,
+            dataType: DataTypeSpec?,
         ) {
             checkName(name, "Validation stamp")
             require(name !in validationStamps) { "Validation stamp $name already exists in ${project.name}/${this.name}" }
-            require(listOf(findings != null, tests, chml != null, onPromotion != null).count { it } <= 1) { "A validation stamp has one data type" }
+            require(listOf(findings != null, tests, chml != null, onPromotion != null, dataType != null).count { it } <= 1) { "A validation stamp has one data type" }
             validationStamps += name
             findings?.let { findingsStamps[name] = it }
             if (tests) testsStamps += name
             chml?.let { chmlStamps[name] = it }
             onPromotion?.let { onPromotionStamps[name] = it }
+            dataType?.let { dataTypeStamps[name] = it.id }
+            chml?.let { dataTypeStamps[name] = CHML_DATA_TYPE_ID }
         }
 
         override fun setAutoPromotion(promotionLevel: String, spec: AutoPromotionSpec) {
@@ -1096,8 +1101,15 @@ class InMemoryDemoTarget(
             description: String,
             at: LocalDateTime,
             byPerson: Boolean,
+            data: RunDataSpec?,
         ): DemoValidationRun {
             checkNotAgentEvidence(validationStamp, byPerson)
+            // The server parses the data with the type the run names, and refuses another one
+            if (data != null) {
+                require(branch.dataTypeStamps[validationStamp] == data.dataTypeId) {
+                    "$validationStamp on ${branch.project.name}/${branch.name} does not take data of ${data.dataTypeId}"
+                }
+            }
             require(validationStamp in branch.validationStamps) {
                 "No validation stamp $validationStamp on ${branch.project.name}/${branch.name}"
             }
@@ -1112,7 +1124,7 @@ class InMemoryDemoTarget(
             }
             val validator = if (byPerson) SEED_ACTOR else actor
             entry("validation.run", "validationStamp" to validationStamp, "status" to status, actor = validator)
-            return InMemoryValidation(this, validationStamp, status, at, validator).also { validations += it }
+            return InMemoryValidation(this, validationStamp, status, at, validator, data).also { validations += it }
         }
 
         override fun validateWithTests(run: TestRunSpec, at: LocalDateTime) {
@@ -1168,6 +1180,8 @@ class InMemoryDemoTarget(
         val at: LocalDateTime,
         /** Who recorded the run. */
         val actor: String,
+        /** Data posted with the run (#2279). */
+        val data: RunDataSpec? = null,
     ) : DemoValidationRun {
 
         var status: ValidationStatus = status

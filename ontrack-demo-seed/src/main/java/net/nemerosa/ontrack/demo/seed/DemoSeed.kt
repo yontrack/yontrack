@@ -513,7 +513,7 @@ class DemoSeed(
         spec.scmBranch?.let { branch.configureScmBranch(it) }
         if (spec.favourite) branch.markAsFavourite()
         spec.promotionLevels.forEach { branch.createPromotionLevel(it.name, it.description, it.workflow) }
-        spec.validationStamps.forEach { branch.createValidationStamp(it.name, it.description, it.findings, it.tests, it.chml, it.onPromotion) }
+        spec.validationStamps.forEach { branch.createValidationStamp(it.name, it.description, it.findings, it.tests, it.chml, it.onPromotion, it.dataType) }
         spec.validationStamps.filter { it.nonAgentEvidence }.forEach { branch.restrictEvidenceToNonAgents(it.name) }
         spec.validationStamps.forEach { stamp -> stamp.schedule?.let { branch.setValidationSchedule(stamp.name, it) } }
         // A third pass, after both: auto promotion and promotion dependencies name other promotion
@@ -545,6 +545,10 @@ class DemoSeed(
         // What an agent does itself, and what a person does for it: the agent policy, read off the dataset
         val agentsAdmitted = spec.promotionLevels.filter { it.agentsAdmitted }.map { it.name }.toSet()
         val nonAgentStamps = spec.validationStamps.filter { it.nonAgentEvidence }.map { it.name }.toSet()
+        // The data types of the stamps whose runs may declare their data (#2279)
+        val dataTypeIds = spec.validationStamps.mapNotNull { stamp ->
+            (stamp.dataType?.id ?: stamp.chml?.let { CHML_DATA_TYPE_ID })?.let { stamp.name to it }
+        }.toMap()
         // The condition fails closed, so a promotion to a gated level waits for the assisted change
         val gated = spec.promotionLevels.filter { it.assistedBuildsRequire.isNotEmpty() }.map { it.name }.toSet()
         // Only where an auto promotion can fire - see below
@@ -654,6 +658,9 @@ class DemoSeed(
                     validation.description,
                     creation.plus(step.multipliedBy(index + 1L)),
                     byPerson = byAgent && validation.validationStamp in nonAgentStamps,
+                    data = validation.data?.let { data ->
+                        RunDataSpec(dataTypeIds.getValue(validation.validationStamp), data)
+                    },
                 )
                 // Posted by the pipeline with the run, the evidence comes first; a person then looks
                 // at the run, which is when its status changes and a file attached by mistake goes

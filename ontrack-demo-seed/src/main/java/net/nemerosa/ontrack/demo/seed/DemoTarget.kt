@@ -368,6 +368,7 @@ interface DemoBranch {
      * @param tests Whether the stamp is a `tests` one, of the test summary data type
      * @param chml CHML configuration of the stamp, or null for a stamp without any data type
      * @param onPromotion Configuration of a validation on promotion stamp, or null
+     * @param dataType Any other data type of the stamp, or null - see [ValidationStampSpec.dataType]
      */
     fun createValidationStamp(
         name: String,
@@ -376,6 +377,7 @@ interface DemoBranch {
         tests: Boolean = false,
         chml: CHMLSpec? = null,
         onPromotion: OnPromotionSpec? = null,
+        dataType: DataTypeSpec? = null,
     )
 
     /**
@@ -498,6 +500,7 @@ interface DemoBuild {
      *
      * @param byPerson Whether the run is recorded by the account the seed runs as rather than by
      * whoever created the build - a person, on a stamp taking evidence from non-agents only
+     * @param data Data of the run, or null - see [ValidationSpec.data]
      */
     fun validate(
         validationStamp: String,
@@ -505,6 +508,7 @@ interface DemoBuild {
         description: String,
         at: LocalDateTime,
         byPerson: Boolean = false,
+        data: RunDataSpec? = null,
     ): DemoValidationRun
 
     /**
@@ -749,4 +753,15 @@ fun configurableWidget(
         "variables" to variables,
     ).asJson(),
     layout = layout,
+)
+
+/**
+ * The data of a validation run (#2279), posted with it.
+ *
+ * @property dataTypeId FQCN of the data type of the stamp
+ * @property data Data, in the shape of the form of the type
+ */
+data class RunDataSpec(
+    val dataTypeId: String,
+    val data: Map<String, Any?>,
 )

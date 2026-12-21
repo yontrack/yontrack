@@ -12,6 +12,12 @@ import {buildKnownName} from "@components/common/Titles";
 import {validationRunUri} from "@components/common/Links";
 import {useLoadedPopover} from "@components/common/useLoadedPopover";
 import {HistorySection, useValidationRunCellHistory} from "@components/branches/ValidationRunCellHistory";
+import {
+    RunDataSection,
+    runDataFindingsCount,
+    useValidationRunCellRunData,
+} from "@components/branches/ValidationRunCellRunData";
+import {findingsCountText} from "@components/extension/findings/findingsModel";
 
 /**
  * Header: the stamp and its description, the status of the latest run, the build and the time of
@@ -72,10 +78,12 @@ function RunSection({run}) {
 }
 
 /**
- * Footer: the hint that a click on the cell changes the status, and the links.
+ * Footer: the hint that a click on the cell changes the status, and the link to the run - to its
+ * findings for a security scan (#2279), listed on the run page.
  */
-function FooterSection({run}) {
+function FooterSection({run, runData}) {
     const {token} = theme.useToken()
+    const findings = runDataFindingsCount(runData)
     return (
         <div
             data-testid="validation-run-cell-card-footer"
@@ -90,7 +98,8 @@ function FooterSection({run}) {
         >
             <Typography.Text type="secondary" style={{fontSize: '85%'}}>Click to change the status</Typography.Text>
             <Link href={validationRunUri(run)} style={{display: 'inline-flex', alignItems: 'center', gap: 4}}>
-                Run details <FaArrowRight aria-hidden="true" focusable="false"/>
+                {findings !== null ? `View ${findingsCountText(findings)}` : 'Run details'}
+                {' '}<FaArrowRight aria-hidden="true" focusable="false"/>
             </Link>
         </div>
     )
@@ -98,13 +107,13 @@ function FooterSection({run}) {
 
 /**
  * The sections of the card, in their order of display. Each one returns `null` when it has
- * nothing to show, and is then not drawn. The State (#2283, #2284) and Run data (#2279)
- * sections come with their own issues, at their place in this list:
- * Header, State, Run, Run data, History, Footer.
+ * nothing to show, and is then not drawn. The State section (#2283, #2284) comes with its own
+ * issues, at its place in this list: Header, State, Run, Run data, History, Footer.
  */
 const SECTIONS = [
     HeaderSection,
     RunSection,
+    RunDataSection,
     HistorySection,
     FooterSection,
 ]
@@ -120,7 +129,7 @@ const SECTIONS = [
  *
  * A section which needs more data than the branch page loads gets it from a query run here,
  * conditioned on `popover.requested`, and the card is shown once all of them have finished
- * (#2190): the History section (#2278).
+ * (#2190): the Run data (#2279) and History (#2278) sections.
  *
  * @param build Build of the cell
  * @param validationStamp Validation stamp of the cell
@@ -138,7 +147,11 @@ export default function ValidationRunCellCard({build, validationStamp, run, runS
         run,
         condition: popover.requested,
     })
-    const loaded = historyLoaded
+    const {runData, finished: runDataLoaded} = useValidationRunCellRunData({
+        run,
+        condition: popover.requested,
+    })
+    const loaded = historyLoaded && runDataLoaded
     const popoverProps = popover.props(loaded)
 
     const [open, setOpen] = useState(false)
@@ -196,6 +209,7 @@ export default function ValidationRunCellCard({build, validationStamp, run, runS
                                 run={run}
                                 runStatusCounts={runStatusCounts}
                                 history={history}
+                                runData={runData}
                                 onAllRuns={openAllRuns}
                             />
                         )}

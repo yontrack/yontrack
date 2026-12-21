@@ -310,7 +310,7 @@ export default function ValidationStampHistory({validationStamp}) {
                         key="data"
                         render={(_, run) =>
                             run.data &&
-                            <ValidationRunData data={run.data}/>
+                            <ValidationRunData data={run.data} dataType={validationStamp?.dataType}/>
                         }
                     />
 

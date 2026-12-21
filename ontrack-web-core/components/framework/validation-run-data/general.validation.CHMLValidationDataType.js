@@ -1,13 +1,22 @@
-import {CountTag} from "@components/framework/validation-run-data/CountTag";
-import {Space} from "antd";
+import {SeverityCounts} from "@components/framework/validation-run-data/RunDataParts";
+import {formatCount, severityTotal} from "@components/framework/validation-run-data/runDataModel";
 
-export default function CHMLValidationDataType({levels}) {
+/**
+ * Counts of critical, high, medium and low issues (#2279).
+ *
+ * {"levels":{"CRITICAL":0,"HIGH":3,"MEDIUM":11,"LOW":4}}
+ *
+ * @param size `inline` (default) or `card`
+ * @param config CHML config of the stamp, if any
+ */
+export default function CHMLValidationDataType({levels, size, config}) {
+    const total = severityTotal(levels)
     return (
-        <Space size={0}>
-            <CountTag count={levels.CRITICAL} color="error" title="# of critical issues"/>
-            <CountTag count={levels.HIGH} color="warning" title="# of high severity issues"/>
-            <CountTag count={levels.MEDIUM} color="blue" title="# of medium severity issues"/>
-            <CountTag count={levels.LOW} color="default" title="# of low severity issues"/>
-        </Space>
+        <SeverityCounts
+            levels={levels}
+            size={size}
+            config={config}
+            title={`Issues by severity · ${formatCount(total)}`}
+        />
     )
 }

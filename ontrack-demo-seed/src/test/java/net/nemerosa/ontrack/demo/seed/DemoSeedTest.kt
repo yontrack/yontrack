@@ -59,9 +59,10 @@ private class RecordingDemoTarget(
             description: String,
             at: LocalDateTime,
             byPerson: Boolean,
+            data: RunDataSpec?,
         ): DemoValidationRun {
             record("validate $validationStamp")
-            return delegate.validate(validationStamp, status, description, at, byPerson)
+            return delegate.validate(validationStamp, status, description, at, byPerson, data)
         }
     }
 }
