@@ -18,6 +18,7 @@ import {
     NONE_BEFORE,
     resolvedEntries,
 } from "@components/branches/changelog/changesSinceModel";
+import {clickPopoverClassNames} from "@components/common/clickPopover";
 
 const BRANCH_QUERY = gql`
     query ChangesSinceBranch($id: Int!) {
@@ -201,9 +202,10 @@ export default function BranchChangeLogButton({branch, rangeSelection}) {
                         if (info?.source !== 'menu') setOpen(value)
                     }}
                     trigger={['click']}
+                    classNames={clickPopoverClassNames}
                     menu={{items: entries ? menuItems : [{key: 'loading', disabled: true, label: <Spin size="small"/>}]}}
                 >
-                    <Button data-testid="branch-change-log-since">
+                    <Button data-testid="branch-change-log-since" aria-haspopup="menu" aria-expanded={open}>
                         <Space size={4}>
                             <Typography.Text>Changes since</Typography.Text>
                             <FaCaretDown/>

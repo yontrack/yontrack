@@ -1,3 +1,5 @@
+import {CLICK_POPOVER, isClickPopoverOpen} from "@components/common/clickPopover";
+
 /**
  * Elements of a build row which keep their own behaviour on a click: links, buttons, form controls,
  * whatever is focusable or acts on a click - the stamps, the promotions, the selection checkbox
@@ -49,4 +51,32 @@ export function isRowSelectionClick(event) {
     const selecting = selection && !selection.isCollapsed && selection.toString().length > 0 &&
         (row.contains(selection.anchorNode) || row.contains(selection.focusNode))
     return !selecting
+}
+
+/**
+ * Guard of the selection by a row click, which ignores a click dismissing an open click popover
+ * or dropdown (#2287): it closes the popover, it does not select a build as well. Such a popover
+ * carries the {@link CLICK_POPOVER} marker.
+ *
+ * The popover closes on the `mousedown` already, so by the time of the click there is nothing left
+ * to see: the guard looks at the `pointerdown`, which comes before it, and keeps the answer for the
+ * click which follows. Only for a pointer click - one from the keyboard or a script has no
+ * `pointerdown` of its own.
+ *
+ * - `onPointerDown` - to call on the `pointerdown` of a row
+ * - `isSelectionClick(event)` - to call on the click of a row, whether it toggles its build - see
+ *   {@link isRowSelectionClick} for the other rules
+ */
+export function createRowSelectionGuard() {
+    let dismissing = false
+    return {
+        onPointerDown: () => {
+            dismissing = isClickPopoverOpen()
+        },
+        isSelectionClick: (event) => {
+            const dismissed = dismissing && event.detail > 0
+            dismissing = false
+            return !dismissed && isRowSelectionClick(event)
+        },
+    }
 }

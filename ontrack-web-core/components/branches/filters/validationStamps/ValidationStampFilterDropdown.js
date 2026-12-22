@@ -5,6 +5,7 @@ import SelectableMenuItem from "@components/common/SelectableMenuItem";
 import {isAuthorized} from "@components/common/authorizations";
 import {ValidationStampFilterContext} from "@components/branches/filters/validationStamps/ValidationStampFilterContext";
 import InlineConfirmCommand from "@components/common/InlineConfirmCommand";
+import {clickPopoverClassNames} from "@components/common/clickPopover";
 
 /**
  * @param branch Target branch for the filters
@@ -122,6 +123,7 @@ export default function ValidationStampFilterDropdown({branch}) {
             <Dropdown
                 menu={{items}}
                 trigger={['click']}
+                classNames={clickPopoverClassNames}
                 className="ot-action"
             >
                 <Button>

@@ -1,4 +1,5 @@
-import {isRowSelectionClick} from "@components/branches/buildRowSelection"
+import {createRowSelectionGuard, isRowSelectionClick} from "@components/branches/buildRowSelection"
+import {CLICK_POPOVER} from "@components/common/clickPopover"
 
 /**
  * A row of the builds table, and a click event on one of its descendants - or outside of it, for
@@ -65,6 +66,91 @@ describe('isRowSelectionClick', () => {
     test('the second click of a double click does not toggle again', () => {
         const {click} = setup(`<td id="cell"></td>`)
         expect(isRowSelectionClick(click('cell', 2))).toBe(false)
+    })
+
+})
+
+describe('createRowSelectionGuard', () => {
+
+    afterEach(() => {
+        document.body.innerHTML = ''
+    })
+
+    // The popup of a click popover or dropdown, as antd renders it in a portal: it keeps it in the
+    // DOM once closed, with a `-hidden` class
+    const addPopup = (classes) =>
+        document.body.insertAdjacentHTML('beforeend', `<div id="popup" class="${classes}"><p>Content</p></div>`)
+
+    // A pointer click on a row: `detail` counts the clicks
+    const pointerClick = (guard, click) => {
+        guard.onPointerDown()
+        return guard.isSelectionClick(click)
+    }
+
+    test('a click on the empty space of a row selects', () => {
+        const {click} = setup(`<td id="cell"></td>`)
+        expect(pointerClick(createRowSelectionGuard(), click('cell'))).toBe(true)
+    })
+
+    test.each([
+        ['popover', `ant-popover ${CLICK_POPOVER}`],
+        ['dropdown', `ant-dropdown ${CLICK_POPOVER}`],
+    ])('a click dismissing an open click %s does not select', (_, classes) => {
+        const {click} = setup(`<td id="cell"></td>`)
+        addPopup(classes)
+        const guard = createRowSelectionGuard()
+        guard.onPointerDown()
+        // The popup closes between the pointer down and the click
+        document.getElementById('popup').classList.add('ant-popover-hidden')
+        expect(guard.isSelectionClick(click('cell'))).toBe(false)
+    })
+
+    test('the click after the dismissing one selects again', () => {
+        const {click} = setup(`<td id="cell"></td>`)
+        addPopup(`ant-popover ${CLICK_POPOVER}`)
+        const guard = createRowSelectionGuard()
+        expect(pointerClick(guard, click('cell'))).toBe(false)
+        document.getElementById('popup').classList.add('ant-popover-hidden')
+        expect(pointerClick(guard, click('cell'))).toBe(true)
+    })
+
+    test.each([
+        ['popover', `ant-popover ant-popover-hidden ${CLICK_POPOVER}`],
+        ['dropdown', `ant-dropdown ant-dropdown-hidden ${CLICK_POPOVER}`],
+    ])('a closed click %s, still in the DOM, does not stop the selection', (_, classes) => {
+        const {click} = setup(`<td id="cell"></td>`)
+        addPopup(classes)
+        expect(pointerClick(createRowSelectionGuard(), click('cell'))).toBe(true)
+    })
+
+    test('an open hover card, which closes on its own, does not stop the selection', () => {
+        const {click} = setup(`<td id="cell"></td>`)
+        addPopup('ant-popover')
+        expect(pointerClick(createRowSelectionGuard(), click('cell'))).toBe(true)
+    })
+
+    test('an expanded menu, which is no popover, does not stop the selection', () => {
+        // A submenu title of an inline menu, kept in the DOM of a closed drawer
+        const {click} = setup(`<td id="cell"></td>`)
+        document.body.insertAdjacentHTML('beforeend', `<div aria-haspopup="true" aria-expanded="true">Group</div>`)
+        expect(pointerClick(createRowSelectionGuard(), click('cell'))).toBe(true)
+    })
+
+    test('a click without a pointer, as the keyboard or a script gives, keeps no memory of an earlier one', () => {
+        const {click} = setup(`<td id="cell"></td>`)
+        addPopup(`ant-popover ${CLICK_POPOVER}`)
+        const guard = createRowSelectionGuard()
+        // A pointer down with the popover open, released outside of the row: no click on it
+        guard.onPointerDown()
+        document.getElementById('popup').classList.add('ant-popover-hidden')
+        expect(guard.isSelectionClick(click('cell', 0))).toBe(true)
+    })
+
+    test('the other rules of a row selection click still apply', () => {
+        const {click} = setup(`<td id="cell"></td><td><button id="button">OK</button></td>`)
+        const guard = createRowSelectionGuard()
+        expect(pointerClick(guard, click('button'))).toBe(false)
+        expect(pointerClick(guard, click('cell', 2))).toBe(false)
     })
 
 })

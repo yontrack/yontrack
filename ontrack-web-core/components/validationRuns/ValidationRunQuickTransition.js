@@ -11,6 +11,7 @@ import Link from "next/link";
 import {validationRunUri} from "@components/common/Links";
 import {FaArrowLeft, FaArrowRight, FaCheck, FaComment, FaHistory, FaSyncAlt} from "react-icons/fa";
 import ValidationRunStatusIcon from "@components/validationRuns/ValidationRunStatusIcon";
+import {clickPopoverClassNames} from "@components/common/clickPopover";
 
 const FIXED = 'FIXED'
 
@@ -302,6 +303,7 @@ export default function ValidationRunQuickTransition({run, label, onChange, chil
     const trigger = (
         <Popover
             trigger="click"
+            classNames={clickPopoverClassNames}
             placement="bottom"
             open={open}
             onOpenChange={changeOpen}

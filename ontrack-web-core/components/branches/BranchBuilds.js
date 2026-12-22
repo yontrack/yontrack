@@ -22,7 +22,7 @@ import {useQuery} from "@components/services/GraphQL";
 import AssistedBadge from "@components/extension/scm/assistants/AssistedBadge";
 import ActorBadge from "@components/common/actors/ActorBadge";
 import {AutoRefreshButton} from "@components/common/AutoRefresh";
-import {isRowSelectionClick} from "@components/branches/buildRowSelection";
+import {createRowSelectionGuard} from "@components/branches/buildRowSelection";
 
 const {Column} = Table;
 
@@ -111,6 +111,9 @@ export default function BranchBuilds({
         // Whatever re-renders the rows or the columns: the cells observed may be new ones
     }, [container, toolbar, builds, validationStamps, vsfContext])
 
+    // Selection of a build by a click on its row
+    const [rowSelectionGuard] = useState(createRowSelectionGuard)
+
     // Preferences for the display (filters, options...)
 
     return (
@@ -132,8 +135,10 @@ export default function BranchBuilds({
                     }
                     onRow={build => ({
                         'data-testid': `branch-build-row-${build.id}`,
+                        // A click dismissing a popover does not select (#2287)
+                        onPointerDown: rowSelectionGuard.onPointerDown,
                         onClick: event => {
-                            if (rangeSelection && isRowSelectionClick(event)) {
+                            if (rangeSelection && rowSelectionGuard.isSelectionClick(event)) {
                                 rangeSelection.select(build.id)
                             }
                         },

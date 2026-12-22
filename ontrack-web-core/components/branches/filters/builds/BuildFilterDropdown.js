@@ -6,6 +6,7 @@ import SelectableMenuItem from "@components/common/SelectableMenuItem";
 import BuildFilterDialog, {useBuildFilterDialog} from "@components/branches/filters/builds/BuildFilterDialog";
 import {isAuthorized} from "@components/common/authorizations";
 import {callGraphQL, useQuery} from "@components/services/GraphQL";
+import {clickPopoverClassNames} from "@components/common/clickPopover";
 
 export default function BuildFilterDropdown({branch, selectedBuildFilter, onSelectedBuildFilter, onPermalink}) {
 
@@ -371,6 +372,7 @@ export default function BuildFilterDropdown({branch, selectedBuildFilter, onSele
                     items,
                 }}
                 trigger={['click']}
+                classNames={clickPopoverClassNames}
                 className="ot-action"
             >
                 <Button>

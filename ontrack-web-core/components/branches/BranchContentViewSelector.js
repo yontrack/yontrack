@@ -1,5 +1,6 @@
 import {FaFlask, FaWindowRestore} from "react-icons/fa";
 import {Button, Dropdown, Space, Tooltip, Typography} from "antd";
+import {clickPopoverClassNames} from "@components/common/clickPopover";
 
 /**
  * Selector for the branch content view, rendered in the command bar of the branch view.
@@ -43,6 +44,7 @@ export default function BranchContentViewSelector({views, selectedViewKey, onSel
                         'data-testid': 'branch-content-views',
                     }}
                     trigger={['click']}
+                    classNames={clickPopoverClassNames}
                 >
                     <Button type="text" title="Selection of the way to read this branch">
                         <Space size={8}>
