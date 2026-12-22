@@ -86,7 +86,7 @@ class AvTrailJdbcRepository(
                 id = rs.getString("ID"),
                 project = rs.getString("PROJECT"),
                 branch = rs.getString("BRANCH"),
-                configuration = readJson(rs, "CONFIGURATION").parse<AutoVersioningSourceConfig>(),
+                configuration = readJson(rs, "CONFIGURATION")!!.parse<AutoVersioningSourceConfig>(),
                 orderId = rs.getString("ORDER_ID"),
                 rejectionReason = rs.getString("REJECTION_REASON")
             )

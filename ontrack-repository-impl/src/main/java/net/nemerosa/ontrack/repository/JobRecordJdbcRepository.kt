@@ -203,7 +203,7 @@ class JobRecordJdbcRepository(dataSource: DataSource) : AbstractJdbcRepository(d
             id = rs.getString("JOB_KEY"),
         ),
         description = rs.getString("DESCRIPTION"),
-        schedule = readSchedule(readJson(rs, "SCHEDULE")),
+        schedule = readSchedule(readJson(rs, "SCHEDULE")!!),
         paused = rs.getBoolean("PAUSED"),
         nextFireTime = rs.getLong("NEXT_FIRE_TIME").takeIf { !rs.wasNull() && it > 0 }?.let { Time.from(it) },
         runningOn = rs.getString("RUNNING_ON"),

@@ -16,13 +16,13 @@ class ConfigurationJdbcRepository(
         namedParameterJdbcTemplate!!.query(
             "SELECT * FROM CONFIGURATIONS WHERE TYPE = :type ORDER BY NAME",
             params("type", configurationClass.name)
-        ) { rs, _ -> readJson(configurationClass, rs, "content") }
+        ) { rs, _ -> readJson(configurationClass, rs, "content")!! }
 
     override fun <T : Configuration<T>> find(configurationClass: Class<T>, name: String): T? =
         getFirstItem<T>(
             "SELECT * FROM CONFIGURATIONS WHERE TYPE = :type AND NAME = :name",
             params("type", configurationClass.name).addValue("name", name)
-        ) { rs, _ -> readJson(configurationClass, rs, "content") }
+        ) { rs, _ -> readJson(configurationClass, rs, "content")!! }
 
     override fun <T : Configuration<T>> save(configuration: T): T {
         val params = params("type", configuration.javaClass.name).addValue("name", configuration.name)
@@ -61,7 +61,7 @@ class ConfigurationJdbcRepository(
             params("type", configurationClass.name)
         ) { rs ->
             val id = rs.getInt("id")
-            val content = readJson(rs, "content")
+            val content = readJson(rs, "content")!!
             val newValue = migration(content)
             if (newValue != null) {
                 namedParameterJdbcTemplate!!.update(

@@ -47,7 +47,7 @@ class AutoVersioningTrackingStoreMigration(
         ) { rs ->
             val id = rs.getInt("ID")
             val promotionRunId = rs.getInt("PROMOTION_RUN")
-            val data = readJson(rs, "DATA")
+            val data = readJson(rs, "DATA")!!
 
             val run = promotionRunJdbcRepositoryAccessor.getPromotionRun(ID.of(promotionRunId))
 

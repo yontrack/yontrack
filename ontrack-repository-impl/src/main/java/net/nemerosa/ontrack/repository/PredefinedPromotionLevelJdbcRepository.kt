@@ -54,7 +54,7 @@ class PredefinedPromotionLevelJdbcRepository(dataSource: DataSource) :
         return getFirstItem(
             "SELECT * FROM PREDEFINED_PROMOTION_LEVELS WHERE ID = :id",
             mapOf("id" to id.value)
-        ) { rs, _ -> toPredefinedPromotionLevel(rs) }
+        ) { rs, _ -> toPredefinedPromotionLevel(rs) }!!
     }
 
     override fun findPredefinedPromotionLevels(name: String): List<PredefinedPromotionLevel> {
@@ -80,7 +80,7 @@ class PredefinedPromotionLevelJdbcRepository(dataSource: DataSource) :
         return getFirstItem(
             "SELECT IMAGETYPE, IMAGEBYTES FROM PREDEFINED_PROMOTION_LEVELS WHERE ID = :id",
             params("id", id.value)
-        ) { rs: ResultSet?, rowNum: Int -> toDocument(rs) } ?: Document.EMPTY
+        ) { rs: ResultSet, rowNum: Int -> toDocument(rs) } ?: Document.EMPTY
     }
 
     override fun savePredefinedPromotionLevel(predefinedPromotionLevel: PredefinedPromotionLevel) {

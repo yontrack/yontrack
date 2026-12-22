@@ -108,7 +108,7 @@ class SCMBuildCommitIndexServiceImpl(
                     buildId = rs.getInt("BUILD_ID"),
                     commitId = rs.getString("COMMIT_ID"),
                     commitTimestamp = rs.readLocalDateTimeNotNull("COMMIT_TIMESTAMP"),
-                    commitData = readJson(rs, "COMMIT_DATA"),
+                    commitData = readJson(rs, "COMMIT_DATA")!!,
                 )
             }
         )

@@ -122,7 +122,7 @@ class StorageJdbcRepository(
         }
 
         return namedParameterJdbcTemplate!!.query(sql, params) { rs, _ ->
-            rs.getString("NAME") to readJson(rs, "DATA")
+            rs.getString("NAME") to readJson(rs, "DATA")!!
         }.toMap()
     }
 
@@ -146,7 +146,7 @@ class StorageJdbcRepository(
 
         namedParameterJdbcTemplate!!.query(sql, params) { rs ->
             val key = rs.getString("NAME")
-            val node = readJson(rs, "DATA")
+            val node = readJson(rs, "DATA")!!
             code(key, node)
         }
     }
@@ -179,7 +179,7 @@ class StorageJdbcRepository(
             params("store", store)
         ) { rs: ResultSet ->
             val name = rs.getString("NAME")
-            val node = readJson(rs, "DATA")
+            val node = readJson(rs, "DATA")!!
             results[name] = node
         }
         return results

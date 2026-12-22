@@ -135,7 +135,7 @@ class BuildFilterJdbcRepository(
             rs.getInt("branchId"),
             rs.getString("name"),
             rs.getString("type"),
-            readJson(rs, "data")
+            readJson(rs, "data")!!
         )
     }
 }

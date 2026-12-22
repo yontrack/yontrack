@@ -126,7 +126,7 @@ class EntityStoreJdbcRepository(dataSource: DataSource) : AbstractJdbcRepository
             "SELECT DATA FROM ENTITY_STORE $context WHERE $criteria ORDER BY ID DESC OFFSET :offset LIMIT :size",
             params
         ) { rs: ResultSet, _ ->
-            readJson(rs, "DATA").parseInto(type)
+            readJson(rs, "DATA")!!.parseInto(type)
         }
     }
 
@@ -153,7 +153,7 @@ class EntityStoreJdbcRepository(dataSource: DataSource) : AbstractJdbcRepository
             """,
             params
         ) { rs: ResultSet, _: Int ->
-            val record = readJson(rs, "DATA").parseInto(type)
+            val record = readJson(rs, "DATA")!!.parseInto(type)
             code(record)
         }
     }

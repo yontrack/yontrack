@@ -348,7 +348,7 @@ class AutoVersioningAuditStoreImpl(
         val targetPath = AutoVersioningSourceConfigPath.toString(getJsonStringArray("TARGET_PATHS"))
 
         val additionalPaths =
-            readJson(this, "ADDITIONAL_PATHS").values().map {
+            readJson(this, "ADDITIONAL_PATHS")!!.values().map {
                 it.parse<AutoVersioningSourceConfigPath>()
             }
 

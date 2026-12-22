@@ -70,7 +70,7 @@ class SlotAdmissionRuleConfigRepository(
         name = rs.getString("name"),
         description = rs.getString("description"),
         ruleId = rs.getString("rule_id"),
-        ruleConfig = readJson(rs, "rule_config")
+        ruleConfig = readJson(rs, "rule_config")!!
     )
 
     fun deleteAdmissionRuleConfig(config: SlotAdmissionRuleConfig) {

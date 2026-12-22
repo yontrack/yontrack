@@ -248,7 +248,7 @@ class EntityDataStoreJdbcRepository(
             rs.getString("NAME"),
             rs.getString("GROUPID"),
             readSignature(rs),
-            readJson(rs, "JSON")
+            readJson(rs, "JSON")!!
         )
     }
 

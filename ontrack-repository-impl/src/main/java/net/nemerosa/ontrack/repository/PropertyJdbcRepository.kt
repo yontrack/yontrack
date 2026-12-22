@@ -223,7 +223,7 @@ class PropertyJdbcRepository(
             typeName,
             entityType,
             entityId!!,
-            readJson(rs, "json")
+            readJson(rs, "json")!!
         )
     }
 

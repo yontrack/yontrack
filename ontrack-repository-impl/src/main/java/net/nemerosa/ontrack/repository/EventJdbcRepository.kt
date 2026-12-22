@@ -339,7 +339,7 @@ class EventJdbcRepository(
             LIMIT 1
         """,
         params("entityId", entityId.get()).addValue("eventType", eventType.id)
-    ) { rs: ResultSet?, _: Int -> readSignature(rs, "event_time", "event_user", "actor") }
+    ) { rs: ResultSet, _: Int -> readSignature(rs, "event_time", "event_user", "actor") }
 
     override fun getLastEvent(
         entityType: ProjectEntityType,
@@ -406,7 +406,7 @@ class EventJdbcRepository(
 
     private fun loadValues(rs: ResultSet): Map<String, NameValue> {
         val map: MutableMap<String, NameValue> = LinkedHashMap()
-        val node = readJson(rs, "event_values")
+        val node = readJson(rs, "event_values")!!
         val i = node.properties().iterator()
         while (i.hasNext()) {
             val (key, nameValue) = i.next()

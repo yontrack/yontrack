@@ -286,7 +286,7 @@ class SearchDocumentJdbcRepository(
         },
         title = rs.getString("TITLE"),
         text = rs.getString("TEXT"),
-        data = readJson(rs, "DATA"),
+        data = readJson(rs, "DATA")!!,
         updatedAt = rs.getObject("UPDATED_AT", LocalDateTime::class.java),
         score = rs.getDouble("SCORE"),
         highlight = if (highlight) {

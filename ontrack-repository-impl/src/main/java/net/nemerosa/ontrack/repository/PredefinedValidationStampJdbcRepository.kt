@@ -79,7 +79,7 @@ class PredefinedValidationStampJdbcRepository(
         return getOptional(
             "SELECT IMAGETYPE, IMAGEBYTES FROM PREDEFINED_VALIDATION_STAMPS WHERE ID = :id",
             params("id", id.value)
-        ) { rs: ResultSet?, _: Int -> toDocument(rs) }.orElse(Document.EMPTY)
+        ) { rs: ResultSet, _: Int -> toDocument(rs) }.orElse(Document.EMPTY)
     }
 
     override fun savePredefinedValidationStamp(stamp: PredefinedValidationStamp) {

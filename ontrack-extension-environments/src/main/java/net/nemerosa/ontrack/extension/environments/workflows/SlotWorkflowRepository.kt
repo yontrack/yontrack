@@ -95,7 +95,7 @@ class SlotWorkflowRepository(
         id = rs.getString("id"),
         slot = slotRepository.getSlotById(rs.getString("slot_id")),
         trigger = SlotPipelineStatus.valueOf(rs.getString("trigger")),
-        workflow = readJson(rs, "workflow").parse(),
+        workflow = readJson(rs, "workflow")!!.parse(),
         pauseMs = rs.getLong("pause_ms"),
     )
 

@@ -168,7 +168,7 @@ class WorkflowInstanceRepository(
         ) { rsn, _ ->
             rsn.getString("INSTANCE_ID") to (rsn.getString("CONTEXT_ID")!! to TemplatingContextData(
                 id = rsn.getString("HANDLER_ID"),
-                data = readJson(rsn, "DATA"),
+                data = readJson(rsn, "DATA")!!,
             ))
         }.groupBy({ it.first }, { it.second })
 
@@ -254,7 +254,7 @@ class WorkflowInstanceRepository(
         ) { rsn, _ ->
             rsn.getString("CONTEXT_ID")!! to TemplatingContextData(
                 id = rsn.getString("HANDLER_ID"),
-                data = readJson(rsn, "DATA"),
+                data = readJson(rsn, "DATA")!!,
             )
         }.toMap()
         return toWorkflowInstance(rs, nodesExecutions, contexts)
@@ -278,8 +278,8 @@ class WorkflowInstanceRepository(
         triggerId = getString("TRIGGER_ID"),
         triggerData = readJson(this, "TRIGGER_DATA"),
         timestamp = readLocalDateTimeNotNull("TIMESTAMP"),
-        workflow = readJson(this, "WORKFLOW"),
-        event = readJson(this, "EVENT"),
+        workflow = readJson(this, "WORKFLOW")!!,
+        event = readJson(this, "EVENT")!!,
     )
 
     private fun toWorkflowInstanceNode(rsn: ResultSet) = WorkflowInstanceNode(
@@ -370,7 +370,7 @@ class WorkflowInstanceRepository(
                 "instanceId" to instanceId,
             )
         ) { rs, _ ->
-            readJson(rs, "EVENT").parse<SerializableEvent>()
+            readJson(rs, "EVENT")!!.parse<SerializableEvent>()
         }.first()
         // Merging the two events
         val mergedEvent: SerializableEvent = existingEvent.merge(event)
