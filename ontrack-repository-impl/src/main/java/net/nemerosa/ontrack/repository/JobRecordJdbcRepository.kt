@@ -95,12 +95,14 @@ class JobRecordJdbcRepository(dataSource: DataSource) : AbstractJdbcRepository(d
         )
     }
 
+    // STOP_REQUESTED is left as it is: the run is seen running before its start is recorded, and a stop
+    // requested meanwhile is for this run (#2290). The end of every run clears it.
     override fun startRun(scheduler: String, key: JobKey, startedAt: LocalDateTime) {
         namedParameterJdbcTemplate!!.update(
             """
                 UPDATE JOBS
                 SET RUN_COUNT = RUN_COUNT + 1, LAST_RUN_DATE = :startedAt,
-                    PROGRESS_PERCENTAGE = NULL, PROGRESS_MESSAGE = NULL, STOP_REQUESTED = FALSE
+                    PROGRESS_PERCENTAGE = NULL, PROGRESS_MESSAGE = NULL
                 $WHERE_KEY
             """,
             keyParams(scheduler, key).addValue("startedAt", Time.store(startedAt)),

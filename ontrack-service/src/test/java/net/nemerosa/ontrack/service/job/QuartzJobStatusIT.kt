@@ -8,6 +8,7 @@ import net.nemerosa.ontrack.it.waitUntil
 import net.nemerosa.ontrack.job.*
 import net.nemerosa.ontrack.model.job.JobHistoryItemStatus
 import net.nemerosa.ontrack.model.job.JobHistoryService
+import net.nemerosa.ontrack.repository.JobRecordRepository
 import net.nemerosa.ontrack.test.TestUtils.uid
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -54,6 +55,12 @@ class QuartzJobStatusIT : AbstractServiceTestSupport() {
 
     @Autowired
     private lateinit var quartz: Scheduler
+
+    @Autowired
+    private lateinit var jobRecordRepository: JobRecordRepository
+
+    @Autowired
+    private lateinit var jobSchedulerName: JobSchedulerName
 
     private val scheduled = mutableListOf<JobKey>()
 
@@ -290,6 +297,17 @@ class QuartzJobStatusIT : AbstractServiceTestSupport() {
             assertTrue(jobScheduler.stop(job.key), "Stop requested")
             assertEquals(true, column(job, "STOP_REQUESTED"), "Stop requested in JOBS")
         }
+    }
+
+    @Test
+    fun `A stop requested before the start of the run is recorded is kept for the run (#2290)`() {
+        val job = schedule(TestJob())
+        // The run is already seen running, as soon as it is fired, before its start is recorded
+        requestStopAsAnotherReplica(job)
+        jobRecordRepository.startRun(jobSchedulerName.value, job.key, Time.now())
+        assertEquals(true, column(job, "STOP_REQUESTED"), "The stop request survives the start of the run")
+        jobRecordRepository.endRun(jobSchedulerName.value, job.key, durationMs = 0, error = "Stopped", timedOut = false)
+        assertEquals(false, column(job, "STOP_REQUESTED"), "The stop request is cleared at the end of the run")
     }
 
     @Test

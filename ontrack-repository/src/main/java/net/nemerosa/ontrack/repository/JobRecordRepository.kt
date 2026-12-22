@@ -55,7 +55,8 @@ interface JobRecordRepository {
     fun delete(scheduler: String, id: Int)
 
     /**
-     * Records the start of a run: one more run, its start, no progress yet, no stop requested.
+     * Records the start of a run: one more run, its start, no progress yet. A stop already requested
+     * is kept: the run is seen running before its start is recorded, and the stop is for this run (#2290).
      */
     fun startRun(scheduler: String, key: JobKey, startedAt: LocalDateTime)
 
