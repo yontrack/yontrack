@@ -58,8 +58,8 @@ test('scheduled and superseded validations, and the promotions which require the
     const branchPage = new BranchPage(page, branch)
     await branchPage.goTo()
 
-    // Header
-    await expect(page.getByTestId(`validation-stamp-scheduled-badge-${nightly.id}`))
+    // Header - the sticky header of the table draws its header row twice
+    await expect(page.getByTestId(`validation-stamp-scheduled-badge-${nightly.id}`).first())
         .toHaveAccessibleName(/^NIGHTLY: Runs on a schedule on the latest build: Every day at 02:00/)
 
     // Cells
