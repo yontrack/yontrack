@@ -1,12 +1,10 @@
 import {useState} from "react";
 import {useRouter} from "next/router";
 import {Button, Dropdown, message, Popover, Space, Spin, Typography} from "antd";
-import {FaCaretDown, FaChevronLeft, FaFilter, FaPlus} from "react-icons/fa";
+import {FaCaretDown, FaPlus} from "react-icons/fa";
 import {gql} from "graphql-request";
 import {callGraphQL, useQuery} from "@components/services/GraphQL";
 import {scmChangeLogUri} from "@components/common/Links";
-import {PromotionLevelImage} from "@components/promotionLevels/PromotionLevelImage";
-import TimestampText from "@components/common/TimestampText";
 import FormDialog, {useFormDialog} from "@components/form/FormDialog";
 import {StandardBuildFilterFields} from "@components/framework/build-filter/net.nemerosa.ontrack.service.StandardBuildFilterProvider";
 import {singleBuildCriteria} from "@components/framework/build-filter/singleBuildFilter";
@@ -14,11 +12,11 @@ import {
     BUILD_BEFORE_FIELDS,
     changesSinceEntries,
     changesSinceQuery,
-    distanceText,
     NONE_BEFORE,
     resolvedEntries,
 } from "@components/branches/changelog/changesSinceModel";
 import {clickPopoverClassNames} from "@components/common/clickPopover";
+import ChangesSinceEntry, {ChangesSinceRow} from "@components/branches/changelog/ChangesSinceEntry";
 
 const BRANCH_QUERY = gql`
     query ChangesSinceBranch($id: Int!) {
@@ -48,39 +46,6 @@ const NEW_FILTER_QUERY = gql`
         }
     }
 `
-
-const entryIcon = (entry) => {
-    switch (entry.group) {
-        case 'promotion':
-            return <PromotionLevelImage promotionLevel={entry.promotionLevel} size={16}/>
-        case 'filter':
-            return <FaFilter/>
-        default:
-            return <FaChevronLeft/>
-    }
-}
-
-const entryLabel = (entry, loading) =>
-    <Space size={8} data-testid={`changes-since-${entry.key}`}>
-        <Space orientation="vertical" size={0}>
-            <Typography.Text disabled={!!entry.disabledReason}>{entry.label}</Typography.Text>
-            <Typography.Text type="secondary" style={{fontSize: 12}}>
-                {
-                    entry.build ?
-                        <>
-                            {entry.build.displayName ?? entry.build.name}
-                            {' · '}
-                            <TimestampText value={entry.build.creation?.time} format="D MMM HH:mm"/>
-                        </> :
-                        (entry.disabledReason ?? (loading ? <Spin size="small"/> : ''))
-                }
-            </Typography.Text>
-        </Space>
-        {
-            entry.build &&
-            <Typography.Text type="secondary" style={{fontSize: 12}}>{distanceText(entry.distance)}</Typography.Text>
-        }
-    </Space>
 
 /**
  * The Change log button of the branch page, shared by its views.
@@ -156,9 +121,8 @@ export default function BranchChangeLogButton({branch, rangeSelection}) {
 
     const menuItem = (entry) => ({
         key: entry.key,
-        icon: entryIcon(entry),
         disabled: !entry.build,
-        label: entryLabel(entry, resolving),
+        label: <ChangesSinceEntry entry={entry} loading={resolving}/>,
         onClick: () => entry.build && goTo(entry.build.id),
     })
 
@@ -182,8 +146,7 @@ export default function BranchChangeLogButton({branch, rangeSelection}) {
             ...items.filter(it => it.group === 'filter').map(menuItem),
             {
                 key: 'new',
-                icon: <FaPlus/>,
-                label: <span data-testid="changes-since-new">New filter…</span>,
+                label: <ChangesSinceRow testId="changes-since-new" icon={<FaPlus/>}>New filter…</ChangesSinceRow>,
                 onClick: () => {
                     setOpen(false)
                     dialog.start({})

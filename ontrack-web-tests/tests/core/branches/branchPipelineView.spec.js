@@ -222,6 +222,8 @@ test('with one build selected, the change log starts from a reference build', as
     await pipelinePage.checkChangesSinceEntry('previous', {build: builds[2], distance: 1})
     await pipelinePage.checkChangesSinceEntry(`promotion-${gold.id}`, {build: builds[1], distance: 2})
     await pipelinePage.checkChangesSinceEntry(`promotion-${silver.id}`, {reason: 'none before this build'})
+    await pipelinePage.checkChangesSinceBadgeSpacing(gold)
+    await pipelinePage.checkChangesSinceBadgeSpacing(silver)
 
     const changeLogPage = await pipelinePage.goToChangesSince(`promotion-${gold.id}`)
     await expect(page).toHaveURL(new RegExp(`/extension/scm/changelog\\?from=${builds[1].id}&to=${to.id}`))

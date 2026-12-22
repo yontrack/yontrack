@@ -312,6 +312,23 @@ class BranchPipelinePage {
         }
     }
 
+    /**
+     * Checks that the promotion badge of an entry of the "Changes since" dropdown stands apart from
+     * its label (#2295): the badge's box ends at least `gap` pixels before the label starts.
+     */
+    async checkChangesSinceBadgeSpacing(promotionLevel, {gap = 10} = {}) {
+        // The whole menu item: where the badge is rendered within it is what is being checked
+        const item = this.page.getByRole('menuitem')
+            .filter({has: this.changesSinceEntry(`promotion-${promotionLevel.id}`)})
+        const badge = item.getByTestId(`promotion-level-icon-${promotionLevel.id}`)
+        const label = item.getByText(`Last ${promotionLevel.name}`, {exact: true})
+        await expect(badge).toBeVisible()
+        await expect(label).toBeVisible()
+        const badgeBox = await badge.boundingBox()
+        const labelBox = await label.boundingBox()
+        expect(labelBox.x - (badgeBox.x + badgeBox.width)).toBeGreaterThanOrEqual(gap)
+    }
+
     async goToChangesSince(key) {
         await this.changesSinceEntry(key).click()
         const changeLogPage = new SCMChangeLogPage(this.page)
