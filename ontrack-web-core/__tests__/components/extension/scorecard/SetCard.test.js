@@ -74,7 +74,8 @@ describe('The card of a set', () => {
             onSelect={jest.fn()}
             testId="card"
         />)
-        expect(screen.getByTestId('card-headline-text')).toHaveStyle({color})
+        // The inline declaration: jsdom 31 resolves `var()` in the computed style, and the test defines no tokens
+        expect(screen.getByTestId('card-headline-text').style.color).toBe(color)
     })
 
     it('shows the Project set as never judged, with no ring', () => {

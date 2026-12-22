@@ -57,7 +57,8 @@ describe("WidgetDesignerLayout", () => {
         expect(screen.getByTestId("widget-designer-editor")).not.toBeVisible()
         expect(screen.getByTestId("header")).toBeVisible()
         expect(screen.getByTestId("preview-content")).toBeVisible()
-        expect(screen.getByTestId("widget-designer-areas").style.gridTemplateColumns).toBe("minmax(0, 1fr)")
+        // jsdom 31 reads a unitless 0 back as 0px (#2289)
+        expect(screen.getByTestId("widget-designer-areas").style.gridTemplateColumns).toBe("minmax(0px, 1fr)")
 
         // Collapsed: back as it was
         fireEvent.click(toggle)

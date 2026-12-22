@@ -9,16 +9,10 @@ const clearCookies = () => {
     })
 }
 
-const assign = jest.fn()
-
-beforeAll(() => {
-    // jsdom refuses to navigate, and will not let `assign` be spied on either,
-    // so the whole `location` is replaced for the duration of the suite.
-    Object.defineProperty(window, 'location', {
-        configurable: true,
-        value: {...window.location, assign},
-    })
-})
+// jsdom refuses to navigate, and will not let `window.location` be replaced nor `assign` be
+// spied on: the navigation goes through a module of its own, mocked here (#2289).
+jest.mock("../../../components/common/browserNavigation", () => ({assignLocation: jest.fn()}))
+const {assignLocation: assign} = jest.requireMock("../../../components/common/browserNavigation")
 
 beforeEach(() => {
     assign.mockClear()

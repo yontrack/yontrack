@@ -9,6 +9,14 @@ const FIXED = {id: 'FIXED', name: 'Fixed'}
 
 const mark = (name) => screen.getByRole('img', {name})
 
+// A configured colour as jsdom reads it back from a style: jsdom 31 normalises a hex border
+// colour to rgb(), as it always did for a background (#2289).
+const asBorderColor = (color) => {
+    const style = document.createElement('div').style
+    style.borderColor = color
+    return style.borderColor
+}
+
 describe('ValidationRunStatusIcon', () => {
 
     describe('accessible name', () => {
@@ -209,8 +217,8 @@ describe('ValidationRunStatusIcon', () => {
             // proves the component reads the table instead of hardcoding.
             const expected = VALIDATION_RUN_STATUS_CONFIG.FIXED.color
             const borderColor = (c) => c.querySelector('[role="img"]').style.borderColor.toLowerCase()
-            expect(borderColor(light)).toEqual(expected.light.toLowerCase())
-            expect(borderColor(dark)).toEqual(expected.dark.toLowerCase())
+            expect(borderColor(light)).toEqual(asBorderColor(expected.light))
+            expect(borderColor(dark)).toEqual(asBorderColor(expected.dark))
             expect(expected.light).not.toEqual(expected.dark)
         })
     })
@@ -229,23 +237,23 @@ describe('ValidationRunStatusIcon', () => {
         it('picks the dark side of the palette under a dark theme', () => {
             // No `mode` prop: the call sites do not thread the theme through.
             const {container} = inTheme('dark', <ValidationRunStatusIcon statusID={FIXED}/>)
-            expect(borderColor(container)).toEqual(expected.dark.toLowerCase())
+            expect(borderColor(container)).toEqual(asBorderColor(expected.dark))
         })
 
         it('picks the light side under a light theme', () => {
             const {container} = inTheme('light', <ValidationRunStatusIcon statusID={FIXED}/>)
-            expect(borderColor(container)).toEqual(expected.light.toLowerCase())
+            expect(borderColor(container)).toEqual(asBorderColor(expected.light))
         })
 
         it('lets an explicit mode pin the mark against the theme', () => {
             // For a mark that must stay readable on a fixed-light surface.
             const {container} = inTheme('dark', <ValidationRunStatusIcon statusID={FIXED} mode="light"/>)
-            expect(borderColor(container)).toEqual(expected.light.toLowerCase())
+            expect(borderColor(container)).toEqual(asBorderColor(expected.light))
         })
 
         it('falls back to light outside any provider, rather than throwing', () => {
             const {container} = render(<ValidationRunStatusIcon statusID={FIXED}/>)
-            expect(borderColor(container)).toEqual(expected.light.toLowerCase())
+            expect(borderColor(container)).toEqual(asBorderColor(expected.light))
         })
     })
 })
