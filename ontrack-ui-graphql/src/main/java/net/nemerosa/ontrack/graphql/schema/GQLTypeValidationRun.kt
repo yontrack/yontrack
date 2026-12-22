@@ -38,7 +38,7 @@ class GQLTypeValidationRun(
     extensionManager,
 ) {
 
-    override fun getTypeName() = VALIDATION_RUN
+    override val typeName: String get() = VALIDATION_RUN
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         newObject()

@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeRateLimit : GQLType {
 
-    override fun getTypeName(): String = RateLimit::class.java.simpleName
+    override val typeName: String get() = RateLimit::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType = GraphQLObjectType.newObject()
         .name(typeName)

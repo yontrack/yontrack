@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component
 
 @Component
 class GQLTypeWebhookAuthenticator : GQLType {
-    override fun getTypeName(): String = "WebhookAuthenticator"
+    override val typeName: String get() = "WebhookAuthenticator"
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

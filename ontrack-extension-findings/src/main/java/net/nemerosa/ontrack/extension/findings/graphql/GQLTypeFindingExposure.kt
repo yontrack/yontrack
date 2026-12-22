@@ -29,7 +29,7 @@ class GQLTypeFindingExposure(
     private val gqlTypeFindingExposurePeriod: GQLTypeFindingExposurePeriod,
 ) : GQLType {
 
-    override fun getTypeName(): String = FindingExposure::class.java.simpleName
+    override val typeName: String get() = FindingExposure::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

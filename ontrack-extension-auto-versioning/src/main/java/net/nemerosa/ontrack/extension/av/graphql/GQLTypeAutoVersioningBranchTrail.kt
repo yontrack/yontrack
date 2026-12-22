@@ -16,7 +16,7 @@ class GQLTypeAutoVersioningBranchTrail(
     private val autoVersioningAuditQueryService: AutoVersioningAuditQueryService,
 ) : GQLType {
 
-    override fun getTypeName(): String = AutoVersioningBranchTrail::class.java.simpleName
+    override val typeName: String get() = AutoVersioningBranchTrail::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

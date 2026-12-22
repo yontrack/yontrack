@@ -16,7 +16,7 @@ class GQLTypeJobCategory(
     private val jobScheduler: JobScheduler,
 ) : GQLType {
 
-    override fun getTypeName(): String = JobCategory::class.java.simpleName
+    override val typeName: String get() = JobCategory::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

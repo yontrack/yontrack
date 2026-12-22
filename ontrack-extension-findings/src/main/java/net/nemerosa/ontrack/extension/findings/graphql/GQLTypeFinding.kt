@@ -47,7 +47,7 @@ class GQLTypeFinding(
     private val paginatedListFactory: GQLPaginatedListFactory,
 ) : GQLType {
 
-    override fun getTypeName(): String = FINDING
+    override val typeName: String get() = FINDING
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

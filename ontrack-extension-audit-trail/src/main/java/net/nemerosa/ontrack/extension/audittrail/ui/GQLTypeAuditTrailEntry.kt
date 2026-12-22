@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeAuditTrailEntry : GQLType {
 
-    override fun getTypeName(): String = getAPITypeName(AuditTrailEntryView::class)
+    override val typeName: String get() = getAPITypeName(AuditTrailEntryView::class)
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLBeanConverter.asObjectType(AuditTrailEntryView::class, cache)

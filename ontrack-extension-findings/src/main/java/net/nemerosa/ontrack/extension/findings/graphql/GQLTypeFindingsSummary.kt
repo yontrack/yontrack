@@ -22,7 +22,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeFindingsSummary : GQLType {
 
-    override fun getTypeName(): String = FindingsSummary::class.java.simpleName
+    override val typeName: String get() = FindingsSummary::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()
@@ -85,7 +85,7 @@ class GQLTypeFindingsSummary : GQLType {
 @Component
 class GQLTypeFindingsBranchSummary : GQLType {
 
-    override fun getTypeName(): String = GQLTypeFindingsSummary.BRANCH_SUMMARY
+    override val typeName: String get() = GQLTypeFindingsSummary.BRANCH_SUMMARY
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()
@@ -131,7 +131,7 @@ class GQLTypeFindingsBranchSummary : GQLType {
 @Component
 class GQLTypeBranchFindingsSummary : GQLType {
 
-    override fun getTypeName(): String = BranchFindingsSummary::class.java.simpleName
+    override val typeName: String get() = BranchFindingsSummary::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()
@@ -192,7 +192,7 @@ data class FindingSeverityCount(
 @Component
 class GQLTypeFindingSeverityCount : GQLType {
 
-    override fun getTypeName(): String = GQLTypeFindingsSummary.SEVERITY_COUNT
+    override val typeName: String get() = GQLTypeFindingsSummary.SEVERITY_COUNT
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

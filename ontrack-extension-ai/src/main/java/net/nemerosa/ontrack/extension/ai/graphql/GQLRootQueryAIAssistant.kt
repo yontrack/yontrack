@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeAIAssistantAvailability : GQLType {
 
-    override fun getTypeName(): String = getAPITypeName(AIAssistantAvailability::class)
+    override val typeName: String get() = getAPITypeName(AIAssistantAvailability::class)
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLBeanConverter.asObjectType(AIAssistantAvailability::class, cache)

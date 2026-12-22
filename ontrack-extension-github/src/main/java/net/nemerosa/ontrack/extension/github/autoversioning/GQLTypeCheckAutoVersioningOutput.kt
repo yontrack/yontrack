@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeCheckAutoVersioningOutput : GQLType {
 
-    override fun getTypeName(): String = getAPITypeName(CheckAutoVersioningOutput::class)
+    override val typeName: String get() = getAPITypeName(CheckAutoVersioningOutput::class)
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLBeanConverter.asObjectType(CheckAutoVersioningOutput::class, cache)

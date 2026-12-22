@@ -18,7 +18,7 @@ class GQLTypeRunInfo(
         const val RUN_INFO = "RunInfo"
     }
 
-    override fun getTypeName() = RUN_INFO
+    override val typeName: String get() = RUN_INFO
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType {
         return newObject()

@@ -19,7 +19,7 @@ class GQLTypeEvidence(
     private val structureService: StructureService,
 ) : GQLType {
 
-    override fun getTypeName(): String = getAPITypeName(EvidenceView::class)
+    override val typeName: String get() = getAPITypeName(EvidenceView::class)
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLBeanConverter.asObjectType(EvidenceView::class, cache) {

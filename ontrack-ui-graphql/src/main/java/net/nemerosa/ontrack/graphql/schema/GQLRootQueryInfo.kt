@@ -31,7 +31,7 @@ class GQLTypeInfo(
     private val gqlTypeVersionInfo: GQLTypeVersionInfo
 ) : GQLType {
 
-    override fun getTypeName(): String = Info::class.java.simpleName
+    override val typeName: String get() = Info::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType = GraphQLObjectType.newObject()
         .name(typeName)
@@ -47,7 +47,7 @@ class GQLTypeInfo(
 
 @Component
 class GQLTypeVersionInfo : GQLType {
-    override fun getTypeName(): String = VersionInfo::class.java.simpleName
+    override val typeName: String get() = VersionInfo::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType = GraphQLObjectType.newObject()
         .name(typeName)

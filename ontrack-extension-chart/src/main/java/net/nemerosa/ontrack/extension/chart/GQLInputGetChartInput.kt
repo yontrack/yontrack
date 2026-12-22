@@ -17,5 +17,5 @@ class GQLInputGetChartInput : GQLInputType<GetChartInput> {
 
     override fun convert(argument: Any?): GetChartInput? = argument?.asJson()?.parse()
 
-    override fun getTypeRef() = GraphQLTypeReference(GetChartInput::class.java.simpleName)
+    override val typeRef: GraphQLTypeReference get() = GraphQLTypeReference(GetChartInput::class.java.simpleName)
 }

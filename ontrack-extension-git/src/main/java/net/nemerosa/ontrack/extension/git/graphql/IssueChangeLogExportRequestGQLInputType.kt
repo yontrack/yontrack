@@ -87,5 +87,5 @@ class IssueChangeLogExportRequestGQLInputType: GQLInputType<IssueChangeLogExport
         }
     }
 
-    override fun getTypeRef()= GraphQLTypeReference(IssueChangeLogExportRequest::class.java.simpleName)
+    override val typeRef: GraphQLTypeReference get() = GraphQLTypeReference(IssueChangeLogExportRequest::class.java.simpleName)
 }

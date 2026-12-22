@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeRankedFinding : GQLType {
 
-    override fun getTypeName(): String = RankedFinding::class.java.simpleName
+    override val typeName: String get() = RankedFinding::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeAutoPromotionBuildConditions : GQLType {
 
-    override fun getTypeName(): String = AutoPromotionBuildConditions::class.java.simpleName
+    override val typeName: String get() = AutoPromotionBuildConditions::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

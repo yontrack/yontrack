@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeReadiness : GQLType {
 
-    override fun getTypeName(): String = Readiness::class.java.simpleName
+    override val typeName: String get() = Readiness::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLBeanConverter.asObjectType(Readiness::class, cache)

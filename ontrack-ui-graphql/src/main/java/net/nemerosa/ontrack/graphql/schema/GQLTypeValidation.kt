@@ -28,7 +28,7 @@ class GQLTypeValidation(
         const val VALIDATION_RUN_STATUS_COUNT = "ValidationRunStatusCount"
     }
 
-    override fun getTypeName() = VALIDATION
+    override val typeName: String get() = VALIDATION
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType = GraphQLObjectType.newObject()
         .name(VALIDATION)

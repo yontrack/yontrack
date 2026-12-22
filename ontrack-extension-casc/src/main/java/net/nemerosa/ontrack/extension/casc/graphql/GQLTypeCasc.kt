@@ -23,7 +23,7 @@ class GQLTypeCasc(
         val instance: Any = "GQLTypeCasc"
     }
 
-    override fun getTypeName(): String = "CasC"
+    override val typeName: String get() = "CasC"
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

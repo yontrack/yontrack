@@ -27,7 +27,7 @@ class GQLTypeUser(
         private const val ARG_PROJECT = "project"
     }
 
-    override fun getTypeName(): String = USER_TYPE
+    override val typeName: String get() = USER_TYPE
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

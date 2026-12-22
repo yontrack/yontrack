@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeAutoPromotionValidationStampCondition : GQLType {
 
-    override fun getTypeName(): String = AutoPromotionValidationStampCondition::class.java.simpleName
+    override val typeName: String get() = AutoPromotionValidationStampCondition::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

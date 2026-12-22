@@ -35,7 +35,7 @@ class GQLTypeEstate(
     private val findingQueryService: FindingQueryService,
 ) : GQLType {
 
-    override fun getTypeName(): String = Estate::class.java.simpleName
+    override val typeName: String get() = Estate::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()
@@ -180,7 +180,7 @@ class GQLTypeEstate(
 @Component
 class GQLTypeEstateMarker : GQLType {
 
-    override fun getTypeName(): String = GQLTypeEstate.ESTATE_MARKER
+    override val typeName: String get() = GQLTypeEstate.ESTATE_MARKER
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()
@@ -219,7 +219,7 @@ class GQLTypeEstateMarker : GQLType {
 @Component
 class GQLTypeEstateReadingConfig : GQLType {
 
-    override fun getTypeName(): String = EstateReadingConfig::class.java.simpleName
+    override val typeName: String get() = EstateReadingConfig::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()
@@ -246,7 +246,7 @@ class GQLTypeEstateReadingConfig : GQLType {
 @Component
 class GQLTypeEstateSecurity : GQLType {
 
-    override fun getTypeName(): String = EstateSecurity::class.java.simpleName
+    override val typeName: String get() = EstateSecurity::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

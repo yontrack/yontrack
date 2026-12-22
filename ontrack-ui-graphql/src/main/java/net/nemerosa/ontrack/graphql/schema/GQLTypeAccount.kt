@@ -24,7 +24,7 @@ class GQLTypeAccount(
     private val fieldContributors: List<GQLFieldContributor>,
 ) : GQLType {
 
-    override fun getTypeName(): String = ACCOUNT
+    override val typeName: String get() = ACCOUNT
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType {
         return GraphQLObjectType.newObject()

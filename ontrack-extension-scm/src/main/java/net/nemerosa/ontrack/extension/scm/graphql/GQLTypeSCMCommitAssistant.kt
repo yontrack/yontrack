@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeSCMCommitAssistant : GQLType {
 
-    override fun getTypeName(): String = SCMCommitAssistant::class.java.simpleName
+    override val typeName: String get() = SCMCommitAssistant::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

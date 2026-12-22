@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeProjectAuthorization : GQLType {
 
-    override fun getTypeName(): String = PROJECT_AUTHORIZATION
+    override val typeName: String get() = PROJECT_AUTHORIZATION
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType {
         return GraphQLObjectType.newObject()

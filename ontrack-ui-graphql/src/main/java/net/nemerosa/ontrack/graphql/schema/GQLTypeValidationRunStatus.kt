@@ -24,7 +24,7 @@ class GQLTypeValidationRunStatus(
     private val gqlInterfaceAuthorizableService: GQLInterfaceAuthorizableService,
 ) : GQLType {
 
-    override fun getTypeName() = VALIDATION_RUN_STATUS
+    override val typeName: String get() = VALIDATION_RUN_STATUS
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType {
         return newObject()

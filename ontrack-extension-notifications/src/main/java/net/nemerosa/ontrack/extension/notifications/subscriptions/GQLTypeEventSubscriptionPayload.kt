@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component
 
 @Component
 class GQLTypeEventSubscriptionPayload : GQLType {
-    override fun getTypeName(): String = EventSubscriptionPayload::class.java.simpleName
+    override val typeName: String get() = EventSubscriptionPayload::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType = GraphQLObjectType.newObject()
         .name(typeName)

@@ -73,7 +73,7 @@ data class GitHubIngestionValidateDataOutput(
 
 @Component
 class GQLTypeGitHubIngestionValidateDataOutput : GQLType {
-    override fun getTypeName(): String = GitHubIngestionValidateDataOutput::class.java.simpleName
+    override val typeName: String get() = GitHubIngestionValidateDataOutput::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLBeanConverter.asObjectType(GitHubIngestionValidateDataOutput::class, cache)

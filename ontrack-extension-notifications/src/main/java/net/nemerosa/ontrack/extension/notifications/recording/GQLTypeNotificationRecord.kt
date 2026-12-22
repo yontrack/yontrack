@@ -16,7 +16,7 @@ class GQLTypeNotificationRecord(
     private val notificationChannelRegistry: NotificationChannelRegistry,
 ) : GQLType {
 
-    override fun getTypeName(): String = NotificationRecord::class.java.simpleName
+    override val typeName: String get() = NotificationRecord::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

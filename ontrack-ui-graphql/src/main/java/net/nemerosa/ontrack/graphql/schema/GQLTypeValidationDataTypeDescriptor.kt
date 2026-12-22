@@ -12,7 +12,7 @@ class GQLTypeValidationDataTypeDescriptor(
         private val extensionFeatureDescription: GQLTypeExtensionFeatureDescription
 ) : GQLType {
 
-    override fun getTypeName() = "ValidationDataTypeDescriptor"
+    override val typeName: String get() = "ValidationDataTypeDescriptor"
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
             GraphQLObjectType.newObject()

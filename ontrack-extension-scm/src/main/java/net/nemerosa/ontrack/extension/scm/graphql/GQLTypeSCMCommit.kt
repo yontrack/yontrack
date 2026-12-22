@@ -18,7 +18,7 @@ class GQLTypeSCMCommit(
     private val scmCommitAssistantService: SCMCommitAssistantService,
 ) : GQLType {
 
-    override fun getTypeName(): String = SCMCommit::class.java.simpleName
+    override val typeName: String get() = SCMCommit::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

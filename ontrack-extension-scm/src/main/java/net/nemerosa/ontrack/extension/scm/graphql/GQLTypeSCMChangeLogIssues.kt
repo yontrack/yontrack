@@ -18,7 +18,7 @@ class GQLTypeSCMChangeLogIssues(
     private val issueServiceConfigurationRepresentationGQLType: IssueServiceConfigurationRepresentationGQLType,
 ) : GQLType {
 
-    override fun getTypeName(): String = SCMChangeLogIssues::class.java.simpleName
+    override val typeName: String get() = SCMChangeLogIssues::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeHookInfoLink : GQLType {
 
-    override fun getTypeName(): String = HookInfoLink::class.java.simpleName
+    override val typeName: String get() = HookInfoLink::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
             GraphQLBeanConverter.asObjectType(HookInfoLink::class, cache)

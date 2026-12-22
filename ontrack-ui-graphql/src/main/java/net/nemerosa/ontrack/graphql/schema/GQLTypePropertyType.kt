@@ -12,7 +12,7 @@ class GQLTypePropertyType(
     private val gqlProjectEntityType: GQLEnumProjectEntityType
 ) : GQLType {
 
-    override fun getTypeName(): String = PropertyType::class.java.simpleName
+    override val typeName: String get() = PropertyType::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

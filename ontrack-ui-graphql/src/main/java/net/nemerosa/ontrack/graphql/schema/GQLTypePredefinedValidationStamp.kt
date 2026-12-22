@@ -13,7 +13,7 @@ class GQLTypePredefinedValidationStamp(
     private val gqlTypeValidationDataTypeConfig: GQLTypeValidationDataTypeConfig,
 ) : GQLType {
 
-    override fun getTypeName(): String = PredefinedValidationStamp::class.java.simpleName
+    override val typeName: String get() = PredefinedValidationStamp::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType = GraphQLObjectType.newObject()
         .name(typeName)

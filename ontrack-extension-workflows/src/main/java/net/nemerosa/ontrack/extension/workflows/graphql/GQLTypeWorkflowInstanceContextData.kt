@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeWorkflowInstanceContextData : GQLType {
 
-    override fun getTypeName(): String = "WorkflowInstanceContextData"
+    override val typeName: String get() = "WorkflowInstanceContextData"
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

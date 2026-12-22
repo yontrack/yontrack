@@ -26,7 +26,7 @@ class GQLTypeFindingHistoryEntry(
     private val gqlTypeFindingAcceptance: GQLTypeFindingAcceptance,
 ) : GQLType {
 
-    override fun getTypeName(): String = FindingHistoryEntry::class.java.simpleName
+    override val typeName: String get() = FindingHistoryEntry::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

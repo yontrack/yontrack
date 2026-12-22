@@ -40,5 +40,5 @@ class GQLTypeSearchResultType(
                 .build()
     }
 
-    override fun getTypeName(): String = SearchResultType::class.java.simpleName
+    override val typeName: String get() = SearchResultType::class.java.simpleName
 }

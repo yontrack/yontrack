@@ -24,7 +24,7 @@ class GQLTypeSCMDecoratedCommit(
     private val scmDetector: SCMDetector,
 ) : GQLType {
 
-    override fun getTypeName(): String = SCMDecoratedCommit::class.java.simpleName
+    override val typeName: String get() = SCMDecoratedCommit::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

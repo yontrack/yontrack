@@ -79,7 +79,7 @@ class GQLInputMetaInfoPropertyItem : GQLInputType<MetaInfoPropertyItem> {
     override fun convert(argument: Any?): MetaInfoPropertyItem? =
         argument?.asJson()?.parse()
 
-    override fun getTypeRef() = GraphQLTypeReference(NAME)
+    override val typeRef: GraphQLTypeReference get() = GraphQLTypeReference(NAME)
 
     companion object {
         const val NAME = "MetaInfoPropertyItemInput"

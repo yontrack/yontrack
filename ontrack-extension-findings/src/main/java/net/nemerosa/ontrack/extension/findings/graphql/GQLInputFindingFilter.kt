@@ -22,5 +22,5 @@ class GQLInputFindingFilter : GQLInputType<FindingFilter> {
     override fun convert(argument: Any?): FindingFilter =
         argument?.asJson()?.parse() ?: FindingFilter()
 
-    override fun getTypeRef() = GraphQLTypeReference(FindingFilter::class.java.simpleName)
+    override val typeRef: GraphQLTypeReference get() = GraphQLTypeReference(FindingFilter::class.java.simpleName)
 }

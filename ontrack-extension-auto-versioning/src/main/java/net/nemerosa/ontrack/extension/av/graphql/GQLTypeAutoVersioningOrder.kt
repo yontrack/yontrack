@@ -17,9 +17,9 @@ class GQLTypeAutoVersioningOrder(
     private val scmDetector: SCMDetector,
 ) : GQLType {
 
-    override fun getTypeName(): String = AutoVersioningOrder::class.java.simpleName
+    override val typeName: String get() = AutoVersioningOrder::class.java.simpleName
 
-    override fun createType(cache: GQLTypeCache?): GraphQLObjectType =
+    override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()
             .name(typeName)
             .description("Auto versioning processing order")

@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeValidationRunStatusID : GQLType {
 
-    override fun getTypeName(): String = VALIDATION_RUN_STATUS_ID
+    override val typeName: String get() = VALIDATION_RUN_STATUS_ID
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType {
         return GraphQLObjectType.newObject()

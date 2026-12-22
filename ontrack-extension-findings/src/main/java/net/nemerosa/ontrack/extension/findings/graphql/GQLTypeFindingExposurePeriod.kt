@@ -32,7 +32,7 @@ class GQLTypeFindingExposurePeriod(
     private val findingPeriodBoundaryService: FindingPeriodBoundaryService,
 ) : GQLType {
 
-    override fun getTypeName(): String = FindingExposurePeriod::class.java.simpleName
+    override val typeName: String get() = FindingExposurePeriod::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()
@@ -112,7 +112,7 @@ class GQLTypeFindingExposurePeriod(
                         GraphQLArgument.newArgument()
                             .name(ARG_FILTER)
                             .description("Build filter, applied by name on the branch of the period")
-                            .type(GraphQLNonNull(inputBuildStandardFilter.getTypeRef()))
+                            .type(GraphQLNonNull(inputBuildStandardFilter.typeRef))
                     )
                     .dataFetcher { env ->
                         val filter = inputBuildStandardFilter.convert(env.getArgument(ARG_FILTER)).data as StandardBuildFilterData

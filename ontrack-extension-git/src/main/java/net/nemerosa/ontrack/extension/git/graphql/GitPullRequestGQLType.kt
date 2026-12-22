@@ -58,7 +58,7 @@ class GitPullRequestGQLType(
         return gitService.findBranchWithGitBranch(project, gitBranch)
     }
 
-    override fun getTypeName(): String = GitPullRequest::class.java.simpleName
+    override val typeName: String get() = GitPullRequest::class.java.simpleName
 
     class Data(
             val parentBranch: Branch,

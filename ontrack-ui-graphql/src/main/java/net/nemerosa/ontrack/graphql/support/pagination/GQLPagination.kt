@@ -13,7 +13,7 @@ class GQLTypePageRequest : GQLType {
         const val PAGE_REQUEST = "PageRequest"
     }
 
-    override fun getTypeName() = PAGE_REQUEST
+    override val typeName: String get() = PAGE_REQUEST
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType {
         return GraphQLObjectType.newObject()
@@ -41,7 +41,7 @@ class GQLTypePageInfo(
         const val PAGE_INFO = "PageInfo"
     }
 
-    override fun getTypeName() = PAGE_INFO
+    override val typeName: String get() = PAGE_INFO
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType {
         return GraphQLObjectType.newObject()

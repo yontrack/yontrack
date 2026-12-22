@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeNotGrantedPromotion : GQLType {
 
-    override fun getTypeName(): String = NotGrantedPromotion::class.java.simpleName
+    override val typeName: String get() = NotGrantedPromotion::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

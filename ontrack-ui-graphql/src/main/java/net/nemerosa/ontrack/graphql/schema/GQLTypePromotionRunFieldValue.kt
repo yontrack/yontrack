@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypePromotionRunFieldValue : GQLType {
 
-    override fun getTypeName(): String = PROMOTION_RUN_FIELD_VALUE
+    override val typeName: String get() = PROMOTION_RUN_FIELD_VALUE
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

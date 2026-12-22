@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component
 
 @Component
 class GQLTypeQueueDispatchResult : GQLType {
-    override fun getTypeName(): String = QueueDispatchResult::class.java.simpleName
+    override val typeName: String get() = QueueDispatchResult::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
             GraphQLBeanConverter.asObjectType(QueueDispatchResult::class, cache)

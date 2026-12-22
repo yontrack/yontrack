@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeJobStateInfo : GQLType {
 
-    override fun getTypeName(): String = "JobStateInfo"
+    override val typeName: String get() = "JobStateInfo"
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

@@ -19,7 +19,7 @@ class GQLTypeJobStatus(
     private val jobHistoryService: JobHistoryService,
 ) : GQLType {
 
-    override fun getTypeName(): String = JobStatus::class.java.simpleName
+    override val typeName: String get() = JobStatus::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

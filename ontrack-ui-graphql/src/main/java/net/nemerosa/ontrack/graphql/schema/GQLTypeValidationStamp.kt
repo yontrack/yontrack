@@ -39,7 +39,7 @@ class GQLTypeValidationStamp(
         extensionManager,
 ) {
 
-    override fun getTypeName() = VALIDATION_STAMP
+    override val typeName: String get() = VALIDATION_STAMP
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType {
         return newObject()

@@ -44,7 +44,7 @@ class GQLTypeProject(
         extensionManager,
 ) {
 
-    override fun getTypeName(): String {
+    override val typeName: String get() {
         return PROJECT
     }
 

@@ -27,7 +27,7 @@ class GQLTypeReading(
     private val scorecardService: ScorecardService,
 ) : GQLType {
 
-    override fun getTypeName(): String = READING
+    override val typeName: String get() = READING
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

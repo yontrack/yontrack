@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeSlotDeploymentCheck : GQLType {
 
-    override fun getTypeName(): String = SlotDeploymentCheck::class.java.simpleName
+    override val typeName: String get() = SlotDeploymentCheck::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

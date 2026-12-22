@@ -14,7 +14,7 @@ class GQLGitHubRepository(
     private val gqlGitHubOwner: GQLGitHubOwner,
 ) : GQLType {
 
-    override fun getTypeName(): String = "GitHubRepository"
+    override val typeName: String get() = "GitHubRepository"
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType = GraphQLObjectType.newObject()
         .name(typeName)

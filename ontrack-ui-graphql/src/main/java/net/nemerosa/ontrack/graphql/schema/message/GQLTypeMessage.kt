@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeMessage : GQLType {
 
-    override fun getTypeName(): String = Message::class.java.simpleName
+    override val typeName: String get() = Message::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

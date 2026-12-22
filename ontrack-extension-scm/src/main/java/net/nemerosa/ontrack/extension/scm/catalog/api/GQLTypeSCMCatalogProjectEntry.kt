@@ -29,7 +29,7 @@ class GQLTypeSCMCatalogProjectEntry(
                     }
                     .build()
 
-    override fun getTypeName(): String = SCM_CATALOG_ENTRY_OR_PROJECT
+    override val typeName: String get() = SCM_CATALOG_ENTRY_OR_PROJECT
 
     companion object {
         val SCM_CATALOG_ENTRY_OR_PROJECT: String = SCMCatalogEntryOrProject::class.java.simpleName

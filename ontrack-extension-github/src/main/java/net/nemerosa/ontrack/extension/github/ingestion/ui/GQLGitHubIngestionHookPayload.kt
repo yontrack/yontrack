@@ -15,7 +15,7 @@ class GQLGitHubIngestionHookPayload(
     private val gqlGitHubRepository: GQLGitHubRepository,
 ) : GQLType {
 
-    override fun getTypeName(): String = "GitHubIngestionHookPayload"
+    override val typeName: String get() = "GitHubIngestionHookPayload"
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType = GraphQLObjectType.newObject()
         .name(typeName)

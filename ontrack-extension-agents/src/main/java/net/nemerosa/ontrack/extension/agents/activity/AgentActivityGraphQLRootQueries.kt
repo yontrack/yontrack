@@ -25,7 +25,7 @@ import java.time.LocalDateTime
 @Component
 class GQLTypeAgentActivityStats : GQLType {
 
-    override fun getTypeName(): String = getAPITypeName(AgentActivityStats::class)
+    override val typeName: String get() = getAPITypeName(AgentActivityStats::class)
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLBeanConverter.asObjectType(AgentActivityStats::class, cache)

@@ -24,7 +24,7 @@ class GQLTypeGitHubEngineConfiguration(
     private val gitHubAppTokenService: GitHubAppTokenService,
 ) : GQLType {
 
-    override fun getTypeName(): String = GitHubEngineConfiguration::class.java.simpleName
+    override val typeName: String get() = GitHubEngineConfiguration::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType = GraphQLObjectType.newObject()
         .name(typeName)

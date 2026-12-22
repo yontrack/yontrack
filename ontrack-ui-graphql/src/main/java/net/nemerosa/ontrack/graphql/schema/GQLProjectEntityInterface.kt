@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component
 class GQLProjectEntityInterface @Autowired
 constructor(private val creation: GQLTypeCreation) : GQLInterface {
 
-    override fun getTypeRef() = GraphQLTypeReference(PROJECT_ENTITY)
+    override val typeRef: GraphQLTypeReference get() = GraphQLTypeReference(PROJECT_ENTITY)
 
     override fun createInterface(): GraphQLInterfaceType {
         return GraphQLInterfaceType.newInterface()

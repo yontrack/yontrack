@@ -16,7 +16,7 @@ class GQLTypeSearchFacet(
     private val searchResultType: GQLTypeSearchResultType,
 ) : GQLType {
 
-    override fun getTypeName(): String = SearchFacet::class.java.simpleName
+    override val typeName: String get() = SearchFacet::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

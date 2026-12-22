@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeBranchInfo : GQLType {
 
-    override fun getTypeName(): String = BranchInfo::class.java.simpleName
+    override val typeName: String get() = BranchInfo::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

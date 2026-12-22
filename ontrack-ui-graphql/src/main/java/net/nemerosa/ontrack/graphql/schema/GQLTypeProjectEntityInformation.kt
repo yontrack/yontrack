@@ -29,7 +29,7 @@ class GQLTypeProjectEntityInformation(
         val entity: ProjectEntity,
     )
 
-    override fun getTypeName(): String = "ProjectEntityInformation"
+    override val typeName: String get() = "ProjectEntityInformation"
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType = GraphQLObjectType.newObject()
         .name(typeName)

@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeSlotAdmissionRuleData : GQLType {
 
-    override fun getTypeName(): String = SlotAdmissionRuleData::class.java.simpleName
+    override val typeName: String get() = SlotAdmissionRuleData::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

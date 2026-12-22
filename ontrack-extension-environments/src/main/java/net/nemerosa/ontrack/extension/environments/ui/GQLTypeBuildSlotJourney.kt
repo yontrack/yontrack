@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeBuildSlotJourney : GQLType {
 
-    override fun getTypeName(): String = BuildSlotJourney::class.java.simpleName
+    override val typeName: String get() = BuildSlotJourney::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

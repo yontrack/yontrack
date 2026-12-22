@@ -22,7 +22,7 @@ import java.time.LocalDateTime
 @Component
 class GQLInputEventFilter : GQLInputType<EventFilter> {
 
-    override fun getTypeRef() = GraphQLTypeReference(TYPE_NAME)
+    override val typeRef: GraphQLTypeReference get() = GraphQLTypeReference(TYPE_NAME)
 
     override fun createInputType(dictionary: MutableSet<GraphQLType>): GraphQLInputType =
         GraphQLInputObjectType.newInputObject()

@@ -25,7 +25,7 @@ class GQLTypeAssistedChange(
     private val structureService: StructureService,
 ) : GQLType {
 
-    override fun getTypeName(): String = "AssistedChange"
+    override val typeName: String get() = "AssistedChange"
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

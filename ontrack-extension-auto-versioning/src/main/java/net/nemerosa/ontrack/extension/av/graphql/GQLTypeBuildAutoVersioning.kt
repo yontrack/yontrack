@@ -25,7 +25,7 @@ class GQLTypeBuildAutoVersioning(
     private val autoVersioningConfigurationService: AutoVersioningConfigurationService,
 ) : GQLType {
 
-    override fun getTypeName(): String = "BuildAutoVersioning"
+    override val typeName: String get() = "BuildAutoVersioning"
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

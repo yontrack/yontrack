@@ -16,7 +16,7 @@ class GQLTypeBranchLink(
         extensionManager.getExtensions(GQLTypeBranchLinkExtension::class.java)
     }
 
-    override fun getTypeName(): String = BranchLink::class.java.simpleName
+    override val typeName: String get() = BranchLink::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

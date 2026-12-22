@@ -38,7 +38,7 @@ data class EventEntity(
 @Component
 class GQLTypeEventEntity : GQLType {
 
-    override fun getTypeName(): String = EventEntity::class.java.simpleName
+    override val typeName: String get() = EventEntity::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

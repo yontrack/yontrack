@@ -30,5 +30,5 @@ class GQLTypeToken : GQLType {
             )
             .build()
 
-    override fun getTypeName(): String = Token::class.java.simpleName
+    override val typeName: String get() = Token::class.java.simpleName
 }

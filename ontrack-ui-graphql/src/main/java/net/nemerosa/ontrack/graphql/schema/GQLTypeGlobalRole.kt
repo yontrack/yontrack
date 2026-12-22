@@ -16,7 +16,7 @@ class GQLTypeGlobalRole(
         private val accountService: AccountService,
 ) : GQLType {
 
-    override fun getTypeName(): String = GLOBAL_ROLE
+    override val typeName: String get() = GLOBAL_ROLE
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType {
         return GraphQLObjectType.newObject()

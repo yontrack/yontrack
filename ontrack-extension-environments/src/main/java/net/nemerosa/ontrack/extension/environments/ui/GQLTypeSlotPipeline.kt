@@ -18,7 +18,7 @@ class GQLTypeSlotPipeline(
     private val slotWorkflowService: SlotWorkflowService,
 ) : GQLType {
 
-    override fun getTypeName(): String = SlotPipeline::class.java.simpleName
+    override val typeName: String get() = SlotPipeline::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

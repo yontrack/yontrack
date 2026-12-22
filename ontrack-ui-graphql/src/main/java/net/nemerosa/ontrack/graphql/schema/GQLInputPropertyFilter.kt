@@ -16,7 +16,7 @@ class GQLInputPropertyFilter(
     private val propertyService: PropertyService
 ) : GQLInputType<PropertyFilter> {
 
-    override fun getTypeRef(): GraphQLTypeReference = GraphQLTypeReference(PropertyFilter::class.java.simpleName)
+    override val typeRef: GraphQLTypeReference get() = GraphQLTypeReference(PropertyFilter::class.java.simpleName)
 
     override fun createInputType(dictionary: MutableSet<GraphQLType>): GraphQLInputType = asInputType(PropertyFilter::class, dictionary)
 

@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component
 class GQLTypeBuildFilterResource(
         private val fieldContributors: List<GQLFieldContributor>,
 ) : GQLType {
-    override fun getTypeName(): String = BuildFilterResource::class.java.simpleName
+    override val typeName: String get() = BuildFilterResource::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType = GraphQLObjectType.newObject()
             .name(typeName)

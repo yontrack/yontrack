@@ -19,7 +19,7 @@ class GQLTypeValidationExpectation(
     private val structureService: StructureService,
 ) : GQLType {
 
-    override fun getTypeName(): String = ValidationExpectation::class.java.simpleName
+    override val typeName: String get() = ValidationExpectation::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

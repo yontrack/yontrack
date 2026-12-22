@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeSCMFileChangeFilter : GQLType {
 
-    override fun getTypeName(): String = SCMFileChangeFilter::class.java.simpleName
+    override val typeName: String get() = SCMFileChangeFilter::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

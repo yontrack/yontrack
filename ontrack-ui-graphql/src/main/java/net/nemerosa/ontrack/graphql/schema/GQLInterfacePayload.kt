@@ -25,7 +25,7 @@ class GQLInterfacePayload : GQLInterface {
             .build()
     }
 
-    override fun getTypeRef() = GraphQLTypeReference(PAYLOAD)
+    override val typeRef: GraphQLTypeReference get() = GraphQLTypeReference(PAYLOAD)
 
     override fun createInterface(): GraphQLInterfaceType = GraphQLInterfaceType.newInterface()
         .name(PAYLOAD)

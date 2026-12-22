@@ -18,7 +18,7 @@ class GQLTypeValidationIssue(
         private val issue: GQLTypeIssue
 ) : GQLType {
 
-    override fun getTypeName(): String = "ValidationIssue"
+    override val typeName: String get() = "ValidationIssue"
 
     override fun createType(cache: GQLTypeCache) = GraphQLObjectType.newObject()
             .name(typeName)

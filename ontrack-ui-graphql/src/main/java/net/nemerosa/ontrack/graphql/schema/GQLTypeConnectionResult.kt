@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeConnectionResult : GQLType {
 
-    override fun getTypeName(): String = ConnectionResult::class.java.simpleName
+    override val typeName: String get() = ConnectionResult::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

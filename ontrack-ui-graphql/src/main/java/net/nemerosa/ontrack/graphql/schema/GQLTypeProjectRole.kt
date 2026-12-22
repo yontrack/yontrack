@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component
  */
 @Component
 class GQLTypeProjectRole : GQLType {
-    override fun getTypeName(): String = PROJECT_ROLE
+    override val typeName: String get() = PROJECT_ROLE
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
             GraphQLObjectType.newObject()

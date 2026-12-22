@@ -19,7 +19,7 @@ class GQLInputEnvironmentFilter : GQLInputType<EnvironmentFilter> {
     override fun convert(argument: Any?): EnvironmentFilter? =
         argument?.asJson()?.parse()
 
-    override fun getTypeRef() = GraphQLTypeReference(
+    override val typeRef: GraphQLTypeReference get() = GraphQLTypeReference(
         EnvironmentFilter::class.java.simpleName
     )
 }

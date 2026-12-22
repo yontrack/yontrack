@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeUserError: GQLType {
 
-    override fun getTypeName(): String = USER_ERROR
+    override val typeName: String get() = USER_ERROR
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
             GraphQLObjectType.newObject()

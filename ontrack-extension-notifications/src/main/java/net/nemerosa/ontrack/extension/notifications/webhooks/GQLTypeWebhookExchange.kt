@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeWebhookExchange : GQLType {
 
-    override fun getTypeName(): String = WebhookExchange::class.java.simpleName
+    override val typeName: String get() = WebhookExchange::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLBeanConverter.asObjectType(WebhookExchange::class, cache)

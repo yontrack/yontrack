@@ -25,7 +25,7 @@ class GQLTypeAgentPolicy(
     private val agentPolicyService: AgentPolicyService,
 ) : GQLType {
 
-    override fun getTypeName(): String = getAPITypeName(AgentProjectPolicy::class)
+    override val typeName: String get() = getAPITypeName(AgentProjectPolicy::class)
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

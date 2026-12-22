@@ -17,7 +17,7 @@ class GQLTypeAutoVersioningAuditEntryState(
     private val gqlEnumAutoVersioningAuditState: GQLEnumAutoVersioningAuditState,
 ) : GQLType {
 
-    override fun getTypeName(): String = AutoVersioningAuditEntryState::class.java.simpleName
+    override val typeName: String get() = AutoVersioningAuditEntryState::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

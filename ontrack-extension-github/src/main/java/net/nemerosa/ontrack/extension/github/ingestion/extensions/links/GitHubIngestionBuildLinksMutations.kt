@@ -73,7 +73,7 @@ data class GitHubIngestionBuildLinksOutput(
 
 @Component
 class GQLTypeGitHubIngestionBuildLinksOutput : GQLType {
-    override fun getTypeName(): String = GitHubIngestionBuildLinksOutput::class.java.simpleName
+    override val typeName: String get() = GitHubIngestionBuildLinksOutput::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLBeanConverter.asObjectType(GitHubIngestionBuildLinksOutput::class, cache)

@@ -81,7 +81,7 @@ class GQLInputCHMLLevel(
     override fun convert(argument: Any?): CHMLLevel =
         argument.asJson().parse()
 
-    override fun getTypeRef() = GraphQLTypeReference(INPUT_NAME)
+    override val typeRef: GraphQLTypeReference get() = GraphQLTypeReference(INPUT_NAME)
 
     companion object {
         private val INPUT_NAME = CHMLLevel::class.java.simpleName

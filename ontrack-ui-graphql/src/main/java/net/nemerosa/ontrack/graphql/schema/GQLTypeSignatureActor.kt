@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeSignatureActor : GQLType {
 
-    override fun getTypeName(): String = SIGNATURE_ACTOR
+    override val typeName: String get() = SIGNATURE_ACTOR
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

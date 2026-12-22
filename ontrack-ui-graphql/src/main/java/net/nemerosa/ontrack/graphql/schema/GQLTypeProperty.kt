@@ -15,7 +15,7 @@ class GQLTypeProperty(
         private val propertyType: GQLTypePropertyType,
 ) : GQLType {
 
-    override fun getTypeName(): String = PROPERTY
+    override val typeName: String get() = PROPERTY
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType {
         return GraphQLObjectType.newObject()

@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeFindingPeriodBoundary : GQLType {
 
-    override fun getTypeName(): String = FindingPeriodBoundary::class.java.simpleName
+    override val typeName: String get() = FindingPeriodBoundary::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

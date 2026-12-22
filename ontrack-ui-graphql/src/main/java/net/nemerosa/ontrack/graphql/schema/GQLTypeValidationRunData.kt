@@ -12,7 +12,7 @@ class GQLTypeValidationRunData(
         private val validationDataTypeDescriptor: GQLTypeValidationDataTypeDescriptor
 ) : GQLType {
 
-    override fun getTypeName() = "ValidationRunData"
+    override val typeName: String get() = "ValidationRunData"
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
             GraphQLObjectType.newObject()

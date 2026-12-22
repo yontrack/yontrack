@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component
 
 @Component
 class GQLTypeEligibleSlotRuleCheck : GQLType {
-    override fun getTypeName(): String = EligibleSlotRuleCheck::class.java.simpleName
+    override val typeName: String get() = EligibleSlotRuleCheck::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

@@ -38,7 +38,7 @@ class GQLTypePromotionLevel(
         extensionManager,
 ) {
 
-    override fun getTypeName(): String = PROMOTION_LEVEL
+    override val typeName: String get() = PROMOTION_LEVEL
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType = GraphQLObjectType.newObject()
             .name(PROMOTION_LEVEL)

@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeTemplatingContextData : GQLType {
 
-    override fun getTypeName(): String = TemplatingContextData::class.java.simpleName
+    override val typeName: String get() = TemplatingContextData::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

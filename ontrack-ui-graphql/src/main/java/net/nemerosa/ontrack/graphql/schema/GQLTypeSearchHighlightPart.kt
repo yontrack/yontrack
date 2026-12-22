@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeSearchHighlightPart : GQLType {
 
-    override fun getTypeName(): String = SearchHighlightPart::class.java.simpleName
+    override val typeName: String get() = SearchHighlightPart::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

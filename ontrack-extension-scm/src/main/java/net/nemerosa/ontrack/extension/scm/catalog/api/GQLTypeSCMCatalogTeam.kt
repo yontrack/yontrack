@@ -52,7 +52,7 @@ class GQLTypeSCMCatalogTeam(
             // OK
             .build()
 
-    override fun getTypeName(): String = SCM_CATALOG_TEAM
+    override val typeName: String get() = SCM_CATALOG_TEAM
 
     companion object {
         val SCM_CATALOG_TEAM: String = SCMCatalogTeam::class.java.simpleName

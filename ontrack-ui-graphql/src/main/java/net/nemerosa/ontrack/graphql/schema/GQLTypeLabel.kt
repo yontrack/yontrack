@@ -17,7 +17,7 @@ class GQLTypeLabel(
     private val projectLabelManagementService: ProjectLabelManagementService,
     private val structureService: StructureService
 ) : GQLType {
-    override fun getTypeName(): String = Label::class.java.simpleName
+    override val typeName: String get() = Label::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLBeanConverter.asObjectTypeBuilder(Label::class, cache)

@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeChartDefinition : GQLType {
 
-    override fun getTypeName(): String = ChartDefinition::class.java.simpleName
+    override val typeName: String get() = ChartDefinition::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLBeanConverter.asObjectType(ChartDefinition::class, cache)

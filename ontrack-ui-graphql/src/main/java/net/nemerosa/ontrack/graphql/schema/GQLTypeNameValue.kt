@@ -7,7 +7,7 @@ import org.springframework.stereotype.Component
 
 @Component
 class GQLTypeNameValue : GQLType {
-    override fun getTypeName(): String = NameValue::class.java.simpleName
+    override val typeName: String get() = NameValue::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
             GraphQLBeanConverter.asObjectType(NameValue::class, cache)

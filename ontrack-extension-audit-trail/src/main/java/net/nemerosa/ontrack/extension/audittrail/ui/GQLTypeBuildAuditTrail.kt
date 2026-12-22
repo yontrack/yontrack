@@ -28,7 +28,7 @@ class GQLTypeBuildAuditTrail(
     private val trailVerificationService: TrailVerificationService,
 ) : GQLType {
 
-    override fun getTypeName(): String = BUILD_AUDIT_TRAIL
+    override val typeName: String get() = BUILD_AUDIT_TRAIL
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

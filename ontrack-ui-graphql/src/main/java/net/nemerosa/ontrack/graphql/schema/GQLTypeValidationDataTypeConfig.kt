@@ -15,7 +15,7 @@ class GQLTypeValidationDataTypeConfig(
     private val validationDataTypeService: ValidationDataTypeService,
 ) : GQLType {
 
-    override fun getTypeName() = ValidationDataTypeConfig::class.simpleName
+    override val typeName: String get() = ValidationDataTypeConfig::class.simpleName!!
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

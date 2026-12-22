@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeServiceConfiguration : GQLType {
 
-    override fun getTypeName() = "ServiceConfiguration"
+    override val typeName: String get() = "ServiceConfiguration"
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
             GraphQLObjectType.newObject()

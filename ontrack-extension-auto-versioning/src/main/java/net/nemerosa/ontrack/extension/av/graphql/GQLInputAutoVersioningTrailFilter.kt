@@ -22,5 +22,5 @@ class GQLInputAutoVersioningTrailFilter : GQLInputType<AutoVersioningTrailFilter
     override fun convert(argument: Any?): AutoVersioningTrailFilter =
         argument?.asJson()?.parse() ?: AutoVersioningTrailFilter()
 
-    override fun getTypeRef() = GraphQLTypeReference(AutoVersioningTrailFilter::class.java.simpleName)
+    override val typeRef: GraphQLTypeReference get() = GraphQLTypeReference(AutoVersioningTrailFilter::class.java.simpleName)
 }

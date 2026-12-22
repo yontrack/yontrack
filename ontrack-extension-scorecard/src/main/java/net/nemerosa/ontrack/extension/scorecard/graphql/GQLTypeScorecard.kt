@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeScorecard : GQLType {
 
-    override fun getTypeName(): String = Scorecard::class.java.simpleName
+    override val typeName: String get() = Scorecard::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()
@@ -34,7 +34,7 @@ class GQLTypeScorecard : GQLType {
 @Component
 class GQLTypeScorecardSet : GQLType {
 
-    override fun getTypeName(): String = ScorecardSet::class.java.simpleName
+    override val typeName: String get() = ScorecardSet::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

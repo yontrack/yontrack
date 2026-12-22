@@ -14,7 +14,7 @@ class GQLInputBuildStandardFilter(
     private val buildFilterService: BuildFilterService
 ) : GQLInputType<BuildFilterProviderData<*>> {
 
-    override fun getTypeRef(): GraphQLTypeReference {
+    override val typeRef: GraphQLTypeReference get() {
         return GraphQLTypeReference(STANDARD_BUILD_FILTER)
     }
 

@@ -51,7 +51,7 @@ class GQLTypeBuild(
     extensionManager,
 ) {
 
-    override fun getTypeName() = BUILD
+    override val typeName: String get() = BUILD
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType {
         return newObject()

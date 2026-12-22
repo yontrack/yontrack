@@ -18,5 +18,5 @@ class GQLInputWebhookExchangeFilter : GQLInputType<WebhookExchangeFilter> {
     override fun convert(argument: Any?): WebhookExchangeFilter? =
         argument?.asJson()?.parse() ?: WebhookExchangeFilter()
 
-    override fun getTypeRef() = GraphQLTypeReference(WebhookExchangeFilter::class.java.simpleName)
+    override val typeRef: GraphQLTypeReference get() = GraphQLTypeReference(WebhookExchangeFilter::class.java.simpleName)
 }

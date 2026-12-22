@@ -20,7 +20,7 @@ class GQLInputBuildGenericFilter(
         private val buildFilterService: BuildFilterService
 ) : GQLInputType<BuildFilterProviderData<*>> {
 
-    override fun getTypeRef() = GraphQLTypeReference(GENERIC_BUILD_FILTER)
+    override val typeRef: GraphQLTypeReference get() = GraphQLTypeReference(GENERIC_BUILD_FILTER)
 
     override fun createInputType(dictionary: MutableSet<GraphQLType>): GraphQLInputType {
         return GraphQLInputObjectType.newInputObject()

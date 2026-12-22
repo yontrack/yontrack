@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeJobRunProgress : GQLType {
 
-    override fun getTypeName(): String = JobRunProgress::class.java.simpleName
+    override val typeName: String get() = JobRunProgress::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

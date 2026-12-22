@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeSlotPipelineChange : GQLType {
 
-    override fun getTypeName(): String = SlotPipelineChange::class.java.simpleName
+    override val typeName: String get() = SlotPipelineChange::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

@@ -44,7 +44,7 @@ class GQLRootQuerySCMCatalogTeamStats(
 @Component
 class GQLTypeSCMCatalogTeamStats : GQLType {
 
-    override fun getTypeName(): String = SCMCatalogTeamStats::class.java.simpleName
+    override val typeName: String get() = SCMCatalogTeamStats::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType = GraphQLObjectType.newObject()
         .name(typeName)

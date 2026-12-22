@@ -19,7 +19,7 @@ class GQLTypeSCMFileChangeFilters(
     private val securityService: SecurityService,
 ) : GQLType {
 
-    override fun getTypeName(): String = SCMFileChangeFilters::class.java.simpleName
+    override val typeName: String get() = SCMFileChangeFilters::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

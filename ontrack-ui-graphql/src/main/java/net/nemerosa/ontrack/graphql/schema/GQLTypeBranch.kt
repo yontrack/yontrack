@@ -39,7 +39,7 @@ class GQLTypeBranch(
     extensionManager,
 ) {
 
-    override fun getTypeName(): String = BRANCH
+    override val typeName: String get() = BRANCH
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType = GraphQLObjectType.newObject()
         .name(BRANCH)

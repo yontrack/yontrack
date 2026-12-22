@@ -16,7 +16,7 @@ class GQLTypeSCMCommitInfo(
     private val branchInfoService: BranchInfoService,
 ) : GQLType {
 
-    override fun getTypeName(): String = SCMCommitInfo::class.java.simpleName
+    override val typeName: String get() = SCMCommitInfo::class.java.simpleName
 
     override fun createType(cache: @NotNull GQLTypeCache): @NotNull GraphQLObjectType =
         GraphQLObjectType.newObject()

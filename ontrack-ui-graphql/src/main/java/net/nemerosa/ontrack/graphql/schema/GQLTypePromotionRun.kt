@@ -30,12 +30,12 @@ class GQLTypePromotionRun(
     extensionManager,
 ) {
 
-    override fun getTypeName(): String = PROMOTION_RUN
+    override val typeName: String get() = PROMOTION_RUN
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()
             .name(PROMOTION_RUN)
-            .withInterface(projectEntityInterface.getTypeRef())
+            .withInterface(projectEntityInterface.typeRef)
             .fields(projectEntityInterfaceFields())
             // Authorizations
             .apply {

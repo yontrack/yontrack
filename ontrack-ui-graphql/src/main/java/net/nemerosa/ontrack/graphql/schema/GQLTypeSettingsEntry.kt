@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeSettingsEntry : GQLType {
 
-    override fun getTypeName(): String = "SettingsEntry"
+    override val typeName: String get() = "SettingsEntry"
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLBeanConverter.asObjectType(SettingsEntry::class, cache)

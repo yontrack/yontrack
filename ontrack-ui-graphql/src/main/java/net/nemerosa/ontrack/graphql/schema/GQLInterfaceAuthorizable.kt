@@ -20,7 +20,7 @@ class GQLInterfaceAuthorizable : GQLInterface {
                 .type(listType(GQLTypeAuthorization.ref))
     }
 
-    override fun getTypeRef() = GraphQLTypeReference(NAME)
+    override val typeRef: GraphQLTypeReference get() = GraphQLTypeReference(NAME)
 
     override fun createInterface(): GraphQLInterfaceType =
         GraphQLInterfaceType.newInterface()

@@ -24,7 +24,7 @@ abstract class SimpleGQLInputType<T : Any>(
     override fun convert(argument: Any?): T? =
         argument?.asJson()?.parseInto(type)
 
-    override fun getTypeRef(): GraphQLTypeReference =
+    override val typeRef: GraphQLTypeReference get() =
         GraphQLTypeReference(type.java.simpleName)
 
 }

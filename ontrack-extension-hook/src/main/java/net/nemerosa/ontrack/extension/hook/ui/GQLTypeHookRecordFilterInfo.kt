@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeHookRecordFilterInfo : GQLType {
 
-    override fun getTypeName(): String = HookRecordFilterInfo::class.java.simpleName
+    override val typeName: String get() = HookRecordFilterInfo::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
             GraphQLBeanConverter.asObjectType(HookRecordFilterInfo::class, cache)

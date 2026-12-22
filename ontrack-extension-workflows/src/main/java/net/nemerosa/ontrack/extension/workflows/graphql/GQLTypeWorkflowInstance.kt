@@ -12,7 +12,7 @@ class GQLTypeWorkflowInstance(
     private val gqlTypeWorkflowInstanceNode: GQLTypeWorkflowInstanceNode,
 ) : GQLType {
 
-    override fun getTypeName(): String = WorkflowInstance::class.java.simpleName
+    override val typeName: String get() = WorkflowInstance::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

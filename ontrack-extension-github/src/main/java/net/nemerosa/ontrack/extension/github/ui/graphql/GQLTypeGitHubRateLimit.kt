@@ -11,7 +11,7 @@ class GQLTypeGitHubRateLimit(
     private val gqlTypeRateLimit: GQLTypeRateLimit,
 ) : GQLType {
 
-    override fun getTypeName(): String = GitHubRateLimit::class.java.simpleName
+    override val typeName: String get() = GitHubRateLimit::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType = GraphQLObjectType.newObject()
         .name(typeName)

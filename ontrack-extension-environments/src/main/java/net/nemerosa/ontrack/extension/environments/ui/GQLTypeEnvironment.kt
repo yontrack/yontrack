@@ -14,7 +14,7 @@ class GQLTypeEnvironment(
     private val slotService: SlotService,
 ) : GQLType {
 
-    override fun getTypeName(): String = Environment::class.java.simpleName
+    override val typeName: String get() = Environment::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

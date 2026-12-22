@@ -34,7 +34,7 @@ class GQLTypeEvent(
     private val securityService: SecurityService,
 ) : GQLType {
 
-    override fun getTypeName(): String = TYPE_NAME
+    override val typeName: String get() = TYPE_NAME
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

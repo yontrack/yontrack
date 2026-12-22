@@ -36,7 +36,7 @@ class GQLTypeSlot(
     private val slotStatusService: SlotStatusService,
 ) : GQLType {
 
-    override fun getTypeName(): String = Slot::class.java.simpleName
+    override val typeName: String get() = Slot::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

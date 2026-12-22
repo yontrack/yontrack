@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeNotificationChannel : GQLType {
 
-    override fun getTypeName(): String = NotificationChannel::class.java.simpleName
+    override val typeName: String get() = NotificationChannel::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

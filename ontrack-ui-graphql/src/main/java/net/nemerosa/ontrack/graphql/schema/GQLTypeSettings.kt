@@ -12,7 +12,7 @@ class GQLTypeSettings(
     private val settingsManagers: List<SettingsManager<*>>,
 ) : GQLType {
 
-    override fun getTypeName(): String = "Settings"
+    override val typeName: String get() = "Settings"
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

@@ -70,5 +70,5 @@ class GQLInputAutoVersioningAuditQueryFilter : GQLInputType<AutoVersioningAuditQ
     override fun convert(argument: Any?): AutoVersioningAuditQueryFilter =
         argument?.asJson()?.parse() ?: AutoVersioningAuditQueryFilter()
 
-    override fun getTypeRef() = GraphQLTypeReference(AutoVersioningAuditQueryFilter::class.java.simpleName)
+    override val typeRef: GraphQLTypeReference get() = GraphQLTypeReference(AutoVersioningAuditQueryFilter::class.java.simpleName)
 }

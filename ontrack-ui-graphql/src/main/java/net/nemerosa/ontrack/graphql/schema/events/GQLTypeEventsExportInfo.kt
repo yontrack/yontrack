@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeEventsExportInfo : GQLType {
 
-    override fun getTypeName(): String = EventsExportInfo::class.java.simpleName
+    override val typeName: String get() = EventsExportInfo::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLBeanConverter.asObjectType(EventsExportInfo::class, cache)

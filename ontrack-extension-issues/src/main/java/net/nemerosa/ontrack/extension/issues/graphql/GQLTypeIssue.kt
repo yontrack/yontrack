@@ -20,7 +20,7 @@ class GQLTypeIssue(
     private val issueStatus: GQLTypeIssueStatus
 ) : GQLType {
 
-    override fun getTypeName(): String = Issue::class.java.simpleName
+    override val typeName: String get() = Issue::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType {
         return GraphQLObjectType.newObject()

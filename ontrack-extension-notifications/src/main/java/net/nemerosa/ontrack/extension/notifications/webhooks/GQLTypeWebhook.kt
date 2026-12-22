@@ -23,7 +23,7 @@ class GQLTypeWebhook(
     private val webhookAuthenticatorRegistry: WebhookAuthenticatorRegistry,
 ) : GQLType {
 
-    override fun getTypeName(): String = Webhook::class.java.simpleName
+    override val typeName: String get() = Webhook::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLGitHubOwner : GQLType {
 
-    override fun getTypeName(): String = "GitHubOwner"
+    override val typeName: String get() = "GitHubOwner"
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType = GraphQLObjectType.newObject()
         .name(typeName)

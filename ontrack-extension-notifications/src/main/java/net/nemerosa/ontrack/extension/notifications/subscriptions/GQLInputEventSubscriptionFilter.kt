@@ -20,5 +20,5 @@ class GQLInputEventSubscriptionFilter : GQLInputType<EventSubscriptionFilter> {
             EventSubscriptionFilter::class.java
         )
 
-    override fun getTypeRef() = GraphQLTypeReference(EventSubscriptionFilter::class.java.simpleName)
+    override val typeRef: GraphQLTypeReference get() = GraphQLTypeReference(EventSubscriptionFilter::class.java.simpleName)
 }

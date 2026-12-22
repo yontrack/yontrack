@@ -74,7 +74,7 @@ class GQLInputMetricsEntry : GQLInputType<MetricsEntryInput> {
 
     override fun convert(argument: Any?): MetricsEntryInput? = argument?.asJson()?.parse()
 
-    override fun getTypeRef() = GraphQLTypeReference(
+    override val typeRef: GraphQLTypeReference get() = GraphQLTypeReference(
         MetricsEntryInput::class.java.simpleName
     )
 

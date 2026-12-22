@@ -29,7 +29,7 @@ class GQLTypeEnvironmentMatrix(
     private val gqlTypeEnvironmentMatrixProject: GQLTypeEnvironmentMatrixProject,
 ) : GQLType {
 
-    override fun getTypeName(): String = EnvironmentMatrix::class.java.simpleName
+    override val typeName: String get() = EnvironmentMatrix::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()
@@ -85,7 +85,7 @@ class GQLTypeEnvironmentMatrixProject(
     private val gqlTypeEnvironmentMatrixRow: GQLTypeEnvironmentMatrixRow,
 ) : GQLType {
 
-    override fun getTypeName(): String = EnvironmentMatrixProject::class.java.simpleName
+    override val typeName: String get() = EnvironmentMatrixProject::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()
@@ -115,7 +115,7 @@ class GQLTypeEnvironmentMatrixRow(
     private val gqlTypeSlot: GQLTypeSlot,
 ) : GQLType {
 
-    override fun getTypeName(): String = EnvironmentMatrixRow::class.java.simpleName
+    override val typeName: String get() = EnvironmentMatrixRow::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

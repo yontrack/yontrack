@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeSchedule : GQLType {
 
-    override fun getTypeName(): String = Schedule::class.java.simpleName
+    override val typeName: String get() = Schedule::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

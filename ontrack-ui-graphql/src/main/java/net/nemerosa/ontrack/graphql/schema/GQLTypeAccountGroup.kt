@@ -22,7 +22,7 @@ class GQLTypeAccountGroup(
     private val fieldContributors: List<GQLFieldContributor>,
 ) : GQLType {
 
-    override fun getTypeName(): String = ACCOUNT_GROUP
+    override val typeName: String get() = ACCOUNT_GROUP
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType {
         return GraphQLObjectType.newObject()

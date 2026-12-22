@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypePromotionLevelField : GQLType {
 
-    override fun getTypeName(): String = PROMOTION_LEVEL_FIELD
+    override val typeName: String get() = PROMOTION_LEVEL_FIELD
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

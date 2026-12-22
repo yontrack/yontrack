@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeGitHubIngestionConfig : GQLType {
 
-    override fun getTypeName(): String = "GitHubIngestionConfig"
+    override val typeName: String get() = "GitHubIngestionConfig"
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLBeanConverter.asObjectType(IngestionConfig::class, cache)

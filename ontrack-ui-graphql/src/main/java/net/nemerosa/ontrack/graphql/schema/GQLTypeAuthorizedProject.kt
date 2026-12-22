@@ -18,7 +18,7 @@ class GQLTypeAuthorizedProject(
         private val structureService: StructureService,
 ) : GQLType {
 
-    override fun getTypeName(): String = AUTHORIZED_PROJECT
+    override val typeName: String get() = AUTHORIZED_PROJECT
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType {
         return GraphQLObjectType.newObject()

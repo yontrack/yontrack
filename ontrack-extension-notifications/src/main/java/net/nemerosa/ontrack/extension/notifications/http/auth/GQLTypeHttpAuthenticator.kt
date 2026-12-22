@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component
 
 @Component
 class GQLTypeHttpAuthenticator : GQLType {
-    override fun getTypeName(): String = "HttpAuthenticator"
+    override val typeName: String get() = "HttpAuthenticator"
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

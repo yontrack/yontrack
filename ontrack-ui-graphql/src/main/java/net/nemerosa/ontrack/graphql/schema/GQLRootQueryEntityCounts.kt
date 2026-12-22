@@ -32,7 +32,7 @@ class GQLTypeEntityCounts(
     private val statsService: StatsService
 ) : GQLType {
 
-    override fun getTypeName(): String = EntityCounts::class.java.simpleName
+    override val typeName: String get() = EntityCounts::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

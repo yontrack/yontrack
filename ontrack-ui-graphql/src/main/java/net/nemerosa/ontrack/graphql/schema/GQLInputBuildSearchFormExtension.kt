@@ -15,7 +15,7 @@ class GQLInputBuildSearchFormExtension : GQLInputType<BuildSearchFormExtension> 
 
     private val typeName: String = BuildSearchFormExtension::class.java.simpleName
 
-    override fun getTypeRef(): GraphQLTypeReference = GraphQLTypeReference(typeName)
+    override val typeRef: GraphQLTypeReference get() = GraphQLTypeReference(typeName)
 
     override fun createInputType(dictionary: MutableSet<GraphQLType>): GraphQLInputType =
         GraphQLInputObjectType.newInputObject()

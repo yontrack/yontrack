@@ -42,7 +42,7 @@ class GQLTypeSearchResults(
     private val pageInfo: GQLTypePageInfo,
 ) : GQLType {
 
-    override fun getTypeName(): String = "SearchResults"
+    override val typeName: String get() = "SearchResults"
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypePermissionTarget : GQLType {
 
-    override fun getTypeName(): String = PermissionTarget::class.java.simpleName
+    override val typeName: String get() = PermissionTarget::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()

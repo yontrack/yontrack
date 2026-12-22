@@ -22,6 +22,6 @@ class GQLInputRunInfoInput : GQLInputType<RunInfoInput> {
     override fun convert(argument: Any?): RunInfoInput =
         argument.asJson().parse()
 
-    override fun getTypeRef() = GraphQLTypeReference(RunInfoInput::class.java.simpleName)
+    override val typeRef: GraphQLTypeReference get() = GraphQLTypeReference(RunInfoInput::class.java.simpleName)
 
 }

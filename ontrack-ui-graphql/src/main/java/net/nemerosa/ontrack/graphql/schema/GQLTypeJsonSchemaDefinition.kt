@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component
 @Component
 class GQLTypeJsonSchemaDefinition : GQLType {
 
-    override fun getTypeName(): String = JsonSchemaDefinition::class.java.simpleName
+    override val typeName: String get() = JsonSchemaDefinition::class.java.simpleName
 
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLBeanConverter.asObjectType(JsonSchemaDefinition::class, cache)
