@@ -44,14 +44,12 @@ class JIRASessionFactoryImpl(
         }
 
         // Creates the client
-        val client: JIRAClient = JIRAClientImpl(restClient)
+        val jiraClient: JIRAClient = JIRAClientImpl(restClient)
 
         // Creates the session
         return object : JIRASession {
 
-            override fun getClient(): JIRAClient {
-                return client
-            }
+            override val client: JIRAClient = jiraClient
 
             override fun close() {
                 client.close()

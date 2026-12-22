@@ -9,5 +9,5 @@ class MockJIRASession(
 
     override fun close() {}
 
-    override fun getClient(): JIRAClient = MockJIRAClient(instance)
+    override val client: JIRAClient get() = MockJIRAClient(instance)
 }
