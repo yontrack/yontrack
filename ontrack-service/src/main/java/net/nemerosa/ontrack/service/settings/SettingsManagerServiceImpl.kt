@@ -15,12 +15,12 @@ class SettingsManagerServiceImpl(
             val managerClass: Class<*> = settingsManager.settingsClass
             if (managerClass.isAssignableFrom(settingsClass)) {
                 @Suppress("UNCHECKED_CAST")
-                saveSettings(settingsManager as SettingsManager<T>, settings)
+                saveSettings(settingsManager as SettingsManager<Any>, settings as Any)
             }
         }
     }
 
-    private fun <T> saveSettings(settingsManager: SettingsManager<T>, settings: T) {
+    private fun <T : Any> saveSettings(settingsManager: SettingsManager<T>, settings: T) {
         settingsManager.saveSettings(settings)
     }
 

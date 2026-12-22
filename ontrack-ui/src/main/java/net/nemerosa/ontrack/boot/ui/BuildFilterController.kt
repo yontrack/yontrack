@@ -34,7 +34,7 @@ class BuildFilterController(
     @RequestMapping(value = ["branches/{branchId}/filters"], method = [RequestMethod.POST])
     fun createFilter(@PathVariable branchId: ID, @RequestBody @Valid input: BuildFilterInput): ResponseEntity<Ack> =
         ResponseEntity.ok(
-            buildFilterService.saveFilter(branchId, input.isShared, input.name, input.type, input.data)
+            buildFilterService.saveFilter(branchId, input.isShared, input.name!!, input.type!!, input.data!!)
         )
 
     /**
@@ -50,7 +50,7 @@ class BuildFilterController(
             throw IllegalArgumentException("The input name must be identical to the one in the URI.")
         }
         return ResponseEntity.ok(
-            buildFilterService.saveFilter(branchId, input.isShared, name, input.type, input.data)
+            buildFilterService.saveFilter(branchId, input.isShared, name, input.type!!, input.data!!)
         )
     }
 

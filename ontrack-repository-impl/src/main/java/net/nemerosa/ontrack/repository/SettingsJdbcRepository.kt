@@ -74,7 +74,7 @@ class SettingsJdbcRepository(dataSource: DataSource) : AbstractJdbcRepository(da
         category: Class<*>,
         name: String,
         defaultValue: String?,
-        decryptService: Function<String, String>,
+        decryptService: Function<String, String?>,
     ): String? =
         getValue(category, name, { decryptService.apply(it) }, defaultValue)
 
@@ -83,7 +83,7 @@ class SettingsJdbcRepository(dataSource: DataSource) : AbstractJdbcRepository(da
         name: String,
         plain: String?,
         dontSaveIfBlank: Boolean,
-        encryptService: Function<String, String>,
+        encryptService: Function<String, String?>,
     ) {
         if (!StringUtils.isBlank(plain) || !dontSaveIfBlank) {
             // A null password is passed as is to the encryption, as it has always been

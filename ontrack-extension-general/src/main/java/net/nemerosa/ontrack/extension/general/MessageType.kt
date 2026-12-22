@@ -1,22 +1,20 @@
 package net.nemerosa.ontrack.extension.general
 
-import net.nemerosa.ontrack.model.structure.Describable
-
+/**
+ * Type of a message. Serialized by its enum name.
+ *
+ * @property displayName Human-readable name
+ * @property description Human-readable description
+ */
 enum class MessageType(
-    private val displayName: String,
-    private val displayDescription: String,
-) : Describable {
+    val displayName: String,
+    val description: String,
+) {
 
     ERROR("Error", "Error message"),
 
     WARNING("Warning", "Warning message"),
 
     INFO("Info", "Information message");
-
-    override fun getId(): String = name
-
-    override fun getName(): String = displayName
-
-    override fun getDescription(): String = displayDescription
 
 }
