@@ -82,9 +82,8 @@ class QuartzJobStatusIT : AbstractServiceTestSupport() {
         val runs = AtomicInteger()
         val duration = AtomicReference(duration)
         val failure = AtomicReference<String?>()
-        private val key = JobCategory.of("test").withName("Test").getType("status").withName("Status").getKey(uid("j-"))
-        override fun getKey(): JobKey = key
-        override fun getTask() = JobRun { listener ->
+        override val key: JobKey = JobCategory.of("test").withName("Test").getType("status").withName("Status").getKey(uid("j-"))
+        override val task get() = JobRun { listener ->
             runs.incrementAndGet()
             listener.progress(JobRunProgress(50, "Halfway"))
             val wait = duration.get()
@@ -94,8 +93,8 @@ class QuartzJobStatusIT : AbstractServiceTestSupport() {
             failure.get()?.let { throw IllegalStateException(it) }
         }
 
-        override fun getDescription(): String = "Status job ${key.id}"
-        override fun isDisabled(): Boolean = false
+        override val description: String get() = "Status job ${key.id}"
+        override val isDisabled: Boolean get() = false
     }
 
     private fun schedule(job: TestJob): TestJob {
@@ -276,11 +275,10 @@ class QuartzJobStatusIT : AbstractServiceTestSupport() {
     @Test
     fun `A disabled job cannot be run now`() {
         val job = object : Job {
-            private val key = JobCategory.of("test").withName("Test").getType("status").withName("Status").getKey(uid("d-"))
-            override fun getKey(): JobKey = key
-            override fun getTask() = JobRun {}
-            override fun getDescription(): String = "Disabled job"
-            override fun isDisabled(): Boolean = true
+            override val key: JobKey = JobCategory.of("test").withName("Test").getType("status").withName("Status").getKey(uid("d-"))
+            override val task get() = JobRun {}
+            override val description: String get() = "Disabled job"
+            override val isDisabled: Boolean get() = true
         }
         testJobSupplier.schedule(jobScheduler, job, Schedule.NONE)
         scheduled += job.key

@@ -30,17 +30,17 @@ class SCMCatalogImportJob(
 
     private fun createSCMCatalogImportJob() = object : Job {
 
-        override fun isDisabled(): Boolean =
+        override val isDisabled: Boolean get() =
             !cachedSettingsService.getCachedSettings(SCMCatalogSyncSettings::class.java).syncEnabled
 
-        override fun getKey(): JobKey =
+        override val key: JobKey get() =
             SCMJobs.category
                 .getType("catalog").withName("SCM Catalog")
                 .getKey("import")
 
-        override fun getDescription(): String = "Importing the SCM Catalog as projects"
+        override val description: String get() = "Importing the SCM Catalog as projects"
 
-        override fun getTask() = JobRun { listener ->
+        override val task get() = JobRun { listener ->
             scmCatalogImportService.importCatalog {
                 listener.message(it)
             }

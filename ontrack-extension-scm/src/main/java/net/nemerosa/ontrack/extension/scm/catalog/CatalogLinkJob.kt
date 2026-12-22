@@ -26,15 +26,15 @@ class CatalogLinkJob(
 
     private fun createCatalogLinkJob() = object : Job {
 
-        override fun isDisabled(): Boolean = false
+        override val isDisabled: Boolean get() = false
 
-        override fun getKey(): JobKey = SCMJobs.category
+        override val key: JobKey get() = SCMJobs.category
             .getType("catalog-link").withName("Getting catalog links")
             .getKey("catalog-link")
 
-        override fun getDescription(): String = "Catalog links collection"
+        override val description: String get() = "Catalog links collection"
 
-        override fun getTask() = JobRun {
+        override val task get() = JobRun {
             catalogLinkService.computeCatalogLinks()
         }
 

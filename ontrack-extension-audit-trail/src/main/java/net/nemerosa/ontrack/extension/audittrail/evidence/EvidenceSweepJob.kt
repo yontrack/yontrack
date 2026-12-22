@@ -26,13 +26,13 @@ class EvidenceSweepJob(
         JobRegistration(this, Schedule.EVERY_DAY)
     )
 
-    override fun getKey(): JobKey = JOB_TYPE.getKey("sweep")
+    override val key: JobKey get() = JOB_TYPE.getKey("sweep")
 
-    override fun getDescription(): String = "Sweep of the evidence storage"
+    override val description: String get() = "Sweep of the evidence storage"
 
-    override fun isDisabled(): Boolean = false
+    override val isDisabled: Boolean get() = false
 
-    override fun getTask() = JobRun { listener ->
+    override val task get() = JobRun { listener ->
         val sweep = sweep()
         listener.message(
             if (sweep == null) {

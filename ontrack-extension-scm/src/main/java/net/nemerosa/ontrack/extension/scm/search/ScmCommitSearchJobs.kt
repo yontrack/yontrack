@@ -33,13 +33,13 @@ class ScmCommitSearchJobs(
 
     private fun createIncrementalJob() = object : Job {
 
-        override fun isDisabled(): Boolean = false
+        override val isDisabled: Boolean get() = false
 
-        override fun getKey(): JobKey = jobType.getKey("incremental")
+        override val key: JobKey get() = jobType.getKey("incremental")
 
-        override fun getDescription(): String = "Indexation of the new SCM commits for the search"
+        override val description: String get() = "Indexation of the new SCM commits for the search"
 
-        override fun getTask() = JobRun { listener ->
+        override val task get() = JobRun { listener ->
             listener.message("Indexing the new SCM commits")
             val count = scmCommitSearchExtension.indexNewCommits()
             listener.message("$count SCM commits scanned")

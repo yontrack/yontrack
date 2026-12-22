@@ -36,10 +36,10 @@ class SonarQubeMeasuresJobSupplier(
     private fun createSonarQubeMeasuresJob(project: Project): JobRegistration =
             JobRegistration.of(
                     object : Job {
-                        override fun getKey(): JobKey =
+                        override val key: JobKey get() =
                                 SONARQUBE_COLLECTION_JOB.getKey(project.name)
 
-                        override fun getTask() = JobRun { listener ->
+                        override val task get() = JobRun { listener ->
                             securityService.asAdmin(SONARQUBE_SYSTEM_REASON) {
                                 sonarQubeMeasuresCollectionService.collect(project) { msg ->
                                     listener.message(msg)
@@ -47,10 +47,10 @@ class SonarQubeMeasuresJobSupplier(
                             }
                         }
 
-                        override fun getDescription(): String =
+                        override val description: String get() =
                                 "Collection of SonarQube measures for project ${project.name}"
 
-                        override fun isDisabled(): Boolean = project.isDisabled ||
+                        override val isDisabled: Boolean get() = project.isDisabled ||
                                 cachedSettingsService.getCachedSettings(SonarQubeMeasuresSettings::class.java).disabled
 
                     }

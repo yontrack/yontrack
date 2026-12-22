@@ -38,16 +38,16 @@ class LegacyQueueCleanupJob(
 
     private fun createLegacyQueueCleanupJob() = object : Job {
 
-        override fun getKey(): JobKey =
+        override val key: JobKey get() =
             JobCategory.CORE.getType("rabbitmq").withName("RabbitMQ").getKey("legacy-queue-cleanup")
 
-        override fun getTask() = JobRun {
+        override val task get() = JobRun {
             cleanup()
         }
 
-        override fun getDescription(): String = "Legacy queue cleanup"
+        override val description: String get() = "Legacy queue cleanup"
 
-        override fun isDisabled(): Boolean = false
+        override val isDisabled: Boolean get() = false
     }
 
     /**

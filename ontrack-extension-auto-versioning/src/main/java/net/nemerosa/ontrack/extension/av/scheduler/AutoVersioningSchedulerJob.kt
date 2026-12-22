@@ -24,13 +24,13 @@ class AutoVersioningSchedulerJob(
         )
 
     private fun createJob() = object : Job {
-        override fun getKey() =
+        override val key get() =
             AutoVersioningJobs.category
                 .getType("auto-versioning-scheduler")
                 .withName("Auto-versioning scheduler")
                 .getKey("main")
 
-        override fun getTask() = JobRun { listener ->
+        override val task get() = JobRun { listener ->
             if (autoVersioningConfigProperties.scheduling.enabled) {
                 autoVersioningScheduler.schedule()
             } else {
@@ -38,8 +38,8 @@ class AutoVersioningSchedulerJob(
             }
         }
 
-        override fun getDescription(): String = "Auto-versioning scheduler"
+        override val description: String get() = "Auto-versioning scheduler"
 
-        override fun isDisabled(): Boolean = false
+        override val isDisabled: Boolean get() = false
     }
 }

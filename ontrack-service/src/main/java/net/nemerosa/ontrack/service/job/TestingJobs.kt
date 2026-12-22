@@ -37,22 +37,22 @@ class TestingJobs(
     }
 
     private class ProbeJob(private val id: String) : Job {
-        override fun getKey(): JobKey = probeJobType.getKey(id)
-        override fun getTask() = JobRun { listener -> listener.message("Probe job $id") }
-        override fun getDescription(): String = "Probe job: $id"
-        override fun isDisabled(): Boolean = false
+        override val key: JobKey get() = probeJobType.getKey(id)
+        override val task get() = JobRun { listener -> listener.message("Probe job $id") }
+        override val description: String get() = "Probe job: $id"
+        override val isDisabled: Boolean get() = false
     }
 
     private class SlowProbeJob : Job {
-        override fun getKey(): JobKey = probeJobType.getKey(SLOW)
-        override fun getTask() = JobRun { listener ->
+        override val key: JobKey get() = probeJobType.getKey(SLOW)
+        override val task get() = JobRun { listener ->
             listener.message("Probe job $SLOW: running until stopped")
             // Interrupted by a stop
             Thread.sleep(SLOW_DURATION.toMillis())
         }
 
-        override fun getDescription(): String = "Probe job: $SLOW"
-        override fun isDisabled(): Boolean = false
+        override val description: String get() = "Probe job: $SLOW"
+        override val isDisabled: Boolean get() = false
     }
 
     companion object {

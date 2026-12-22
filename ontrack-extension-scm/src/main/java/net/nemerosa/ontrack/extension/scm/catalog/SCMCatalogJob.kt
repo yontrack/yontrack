@@ -24,16 +24,16 @@ class SCMCatalogJob(
 
     private fun createSCMCatalogJob() = object : Job {
 
-        override fun isDisabled(): Boolean = false
+        override val isDisabled: Boolean get() = false
 
-        override fun getKey(): JobKey =
+        override val key: JobKey get() =
             SCMJobs.category
                 .getType("catalog").withName("SCM Catalog")
                 .getKey("collection")
 
-        override fun getDescription(): String = "Collection of SCM Catalog"
+        override val description: String get() = "Collection of SCM Catalog"
 
-        override fun getTask() = JobRun { listener ->
+        override val task get() = JobRun { listener ->
             scmCatalog.collectSCMCatalog {
                 listener.message(it)
             }

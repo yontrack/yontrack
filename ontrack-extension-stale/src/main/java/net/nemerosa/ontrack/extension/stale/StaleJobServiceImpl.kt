@@ -36,23 +36,23 @@ class StaleJobServiceImpl(
 
     protected fun createStaleJob(project: Project): JobRegistration = JobRegistration(
         object : Job {
-            override fun getKey(): JobKey {
+            override val key: JobKey get() {
                 return getStaleJobKey(project)
             }
 
-            override fun getTask(): JobRun {
+            override val task: JobRun get() {
                 return JobRun { runListener: JobRunListener -> detectAndManageStaleBranches(runListener, project) }
             }
 
-            override fun getDescription(): String {
+            override val description: String get() {
                 return "Detection and management of stale branches for " + project.name
             }
 
-            override fun isDisabled(): Boolean {
+            override val isDisabled: Boolean get() {
                 return project.isDisabled
             }
 
-            override fun isValid(): Boolean = isProjectEligible(project)
+            override val isValid: Boolean get() = isProjectEligible(project)
         },
         Schedule.EVERY_DAY
     )

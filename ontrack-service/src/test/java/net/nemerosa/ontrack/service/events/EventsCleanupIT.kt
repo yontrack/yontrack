@@ -140,7 +140,7 @@ class EventsCleanupIT : AbstractDSLTestSupport() {
 
     @Test
     fun `The cleanup job is registered as a core job`() {
-        val key = jobScheduler.getAllJobKeys().find {
+        val key = jobScheduler.allJobKeys.find {
             it.type.category.key == JobCategory.CORE.key && it.type.key == "events-cleanup"
         }
         assertNotNull(key, "The events cleanup job is registered") {

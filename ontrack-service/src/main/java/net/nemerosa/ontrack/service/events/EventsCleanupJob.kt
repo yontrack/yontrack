@@ -22,16 +22,16 @@ class EventsCleanupJob(
 
     private fun createEventsCleanupJob() = object : Job {
 
-        override fun getKey(): JobKey =
+        override val key: JobKey get() =
             JobCategory.CORE.getType("events-cleanup").withName("Events cleanup").getKey("events-cleanup")
 
-        override fun getTask() = JobRun { listener ->
+        override val task get() = JobRun { listener ->
             val count = eventsCleanupService.cleanup()
             listener.message("Deleted $count events")
         }
 
-        override fun getDescription(): String = "Events cleanup"
+        override val description: String get() = "Events cleanup"
 
-        override fun isDisabled(): Boolean = false
+        override val isDisabled: Boolean get() = false
     }
 }

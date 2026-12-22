@@ -46,23 +46,23 @@ class IndexableGitCommitJob(
     ): JobRegistration =
         JobRegistration.of(
             object : Job {
-                override fun getKey(): JobKey = if (overrides) {
+                override val key: JobKey get() = if (overrides) {
                     GIT_COMMIT_REINDEX_JOB.getKey(project.name)
                 } else {
                     GIT_COMMIT_INDEX_JOB.getKey(project.name)
                 }
 
-                override fun getTask() = JobRun { listener ->
+                override val task get() = JobRun { listener ->
                     collectIndexableGitCommitForProject(project, overrides, listener)
                 }
 
-                override fun getDescription(): String = if (overrides) {
+                override val description: String get() = if (overrides) {
                     "Re-indexation of Git commits for project ${project.name}"
                 } else {
                     "Incremental indexation of Git commits for project ${project.name}"
                 }
 
-                override fun isDisabled(): Boolean = project.isDisabled
+                override val isDisabled: Boolean get() = project.isDisabled
 
             }
         ).withSchedule(schedule)

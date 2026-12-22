@@ -735,7 +735,7 @@ class QuartzJobScheduler(
         }
     }
 
-    override fun isPaused(): Boolean =
+    override val isPaused: Boolean get() =
         started && scheduler.pausedTriggerGroups.contains(Constants.ALL_GROUPS_PAUSED)
 
     override fun pause(key: JobKey): Boolean {
@@ -786,7 +786,7 @@ class QuartzJobScheduler(
     private fun status(key: JobKey): JobStatus? =
         jobRecordRepository.findByKey(name, key)?.let { toStatus(it) }
 
-    override fun getAllJobKeys(): Collection<JobKey> = jobRecordRepository.findAll(name).map { it.key }
+    override val allJobKeys: Collection<JobKey> get() = jobRecordRepository.findAll(name).map { it.key }
 
     override fun getJobKeysOfType(type: JobType): Collection<JobKey> =
         allJobKeys.filter { it.sameType(type) }.toSet()
@@ -794,7 +794,7 @@ class QuartzJobScheduler(
     override fun getJobKeysOfCategory(category: JobCategory): Collection<JobKey> =
         allJobKeys.filter { it.sameCategory(category) }.toSet()
 
-    override fun getJobStatuses(): Collection<JobStatus> =
+    override val jobStatuses: Collection<JobStatus> get() =
         jobRecordRepository.findAll(name).map { toStatus(it) }
 
     override fun getJobStatusesOfCategory(category: JobCategory): Collection<JobStatus> =

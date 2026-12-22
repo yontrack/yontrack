@@ -65,21 +65,19 @@ class QuartzJobSchedulerIT : AbstractServiceTestSupport() {
     private class CountingJob(
         id: String = uid("j-"),
         private val duration: Duration = Duration.ZERO,
-        private val timeout: Duration? = null,
+        override val timeout: Duration? = null,
     ) : Job {
         val runs = AtomicInteger()
-        private val key = JobCategory.of("test").withName("Test").getType("quartz").withName("Quartz").getKey(id)
-        override fun getKey(): JobKey = key
-        override fun getTask() = JobRun {
+        override val key: JobKey = JobCategory.of("test").withName("Test").getType("quartz").withName("Quartz").getKey(id)
+        override val task get() = JobRun {
             runs.incrementAndGet()
             if (!duration.isZero) {
                 Thread.sleep(duration.toMillis())
             }
         }
 
-        override fun getDescription(): String = "Counting job ${key.id}"
-        override fun isDisabled(): Boolean = false
-        override fun getTimeout(): Duration? = timeout
+        override val description: String get() = "Counting job ${key.id}"
+        override val isDisabled: Boolean get() = false
     }
 
     private fun schedule(job: Job, schedule: Schedule = Schedule.NONE): Job {

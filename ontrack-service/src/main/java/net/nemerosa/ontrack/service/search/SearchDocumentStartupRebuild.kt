@@ -143,10 +143,10 @@ class SearchDocumentStartupRebuild(
     private inner class StartupRebuildJob(
         private val indexer: SearchDocumentIndexer,
     ) : Job {
-        override fun getKey(): JobKey = startupRebuildKey(indexer)
-        override fun getTask() = JobRun { listener -> rebuild(indexer, listener) }
-        override fun getDescription(): String = "Rebuild of the search documents at startup: ${indexer.indexerName}"
-        override fun isDisabled(): Boolean = false
+        override val key: JobKey get() = startupRebuildKey(indexer)
+        override val task get() = JobRun { listener -> rebuild(indexer, listener) }
+        override val description: String get() = "Rebuild of the search documents at startup: ${indexer.indexerName}"
+        override val isDisabled: Boolean get() = false
     }
 
     companion object {

@@ -22,16 +22,16 @@ class ValidationRunDataMetricsRestorationJob(
             )
     )
 
-    override fun isDisabled(): Boolean = false
+    override val isDisabled: Boolean get() = false
 
     override fun getReexportJobKey() = key
 
-    override fun getKey(): JobKey =
+    override val key: JobKey get() =
             RestorationJobs.RESTORATION_JOB_TYPE.getKey("validation-run-data-metrics-restoration")
 
-    override fun getDescription(): String = "Restoration of validation run data metrics"
+    override val description: String get() = "Restoration of validation run data metrics"
 
-    override fun getTask() = JobRun { listener ->
+    override val task get() = JobRun { listener ->
         structureService.restoreValidationRunDataMetrics {
             listener.message(it)
         }

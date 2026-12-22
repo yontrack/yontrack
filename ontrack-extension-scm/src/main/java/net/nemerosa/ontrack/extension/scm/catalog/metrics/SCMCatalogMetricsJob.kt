@@ -31,15 +31,15 @@ class SCMCatalogMetricsJob(
 
     private fun createSCMCatalogMetricsJob() = object : Job {
 
-        override fun isDisabled(): Boolean = false
+        override val isDisabled: Boolean get() = false
 
-        override fun getKey(): JobKey = SCMJobs.category
+        override val key: JobKey get() = SCMJobs.category
             .getType("catalog-metrics").withName("Getting catalog metrics")
             .getKey("catalog-metrics")
 
-        override fun getDescription(): String = "Collection of SCM Catalog metrics"
+        override val description: String get() = "Collection of SCM Catalog metrics"
 
-        override fun getTask() = JobRun {
+        override val task get() = JobRun {
             val counts = scmCatalogFilterService.indexCatalogProjectEntries()
             scmCatalogMetricsStore.store(counts)
         }

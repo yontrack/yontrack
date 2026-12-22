@@ -123,11 +123,13 @@ class JobHistoryServiceIT : AbstractDSLTestSupport() {
      */
     private fun runOnce(task: JobRun): JobHistoryItem {
         val key = JobFixtures.jobKey()
+        val jobKey = key
+        val jobTask = task
         val job = object : Job {
-            override fun getKey(): JobKey = key
-            override fun getTask(): JobRun = task
-            override fun getDescription(): String = "Job ${key.id}"
-            override fun isDisabled(): Boolean = false
+            override val key: JobKey get() = jobKey
+            override val task: JobRun get() = jobTask
+            override val description: String get() = "Job ${jobKey.id}"
+            override val isDisabled: Boolean get() = false
         }
         testJobSupplier.schedule(jobScheduler, job, Schedule.NONE)
         try {

@@ -23,12 +23,12 @@ class IngestionHookPayloadCleanupJob(
 
     private fun createJob() = object : Job {
 
-        override fun getKey(): JobKey =
+        override val key: JobKey get() =
             JobCategory.of("github-ingestion").withName("GitHub Ingestion")
                 .getType("github-ingestion-cleanup").withName("GitHub Ingestion Cleanup")
                 .getKey("main")
 
-        override fun getTask() = JobRun { listener ->
+        override val task get() = JobRun { listener ->
             val retentionDays =
                 cachedSettingsService.getCachedSettings(GitHubIngestionSettings::class.java).retentionDays
             if (retentionDays > 0) {
@@ -38,9 +38,9 @@ class IngestionHookPayloadCleanupJob(
             }
         }
 
-        override fun getDescription(): String = "Cleanup of past GitHub Ingestion payloads"
+        override val description: String get() = "Cleanup of past GitHub Ingestion payloads"
 
-        override fun isDisabled(): Boolean = false
+        override val isDisabled: Boolean get() = false
     }
 
 }

@@ -30,16 +30,16 @@ class CascReloadingJob(
 
     private fun createCascReloadingJob() = object : Job {
 
-        override fun getKey(): JobKey =
+        override val key: JobKey get() =
             JobCategory.CORE.getType("casc").withName("CasC")
                 .getKey("reloading")
 
-        override fun getTask() = JobRun {
+        override val task get() = JobRun {
             cascLoadingService.load()
         }
 
-        override fun getDescription(): String = "Reloading the Casc configuration"
+        override val description: String get() = "Reloading the Casc configuration"
 
-        override fun isDisabled(): Boolean = !cascConfigurationProperties.enabled
+        override val isDisabled: Boolean get() = !cascConfigurationProperties.enabled
     }
 }

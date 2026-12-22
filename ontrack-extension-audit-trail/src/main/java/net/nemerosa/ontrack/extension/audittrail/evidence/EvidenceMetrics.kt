@@ -49,13 +49,13 @@ class EvidenceMetrics(
         JobRegistration(this, Schedule.everyMinutes(15), JobScope.REPLICA)
     )
 
-    override fun getKey(): JobKey = JOB_TYPE.getKey("metrics")
+    override val key: JobKey get() = JOB_TYPE.getKey("metrics")
 
-    override fun getDescription(): String = "Metrics of the evidences"
+    override val description: String get() = "Metrics of the evidences"
 
-    override fun isDisabled(): Boolean = false
+    override val isDisabled: Boolean get() = false
 
-    override fun getTask() = JobRun { listener ->
+    override val task get() = JobRun { listener ->
         val stats = refresh()
         listener.message("Evidence metrics refreshed for ${stats.size} project(s)")
     }

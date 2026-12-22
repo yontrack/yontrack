@@ -53,13 +53,13 @@ class TrailVerificationJob(
         JobRegistration(this, Schedule.EVERY_DAY)
     )
 
-    override fun getKey(): JobKey = JOB_TYPE.getKey("verification")
+    override val key: JobKey get() = JOB_TYPE.getKey("verification")
 
-    override fun getDescription(): String = "Verification of the trails which gained entries"
+    override val description: String get() = "Verification of the trails which gained entries"
 
-    override fun isDisabled(): Boolean = false
+    override val isDisabled: Boolean get() = false
 
-    override fun getTask() = JobRun { listener ->
+    override val task get() = JobRun { listener ->
         val run = verifyTrails()
         listener.message("${run.verifiedTrails} trail(s) verified, ${run.failedTrails} failed")
     }

@@ -11,7 +11,7 @@ class JobSchedulerApplicationInfoProvider(
 ) : ApplicationInfoProvider {
 
     override val applicationInfoList: List<ApplicationInfo>
-        get() = if (jobScheduler.isPaused()) {
+        get() = if (jobScheduler.isPaused) {
             listOf(
                 ApplicationInfo.warning("Execution of background jobs is paused.")
             )

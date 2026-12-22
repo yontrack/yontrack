@@ -15,7 +15,7 @@ class JobApplicationInfoProvider(
 
     override val applicationInfoList: List<ApplicationInfo>
         get() = securityService.asAdmin {
-            jobScheduler.getJobStatuses()
+            jobScheduler.jobStatuses
                 .mapNotNull { status -> getApplicationInfo(status) }
         }
 

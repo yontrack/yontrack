@@ -68,17 +68,17 @@ class ArtifactoryPromotionSyncServiceImpl(
                 object : AbstractBranchJob(
                     structureService, branch
                 ) {
-                    override fun getKey(): JobKey =
+                    override val key: JobKey get() =
                         getBranchSyncJobKey(branch)
 
-                    override fun getTask(): JobRun =
+                    override val task: JobRun get() =
                         JobRun { runListener: JobRunListener -> sync(branch, runListener) }
 
-                    override fun getDescription(): String =
+                    override val description: String get() =
                         "Synchronisation of promotions with Artifactory for branch ${branch.project.name}/${branch.name}"
 
-                    override fun isValid(): Boolean =
-                        super.isValid() &&
+                    override val isValid: Boolean get() =
+                        super.isValid &&
                                 propertyService.hasProperty(branch, ArtifactoryPromotionSyncPropertyType::class.java)
                 }
             }

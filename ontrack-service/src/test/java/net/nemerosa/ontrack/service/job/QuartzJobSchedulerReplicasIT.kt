@@ -69,13 +69,12 @@ class QuartzJobSchedulerReplicasIT : AbstractServiceTestSupport() {
     }
 
     private class IdleJob : Job {
-        private val key = JobCategory.of("test").withName("Test").getType("replicas").withName("Replicas")
+        override val key: JobKey = JobCategory.of("test").withName("Test").getType("replicas").withName("Replicas")
             .getKey(uid("j-"))
 
-        override fun getKey(): JobKey = key
-        override fun getTask() = JobRun { }
-        override fun getDescription(): String = "Idle job ${key.id}"
-        override fun isDisabled(): Boolean = false
+        override val task get() = JobRun { }
+        override val description: String get() = "Idle job ${key.id}"
+        override val isDisabled: Boolean get() = false
     }
 
     /**

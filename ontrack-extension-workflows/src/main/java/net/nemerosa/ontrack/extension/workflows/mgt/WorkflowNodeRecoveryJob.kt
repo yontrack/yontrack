@@ -25,16 +25,16 @@ class WorkflowNodeRecoveryJob(
 
     private fun createJob() = object : Job {
 
-        override fun getKey(): JobKey =
+        override val key: JobKey get() =
             WorkflowJobs.TYPE_RECOVERY.getKey("main")
 
-        override fun getTask() = JobRun {
+        override val task get() = JobRun {
             workflowNodeRecoveryService.recover()
         }
 
-        override fun getDescription(): String = "Recovery of the workflow nodes left unfinished by a stopped Yontrack process"
+        override val description: String get() = "Recovery of the workflow nodes left unfinished by a stopped Yontrack process"
 
-        override fun isDisabled(): Boolean = false
+        override val isDisabled: Boolean get() = false
 
     }
 }

@@ -23,16 +23,16 @@ class RunInfoRestorationJob(
                     )
             )
 
-    override fun isDisabled(): Boolean = false
+    override val isDisabled: Boolean get() = false
 
     override fun getReexportJobKey(): JobKey = key
 
-    override fun getKey(): JobKey =
+    override val key: JobKey get() =
             RestorationJobs.RESTORATION_JOB_TYPE.getKey("run-info-restoration")
 
-    override fun getDescription(): String = "Run Info Restoration"
+    override val description: String get() = "Run Info Restoration"
 
-    override fun getTask() = JobRun { listener ->
+    override val task get() = JobRun { listener ->
         runInfoService.restore {
             listener.message(it)
         }

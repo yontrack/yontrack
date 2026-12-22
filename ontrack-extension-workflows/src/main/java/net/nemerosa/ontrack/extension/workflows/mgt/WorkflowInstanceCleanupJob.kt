@@ -26,18 +26,18 @@ class WorkflowInstanceCleanupJob(
 
     private fun createWorkflowInstanceCleanupJob() = object : Job {
 
-        override fun getKey(): JobKey =
+        override val key: JobKey get() =
             WorkflowJobs.TYPE_CLEANUP.getKey("main")
 
-        override fun getTask() = JobRun {
+        override val task get() = JobRun {
             val settings = cachedSettingsService.getCachedSettings(WorkflowSettings::class.java)
             val time = Time.now - Duration.of(settings.retentionDuration, ChronoUnit.MILLIS)
             workflowInstanceRepository.cleanup(time)
         }
 
-        override fun getDescription(): String = "Cleanup of workflow instances past their retention time"
+        override val description: String get() = "Cleanup of workflow instances past their retention time"
 
-        override fun isDisabled(): Boolean = false
+        override val isDisabled: Boolean get() = false
 
     }
 }

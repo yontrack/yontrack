@@ -27,12 +27,12 @@ class SCMBuildCommitIndexJobProvider(
         )
 
     private fun createSCMBuildCommitIndexJob() = object : Job {
-        override fun getKey(): JobKey =
+        override val key: JobKey get() =
             SCMJobs.category
                 .getType("build-commit-index").withName("SCM Build Commit Indexes")
                 .getKey("indexation")
 
-        override fun getTask() = JobRun { listener ->
+        override val task get() = JobRun { listener ->
             val projects = structureService.projectList
             projects.forEach { project ->
                 listener.message("Indexation of SCM build/commit links for ${project.name}...")
@@ -45,26 +45,26 @@ class SCMBuildCommitIndexJobProvider(
             }
         }
 
-        override fun getDescription(): String = "SCM Build Commit Indexation"
+        override val description: String get() = "SCM Build Commit Indexation"
 
-        override fun isDisabled(): Boolean = false
+        override val isDisabled: Boolean get() = false
 
     }
 
     private fun createSCMBuildCommitIndexCleanupJob() = object : Job {
-        override fun getKey(): JobKey =
+        override val key: JobKey get() =
             SCMJobs.category
                 .getType("build-commit-index").withName("SCM Build Commit Indexes")
                 .getKey("cleanup")
 
-        override fun getTask() = JobRun { listener ->
+        override val task get() = JobRun { listener ->
             listener.message("Clearing the SCM build/commit links for all projects...")
             scmBuildCommitIndexService.clearBuildCommits()
         }
 
-        override fun getDescription(): String = "SCM Build Commit Index Cleanup"
+        override val description: String get() = "SCM Build Commit Index Cleanup"
 
-        override fun isDisabled(): Boolean = false
+        override val isDisabled: Boolean get() = false
 
     }
 

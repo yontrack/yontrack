@@ -93,18 +93,18 @@ class AIAssistantSessionRetentionJob(
 
     private fun createJob() = object : Job {
 
-        override fun getKey(): JobKey = JOB_KEY
+        override val key: JobKey get() = JOB_KEY
 
-        override fun getTask() = JobRun { listener ->
+        override val task get() = JobRun { listener ->
             val cleanup = retention.cleanup()
             listener.message("Expired assistant sessions deleted: ${cleanup.expiredSessions}")
             listener.message("Assistant usage records deleted: ${cleanup.usageRecords}")
             listener.message("Records of expired assistant sessions deleted: ${cleanup.expiredSessionRecords}")
         }
 
-        override fun getDescription(): String = "Retention of the AI assistant sessions"
+        override val description: String get() = "Retention of the AI assistant sessions"
 
-        override fun isDisabled(): Boolean = false
+        override val isDisabled: Boolean get() = false
     }
 
     companion object {

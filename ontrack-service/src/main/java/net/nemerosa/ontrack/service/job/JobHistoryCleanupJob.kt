@@ -18,15 +18,15 @@ class JobHistoryCleanupJob(
 
     private fun createJobHistoryCleanupJob() = object : Job {
 
-        override fun getKey(): JobKey =
+        override val key: JobKey get() =
             JobCategory.CORE.getType("jobs").withName("Jobs").getKey("history-cleanup")
 
-        override fun getTask() = JobRun {
+        override val task get() = JobRun {
             jobHistoryService.cleanup()
         }
 
-        override fun getDescription(): String = "Cleanup of job histories"
+        override val description: String get() = "Cleanup of job histories"
 
-        override fun isDisabled(): Boolean = false
+        override val isDisabled: Boolean get() = false
     }
 }

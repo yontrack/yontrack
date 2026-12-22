@@ -43,13 +43,12 @@ class ReplicaJobSchedulingIT : AbstractServiceTestSupport() {
 
     private class CountingJob : Job {
         val runs = AtomicInteger()
-        private val key = JobCategory.of("test").withName("Test").getType("replica").withName("Replica")
+        override val key: JobKey = JobCategory.of("test").withName("Test").getType("replica").withName("Replica")
             .getKey(uid("j-"))
 
-        override fun getKey(): JobKey = key
-        override fun getTask() = JobRun { runs.incrementAndGet() }
-        override fun getDescription(): String = "Counting job ${key.id}"
-        override fun isDisabled(): Boolean = false
+        override val task get() = JobRun { runs.incrementAndGet() }
+        override val description: String get() = "Counting job ${key.id}"
+        override val isDisabled: Boolean get() = false
     }
 
     private fun schedule(job: Job, schedule: Schedule, scope: JobScope): Job {

@@ -32,13 +32,13 @@ class SearchDocumentIndexationJobs(
         private val indexer: SearchDocumentIndexer,
     ) : Job {
 
-        override fun isDisabled(): Boolean = false
+        override val isDisabled: Boolean get() = false
 
-        override fun getKey(): JobKey = rebuildJobType.getKey(indexer.searchResultType.id)
+        override val key: JobKey get() = rebuildJobType.getKey(indexer.searchResultType.id)
 
-        override fun getDescription(): String = "Rebuild of the search documents: ${indexer.indexerName}"
+        override val description: String get() = "Rebuild of the search documents: ${indexer.indexerName}"
 
-        override fun getTask() = JobRun { listener ->
+        override val task get() = JobRun { listener ->
             listener.message("Rebuilding the search documents of ${indexer.indexerName}")
             searchDocumentService.rebuild(indexer)
         }

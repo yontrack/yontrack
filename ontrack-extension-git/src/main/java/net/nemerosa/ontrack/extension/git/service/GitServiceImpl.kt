@@ -397,15 +397,15 @@ class GitServiceImpl(
         val configuration = getRequiredBranchConfiguration(branch)
         return object : AbstractBranchJob(structureService, branch) {
 
-            override fun getKey(): JobKey {
+            override val key: JobKey get() {
                 return getGitBranchSyncJobKey(branch)
             }
 
-            override fun getTask(): JobRun {
+            override val task: JobRun get() {
                 return JobRun { listener -> buildSync<Any>(branch, configuration, listener) }
             }
 
-            override fun getDescription(): String {
+            override val description: String get() {
                 return format(
                     "Branch %s @ %s",
                     branch.name,
@@ -413,8 +413,8 @@ class GitServiceImpl(
                 )
             }
 
-            override fun isDisabled(): Boolean {
-                return super.isDisabled() && isBranchConfiguredForGit(branch)
+            override val isDisabled: Boolean get() {
+                return super.isDisabled && isBranchConfiguredForGit(branch)
             }
         }
     }
@@ -429,15 +429,15 @@ class GitServiceImpl(
 
     private fun createIndexationJob(config: GitConfiguration, project: Project): Job {
         return object : Job {
-            override fun getKey(): JobKey {
+            override val key: JobKey get() {
                 return getGitIndexationJobKey(config)
             }
 
-            override fun getTask(): JobRun {
+            override val task: JobRun get() {
                 return JobRun { runListener -> index(config, project, runListener) }
             }
 
-            override fun getDescription(): String {
+            override val description: String get() {
                 return format(
                     "%s (%s @ %s)",
                     config.remote,
@@ -446,11 +446,11 @@ class GitServiceImpl(
                 )
             }
 
-            override fun isDisabled(): Boolean {
+            override val isDisabled: Boolean get() {
                 return false
             }
 
-            override fun getTimeout() = gitConfigProperties.indexation.timeout
+            override val timeout get() = gitConfigProperties.indexation.timeout
         }
     }
 

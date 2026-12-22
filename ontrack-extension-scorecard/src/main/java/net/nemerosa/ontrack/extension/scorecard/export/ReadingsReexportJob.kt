@@ -44,16 +44,16 @@ class ReadingsReexportJob(
         )
     )
 
-    override fun isDisabled(): Boolean = false
+    override val isDisabled: Boolean get() = false
 
     override fun getReexportJobKey(): JobKey = key
 
-    override fun getKey(): JobKey =
+    override val key: JobKey get() =
         RestorationJobs.RESTORATION_JOB_TYPE.getKey("scorecard-readings-restoration")
 
-    override fun getDescription(): String = "Re-export of the readings of the delivery scorecard"
+    override val description: String get() = "Re-export of the readings of the delivery scorecard"
 
-    override fun getTask() = JobRun { listener ->
+    override val task get() = JobRun { listener ->
         reexport { listener.message(it) }
     }
 

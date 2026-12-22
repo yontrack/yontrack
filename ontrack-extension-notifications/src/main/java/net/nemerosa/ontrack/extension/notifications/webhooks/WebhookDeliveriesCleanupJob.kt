@@ -20,15 +20,15 @@ class WebhookDeliveriesCleanupJob(
 
     private fun createWebhookDeliveriesCleanupJob() = object : Job {
 
-        override fun getKey(): JobKey = WebhookJobs.type.getKey("delivery-cleanup")
+        override val key: JobKey get() = WebhookJobs.type.getKey("delivery-cleanup")
 
-        override fun getTask() = JobRun {
+        override val task get() = JobRun {
             val settings = cachedSettingsService.getCachedSettings(WebhookSettings::class.java)
             webhookExchangeService.clearBefore(Time.now().minusDays(settings.deliveriesRetentionDays.toLong()))
         }
 
-        override fun getDescription(): String = "Cleanup of webhook deliveries"
+        override val description: String get() = "Cleanup of webhook deliveries"
 
-        override fun isDisabled(): Boolean = false
+        override val isDisabled: Boolean get() = false
     }
 }

@@ -31,17 +31,17 @@ class SCMOrphanDisablingJob(
         }
 
     private fun createSCMOrphanDisablingJob() = object : Job {
-        override fun getKey(): JobKey = SCMJobs.category
+        override val key: JobKey get() = SCMJobs.category
             .getType("orphan-management").withName("Orphan management")
             .getKey("orphan-disabling")
 
-        override fun getTask() = JobRun {
+        override val task get() = JobRun {
             scmOrphanDisablingService.disableOrphanProjects()
         }
 
-        override fun getDescription(): String = "Disabling all orphan projects"
+        override val description: String get() = "Disabling all orphan projects"
 
-        override fun isDisabled(): Boolean =
+        override val isDisabled: Boolean get() =
             !cachedSettingsService.getCachedSettings(SCMCatalogSyncSettings::class.java).orphanDisablingEnabled
     }
 }

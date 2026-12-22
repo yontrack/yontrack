@@ -24,10 +24,10 @@ class MetricsReexportJob(
         )
     )
 
-    override fun getKey(): JobKey =
+    override val key: JobKey get() =
         JobCategory.CORE.getType("metrics").withName("Metrics jobs").getKey("restoration")
 
-    override fun getTask() = JobRun { listener ->
+    override val task get() = JobRun { listener ->
         listener.message("Preparing all the metrics extensions...")
         extensionManager.getExtensions(MetricsExportExtension::class.java).forEach { extension ->
             listener.message("Preparing ${extension::class.java.name}...")
@@ -41,8 +41,8 @@ class MetricsReexportJob(
         }
     }
 
-    override fun getDescription(): String = "Re-export of all metrics"
+    override val description: String get() = "Re-export of all metrics"
 
-    override fun isDisabled(): Boolean = false
+    override val isDisabled: Boolean get() = false
 
 }

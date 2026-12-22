@@ -59,17 +59,17 @@ class ConnectorStatusJob(
 
     private fun createJob(connectorStatusIndicator: ConnectorStatusIndicator) = object : Job {
 
-        override fun getKey(): JobKey =
+        override val key: JobKey get() =
             CONNECTOR_STATUS_JOB.getKey(connectorStatusIndicator.type)
 
-        override fun getTask() = JobRun {
+        override val task get() = JobRun {
             collect(connectorStatusIndicator)
         }
 
-        override fun getDescription(): String =
+        override val description: String get() =
             "Collection of connector statuses for type ${connectorStatusIndicator.type}"
 
-        override fun isDisabled(): Boolean = false
+        override val isDisabled: Boolean get() = false
 
     }
 

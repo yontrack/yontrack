@@ -19,21 +19,21 @@ class AutoVersioningAuditCleanupJob(
 
     private fun createAutoVersioningAuditCleanupJob() = object : Job {
 
-        override fun getKey(): JobKey =
+        override val key: JobKey get() =
             AutoVersioningJobs.category
                 .getType("auto-versioning-audit-cleanup")
                 .withName("Auto versioning audit cleanup")
                 .getKey("main")
 
-        override fun getTask() = JobRun { listener ->
+        override val task get() = JobRun { listener ->
             val count = autoVersioningAuditCleanupService.cleanup()
             listener.message("Number of non-running audit entries having been removed: ${count.nonRunning}")
             listener.message("Number of audit entries having been removed, whatever their running state: ${count.anyState}")
         }
 
-        override fun getDescription(): String = "Cleanup of old auto versioning requests audit entries"
+        override val description: String get() = "Cleanup of old auto versioning requests audit entries"
 
-        override fun isDisabled(): Boolean = false
+        override val isDisabled: Boolean get() = false
 
     }
 

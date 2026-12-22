@@ -44,17 +44,16 @@ class ReplicaJobSchedulerTest {
         private val failing: Boolean = false,
     ) : Job {
         val runs = AtomicInteger()
-        private val key = JobCategory.of("test").withName("Test").getType("replica").withName("Replica").getKey(id)
-        override fun getKey(): JobKey = key
-        override fun getTask() = JobRun {
+        override val key: JobKey = JobCategory.of("test").withName("Test").getType("replica").withName("Replica").getKey(id)
+        override val task get() = JobRun {
             runs.incrementAndGet()
             if (failing) {
                 error("Failing job")
             }
         }
 
-        override fun getDescription(): String = "Counting job ${key.id}"
-        override fun isDisabled(): Boolean = disabled
+        override val description: String get() = "Counting job ${key.id}"
+        override val isDisabled: Boolean get() = disabled
     }
 
     private fun replica(job: Job, schedule: Schedule = FAST) = JobRegistration(job, schedule, JobScope.REPLICA)

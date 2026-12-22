@@ -128,16 +128,16 @@ class AIAssistantStaleTurnsJob(
 
     private fun createJob() = object : Job {
 
-        override fun getKey(): JobKey = JOB_KEY
+        override val key: JobKey get() = JOB_KEY
 
-        override fun getTask() = JobRun { listener ->
+        override val task get() = JobRun { listener ->
             val ended = staleTurns.recover()
             listener.message("Stale assistant turns ended: $ended")
         }
 
-        override fun getDescription(): String = "Recovery of the stale turns of the AI assistant sessions"
+        override val description: String get() = "Recovery of the stale turns of the AI assistant sessions"
 
-        override fun isDisabled(): Boolean = false
+        override val isDisabled: Boolean get() = false
     }
 
     companion object {

@@ -179,10 +179,10 @@ class GQLTypeJobStatusIT : AbstractQLKTITSupport() {
         val jobKey = jobKey()
 
         val job = object : Job {
-            override fun getKey(): JobKey = jobKey
-            override fun getTask() = JobRun {}
-            override fun getDescription(): String = "Test job"
-            override fun isDisabled(): Boolean = false
+            override val key: JobKey get() = jobKey
+            override val task get() = JobRun {}
+            override val description: String get() = "Test job"
+            override val isDisabled: Boolean get() = false
         }
 
         testJobSupplier.schedule(jobScheduler, job, Schedule.NONE)

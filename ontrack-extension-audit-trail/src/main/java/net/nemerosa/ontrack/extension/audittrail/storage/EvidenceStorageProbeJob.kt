@@ -20,13 +20,13 @@ class EvidenceStorageProbeJob(
         JobRegistration(this, Schedule.EVERY_MINUTE, JobScope.REPLICA)
     )
 
-    override fun getKey(): JobKey = JOB_TYPE.getKey("probe")
+    override val key: JobKey get() = JOB_TYPE.getKey("probe")
 
-    override fun getDescription(): String = "Probe of the evidence storage"
+    override val description: String get() = "Probe of the evidence storage"
 
-    override fun isDisabled(): Boolean = false
+    override val isDisabled: Boolean get() = false
 
-    override fun getTask() = JobRun { listener ->
+    override val task get() = JobRun { listener ->
         val status = evidenceStorageService.checkStatus()
         listener.message("Evidence storage ${status.state}${status.message?.let { ": $it" } ?: ""}")
     }

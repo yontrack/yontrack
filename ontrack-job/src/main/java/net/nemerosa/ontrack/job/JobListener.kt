@@ -1,15 +1,13 @@
-package net.nemerosa.ontrack.job;
+package net.nemerosa.ontrack.job
 
-public interface JobListener {
+interface JobListener {
 
     /**
      * This method is called whenever a job is started
      *
      * @param key Key of the job
      */
-    void onJobStart(JobKey key);
-
-
+    fun onJobStart(key: JobKey)
 
     /**
      * This method is called whenever a job is finished with success
@@ -17,7 +15,7 @@ public interface JobListener {
      * @param key          Key of the job
      * @param milliseconds Execution time of the job
      */
-    void onJobEnd(JobKey key, long milliseconds);
+    fun onJobEnd(key: JobKey, milliseconds: Long)
 
     /**
      * This method is called whenever a job is finished with an error
@@ -25,14 +23,14 @@ public interface JobListener {
      * @param key Key of the job
      * @param ex  Exception in the job
      */
-    void onJobError(JobStatus key, Exception ex);
+    fun onJobError(key: JobStatus, ex: Exception)
 
     /**
      * This method is called whenever a job is finished, with an error or not
      *
      * @param key Key of the job
      */
-    void onJobComplete(JobKey key);
+    fun onJobComplete(key: JobKey)
 
     /**
      * This method is called whenever a job sends some progress information
@@ -40,6 +38,6 @@ public interface JobListener {
      * @param key      Key of the job
      * @param progress Progress indicator
      */
-    void onJobProgress(JobKey key, JobRunProgress progress);
+    fun onJobProgress(key: JobKey, progress: JobRunProgress)
 
 }

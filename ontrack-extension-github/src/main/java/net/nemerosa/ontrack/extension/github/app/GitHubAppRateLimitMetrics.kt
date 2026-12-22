@@ -44,13 +44,13 @@ class GitHubAppRateLimitMetrics(
             emptyList()
         }
 
-    override fun getKey(): JobKey = JOB_TYPE.getKey("gauges")
+    override val key: JobKey get() = JOB_TYPE.getKey("gauges")
 
-    override fun getDescription(): String = "Rate-limit gauges of the GitHub configurations"
+    override val description: String get() = "Rate-limit gauges of the GitHub configurations"
 
-    override fun isDisabled(): Boolean = false
+    override val isDisabled: Boolean get() = false
 
-    override fun getTask() = JobRun { listener ->
+    override val task get() = JobRun { listener ->
         val count = refresh()
         listener.message("Rate-limit gauges refreshed for $count GitHub configuration(s)")
     }

@@ -144,30 +144,29 @@ class ScorecardJobs(
     }
 
     private inner class NoEstateReadingsJob : Job {
-        override fun getKey(): JobKey = noEstateJobKey
-        override fun getTask() = JobRun { listener -> computeNoEstateReadings { listener.message(it) } }
-        override fun getDescription(): String = "Readings of every project, with no estate"
-        override fun isDisabled(): Boolean = false
+        override val key: JobKey get() = noEstateJobKey
+        override val task get() = JobRun { listener -> computeNoEstateReadings { listener.message(it) } }
+        override val description: String get() = "Readings of every project, with no estate"
+        override val isDisabled: Boolean get() = false
     }
 
     private inner class EstateReadingsJob(
         private val estateId: Int,
         private val estateName: String,
-        private val key: JobKey,
+        override val key: JobKey,
     ) : Job {
-        override fun getKey(): JobKey = key
-        override fun getTask() = JobRun { listener -> computeEstateReadings(estateId) { listener.message(it) } }
-        override fun getDescription(): String = "Readings of the estate $estateName"
-        override fun isDisabled(): Boolean = false
+        override val task get() = JobRun { listener -> computeEstateReadings(estateId) { listener.message(it) } }
+        override val description: String get() = "Readings of the estate $estateName"
+        override val isDisabled: Boolean get() = false
     }
 
     private inner class RecomputeJob(
         private val projectId: Int,
         private val projectName: String,
     ) : Job {
-        override fun getKey(): JobKey = recomputeJobKey(projectId)
+        override val key: JobKey get() = recomputeJobKey(projectId)
 
-        override fun getTask() = JobRun { listener ->
+        override val task get() = JobRun { listener ->
             securityService.asAdmin {
                 val project = structureService.findProjectByID(ID.of(projectId))
                 if (project == null) {
@@ -181,7 +180,7 @@ class ScorecardJobs(
             }
         }
 
-        override fun getDescription(): String = "Recompute of the readings of $projectName"
-        override fun isDisabled(): Boolean = false
+        override val description: String get() = "Recompute of the readings of $projectName"
+        override val isDisabled: Boolean get() = false
     }
 }

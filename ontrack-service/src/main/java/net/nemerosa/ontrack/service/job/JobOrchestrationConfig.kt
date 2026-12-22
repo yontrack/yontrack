@@ -32,16 +32,16 @@ class JobOrchestrationConfig(
 
     private inner class OrchestrationJob : Job {
 
-        override fun getKey(): JobKey = orchestrationJobType.getKey("collection")
+        override val key: JobKey get() = orchestrationJobType.getKey("collection")
 
-        override fun getTask() = JobRun { listener ->
+        override val task get() = JobRun { listener ->
             listener.message("Reconciling the jobs")
             jobScheduler.refresh()
         }
 
-        override fun getDescription(): String = "collection"
+        override val description: String get() = "collection"
 
-        override fun isDisabled(): Boolean = false
+        override val isDisabled: Boolean get() = false
     }
 
     companion object {

@@ -25,19 +25,19 @@ class NotificationRecordingCleanupJob(
 
     private fun createNotificationRecordingCleanupJob() = object : Job {
 
-        override fun getKey(): JobKey =
+        override val key: JobKey get() =
                 NotificationsJobs.category
                         .getType("recording-cleanup").withName("Notification recordings cleanup")
                         .getKey("main")
 
-        override fun getTask() = JobRun {
+        override val task get() = JobRun {
             val settings = cachedSettingsService.getCachedSettings(NotificationRecordingSettings::class.java)
             notificationRecordingService.clear(settings.retentionSeconds)
         }
 
-        override fun getDescription(): String =
+        override val description: String get() =
                 "Cleanup of notification recordings"
 
-        override fun isDisabled(): Boolean = false
+        override val isDisabled: Boolean get() = false
     }
 }

@@ -34,17 +34,17 @@ class GitIndexationCleanupJob(
 
     private fun createGitIndexationCleanupJob() = object : Job {
 
-        override fun getKey(): JobKey =
+        override val key: JobKey get() =
             GIT_JOB_CATEGORY.getType("indexation-cleanup").withName("Git Indexation Cleanup")
                 .getKey("main")
 
-        override fun getTask() = JobRun {
+        override val task get() = JobRun {
             gitCloneGenerationService.resetAll()
         }
 
-        override fun getDescription(): String = "Resetting all Git indexations."
+        override val description: String get() = "Resetting all Git indexations."
 
-        override fun isDisabled(): Boolean = false
+        override val isDisabled: Boolean get() = false
 
     }
 

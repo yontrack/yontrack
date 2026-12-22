@@ -28,19 +28,19 @@ class RecordingsCleanupJobs(
             private val extension: RecordingsExtension<R, F>
     ) : Job {
 
-        override fun getKey(): JobKey =
+        override val key: JobKey get() =
                 RecordingsJobs.category.getType("recordings-cleanup")
                         .withName("Recordings cleanup")
                         .getKey(extension.id)
 
-        override fun getDescription(): String =
+        override val description: String get() =
                 "Cleanup of recordings for ${extension.displayName}"
 
-        override fun getTask() = JobRun {
+        override val task get() = JobRun {
             recordingsCleanupService.cleanup(extension)
         }
 
-        override fun isDisabled(): Boolean = false
+        override val isDisabled: Boolean get() = false
 
     }
 
