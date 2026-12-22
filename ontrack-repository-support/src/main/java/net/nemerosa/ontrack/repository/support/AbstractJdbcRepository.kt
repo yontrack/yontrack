@@ -62,18 +62,14 @@ abstract class AbstractJdbcRepository protected constructor(dataSource: DataSour
     protected fun <T : Any> getOptional(sql: String, criteria: MapSqlParameterSource, type: Class<T>): Optional<T> =
         Optional.ofNullable(getFirstItem(sql, criteria, type))
 
-    @Throws(SQLException::class)
     protected fun id(rs: ResultSet): ID = id(rs, "id")
 
-    @Throws(SQLException::class)
     protected fun id(rs: ResultSet, idColumn: String): ID = id(rs.getInt(idColumn))
 
     protected fun id(id: Int): ID = ID.of(id)
 
-    @Throws(SQLException::class)
     fun readSignature(rs: ResultSet): Signature = readSignature(rs, "creation", "creator")
 
-    @Throws(SQLException::class)
     protected fun readSignature(rs: ResultSet, creationColumn: String, creatorColumn: String): Signature =
         Signature.of(
             Time.fromStorage(rs.getString(creationColumn))!!,
@@ -85,7 +81,6 @@ abstract class AbstractJdbcRepository protected constructor(dataSource: DataSour
      *
      * @see readSignature
      */
-    @Throws(SQLException::class)
     fun readSignatureWithActor(rs: ResultSet): Signature = readSignature(rs, "creation", "creator", "actor")
 
     /**
@@ -97,7 +92,6 @@ abstract class AbstractJdbcRepository protected constructor(dataSource: DataSour
      * @param creatorColumn  Column of the user name
      * @param actorColumn    JSONB column of the actor, null for a person
      */
-    @Throws(SQLException::class)
     protected fun readSignature(
         rs: ResultSet,
         creationColumn: String,
@@ -110,7 +104,6 @@ abstract class AbstractJdbcRepository protected constructor(dataSource: DataSour
      * Actor of a signature, read from a JSONB column, null for a person or when the query does not
      * select the column.
      */
-    @Throws(SQLException::class)
     protected fun readSignatureActor(rs: ResultSet, actorColumn: String): SignatureActor? {
         try {
             rs.findColumn(actorColumn)
@@ -126,7 +119,6 @@ abstract class AbstractJdbcRepository protected constructor(dataSource: DataSour
     protected fun writeSignatureActor(signature: Signature?): String? =
         if (signature != null) writeJson(signature.actor) else null
 
-    @Throws(SQLException::class)
     protected fun <E : Enum<E>> getEnum(enumClass: Class<E>, rs: ResultSet, columnName: String): E? {
         val value = rs.getString(columnName)
         return if (value == null) {
@@ -147,7 +139,6 @@ abstract class AbstractJdbcRepository protected constructor(dataSource: DataSour
             }
         }
 
-    @Throws(SQLException::class)
     protected fun readJson(rs: ResultSet, column: String): JsonNode? = readJson(rs.getString(column))
 
     protected fun readJson(json: String?): JsonNode? =
@@ -161,7 +152,6 @@ abstract class AbstractJdbcRepository protected constructor(dataSource: DataSour
             throw JsonParsingException(ex)
         }
 
-    @Throws(SQLException::class)
     protected fun <T> readJson(type: Class<T>, rs: ResultSet, column: String): T? {
         val json = rs.getString(column)
         return try {
@@ -175,10 +165,8 @@ abstract class AbstractJdbcRepository protected constructor(dataSource: DataSour
         }
     }
 
-    @Throws(SQLException::class)
     protected fun toDocument(rs: ResultSet): Document? = toDocument(rs, "imagetype", "imagebytes")
 
-    @Throws(SQLException::class)
     protected fun toDocument(rs: ResultSet, typeColumn: String, bytesColumn: String): Document? {
         val type = rs.getString(typeColumn)
         val bytes = rs.getBytes(bytesColumn)
@@ -197,7 +185,6 @@ abstract class AbstractJdbcRepository protected constructor(dataSource: DataSour
         @JvmField
         protected val KEYS = arrayOf("id")
 
-        @JvmStatic
         fun dateTimeForDB(time: LocalDateTime?): String? = time?.let { Time.store(it) }
 
     }

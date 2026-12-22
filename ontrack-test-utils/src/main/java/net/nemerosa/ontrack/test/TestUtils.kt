@@ -26,7 +26,6 @@ object TestUtils {
     fun uid(prefix: String): String =
         prefix + SimpleDateFormat("mmssSSS").format(Date()) + counter.incrementAndGet()
 
-    @JvmStatic
     fun assertJsonWrite(expectedJson: JsonNode?, objectToWrite: Any?) {
         assertEquals(
             expectedJson,
@@ -75,7 +74,6 @@ object TestUtils {
     @Throws(IOException::class)
     fun resourceString(path: String): String = String(resourceBytes(path), Charsets.UTF_8)
 
-    @JvmStatic
     @Throws(IOException::class)
     fun resourceJson(path: String): JsonNode = mapper.readTree(resourceBytes(path))
 
