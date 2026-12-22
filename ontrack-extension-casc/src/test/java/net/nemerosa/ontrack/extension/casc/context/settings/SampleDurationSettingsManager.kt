@@ -25,7 +25,7 @@ class SampleDurationSettingsManager(
         )
     }
 
-    override fun getId(): String = "sample-duration"
+    override val id: String get() = "sample-duration"
 
-    override fun getTitle(): String = "Sample duration"
+    override val title: String get() = "Sample duration"
 }

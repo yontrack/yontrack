@@ -15,7 +15,7 @@ class ValidationStampFilterServiceImpl(
         private val securityService: SecurityService
 ) : ValidationStampFilterService {
 
-    override fun getGlobalValidationStampFilters(): List<ValidationStampFilter> {
+    override val globalValidationStampFilters: List<ValidationStampFilter> get() {
         securityService.checkGlobalFunction(GlobalSettings::class.java)
         return repository.globalValidationStampFilters
     }

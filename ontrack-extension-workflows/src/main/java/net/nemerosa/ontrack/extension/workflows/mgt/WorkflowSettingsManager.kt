@@ -21,8 +21,8 @@ class WorkflowSettingsManager(
         settingsRepository.setLong<WorkflowSettings>(settings::retentionDuration)
     }
 
-    override fun getId(): String = "workflows"
+    override val id: String get() = "workflows"
 
-    override fun getTitle(): String = "Workflows"
+    override val title: String get() = "Workflows"
 
 }

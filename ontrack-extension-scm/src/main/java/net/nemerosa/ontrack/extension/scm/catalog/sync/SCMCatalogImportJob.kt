@@ -17,7 +17,7 @@ class SCMCatalogImportJob(
     private val scmExtensionConfigProperties: SCMExtensionConfigProperties,
 ) : JobProvider {
 
-    override fun getStartingJobs(): Collection<JobRegistration> =
+    override val startingJobs: Collection<JobRegistration> get() =
         if (scmExtensionConfigProperties.catalog.enabled) {
             listOf(
                 JobRegistration.of(

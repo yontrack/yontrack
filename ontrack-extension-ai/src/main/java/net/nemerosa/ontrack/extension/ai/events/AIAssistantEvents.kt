@@ -73,7 +73,7 @@ class AIAssistantEventsRegistration(
     private val eventFactory: EventFactory,
 ) : StartupService {
 
-    override fun getName(): String = "Registration of the AI assistant events"
+    override val name: String get() = "Registration of the AI assistant events"
 
     override fun startupOrder(): Int = StartupService.JOB_REGISTRATION
 

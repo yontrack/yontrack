@@ -13,7 +13,7 @@ class LicenseLoggingService(
 
     private val logger: Logger = LoggerFactory.getLogger(LicenseLoggingService::class.java)
 
-    override fun getName(): String = "License"
+    override val name: String get() = "License"
 
     override fun startupOrder(): Int = StartupService.JOB_REGISTRATION + 1
 

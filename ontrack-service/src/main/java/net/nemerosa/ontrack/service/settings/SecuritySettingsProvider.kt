@@ -13,7 +13,7 @@ class SecuritySettingsProvider(
     /**
      * By default, grants view accesses to everybody.
      */
-    override fun getSettings(): SecuritySettings {
+    override val settings: SecuritySettings get() {
         val values = settingsRepository.values(SecuritySettings::class.java)
         return SecuritySettings(
                 values.getBoolean(SecuritySettings::class.java, "grantProjectViewToAll", true),
@@ -24,6 +24,6 @@ class SecuritySettingsProvider(
         )
     }
 
-    override fun getSettingsClass(): Class<SecuritySettings> = SecuritySettings::class.java
+    override val settingsClass: Class<SecuritySettings> get() = SecuritySettings::class.java
 
 }

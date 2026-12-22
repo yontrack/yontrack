@@ -25,7 +25,7 @@ class SystemMessageSettingsManager(
         settingsRepository.setEnum<SystemMessageSettings, MessageType>(settings::type)
     }
 
-    override fun getId(): String = "system-message"
+    override val id: String get() = "system-message"
 
-    override fun getTitle(): String = "System message"
+    override val title: String get() = "System message"
 }

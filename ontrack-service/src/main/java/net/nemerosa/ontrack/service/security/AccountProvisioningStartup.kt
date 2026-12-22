@@ -20,7 +20,7 @@ class AccountProvisioningStartup(
 
     private val logger: Logger = LoggerFactory.getLogger(AccountProvisioningStartup::class.java)
 
-    override fun getName(): String = "Admin account provisioning"
+    override val name: String get() = "Admin account provisioning"
 
     override fun startupOrder(): Int = StartupService.SYSTEM + 1
 

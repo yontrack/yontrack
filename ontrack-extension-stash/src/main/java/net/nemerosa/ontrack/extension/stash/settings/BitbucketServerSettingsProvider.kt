@@ -13,7 +13,7 @@ class BitbucketServerSettingsProvider(
     private val settingsRepository: SettingsRepository,
 ) : SettingsProvider<BitbucketServerSettings> {
 
-    override fun getSettings(): BitbucketServerSettings {
+    override val settings: BitbucketServerSettings get() {
         val values = settingsRepository.values(BitbucketServerSettings::class.java)
         return BitbucketServerSettings(
             autoMergeTimeout = values.getLong(
@@ -35,5 +35,5 @@ class BitbucketServerSettingsProvider(
         )
     }
 
-    override fun getSettingsClass(): Class<BitbucketServerSettings> = BitbucketServerSettings::class.java
+    override val settingsClass: Class<BitbucketServerSettings> get() = BitbucketServerSettings::class.java
 }

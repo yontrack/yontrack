@@ -12,7 +12,7 @@ class JobHistorySettingsProvider(
     private val settingsRepository: SettingsRepository,
 ) : SettingsProvider<JobHistorySettings> {
 
-    override fun getSettings(): JobHistorySettings {
+    override val settings: JobHistorySettings get() {
         val values = settingsRepository.values(JobHistorySettings::class.java)
         return JobHistorySettings(
             retention = values.getString(
@@ -26,5 +26,5 @@ class JobHistorySettingsProvider(
         )
     }
 
-    override fun getSettingsClass(): Class<JobHistorySettings> = JobHistorySettings::class.java
+    override val settingsClass: Class<JobHistorySettings> get() = JobHistorySettings::class.java
 }

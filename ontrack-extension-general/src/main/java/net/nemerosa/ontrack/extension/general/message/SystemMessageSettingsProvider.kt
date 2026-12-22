@@ -13,7 +13,7 @@ class SystemMessageSettingsProvider(
     private val settingsRepository: SettingsRepository,
 ) : SettingsProvider<SystemMessageSettings> {
 
-    override fun getSettings(): SystemMessageSettings {
+    override val settings: SystemMessageSettings get() {
         val values = settingsRepository.values(SystemMessageSettings::class.java)
         return SystemMessageSettings(
             content = values.getString(SystemMessageSettings::content, ""),
@@ -21,5 +21,5 @@ class SystemMessageSettingsProvider(
         )
     }
 
-    override fun getSettingsClass(): Class<SystemMessageSettings> = SystemMessageSettings::class.java
+    override val settingsClass: Class<SystemMessageSettings> get() = SystemMessageSettings::class.java
 }

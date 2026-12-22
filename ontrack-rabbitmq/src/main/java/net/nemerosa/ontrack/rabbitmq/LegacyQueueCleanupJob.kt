@@ -29,7 +29,7 @@ class LegacyQueueCleanupJob(
 
     private val logger = LoggerFactory.getLogger(LegacyQueueCleanupJob::class.java)
 
-    override fun getStartingJobs(): Collection<JobRegistration> = listOf(
+    override val startingJobs: Collection<JobRegistration> get() = listOf(
         JobRegistration(
             job = createLegacyQueueCleanupJob(),
             schedule = Schedule.everyMinutes(10),

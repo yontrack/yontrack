@@ -34,9 +34,9 @@ class HttpNotificationSettingsManager(
         }
     }
 
-    override fun getId(): String = "http-notifications"
+    override val id: String get() = "http-notifications"
 
-    override fun getTitle(): String = "HTTP notifications"
+    override val title: String get() = "HTTP notifications"
 }
 
 class HttpNotificationSettingsException(message: String) : InputException(message)

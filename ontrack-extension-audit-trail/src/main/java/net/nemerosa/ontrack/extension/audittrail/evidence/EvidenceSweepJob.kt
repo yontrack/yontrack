@@ -22,7 +22,7 @@ class EvidenceSweepJob(
     private val evidenceBlobCollector: EvidenceBlobCollector,
 ) : JobProvider, Job {
 
-    override fun getStartingJobs(): Collection<JobRegistration> = listOf(
+    override val startingJobs: Collection<JobRegistration> get() = listOf(
         JobRegistration(this, Schedule.EVERY_DAY)
     )
 

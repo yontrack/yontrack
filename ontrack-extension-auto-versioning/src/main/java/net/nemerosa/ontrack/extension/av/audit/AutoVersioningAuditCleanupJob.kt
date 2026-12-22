@@ -10,7 +10,7 @@ class AutoVersioningAuditCleanupJob(
     private val autoVersioningAuditCleanupService: AutoVersioningAuditCleanupService,
 ) : JobProvider {
 
-    override fun getStartingJobs() = listOf(
+    override val startingJobs get() = listOf(
         JobRegistration(
             createAutoVersioningAuditCleanupJob(),
             Schedule.EVERY_DAY

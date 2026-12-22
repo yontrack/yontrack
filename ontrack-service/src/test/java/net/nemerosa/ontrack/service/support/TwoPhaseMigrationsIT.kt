@@ -187,7 +187,7 @@ class TwoPhaseMigrationsIT {
 
     private class RecordingStartupService : StartupService {
         var started = false
-        override fun getName() = "Recording"
+        override val name get() = "Recording"
         override fun startupOrder() = StartupService.SYSTEM
         override fun start() {
             started = true

@@ -12,7 +12,7 @@ class EventsSettingsProvider(
     private val settingsRepository: SettingsRepository,
 ) : SettingsProvider<EventsSettings> {
 
-    override fun getSettings(): EventsSettings {
+    override val settings: EventsSettings get() {
         val values = settingsRepository.values(EventsSettings::class.java)
         return EventsSettings(
             retentionDays = values.getInt(
@@ -22,5 +22,5 @@ class EventsSettingsProvider(
         )
     }
 
-    override fun getSettingsClass(): Class<EventsSettings> = EventsSettings::class.java
+    override val settingsClass: Class<EventsSettings> get() = EventsSettings::class.java
 }

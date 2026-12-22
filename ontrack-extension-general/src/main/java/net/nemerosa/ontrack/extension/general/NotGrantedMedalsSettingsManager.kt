@@ -17,11 +17,11 @@ class NotGrantedMedalsSettingsManager(
     securityService,
 ) {
 
-    override fun getId(): String = "not-granted-medals"
+    override val id: String get() = "not-granted-medals"
 
-    override fun getTitle(): String = "Not-granted medals"
+    override val title: String get() = "Not-granted medals"
 
-    override fun doSaveSettings(settings: NotGrantedMedalsSettings?) {
+    override fun doSaveSettings(settings: NotGrantedMedalsSettings) {
         if (settings != null) {
             settingsRepository.setBoolean(
                 NotGrantedMedalsSettings::class.java,

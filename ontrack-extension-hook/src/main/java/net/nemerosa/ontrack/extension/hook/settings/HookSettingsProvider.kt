@@ -11,7 +11,7 @@ class HookSettingsProvider(
         private val settingsRepository: SettingsRepository,
 ) : SettingsProvider<HookSettings> {
 
-    override fun getSettings(): HookSettings {
+    override val settings: HookSettings get() {
         val values = settingsRepository.values(HookSettings::class.java)
         return HookSettings(
                 recordRetentionDuration = values.getString(
@@ -33,5 +33,5 @@ class HookSettingsProvider(
         )
     }
 
-    override fun getSettingsClass(): Class<HookSettings> = HookSettings::class.java
+    override val settingsClass: Class<HookSettings> get() = HookSettings::class.java
 }

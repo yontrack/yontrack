@@ -15,7 +15,7 @@ fun SettingsRepository.values(category: Class<*>): SettingsReader =
  * Type safe access to settings.
  */
 inline fun <reified T> SettingsReader.getString(property: KProperty1<T, String?>, defaultValue: String): String =
-    getString(T::class.java, property.name, defaultValue)
+    getString(T::class.java, property.name, defaultValue) ?: defaultValue
 
 /**
  * Type safe access to settings.
@@ -46,7 +46,7 @@ inline fun <reified T, reified E : Enum<E>> SettingsReader.getEnum(
     defaultValue: E,
 ): E =
     getString(T::class.java, property.name, "")
-        .takeIf { it.isNotBlank() }
+        ?.takeIf { it.isNotBlank() }
         ?.let { enumValueOf<E>(it) }
         ?: defaultValue
 
@@ -57,7 +57,7 @@ inline fun <reified T> SettingsReader.getPassword(
     property: KProperty1<T, String?>,
     defaultValue: String,
     noinline decryptService: (String?) -> String?,
-): String = getPassword(T::class.java, property.name, defaultValue, decryptService)
+): String = getPassword(T::class.java, property.name, defaultValue, decryptService) ?: defaultValue
 
 /**
  * Type safe setter of settings

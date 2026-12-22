@@ -34,8 +34,8 @@ class GitHubSCMCatalogSettingsManager(
         )
     }
 
-    override fun getId(): String = "github-scm-catalog"
+    override val id: String get() = "github-scm-catalog"
 
-    override fun getTitle(): String = "GitHub"
+    override val title: String get() = "GitHub"
 
 }

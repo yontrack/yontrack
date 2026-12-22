@@ -16,7 +16,7 @@ interface SCMCatalogAccessFunction : GlobalFunction
 @Component
 class SCMCatalogACL : RoleContributor {
 
-    override fun getGlobalFunctionContributionsForGlobalRoles(): Map<String, List<Class<out GlobalFunction>>> =
+    override val globalFunctionContributionsForGlobalRoles: Map<String, List<Class<out GlobalFunction>>> get() =
             Roles.GLOBAL_ROLES.associateWith {
                 listOf(SCMCatalogAccessFunction::class.java)
             }

@@ -27,7 +27,7 @@ class DefaultInfluxDBConnection(
 
     private val internalConnectionLock = ReentrantReadWriteLock()
 
-    override fun getName(): String = "InfluxDB connection"
+    override val name: String get() = "InfluxDB connection"
 
     override fun startupOrder(): Int = StartupService.SYSTEM_REGISTRATION
 

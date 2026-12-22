@@ -64,9 +64,9 @@ class AgentMarkersSettingsManager(
         )
     }
 
-    override fun getId(): String = "agent-markers"
+    override val id: String get() = "agent-markers"
 
-    override fun getTitle(): String = "Agent markers"
+    override val title: String get() = "Agent markers"
 }
 
 class AgentMarkersSettingsException(message: String) : InputException(message)

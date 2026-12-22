@@ -14,7 +14,7 @@ class TFCSettingsProvider(
     private val encryptionService: EncryptionService,
 ) : SettingsProvider<TFCSettings> {
 
-    override fun getSettings(): TFCSettings {
+    override val settings: TFCSettings get() {
         val values = settingsRepository.values(TFCSettings::class.java)
         return TFCSettings(
             enabled = values.getBoolean(TFCSettings::enabled, false),
@@ -22,5 +22,5 @@ class TFCSettingsProvider(
         )
     }
 
-    override fun getSettingsClass(): Class<TFCSettings> = TFCSettings::class.java
+    override val settingsClass: Class<TFCSettings> get() = TFCSettings::class.java
 }

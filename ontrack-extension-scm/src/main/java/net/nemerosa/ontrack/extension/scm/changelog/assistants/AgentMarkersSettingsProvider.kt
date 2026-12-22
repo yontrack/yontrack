@@ -13,7 +13,7 @@ class AgentMarkersSettingsProvider(
     private val settingsRepository: SettingsRepository,
 ) : SettingsProvider<AgentMarkersSettings> {
 
-    override fun getSettings(): AgentMarkersSettings {
+    override val settings: AgentMarkersSettings get() {
         val values = settingsRepository.values(AgentMarkersSettings::class.java)
         return AgentMarkersSettings(
             builtInConventions = values.getBoolean(
@@ -25,7 +25,7 @@ class AgentMarkersSettingsProvider(
                     AgentMarkersSettings::class.java,
                     AgentMarkersSettings::patterns.name,
                     ""
-                )
+                ) ?: ""
             ),
         )
     }
@@ -37,5 +37,5 @@ class AgentMarkersSettingsProvider(
             json.parseAsJson().values().map { node -> node.parse<AgentMarkerPattern>() }
         }
 
-    override fun getSettingsClass(): Class<AgentMarkersSettings> = AgentMarkersSettings::class.java
+    override val settingsClass: Class<AgentMarkersSettings> get() = AgentMarkersSettings::class.java
 }

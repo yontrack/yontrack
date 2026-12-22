@@ -57,7 +57,7 @@ class SearchDocumentStartupRebuild(
     @Volatile
     private var rebuilds: List<CompletableFuture<*>> = emptyList()
 
-    override fun getStartingJobs(): Collection<JobRegistration> =
+    override val startingJobs: Collection<JobRegistration> get() =
         searchDocumentIndexers.map { indexer ->
             JobRegistration(StartupRebuildJob(indexer), Schedule.NONE)
         }

@@ -12,7 +12,7 @@ class GitLabPostProcessingSettingsProvider(
     private val settingsRepository: SettingsRepository,
 ) : SettingsProvider<GitLabPostProcessingSettings> {
 
-    override fun getSettings(): GitLabPostProcessingSettings {
+    override val settings: GitLabPostProcessingSettings get() {
         val values = settingsRepository.values(GitLabPostProcessingSettings::class.java)
         return GitLabPostProcessingSettings(
             config = values.getString(GitLabPostProcessingSettings::config, ""),
@@ -32,6 +32,6 @@ class GitLabPostProcessingSettingsProvider(
         )
     }
 
-    override fun getSettingsClass(): Class<GitLabPostProcessingSettings> =
+    override val settingsClass: Class<GitLabPostProcessingSettings> get() =
         GitLabPostProcessingSettings::class.java
 }

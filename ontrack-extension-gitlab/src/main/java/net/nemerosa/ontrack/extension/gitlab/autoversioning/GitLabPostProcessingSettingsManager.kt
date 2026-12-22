@@ -26,9 +26,9 @@ class GitLabPostProcessingSettingsManager(
         settingsRepository.setInt<GitLabPostProcessingSettings>(settings::retriesDelaySeconds)
     }
 
-    override fun getId(): String = ID
+    override val id: String get() = ID
 
-    override fun getTitle(): String = "GitLab Auto Versioning Post Processing"
+    override val title: String get() = "GitLab Auto Versioning Post Processing"
 
     companion object {
         const val ID = "gitlab-av-post-processing"

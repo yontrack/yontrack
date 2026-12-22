@@ -28,9 +28,9 @@ class BitbucketCloudPostProcessingSettingsManager(
         settingsRepository.setInt<BitbucketCloudPostProcessingSettings>(settings::retriesDelaySeconds)
     }
 
-    override fun getId(): String = ID
+    override val id: String get() = ID
 
-    override fun getTitle(): String = "Bitbucket Cloud Auto Versioning Post Processing"
+    override val title: String get() = "Bitbucket Cloud Auto Versioning Post Processing"
 
     companion object {
         const val ID = "bitbucket-cloud-av-post-processing"

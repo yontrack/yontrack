@@ -12,7 +12,7 @@ class JenkinsPostProcessingSettingsProvider(
     private val settingsRepository: SettingsRepository,
 ) : SettingsProvider<JenkinsPostProcessingSettings> {
 
-    override fun getSettings(): JenkinsPostProcessingSettings {
+    override val settings: JenkinsPostProcessingSettings get() {
         val values = settingsRepository.values(JenkinsPostProcessingSettings::class.java)
         return JenkinsPostProcessingSettings(
             config = values.getString(
@@ -34,6 +34,6 @@ class JenkinsPostProcessingSettingsProvider(
         )
     }
 
-    override fun getSettingsClass(): Class<JenkinsPostProcessingSettings> = JenkinsPostProcessingSettings::class.java
+    override val settingsClass: Class<JenkinsPostProcessingSettings> get() = JenkinsPostProcessingSettings::class.java
 
 }

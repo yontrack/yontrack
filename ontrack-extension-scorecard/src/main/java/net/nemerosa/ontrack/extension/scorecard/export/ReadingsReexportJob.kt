@@ -37,7 +37,7 @@ class ReadingsReexportJob(
         private const val PAGE_SIZE = 1000
     }
 
-    override fun getStartingJobs(): Collection<JobRegistration> = listOf(
+    override val startingJobs: Collection<JobRegistration> get() = listOf(
         JobRegistration(
             this,
             Schedule.NONE // Manually only

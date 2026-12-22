@@ -24,7 +24,7 @@ class ScmCommitSearchJobs(
             .getType("search-commits").withName("SCM commits search")
     }
 
-    override fun getStartingJobs(): Collection<JobRegistration> = listOf(
+    override val startingJobs: Collection<JobRegistration> get() = listOf(
         JobRegistration(
             job = createIncrementalJob(),
             schedule = scmExtensionConfigProperties.search.toSchedule(),

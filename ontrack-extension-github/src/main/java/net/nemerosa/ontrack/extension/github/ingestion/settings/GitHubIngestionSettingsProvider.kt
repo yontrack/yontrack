@@ -11,7 +11,7 @@ class GitHubIngestionSettingsProvider(
     private val encryptionService: EncryptionService,
 ) : SettingsProvider<GitHubIngestionSettings> {
 
-    override fun getSettings(): GitHubIngestionSettings {
+    override val settings: GitHubIngestionSettings get() {
         val values = settingsRepository.values(GitHubIngestionSettings::class.java)
         return GitHubIngestionSettings(
             token = values.getPassword(GitHubIngestionSettings::token, "") { encryptionService.decrypt(it) },
@@ -46,5 +46,5 @@ class GitHubIngestionSettingsProvider(
         )
     }
 
-    override fun getSettingsClass(): Class<GitHubIngestionSettings> = GitHubIngestionSettings::class.java
+    override val settingsClass: Class<GitHubIngestionSettings> get() = GitHubIngestionSettings::class.java
 }

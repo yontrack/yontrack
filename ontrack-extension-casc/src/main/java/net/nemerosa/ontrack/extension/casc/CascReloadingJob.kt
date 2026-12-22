@@ -12,7 +12,7 @@ class CascReloadingJob(
     private val cascConfigurationProperties: CascConfigurationProperties,
     private val cascLoadingService: CascLoadingService,
 ) : JobProvider {
-    override fun getStartingJobs() =
+    override val startingJobs get() =
         if (cascConfigurationProperties.enabled && cascConfigurationProperties.reloading.enabled) {
             listOf(
                 JobRegistration(

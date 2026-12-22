@@ -27,8 +27,8 @@ class GitHubPostProcessingSettingsManager(
         settingsRepository.setInt<GitHubPostProcessingSettings>(settings::retriesDelaySeconds)
     }
 
-    override fun getId(): String = "github-av-post-processing"
+    override val id: String get() = "github-av-post-processing"
 
-    override fun getTitle(): String = "GitHub Auto Versioning Post Processing"
+    override val title: String get() = "GitHub Auto Versioning Post Processing"
 
 }

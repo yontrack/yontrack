@@ -24,7 +24,7 @@ class AutoVersioningTrackingStoreMigration(
 
     private val logger: Logger = LoggerFactory.getLogger(AutoVersioningTrackingStoreMigration::class.java)
 
-    override fun getName(): String = "Storing the auto-versioning trackings into a table"
+    override val name: String get() = "Storing the auto-versioning trackings into a table"
 
     override fun startupOrder(): Int = StartupService.JOB_REGISTRATION
 

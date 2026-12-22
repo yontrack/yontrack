@@ -27,7 +27,7 @@ class AccountServiceImpl(
     private val structureRepository: StructureRepository,
 ) : AccountService {
 
-    override fun getAccounts(): List<Account> {
+    override val accounts: List<Account> get() {
         securityService.checkGlobalFunction(AccountManagement::class.java)
         return accountRepository.findAll().toList()
     }
@@ -77,7 +77,7 @@ class AccountServiceImpl(
         return accountRepository.deleteAccount(accountId)
     }
 
-    override fun getAccountGroups(): List<AccountGroup> {
+    override val accountGroups: List<AccountGroup> get() {
         securityService.checkGlobalFunction(AccountGroupManagement::class.java)
         return accountGroupRepository.findAll()
     }
@@ -197,7 +197,7 @@ class AccountServiceImpl(
         rolesService.getGlobalRole(role).getOrNull() ?: throw RoleNotFoundException(role)
     }
 
-    override fun getGlobalPermissions(): Collection<GlobalPermission> {
+    override val globalPermissions: Collection<GlobalPermission> get() {
         // Each part is shown to the holders of the function which grants its roles (#2170)
         val accounts = securityService.isGlobalFunctionGranted(AccountManagement::class.java)
         val groups = securityService.isGlobalFunctionGranted(AccountGroupManagement::class.java)

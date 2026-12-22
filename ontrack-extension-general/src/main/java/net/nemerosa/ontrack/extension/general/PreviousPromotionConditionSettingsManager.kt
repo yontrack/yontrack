@@ -17,11 +17,11 @@ class PreviousPromotionConditionSettingsManager(
         securityService
 ) {
 
-    override fun getId(): String = "previous-promotion-condition"
+    override val id: String get() = "previous-promotion-condition"
 
-    override fun getTitle(): String = "Previous Promotion Conditions"
+    override val title: String get() = "Previous Promotion Conditions"
 
-    override fun doSaveSettings(settings: PreviousPromotionConditionSettings?) {
+    override fun doSaveSettings(settings: PreviousPromotionConditionSettings) {
         if (settings != null) {
             settingsRepository.setBoolean(
                     PreviousPromotionConditionSettings::class.java,

@@ -11,7 +11,7 @@ class SubscriptionsRoleContributor : RoleContributor {
         const val GLOBAL_SUBSCRIPTIONS_MANAGER = "GLOBAL_SUBSCRIPTIONS_MANAGER"
     }
 
-    override fun getGlobalRoles() = listOf(
+    override val globalRoles get() = listOf(
         RoleDefinition(
             id = GLOBAL_SUBSCRIPTIONS_MANAGER,
             name = "Global subscriptions manager",
@@ -19,7 +19,7 @@ class SubscriptionsRoleContributor : RoleContributor {
         )
     )
 
-    override fun getGlobalFunctionContributionsForGlobalRoles(): Map<String, List<Class<out GlobalFunction>>> = mapOf(
+    override val globalFunctionContributionsForGlobalRoles: Map<String, List<Class<out GlobalFunction>>> get() = mapOf(
         Roles.GLOBAL_ADMINISTRATOR to listOf(
             GlobalSubscriptionsManage::class.java,
             NotificationRecordingAccess::class.java,
@@ -30,7 +30,7 @@ class SubscriptionsRoleContributor : RoleContributor {
         )
     )
 
-    override fun getProjectFunctionContributionsForGlobalRoles(): Map<String, List<Class<out ProjectFunction>>> =
+    override val projectFunctionContributionsForGlobalRoles: Map<String, List<Class<out ProjectFunction>>> get() =
         mapOf(
             Roles.GLOBAL_ADMINISTRATOR to listOf(
                 ProjectSubscriptionsRead::class.java,
@@ -45,7 +45,7 @@ class SubscriptionsRoleContributor : RoleContributor {
             )
         )
 
-    override fun getProjectFunctionContributionsForProjectRoles(): Map<String, List<Class<out ProjectFunction>>> =
+    override val projectFunctionContributionsForProjectRoles: Map<String, List<Class<out ProjectFunction>>> get() =
         mapOf(
             Roles.PROJECT_PARTICIPANT to listOf(
                 ProjectSubscriptionsRead::class.java,

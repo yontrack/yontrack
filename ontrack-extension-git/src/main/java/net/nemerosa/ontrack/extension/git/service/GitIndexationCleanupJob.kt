@@ -15,7 +15,7 @@ class GitIndexationCleanupJob(
     private val gitCloneGenerationService: GitCloneGenerationService,
 ) : JobProvider {
 
-    override fun getStartingJobs() = if (gitConfigProperties.indexation.cleanup.enabled) {
+    override val startingJobs get() = if (gitConfigProperties.indexation.cleanup.enabled) {
         listOf(
             createGitIndexationCleanupJobRegistration()
         )

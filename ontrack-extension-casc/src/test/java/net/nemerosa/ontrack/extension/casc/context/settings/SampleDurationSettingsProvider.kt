@@ -11,7 +11,7 @@ class SampleDurationSettingsProvider(
     private val settingsRepository: SettingsRepository,
 ) : SettingsProvider<SampleDurationSettings> {
 
-    override fun getSettings() = SampleDurationSettings(
+    override val settings get() = SampleDurationSettings(
         duration = settingsRepository.getString(
             SampleDurationSettings::class.java,
             SampleDurationSettings::duration.name,
@@ -22,5 +22,5 @@ class SampleDurationSettingsProvider(
             ?: Duration.ofSeconds(10)
     )
 
-    override fun getSettingsClass(): Class<SampleDurationSettings> = SampleDurationSettings::class.java
+    override val settingsClass: Class<SampleDurationSettings> get() = SampleDurationSettings::class.java
 }

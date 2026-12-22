@@ -32,7 +32,7 @@ class GitLabConfigurationTokenMigration(
 
     private val logger: Logger = LoggerFactory.getLogger(GitLabConfigurationTokenMigration::class.java)
 
-    override fun getName(): String = "Migration of GitLab configurations to a token"
+    override val name: String get() = "Migration of GitLab configurations to a token"
 
     /**
      * Before any kind of CasC migration, like the GitHub one.

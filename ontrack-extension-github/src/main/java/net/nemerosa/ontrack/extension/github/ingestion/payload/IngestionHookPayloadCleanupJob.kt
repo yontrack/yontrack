@@ -14,7 +14,7 @@ class IngestionHookPayloadCleanupJob(
     private val ingestionHookPayloadStorage: IngestionHookPayloadStorage,
 ) : JobProvider {
 
-    override fun getStartingJobs() = listOf(
+    override val startingJobs get() = listOf(
         JobRegistration(
             createJob(),
             Schedule.EVERY_DAY

@@ -29,7 +29,7 @@ class TFCSettingsManager(
         ) { encryptionService.encrypt(it) }
     }
 
-    override fun getId(): String = "tfc"
+    override val id: String get() = "tfc"
 
-    override fun getTitle(): String = "Terraform Cloud"
+    override val title: String get() = "Terraform Cloud"
 }

@@ -13,7 +13,7 @@ class EventsCleanupJob(
     private val eventsCleanupService: EventsCleanupService,
 ) : JobProvider {
 
-    override fun getStartingJobs(): Collection<JobRegistration> = listOf(
+    override val startingJobs: Collection<JobRegistration> get() = listOf(
         JobRegistration(
             job = createEventsCleanupJob(),
             schedule = Schedule.EVERY_DAY,

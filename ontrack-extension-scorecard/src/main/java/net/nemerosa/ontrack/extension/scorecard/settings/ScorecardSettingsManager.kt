@@ -40,9 +40,9 @@ class ScorecardSettingsManager(
         settingsRepository.setInt<ScorecardSettings>(settings::securityFreshnessDays)
     }
 
-    override fun getId(): String = "delivery-scorecard"
+    override val id: String get() = "delivery-scorecard"
 
-    override fun getTitle(): String = "Delivery scorecard"
+    override val title: String get() = "Delivery scorecard"
 }
 
 class ScorecardSettingsException(message: String) : InputException(message)

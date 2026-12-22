@@ -20,7 +20,7 @@ class SampleSettingsManager(
         settingsRepository.setBoolean<SampleSettings>(settings::enabled)
     }
 
-    override fun getId(): String = "sample"
+    override val id: String get() = "sample"
 
-    override fun getTitle(): String = "Sample"
+    override val title: String get() = "Sample"
 }

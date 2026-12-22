@@ -831,7 +831,7 @@ class StructureServiceImpl(
     ): Optional<PromotionLevel> {
         val promotionLevelPropertyType = property.type as PromotionLevelPropertyType<T>
         return promotionLevelPropertyType.getOrCreatePromotionLevel(
-            property.value,
+            property.value!!,
             branch,
             promotionLevelName
         )
@@ -1270,9 +1270,9 @@ class StructureServiceImpl(
     ): Optional<ValidationStamp> {
         val validationStampPropertyType = property.type as ValidationStampPropertyType<T>
         return validationStampPropertyType.getOrCreateValidationStamp(
-            property.value,
+            property.value!!,
             branch,
-            validationStampName
+            validationStampName!!
         )
     }
 

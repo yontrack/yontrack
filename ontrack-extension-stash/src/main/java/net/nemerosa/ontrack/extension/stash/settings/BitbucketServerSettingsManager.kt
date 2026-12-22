@@ -25,7 +25,7 @@ class BitbucketServerSettingsManager(
         settingsRepository.setBoolean<BitbucketServerSettings>(settings::autoDeleteBranch)
     }
 
-    override fun getId(): String = "bitbucket-server"
+    override val id: String get() = "bitbucket-server"
 
-    override fun getTitle(): String = "Bitbucket Server"
+    override val title: String get() = "Bitbucket Server"
 }

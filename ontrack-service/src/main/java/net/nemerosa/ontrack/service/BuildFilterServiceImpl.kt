@@ -50,97 +50,97 @@ class BuildFilterServiceImpl(
             return (provider as BuildFilterProvider<StandardBuildFilterData>).withData(data)
         }
 
-        override fun withSincePromotionLevel(sincePromotionLevel: String): StandardFilterProviderDataBuilder {
+        override fun withSincePromotionLevel(sincePromotionLevel: String?): StandardFilterProviderDataBuilder {
             data = data.withSincePromotionLevel(sincePromotionLevel)
             return this
         }
 
-        override fun withWithPromotionLevel(withPromotionLevel: String): StandardFilterProviderDataBuilder {
+        override fun withWithPromotionLevel(withPromotionLevel: String?): StandardFilterProviderDataBuilder {
             data = data.withWithPromotionLevel(withPromotionLevel)
             return this
         }
 
-        override fun withAfterDate(afterDate: LocalDate): StandardFilterProviderDataBuilder {
+        override fun withAfterDate(afterDate: LocalDate?): StandardFilterProviderDataBuilder {
             data = data.withAfterDate(afterDate)
             return this
         }
 
-        override fun withBeforeDate(beforeDate: LocalDate): StandardFilterProviderDataBuilder {
+        override fun withBeforeDate(beforeDate: LocalDate?): StandardFilterProviderDataBuilder {
             data = data.withBeforeDate(beforeDate)
             return this
         }
 
-        override fun withSinceValidationStamp(sinceValidationStamp: String): StandardFilterProviderDataBuilder {
+        override fun withSinceValidationStamp(sinceValidationStamp: String?): StandardFilterProviderDataBuilder {
             data = data.withSinceValidationStamp(sinceValidationStamp)
             return this
         }
 
-        override fun withSinceValidationStampStatus(sinceValidationStampStatus: String): StandardFilterProviderDataBuilder {
+        override fun withSinceValidationStampStatus(sinceValidationStampStatus: String?): StandardFilterProviderDataBuilder {
             data = data.withSinceValidationStampStatus(sinceValidationStampStatus)
             return this
         }
 
-        override fun withWithValidationStamp(withValidationStamp: String): StandardFilterProviderDataBuilder {
+        override fun withWithValidationStamp(withValidationStamp: String?): StandardFilterProviderDataBuilder {
             data = data.withWithValidationStamp(withValidationStamp)
             return this
         }
 
-        override fun withWithValidationStampStatus(withValidationStampStatus: String): StandardFilterProviderDataBuilder {
+        override fun withWithValidationStampStatus(withValidationStampStatus: String?): StandardFilterProviderDataBuilder {
             data = data.withWithValidationStampStatus(withValidationStampStatus)
             return this
         }
 
-        override fun withWithProperty(withProperty: String): StandardFilterProviderDataBuilder {
+        override fun withWithProperty(withProperty: String?): StandardFilterProviderDataBuilder {
             data = data.withWithProperty(withProperty)
             return this
         }
 
-        override fun withWithPropertyValue(withPropertyValue: String): StandardFilterProviderDataBuilder {
+        override fun withWithPropertyValue(withPropertyValue: String?): StandardFilterProviderDataBuilder {
             data = data.withWithPropertyValue(withPropertyValue)
             return this
         }
 
-        override fun withSinceProperty(sinceProperty: String): StandardFilterProviderDataBuilder {
+        override fun withSinceProperty(sinceProperty: String?): StandardFilterProviderDataBuilder {
             data = data.withSinceProperty(sinceProperty)
             return this
         }
 
-        override fun withSincePropertyValue(sincePropertyValue: String): StandardFilterProviderDataBuilder {
+        override fun withSincePropertyValue(sincePropertyValue: String?): StandardFilterProviderDataBuilder {
             data = data.withSincePropertyValue(sincePropertyValue)
             return this
         }
 
-        override fun withLinkedFrom(linkedFrom: String): StandardFilterProviderDataBuilder {
+        override fun withLinkedFrom(linkedFrom: String?): StandardFilterProviderDataBuilder {
             data = data.withLinkedFrom(linkedFrom)
             return this
         }
 
-        override fun withLinkedFromPromotion(linkedFromPromotion: String): StandardFilterProviderDataBuilder {
+        override fun withLinkedFromPromotion(linkedFromPromotion: String?): StandardFilterProviderDataBuilder {
             data = data.withLinkedFromPromotion(linkedFromPromotion)
             return this
         }
 
-        override fun withLinkedTo(linkedTo: String): StandardFilterProviderDataBuilder {
+        override fun withLinkedTo(linkedTo: String?): StandardFilterProviderDataBuilder {
             data = data.withLinkedTo(linkedTo)
             return this
         }
 
-        override fun withLinkedToPromotion(linkedToPromotion: String): StandardFilterProviderDataBuilder {
+        override fun withLinkedToPromotion(linkedToPromotion: String?): StandardFilterProviderDataBuilder {
             data = data.withLinkedToPromotion(linkedToPromotion)
             return this
         }
 
-        override fun withWithDisplayName(withDisplayName: String): StandardFilterProviderDataBuilder {
+        override fun withWithDisplayName(withDisplayName: String?): StandardFilterProviderDataBuilder {
             data = data.withWithDisplayName(withDisplayName)
             return this
         }
 
-        override fun withAssisted(assisted: String): StandardFilterProviderDataBuilder {
+        override fun withAssisted(assisted: String?): StandardFilterProviderDataBuilder {
             data = data.withAssisted(assisted)
             return this
         }
 
-        override fun withActor(actor: String): StandardFilterProviderDataBuilder {
+        override fun withActor(actor: String?): StandardFilterProviderDataBuilder {
             data = data.withActor(actor)
             return this
         }

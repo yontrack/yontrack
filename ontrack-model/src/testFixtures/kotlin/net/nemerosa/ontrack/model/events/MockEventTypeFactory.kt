@@ -8,7 +8,7 @@ class MockEventTypeFactory(
     private val eventFactory: EventFactory,
 ) : StartupService {
 
-    override fun getName(): String = "Registration of mock event"
+    override val name: String get() = "Registration of mock event"
 
     override fun startupOrder(): Int = StartupService.JOB_REGISTRATION
 

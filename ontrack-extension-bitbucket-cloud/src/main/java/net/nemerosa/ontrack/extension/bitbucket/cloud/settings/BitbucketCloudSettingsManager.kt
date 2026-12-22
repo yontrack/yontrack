@@ -29,7 +29,7 @@ class BitbucketCloudSettingsManager(
         settingsRepository.setBoolean<BitbucketCloudSettings>(settings::autoDeleteBranch)
     }
 
-    override fun getId(): String = "bitbucket-cloud"
+    override val id: String get() = "bitbucket-cloud"
 
-    override fun getTitle(): String = "Bitbucket Cloud"
+    override val title: String get() = "Bitbucket Cloud"
 }

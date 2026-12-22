@@ -12,7 +12,7 @@ class AutoVersioningSettingsProvider(
     private val settingsRepository: SettingsRepository,
 ) : SettingsProvider<AutoVersioningSettings> {
 
-    override fun getSettings(): AutoVersioningSettings {
+    override val settings: AutoVersioningSettings get() {
         val values = settingsRepository.values(AutoVersioningSettings::class.java)
         return AutoVersioningSettings(
             enabled = values.getBoolean(
@@ -53,5 +53,5 @@ class AutoVersioningSettingsProvider(
         )
     }
 
-    override fun getSettingsClass(): Class<AutoVersioningSettings> = AutoVersioningSettings::class.java
+    override val settingsClass: Class<AutoVersioningSettings> get() = AutoVersioningSettings::class.java
 }

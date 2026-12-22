@@ -55,7 +55,7 @@ class ValidationRunServiceImpl(
     private fun getLastValidationRunStatus(build: Build, validationStamp: ValidationStamp): ValidationRunStatusID? {
         val statusId = validationRunRepository.getLastValidationRunStatusId(build, validationStamp)
             ?: return null
-        return validationRunStatusService.getValidationRunStatusList()
+        return validationRunStatusService.validationRunStatusList
             .find { it.id == statusId }
     }
 

@@ -11,24 +11,24 @@ class StatsServiceImpl(
     private val statsRepository: StatsRepository
 ) : StatsService {
 
-    override fun getProjectCount(): Int = statsRepository.projectCount
+    override val projectCount: Int get() = statsRepository.projectCount
 
-    override fun getBranchCount(): Int = statsRepository.branchCount
+    override val branchCount: Int get() = statsRepository.branchCount
 
-    override fun getBuildCount(): Int = statsRepository.buildCount
+    override val buildCount: Int get() = statsRepository.buildCount
 
-    override fun getPromotionLevelCount(): Int = statsRepository.promotionLevelCount
+    override val promotionLevelCount: Int get() = statsRepository.promotionLevelCount
 
-    override fun getPromotionRunCount(): Int = statsRepository.promotionRunCount
+    override val promotionRunCount: Int get() = statsRepository.promotionRunCount
 
-    override fun getValidationStampCount(): Int = statsRepository.validationStampCount
+    override val validationStampCount: Int get() = statsRepository.validationStampCount
 
-    override fun getValidationRunCount(): Int = statsRepository.validationRunCount
+    override val validationRunCount: Int get() = statsRepository.validationRunCount
 
-    override fun getValidationRunStatusCount(): Int = statsRepository.validationRunStatusCount
+    override val validationRunStatusCount: Int get() = statsRepository.validationRunStatusCount
 
-    override fun getPropertyCount(): Int = statsRepository.propertyCount
+    override val propertyCount: Int get() = statsRepository.propertyCount
 
-    override fun getEventCount(): Int = statsRepository.eventCount
+    override val eventCount: Int get() = statsRepository.eventCount
 
 }

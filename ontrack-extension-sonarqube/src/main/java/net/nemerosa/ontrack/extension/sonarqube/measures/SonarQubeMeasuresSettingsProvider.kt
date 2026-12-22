@@ -10,7 +10,7 @@ class SonarQubeMeasuresSettingsProvider(
         private val settingsRepository: SettingsRepository
 ) : SettingsProvider<SonarQubeMeasuresSettings> {
 
-    override fun getSettings(): SonarQubeMeasuresSettings {
+    override val settings: SonarQubeMeasuresSettings get() {
         val values = settingsRepository.values(SonarQubeMeasuresSettings::class.java)
         return SonarQubeMeasuresSettings(
                 measures = values
@@ -34,6 +34,6 @@ class SonarQubeMeasuresSettingsProvider(
         )
     }
 
-    override fun getSettingsClass(): Class<SonarQubeMeasuresSettings> =
+    override val settingsClass: Class<SonarQubeMeasuresSettings> get() =
             SonarQubeMeasuresSettings::class.java
 }

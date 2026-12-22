@@ -15,7 +15,7 @@ class FindingsRoleContributor : RoleContributor {
 
     private val findingsView: List<Class<out ProjectFunction>> = listOf(ProjectFindingsView::class.java)
 
-    override fun getProjectFunctionContributionsForGlobalRoles(): Map<String, List<Class<out ProjectFunction>>> =
+    override val projectFunctionContributionsForGlobalRoles: Map<String, List<Class<out ProjectFunction>>> get() =
         listOf(
             Roles.GLOBAL_CREATOR,
             Roles.GLOBAL_AUTOMATION,
@@ -25,6 +25,6 @@ class FindingsRoleContributor : RoleContributor {
             Roles.GLOBAL_READ_ONLY,
         ).associateWith { findingsView }
 
-    override fun getProjectFunctionContributionsForProjectRoles(): Map<String, List<Class<out ProjectFunction>>> =
+    override val projectFunctionContributionsForProjectRoles: Map<String, List<Class<out ProjectFunction>>> get() =
         Roles.PROJECT_ROLES.associateWith { findingsView }
 }

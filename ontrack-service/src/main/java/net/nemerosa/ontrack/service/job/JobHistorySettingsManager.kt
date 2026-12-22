@@ -25,7 +25,7 @@ class JobHistorySettingsManager(
         )
     }
 
-    override fun getId(): String = "job-history"
+    override val id: String get() = "job-history"
 
-    override fun getTitle(): String = "Job history settings"
+    override val title: String get() = "Job history settings"
 }

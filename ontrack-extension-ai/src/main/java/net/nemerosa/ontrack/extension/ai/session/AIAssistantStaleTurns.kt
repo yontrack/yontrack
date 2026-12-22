@@ -119,7 +119,7 @@ class AIAssistantStaleTurnsJob(
     private val staleTurns: AIAssistantStaleTurns,
 ) : JobProvider {
 
-    override fun getStartingJobs() = listOf(
+    override val startingJobs get() = listOf(
         JobRegistration(
             createJob(),
             Schedule.everyMinutes(5),

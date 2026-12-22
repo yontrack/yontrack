@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component
 @Component
 class ScorecardRoleContributor : RoleContributor {
 
-    override fun getGlobalFunctionContributionsForGlobalRoles(): Map<String, List<Class<out GlobalFunction>>> =
+    override val globalFunctionContributionsForGlobalRoles: Map<String, List<Class<out GlobalFunction>>> get() =
         mapOf(
             Roles.GLOBAL_CREATOR to listOf(EstateManagement::class.java),
         )

@@ -32,7 +32,7 @@ class SlackSettingsManager(
         settingsRepository.setString<SlackSettings>(settings::endpoint)
     }
 
-    override fun getId(): String = "slack"
+    override val id: String get() = "slack"
 
-    override fun getTitle(): String = "Slack settings"
+    override val title: String get() = "Slack settings"
 }

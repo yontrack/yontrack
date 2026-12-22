@@ -135,10 +135,9 @@ class StartupStrategyIT {
     }
 
     private class TestStartupService(
-        private val name: String,
+        override val name: String,
         private val code: () -> Unit,
     ) : StartupService {
-        override fun getName(): String = name
         override fun startupOrder(): Int = StartupService.SYSTEM
         override fun start() = code()
     }

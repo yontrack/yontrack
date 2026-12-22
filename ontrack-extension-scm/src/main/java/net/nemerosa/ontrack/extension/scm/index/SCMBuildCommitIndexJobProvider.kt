@@ -14,7 +14,7 @@ class SCMBuildCommitIndexJobProvider(
     private val scmDetector: SCMDetector,
 ) : JobProvider {
 
-    override fun getStartingJobs(): Collection<JobRegistration> =
+    override val startingJobs: Collection<JobRegistration> get() =
         listOf(
             JobRegistration(
                 createSCMBuildCommitIndexJob(),

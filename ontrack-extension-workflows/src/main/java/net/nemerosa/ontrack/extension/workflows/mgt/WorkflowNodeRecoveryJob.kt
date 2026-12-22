@@ -15,7 +15,7 @@ class WorkflowNodeRecoveryJob(
     private val workflowConfigurationProperties: WorkflowConfigurationProperties,
 ) : JobProvider {
 
-    override fun getStartingJobs(): Collection<JobRegistration> =
+    override val startingJobs: Collection<JobRegistration> get() =
         listOf(
             JobRegistration(
                 job = createJob(),

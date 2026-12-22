@@ -15,7 +15,7 @@ class GQLTypeSettingsEntry : GQLType {
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLBeanConverter.asObjectType(SettingsEntry::class, cache)
 
-    fun <T> createEntry(settingsManager: SettingsManager<T>) = SettingsEntry(
+    fun <T : Any> createEntry(settingsManager: SettingsManager<T>) = SettingsEntry(
         id = settingsManager.id,
         title = settingsManager.title,
         values = settingsManager.settings.asJson(),

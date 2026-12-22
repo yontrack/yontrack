@@ -11,10 +11,10 @@ class SampleSettingsProvider(
     private val settingsRepository: SettingsRepository,
 ) : SettingsProvider<SampleSettings> {
 
-    override fun getSettings(): SampleSettings = SampleSettings(
+    override val settings: SampleSettings get() = SampleSettings(
         maxProjects = settingsRepository.getInt(SampleSettings::maxProjects, 0),
         enabled = settingsRepository.getBoolean(SampleSettings::enabled, false),
     )
 
-    override fun getSettingsClass(): Class<SampleSettings> = SampleSettings::class.java
+    override val settingsClass: Class<SampleSettings> get() = SampleSettings::class.java
 }

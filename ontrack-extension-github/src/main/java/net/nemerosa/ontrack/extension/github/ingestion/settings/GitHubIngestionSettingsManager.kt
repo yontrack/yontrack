@@ -42,7 +42,7 @@ class GitHubIngestionSettingsManager(
         settingsRepository.setBoolean<GitHubIngestionSettings>(settings::enabled)
     }
 
-    override fun getId(): String = "github-ingestion"
+    override val id: String get() = "github-ingestion"
 
-    override fun getTitle(): String = "GitHub ingestion"
+    override val title: String get() = "GitHub ingestion"
 }

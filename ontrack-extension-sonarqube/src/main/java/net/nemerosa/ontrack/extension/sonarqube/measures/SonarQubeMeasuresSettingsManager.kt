@@ -17,11 +17,11 @@ class SonarQubeMeasuresSettingsManager(
         securityService
 ) {
 
-    override fun getId(): String = "sonarqube-measures"
+    override val id: String get() = "sonarqube-measures"
 
-    override fun getTitle(): String = "SonarQube measures"
+    override val title: String get() = "SonarQube measures"
 
-    override fun doSaveSettings(settings: SonarQubeMeasuresSettings?) {
+    override fun doSaveSettings(settings: SonarQubeMeasuresSettings) {
         if (settings != null) {
             settingsRepository.setString(
                     SonarQubeMeasuresSettings::class.java,

@@ -24,7 +24,7 @@ class WebhookSettingsManager(
         settingsRepository.setInt<WebhookSettings>(settings::deliveriesRetentionDays)
     }
 
-    override fun getId(): String = "webhooks"
+    override val id: String get() = "webhooks"
 
-    override fun getTitle(): String = "Webhook settings"
+    override val title: String get() = "Webhook settings"
 }

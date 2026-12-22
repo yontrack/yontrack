@@ -12,7 +12,7 @@ class ScorecardSettingsProvider(
     private val settingsRepository: SettingsRepository,
 ) : SettingsProvider<ScorecardSettings> {
 
-    override fun getSettings(): ScorecardSettings {
+    override val settings: ScorecardSettings get() {
         val values = settingsRepository.values(ScorecardSettings::class.java)
         return ScorecardSettings(
             windowDays = values.getInt(
@@ -34,5 +34,5 @@ class ScorecardSettingsProvider(
         )
     }
 
-    override fun getSettingsClass(): Class<ScorecardSettings> = ScorecardSettings::class.java
+    override val settingsClass: Class<ScorecardSettings> get() = ScorecardSettings::class.java
 }

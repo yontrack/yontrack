@@ -51,8 +51,8 @@ class GQLRootQueryBuildFilterValidation(
                     mapOf(
                             "error" to buildFilterService.validateBuildFilterProviderData(
                                     branch,
-                                    filterType,
-                                    filterData
+                                    filterType!!,
+                                    filterData!!
                             )
                     )
                 }

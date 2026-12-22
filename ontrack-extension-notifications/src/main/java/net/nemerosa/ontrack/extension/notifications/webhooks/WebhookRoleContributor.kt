@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component
 @Component
 class WebhookRoleContributor : RoleContributor {
 
-    override fun getGlobalFunctionContributionsForGlobalRoles(): Map<String, List<Class<out GlobalFunction>>> = mapOf(
+    override val globalFunctionContributionsForGlobalRoles: Map<String, List<Class<out GlobalFunction>>> get() = mapOf(
         Roles.GLOBAL_ADMINISTRATOR to listOf(
             WebhookManagement::class.java
         )

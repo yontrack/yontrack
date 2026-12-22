@@ -15,7 +15,7 @@ class SCMCatalogSyncSettingsProvider(
     private val settingsRepository: SettingsRepository,
 ) : SettingsProvider<SCMCatalogSyncSettings> {
 
-    override fun getSettings(): SCMCatalogSyncSettings {
+    override val settings: SCMCatalogSyncSettings get() {
         val values = settingsRepository.values(SCMCatalogSyncSettings::class.java)
         return SCMCatalogSyncSettings(
             syncEnabled = values.getBoolean(
@@ -41,6 +41,6 @@ class SCMCatalogSyncSettingsProvider(
         )
     }
 
-    override fun getSettingsClass(): Class<SCMCatalogSyncSettings> = SCMCatalogSyncSettings::class.java
+    override val settingsClass: Class<SCMCatalogSyncSettings> get() = SCMCatalogSyncSettings::class.java
 
 }

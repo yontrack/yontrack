@@ -152,7 +152,7 @@ class EnvironmentsEventsFactoryImpl(
             .with(EnvironmentsEvents.EVENT_OVERRIDE_MESSAGE, message)
             .build()
 
-    override fun getName(): String = "Registration of environment events"
+    override val name: String get() = "Registration of environment events"
 
     override fun startupOrder(): Int = StartupService.JOB_REGISTRATION
 

@@ -51,7 +51,7 @@ class AutoVersioningSettingsManager(
         )
     }
 
-    override fun getId(): String = "auto-versioning"
+    override val id: String get() = "auto-versioning"
 
-    override fun getTitle(): String = "Auto Versioning"
+    override val title: String get() = "Auto Versioning"
 }

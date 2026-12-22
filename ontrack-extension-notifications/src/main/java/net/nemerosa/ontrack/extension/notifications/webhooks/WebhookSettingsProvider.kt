@@ -15,7 +15,7 @@ class WebhookSettingsProvider(
     private val settingsRepository: SettingsRepository,
 ) : SettingsProvider<WebhookSettings> {
 
-    override fun getSettings(): WebhookSettings {
+    override val settings: WebhookSettings get() {
         val values = settingsRepository.values(WebhookSettings::class.java)
         return WebhookSettings(
             enabled = values.getBoolean(WebhookSettings::enabled, false),
@@ -24,5 +24,5 @@ class WebhookSettingsProvider(
         )
     }
 
-    override fun getSettingsClass(): Class<WebhookSettings> = WebhookSettings::class.java
+    override val settingsClass: Class<WebhookSettings> get() = WebhookSettings::class.java
 }

@@ -20,8 +20,9 @@ class JobOrchestrationConfig(
 ) {
 
     @Bean
-    fun jobOrchestratorRegistration(): JobProvider = JobProvider {
-        listOf(
+    fun jobOrchestratorRegistration(): JobProvider = object : JobProvider {
+        override val startingJobs: Collection<JobRegistration>
+            get() = listOf(
             JobRegistration(
                 OrchestrationJob(),
                 Schedule.everyMinutes(configProperties.jobs.orchestration.toLong())

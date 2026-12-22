@@ -27,9 +27,9 @@ class EventsSettingsManager(
         settingsRepository.setInt<EventsSettings>(settings::retentionDays)
     }
 
-    override fun getId(): String = "events"
+    override val id: String get() = "events"
 
-    override fun getTitle(): String = "Events"
+    override val title: String get() = "Events"
 }
 
 class EventsSettingsException(message: String) : InputException(message)

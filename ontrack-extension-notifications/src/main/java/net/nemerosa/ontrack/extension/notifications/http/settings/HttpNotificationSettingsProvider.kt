@@ -11,7 +11,7 @@ class HttpNotificationSettingsProvider(
     private val settingsRepository: SettingsRepository,
 ) : SettingsProvider<HttpNotificationSettings> {
 
-    override fun getSettings(): HttpNotificationSettings {
+    override val settings: HttpNotificationSettings get() {
         val values = settingsRepository.values(HttpNotificationSettings::class.java)
         return HttpNotificationSettings(
             maxTimeoutSeconds = values.getInt(
@@ -29,5 +29,5 @@ class HttpNotificationSettingsProvider(
         )
     }
 
-    override fun getSettingsClass(): Class<HttpNotificationSettings> = HttpNotificationSettings::class.java
+    override val settingsClass: Class<HttpNotificationSettings> get() = HttpNotificationSettings::class.java
 }

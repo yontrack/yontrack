@@ -32,7 +32,7 @@ class SettingsValues(
         category: Class<*>,
         name: String,
         defaultValue: String?,
-        decryptService: Function<String, String>,
+        decryptService: Function<String, String?>,
     ): String? =
         getValue(category, name, defaultValue) { decryptService.apply(it) }
 

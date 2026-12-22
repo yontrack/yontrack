@@ -18,7 +18,7 @@ class CascStartup(
 
     private val logger: Logger = LoggerFactory.getLogger(CascStartup::class.java)
 
-    override fun getName(): String = "CasC"
+    override val name: String get() = "CasC"
 
     override fun startupOrder(): Int = StartupService.SYSTEM_REGISTRATION + 1
 

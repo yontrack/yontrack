@@ -26,7 +26,7 @@ class SCMCatalogSyncSettingsManager(
         settingsRepository.setString<SCMCatalogSyncSettings>(settings::repository)
     }
 
-    override fun getId(): String = "scm-catalog-sync"
+    override val id: String get() = "scm-catalog-sync"
 
-    override fun getTitle(): String = "SCM Catalog Synchronization"
+    override val title: String get() = "SCM Catalog Synchronization"
 }

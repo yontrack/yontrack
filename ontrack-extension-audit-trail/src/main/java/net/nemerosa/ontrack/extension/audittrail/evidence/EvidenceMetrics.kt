@@ -45,7 +45,7 @@ class EvidenceMetrics(
 
     private fun tags(stats: EvidenceProjectStats) = Tags.of(AuditTrailMetrics.Tags.PROJECT, stats.project)
 
-    override fun getStartingJobs(): Collection<JobRegistration> = listOf(
+    override val startingJobs: Collection<JobRegistration> get() = listOf(
         JobRegistration(this, Schedule.everyMinutes(15), JobScope.REPLICA)
     )
 

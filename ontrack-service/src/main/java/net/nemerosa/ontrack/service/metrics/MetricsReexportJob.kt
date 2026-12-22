@@ -17,7 +17,7 @@ class MetricsReexportJob(
     private val jobScheduler: JobScheduler,
 ) : JobProvider, Job {
 
-    override fun getStartingJobs() = listOf(
+    override val startingJobs get() = listOf(
         JobRegistration(
             this,
             Schedule.NONE

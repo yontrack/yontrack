@@ -22,8 +22,8 @@ class SecuritySettingsManager(
         settingsRepository.setBoolean(SecuritySettings::class.java, SecuritySettings::grantDashboardSharingToAll.name, settings.grantDashboardSharingToAll)
     }
 
-    override fun getId(): String = "general-security"
+    override val id: String get() = "general-security"
 
-    override fun getTitle(): String = "General security settings"
+    override val title: String get() = "General security settings"
 
 }

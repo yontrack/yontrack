@@ -12,7 +12,7 @@ class BitbucketCloudPostProcessingSettingsProvider(
     private val settingsRepository: SettingsRepository,
 ) : SettingsProvider<BitbucketCloudPostProcessingSettings> {
 
-    override fun getSettings(): BitbucketCloudPostProcessingSettings {
+    override val settings: BitbucketCloudPostProcessingSettings get() {
         val values = settingsRepository.values(BitbucketCloudPostProcessingSettings::class.java)
         return BitbucketCloudPostProcessingSettings(
             config = values.getString(BitbucketCloudPostProcessingSettings::config, ""),
@@ -34,6 +34,6 @@ class BitbucketCloudPostProcessingSettingsProvider(
         )
     }
 
-    override fun getSettingsClass(): Class<BitbucketCloudPostProcessingSettings> =
+    override val settingsClass: Class<BitbucketCloudPostProcessingSettings> get() =
         BitbucketCloudPostProcessingSettings::class.java
 }

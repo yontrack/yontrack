@@ -31,7 +31,7 @@ class AutoVersioningRoleContributor : RoleContributor {
         )
     }
 
-    override fun getGlobalRoles(): List<RoleDefinition> = listOf(
+    override val globalRoles: List<RoleDefinition> get() = listOf(
         RoleDefinition(
             id = GLOBAL_AUTO_VERSIONING_CONTROLLER,
             name = "Global auto-versioning controller",
@@ -39,7 +39,7 @@ class AutoVersioningRoleContributor : RoleContributor {
         )
     )
 
-    override fun getProjectRoles(): List<RoleDefinition> = listOf(
+    override val projectRoles: List<RoleDefinition> get() = listOf(
         RoleDefinition(
             id = AUTO_VERSIONING_CONTROLLER,
             name = "Auto-versioning controller",
@@ -47,13 +47,13 @@ class AutoVersioningRoleContributor : RoleContributor {
         )
     )
 
-    override fun getProjectFunctionContributionsForGlobalRoles(): Map<String, List<Class<out ProjectFunction>>> =
+    override val projectFunctionContributionsForGlobalRoles: Map<String, List<Class<out ProjectFunction>>> get() =
         mapOf(
             Roles.GLOBAL_AUTOMATION to listOf(AutoVersioningReschedule::class.java),
             GLOBAL_AUTO_VERSIONING_CONTROLLER to controllerFunctions,
         )
 
-    override fun getProjectFunctionContributionsForProjectRoles(): Map<String, List<Class<out ProjectFunction>>> =
+    override val projectFunctionContributionsForProjectRoles: Map<String, List<Class<out ProjectFunction>>> get() =
         mapOf(
             Roles.PROJECT_OWNER to listOf(AutoVersioningReschedule::class.java),
             Roles.PROJECT_MANAGER to listOf(AutoVersioningReschedule::class.java),

@@ -20,7 +20,7 @@ class TestingJobs(
     private val ontrackConfigProperties: OntrackConfigProperties,
 ) : JobProvider {
 
-    override fun getStartingJobs(): Collection<JobRegistration> {
+    override val startingJobs: Collection<JobRegistration> get() {
         val testing = ontrackConfigProperties.jobs.testing
         return if (testing.enabled) {
             listOf(

@@ -17,7 +17,7 @@ class SCMCatalogMetricsJob(
     private val scmCatalogFilterService: SCMCatalogFilterService,
     private val scmExtensionConfigProperties: SCMExtensionConfigProperties,
 ) : JobProvider {
-    override fun getStartingJobs(): Collection<JobRegistration> =
+    override val startingJobs: Collection<JobRegistration> get() =
         if (scmExtensionConfigProperties.catalog.enabled) {
             setOf(
                 JobRegistration(

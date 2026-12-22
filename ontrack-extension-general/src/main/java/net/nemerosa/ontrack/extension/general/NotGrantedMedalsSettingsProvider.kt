@@ -10,13 +10,13 @@ class NotGrantedMedalsSettingsProvider(
     private val settingsRepository: SettingsRepository,
 ) : SettingsProvider<NotGrantedMedalsSettings> {
 
-    override fun getSettings(): NotGrantedMedalsSettings {
+    override val settings: NotGrantedMedalsSettings get() {
         val values = settingsRepository.values(NotGrantedMedalsSettings::class.java)
         return NotGrantedMedalsSettings(
             enabled = values.getBoolean(NotGrantedMedalsSettings::class.java, NotGrantedMedalsSettings::enabled.name, false),
         )
     }
 
-    override fun getSettingsClass(): Class<NotGrantedMedalsSettings> =
+    override val settingsClass: Class<NotGrantedMedalsSettings> get() =
         NotGrantedMedalsSettings::class.java
 }

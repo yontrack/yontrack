@@ -49,7 +49,7 @@ class TrailVerificationJob(
      */
     private val lock = ReentrantLock()
 
-    override fun getStartingJobs(): Collection<JobRegistration> = listOf(
+    override val startingJobs: Collection<JobRegistration> get() = listOf(
         JobRegistration(this, Schedule.EVERY_DAY)
     )
 

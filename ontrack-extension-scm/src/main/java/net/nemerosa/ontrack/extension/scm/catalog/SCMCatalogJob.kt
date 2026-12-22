@@ -12,7 +12,7 @@ class SCMCatalogJob(
     private val scmCatalog: SCMCatalog
 ) : JobProvider {
 
-    override fun getStartingJobs(): Collection<JobRegistration> = if (scmExtensionConfigProperties.catalog.enabled) {
+    override val startingJobs: Collection<JobRegistration> get() = if (scmExtensionConfigProperties.catalog.enabled) {
         listOf(
             JobRegistration.of(
                 createSCMCatalogJob()

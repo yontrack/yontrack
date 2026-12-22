@@ -62,7 +62,7 @@ class AutoVersioningEventServiceImpl(
         )
     }
 
-    override fun getName(): String = "Registration of auto versioning events"
+    override val name: String get() = "Registration of auto versioning events"
 
     override fun startupOrder(): Int = StartupService.JOB_REGISTRATION
 

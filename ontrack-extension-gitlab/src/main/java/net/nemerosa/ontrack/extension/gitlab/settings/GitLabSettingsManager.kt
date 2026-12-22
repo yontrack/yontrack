@@ -28,7 +28,7 @@ class GitLabSettingsManager(
         settingsRepository.setLong<GitLabSettings>(settings::autoMergeInterval)
     }
 
-    override fun getId(): String = "gitlab"
+    override val id: String get() = "gitlab"
 
-    override fun getTitle(): String = "GitLab"
+    override val title: String get() = "GitLab"
 }

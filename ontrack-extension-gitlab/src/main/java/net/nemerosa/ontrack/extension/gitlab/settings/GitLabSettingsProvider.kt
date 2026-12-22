@@ -13,7 +13,7 @@ class GitLabSettingsProvider(
     private val settingsRepository: SettingsRepository,
 ) : SettingsProvider<GitLabSettings> {
 
-    override fun getSettings(): GitLabSettings {
+    override val settings: GitLabSettings get() {
         val values = settingsRepository.values(GitLabSettings::class.java)
         return GitLabSettings(
             maxCommits = values.getInt(
@@ -39,5 +39,5 @@ class GitLabSettingsProvider(
         )
     }
 
-    override fun getSettingsClass(): Class<GitLabSettings> = GitLabSettings::class.java
+    override val settingsClass: Class<GitLabSettings> get() = GitLabSettings::class.java
 }

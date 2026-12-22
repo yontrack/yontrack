@@ -25,8 +25,8 @@ class JenkinsPostProcessingSettingsManager(
         settingsRepository.setInt<JenkinsPostProcessingSettings>(settings::retriesDelaySeconds)
     }
 
-    override fun getId(): String = "jenkins-auto-versioning-processing"
+    override val id: String get() = "jenkins-auto-versioning-processing"
 
-    override fun getTitle(): String = "Jenkins Auto Versioning Processing"
+    override val title: String get() = "Jenkins Auto Versioning Processing"
 
 }

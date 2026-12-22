@@ -84,7 +84,7 @@ class AIAssistantSessionRetentionJob(
     private val retention: AIAssistantSessionRetention,
 ) : JobProvider {
 
-    override fun getStartingJobs() = listOf(
+    override val startingJobs get() = listOf(
         JobRegistration(
             createJob(),
             Schedule.EVERY_DAY,

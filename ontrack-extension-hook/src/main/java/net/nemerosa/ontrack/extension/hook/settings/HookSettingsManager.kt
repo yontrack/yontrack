@@ -32,7 +32,7 @@ class HookSettingsManager(
 
     }
 
-    override fun getId(): String = "hooks"
+    override val id: String get() = "hooks"
 
-    override fun getTitle(): String = "Hooks"
+    override val title: String get() = "Hooks"
 }

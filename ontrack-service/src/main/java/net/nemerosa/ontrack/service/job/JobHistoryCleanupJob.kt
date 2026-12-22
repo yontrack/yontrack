@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component
 class JobHistoryCleanupJob(
     private val jobHistoryService: JobHistoryService,
 ) : JobProvider {
-    override fun getStartingJobs(): Collection<JobRegistration> = listOf(
+    override val startingJobs: Collection<JobRegistration> get() = listOf(
         JobRegistration(
             job = createJobHistoryCleanupJob(),
             schedule = Schedule.EVERY_DAY,

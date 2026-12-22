@@ -18,7 +18,7 @@ class SCMOrphanDisablingJob(
     private val scmExtensionConfigProperties: SCMExtensionConfigProperties,
 ) : JobProvider {
 
-    override fun getStartingJobs() =
+    override val startingJobs get() =
         if (scmExtensionConfigProperties.catalog.enabled) {
             listOf(
                 JobRegistration(

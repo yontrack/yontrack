@@ -33,7 +33,7 @@ class EnvironmentsRoleContributor : RoleContributor {
         )
     }
 
-    override fun getGlobalRoles(): List<RoleDefinition> = listOf(
+    override val globalRoles: List<RoleDefinition> get() = listOf(
         RoleDefinition(
             id = GLOBAL_ROLE_ENVIRONMENTS_MANAGER,
             name = "Global environments manager",
@@ -41,7 +41,7 @@ class EnvironmentsRoleContributor : RoleContributor {
         )
     )
 
-    override fun getProjectRoles(): List<RoleDefinition> = listOf(
+    override val projectRoles: List<RoleDefinition> get() = listOf(
         RoleDefinition(
             id = PROJECT_ROLE_ENVIRONMENTS_MANAGER,
             name = "Project environments manager",
@@ -54,7 +54,7 @@ class EnvironmentsRoleContributor : RoleContributor {
         ),
     )
 
-    override fun getGlobalFunctionContributionsForGlobalRoles(): Map<String, List<Class<out GlobalFunction>>> = mapOf(
+    override val globalFunctionContributionsForGlobalRoles: Map<String, List<Class<out GlobalFunction>>> get() = mapOf(
         Roles.GLOBAL_ADMINISTRATOR to globalFunctions,
         Roles.GLOBAL_AUTOMATION to globalFunctions,
         Roles.GLOBAL_READ_ONLY to listOf(
@@ -66,7 +66,7 @@ class EnvironmentsRoleContributor : RoleContributor {
         GLOBAL_ROLE_ENVIRONMENTS_MANAGER to globalFunctions,
     )
 
-    override fun getProjectFunctionContributionsForGlobalRoles(): Map<String, List<Class<out ProjectFunction>>> = mapOf(
+    override val projectFunctionContributionsForGlobalRoles: Map<String, List<Class<out ProjectFunction>>> get() = mapOf(
         Roles.GLOBAL_ADMINISTRATOR to projectFunctions,
         Roles.GLOBAL_AUTOMATION to projectFunctions,
         Roles.GLOBAL_PARTICIPANT to listOf(
@@ -78,7 +78,7 @@ class EnvironmentsRoleContributor : RoleContributor {
         GLOBAL_ROLE_ENVIRONMENTS_MANAGER to projectFunctions,
     )
 
-    override fun getProjectFunctionContributionsForProjectRoles(): Map<String, List<Class<out ProjectFunction>>> =
+    override val projectFunctionContributionsForProjectRoles: Map<String, List<Class<out ProjectFunction>>> get() =
         mapOf(
             Roles.PROJECT_OWNER to projectFunctions,
             Roles.PROJECT_MANAGER to projectFunctions,

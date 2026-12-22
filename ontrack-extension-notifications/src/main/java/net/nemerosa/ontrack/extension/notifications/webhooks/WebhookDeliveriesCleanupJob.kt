@@ -11,7 +11,7 @@ class WebhookDeliveriesCleanupJob(
     private val cachedSettingsService: CachedSettingsService,
     private val webhookExchangeService: WebhookExchangeService,
 ) : JobProvider {
-    override fun getStartingJobs() = listOf(
+    override val startingJobs get() = listOf(
         JobRegistration(
             createWebhookDeliveriesCleanupJob(),
             Schedule.EVERY_DAY

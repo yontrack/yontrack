@@ -15,6 +15,6 @@ import org.springframework.stereotype.Component
 @Component
 class AuditTrailRoleContributor : RoleContributor {
 
-    override fun getProjectFunctionContributionsForProjectRoles(): Map<String, List<Class<out ProjectFunction>>> =
+    override val projectFunctionContributionsForProjectRoles: Map<String, List<Class<out ProjectFunction>>> get() =
         mapOf(Roles.PROJECT_OWNER to listOf(EvidenceDelete::class.java))
 }

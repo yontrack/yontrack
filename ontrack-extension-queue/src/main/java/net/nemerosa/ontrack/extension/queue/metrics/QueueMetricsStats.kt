@@ -18,7 +18,7 @@ class QueueMetricsStats(
         private val registry: MeterRegistry,
 ) : StartupService {
 
-    override fun getName(): String = "Queue metrics"
+    override val name: String get() = "Queue metrics"
 
     override fun startupOrder(): Int = StartupService.JOB_REGISTRATION
 

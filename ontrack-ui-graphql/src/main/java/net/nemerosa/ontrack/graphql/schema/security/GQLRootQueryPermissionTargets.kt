@@ -30,9 +30,9 @@ class GQLRootQueryPermissionTargets(
                 val name: String? = env.getArgument(ARG_NAME)
                 val projectId: Int? = env.getArgument(ARG_PROJECT_ID)
                 if (projectId != null) {
-                    accountService.searchPermissionTargets(name, ID.of(projectId))
+                    accountService.searchPermissionTargets(name!!, ID.of(projectId))
                 } else {
-                    accountService.searchPermissionTargets(name)
+                    accountService.searchPermissionTargets(name!!)
                 }
             }
             .build()

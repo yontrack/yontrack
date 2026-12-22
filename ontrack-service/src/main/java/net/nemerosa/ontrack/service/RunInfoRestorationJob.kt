@@ -15,7 +15,7 @@ class RunInfoRestorationJob(
         private val runInfoService: RunInfoService
 ): JobProvider, Job, MetricsReexportJobProvider {
 
-    override fun getStartingJobs(): Collection<JobRegistration> =
+    override val startingJobs: Collection<JobRegistration> get() =
             listOf(
                     JobRegistration(
                             this,

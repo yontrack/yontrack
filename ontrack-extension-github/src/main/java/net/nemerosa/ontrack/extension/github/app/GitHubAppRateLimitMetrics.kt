@@ -37,7 +37,7 @@ class GitHubAppRateLimitMetrics(
      */
     private val rateLimits = ConcurrentHashMap<String, ReadRateLimit>()
 
-    override fun getStartingJobs(): Collection<JobRegistration> =
+    override val startingJobs: Collection<JobRegistration> get() =
         if (gitHubConfigurationProperties.metrics.enabled) {
             listOf(JobRegistration(this, Schedule.EVERY_MINUTE, JobScope.REPLICA))
         } else {

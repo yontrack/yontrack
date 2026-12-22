@@ -68,7 +68,7 @@ class GQLInputBuildGenericFilter(
             }
             // Gets the build filter
             else {
-                return buildFilterService.getBuildFilterProviderData<Any>(type, dataNode)
+                return buildFilterService.getBuildFilterProviderData<Any>(type, dataNode!!)
             }
         } else {
             throw IllegalStateException("Unexpected generic filter format")

@@ -55,7 +55,7 @@ class RolesServiceImpl(
         return getProjectRole(roleId).map { role -> ProjectRoleAssociation(project, role) }
     }
 
-    override fun getName(): String {
+    override val name: String get() {
         return "Roles"
     }
 

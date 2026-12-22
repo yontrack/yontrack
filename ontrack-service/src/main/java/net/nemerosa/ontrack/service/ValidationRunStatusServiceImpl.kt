@@ -18,7 +18,7 @@ class ValidationRunStatusServiceImpl : ValidationRunStatusService, StartupServic
 
     private val statuses: MutableMap<String, ValidationRunStatusID> = LinkedHashMap()
 
-    override fun getValidationRunStatusList(): Collection<ValidationRunStatusID> = statuses.values
+    override val validationRunStatusList: Collection<ValidationRunStatusID> get() = statuses.values
 
     override fun getValidationRunStatus(id: String): ValidationRunStatusID =
             Optional.ofNullable(statuses[id]).orElseThrow { ValidationRunStatusNotFoundException(id) }
@@ -34,7 +34,7 @@ class ValidationRunStatusServiceImpl : ValidationRunStatusService, StartupServic
         }
     }
 
-    override fun getName(): String = "Loading of validation run statuses"
+    override val name: String get() = "Loading of validation run statuses"
 
     override fun startupOrder(): Int = StartupService.SYSTEM_REGISTRATION
 

@@ -49,7 +49,7 @@ class SettingsController(
      */
     @PutMapping("/{type:.*}")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    fun <T> updateSettings(@PathVariable type: String, @RequestBody settingsNode: JsonNode?): Ack {
+    fun <T : Any> updateSettings(@PathVariable type: String, @RequestBody settingsNode: JsonNode?): Ack {
         securityService.checkGlobalFunction(GlobalSettings::class.java)
         // Gets the settings manager by type
         @Suppress("UNCHECKED_CAST")

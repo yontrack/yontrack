@@ -25,7 +25,7 @@ class NotificationRecordingSettingsManager(
         settingsRepository.setLong<NotificationRecordingSettings>(settings::cleanupIntervalSeconds)
     }
 
-    override fun getId(): String = "notification-recordings"
+    override val id: String get() = "notification-recordings"
 
-    override fun getTitle(): String = "Notification recordings"
+    override val title: String get() = "Notification recordings"
 }

@@ -15,7 +15,7 @@ class ValidationRunDataMetricsRestorationJob(
         private val structureService: StructureService
 ) : JobProvider, Job, MetricsReexportJobProvider {
 
-    override fun getStartingJobs(): Collection<JobRegistration> = listOf(
+    override val startingJobs: Collection<JobRegistration> get() = listOf(
             JobRegistration(
                     this,
                     Schedule.NONE

@@ -12,7 +12,7 @@ class FindingsEventsRegistration(
     private val eventFactory: EventFactory,
 ) : StartupService {
 
-    override fun getName(): String = "Registration of the findings events"
+    override val name: String get() = "Registration of the findings events"
 
     override fun startupOrder(): Int = StartupService.JOB_REGISTRATION
 

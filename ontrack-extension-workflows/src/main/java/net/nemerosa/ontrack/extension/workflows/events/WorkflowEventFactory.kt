@@ -13,7 +13,7 @@ class WorkflowEventFactory(
     fun workflowStandalone(): Event = Event.of(WorkflowEvents.WORKFLOW_STANDALONE)
         .build()
 
-    override fun getName(): String = "Registration of workflow events"
+    override val name: String get() = "Registration of workflow events"
 
     override fun startupOrder(): Int = StartupService.JOB_REGISTRATION
 

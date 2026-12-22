@@ -11,7 +11,7 @@ class WorkflowSettingsProvider(
     private val settingsRepository: SettingsRepository,
 ) : SettingsProvider<WorkflowSettings> {
 
-    override fun getSettings(): WorkflowSettings {
+    override val settings: WorkflowSettings get() {
         val values = settingsRepository.values(WorkflowSettings::class.java)
         return WorkflowSettings(
             retentionDuration = values.getLong(
@@ -21,5 +21,5 @@ class WorkflowSettingsProvider(
         )
     }
 
-    override fun getSettingsClass(): Class<WorkflowSettings> = WorkflowSettings::class.java
+    override val settingsClass: Class<WorkflowSettings> get() = WorkflowSettings::class.java
 }

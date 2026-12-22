@@ -28,7 +28,7 @@ class RolesServiceIT : AbstractDSLTestSupport() {
         @Bean
         fun roleContributor(): RoleContributor {
             return object : RoleContributor {
-                override fun getGlobalRoles(): List<RoleDefinition> = listOf(
+                override val globalRoles: List<RoleDefinition> get() = listOf(
                     RoleDefinition(newGlobalRole, "New global role", "Test for a new global role"),
                     RoleDefinition(
                         extGlobalRole,
@@ -38,7 +38,7 @@ class RolesServiceIT : AbstractDSLTestSupport() {
                     )
                 )
 
-                override fun getProjectRoles(): List<RoleDefinition> = listOf(
+                override val projectRoles: List<RoleDefinition> get() = listOf(
                     RoleDefinition(newProjectRole, "New project", "Test for a new project role"),
                     RoleDefinition(
                         extProjectRole,
@@ -48,21 +48,21 @@ class RolesServiceIT : AbstractDSLTestSupport() {
                     )
                 )
 
-                override fun getGlobalFunctionContributionsForGlobalRoles(): Map<String, List<Class<out GlobalFunction>>> =
+                override val globalFunctionContributionsForGlobalRoles: Map<String, List<Class<out GlobalFunction>>> get() =
                     mapOf(
                         Roles.GLOBAL_CONTROLLER to listOf(TestGlobalFunction::class.java),
                         newGlobalRole to listOf(ProjectCreation::class.java, TestGlobalFunction::class.java),
                         extGlobalRole to listOf(TestGlobalFunction::class.java)
                     )
 
-                override fun getProjectFunctionContributionsForGlobalRoles(): Map<String, List<Class<out ProjectFunction>>> =
+                override val projectFunctionContributionsForGlobalRoles: Map<String, List<Class<out ProjectFunction>>> get() =
                     mapOf(
                         Roles.GLOBAL_CREATOR to listOf(TestProject1Function::class.java),
                         newGlobalRole to listOf(TestProject2Function::class.java),
                         extGlobalRole to listOf(TestProject1Function::class.java)
                     )
 
-                override fun getProjectFunctionContributionsForProjectRoles(): Map<String, List<Class<out ProjectFunction>>> =
+                override val projectFunctionContributionsForProjectRoles: Map<String, List<Class<out ProjectFunction>>> get() =
                     mapOf(
                         Roles.PROJECT_OWNER to listOf(TestProject2Function::class.java),
                         newProjectRole to listOf(TestProject2Function::class.java),
@@ -90,7 +90,7 @@ class RolesServiceIT : AbstractDSLTestSupport() {
     @Test
     fun only_non_core_functions_are_allowed() {
         val service = RolesServiceImpl(listOf(object : RoleContributor {
-            override fun getProjectFunctionContributionsForProjectRoles(): Map<String, List<Class<out ProjectFunction>>> =
+            override val projectFunctionContributionsForProjectRoles: Map<String, List<Class<out ProjectFunction>>> get() =
                 mapOf(
                     Roles.PROJECT_OWNER to listOf(TestProjectCoreFunction::class.java)
                 )
@@ -106,7 +106,7 @@ class RolesServiceIT : AbstractDSLTestSupport() {
     @Test
     fun trying_to_add_an_existing_core_function() {
         val service = RolesServiceImpl(listOf(object : RoleContributor {
-            override fun getProjectFunctionContributionsForProjectRoles(): Map<String, List<Class<out ProjectFunction>>> =
+            override val projectFunctionContributionsForProjectRoles: Map<String, List<Class<out ProjectFunction>>> get() =
                 mapOf(
                     Roles.PROJECT_PARTICIPANT to listOf(ProjectConfig::class.java)
                 )
@@ -122,7 +122,7 @@ class RolesServiceIT : AbstractDSLTestSupport() {
     @Test
     fun trying_to_override_a_global_role() {
         val service = RolesServiceImpl(listOf(object : RoleContributor {
-            override fun getGlobalRoles(): List<RoleDefinition> =
+            override val globalRoles: List<RoleDefinition> get() =
                 listOf(RoleDefinition(Roles.GLOBAL_CREATOR, "Creator", "Overridden creator role"))
         }))
         try {
@@ -136,7 +136,7 @@ class RolesServiceIT : AbstractDSLTestSupport() {
     @Test
     fun trying_to_override_a_project_role() {
         val service = RolesServiceImpl(listOf(object : RoleContributor {
-            override fun getProjectRoles(): List<RoleDefinition> =
+            override val projectRoles: List<RoleDefinition> get() =
                 listOf(RoleDefinition(Roles.PROJECT_OWNER, "Owner", "Overridden owner role"))
         }))
         try {

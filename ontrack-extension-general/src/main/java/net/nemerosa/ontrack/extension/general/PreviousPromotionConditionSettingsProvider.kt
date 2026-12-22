@@ -10,13 +10,13 @@ class PreviousPromotionConditionSettingsProvider(
         private val settingsRepository: SettingsRepository
 ) : SettingsProvider<PreviousPromotionConditionSettings> {
 
-    override fun getSettings(): PreviousPromotionConditionSettings {
+    override val settings: PreviousPromotionConditionSettings get() {
         val values = settingsRepository.values(PreviousPromotionConditionSettings::class.java)
         return PreviousPromotionConditionSettings(
                 previousPromotionRequired = values.getBoolean(PreviousPromotionConditionSettings::class.java, "previousPromotionRequired", false)
         )
     }
 
-    override fun getSettingsClass(): Class<PreviousPromotionConditionSettings> =
+    override val settingsClass: Class<PreviousPromotionConditionSettings> get() =
             PreviousPromotionConditionSettings::class.java
 }

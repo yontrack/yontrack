@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component
 @Component
 class WorkflowRoleContributor : RoleContributor {
 
-    override fun getGlobalFunctionContributionsForGlobalRoles(): Map<String, List<Class<out GlobalFunction>>> =
+    override val globalFunctionContributionsForGlobalRoles: Map<String, List<Class<out GlobalFunction>>> get() =
         mapOf(
             Roles.GLOBAL_ADMINISTRATOR to listOf(
                 WorkflowRegistration::class.java,

@@ -14,7 +14,7 @@ class WorkflowInstanceCleanupJob(
     private val cachedSettingsService: CachedSettingsService,
     private val workflowInstanceRepository: WorkflowInstanceRepository,
 ) : JobProvider {
-    override fun getStartingJobs(): Collection<JobRegistration> =
+    override val startingJobs: Collection<JobRegistration> get() =
         listOf(
             createWorkflowInstanceCleanupJobRegistration()
         )

@@ -18,7 +18,7 @@ class SlackSettingsProvider(
     private val encryptionService: EncryptionService,
 ) : SettingsProvider<SlackSettings> {
 
-    override fun getSettings(): SlackSettings {
+    override val settings: SlackSettings get() {
         val values = settingsRepository.values(SlackSettings::class.java)
         return SlackSettings(
             enabled = values.getBoolean(SlackSettings::enabled, false),
@@ -28,5 +28,5 @@ class SlackSettingsProvider(
         )
     }
 
-    override fun getSettingsClass(): Class<SlackSettings> = SlackSettings::class.java
+    override val settingsClass: Class<SlackSettings> get() = SlackSettings::class.java
 }

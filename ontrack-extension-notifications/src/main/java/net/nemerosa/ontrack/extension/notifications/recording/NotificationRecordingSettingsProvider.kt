@@ -12,7 +12,7 @@ class NotificationRecordingSettingsProvider(
     private val settingsRepository: SettingsRepository,
 ) : SettingsProvider<NotificationRecordingSettings> {
 
-    override fun getSettings(): NotificationRecordingSettings {
+    override val settings: NotificationRecordingSettings get() {
         val values = settingsRepository.values(NotificationRecordingSettings::class.java)
         return NotificationRecordingSettings(
             enabled = values.getBoolean(
@@ -30,5 +30,5 @@ class NotificationRecordingSettingsProvider(
         )
     }
 
-    override fun getSettingsClass(): Class<NotificationRecordingSettings> = NotificationRecordingSettings::class.java
+    override val settingsClass: Class<NotificationRecordingSettings> get() = NotificationRecordingSettings::class.java
 }

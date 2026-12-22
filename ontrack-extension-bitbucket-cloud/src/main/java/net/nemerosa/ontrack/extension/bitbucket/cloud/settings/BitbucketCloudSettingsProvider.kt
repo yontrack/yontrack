@@ -14,7 +14,7 @@ class BitbucketCloudSettingsProvider(
     private val settingsRepository: SettingsRepository,
 ) : SettingsProvider<BitbucketCloudSettings> {
 
-    override fun getSettings(): BitbucketCloudSettings {
+    override val settings: BitbucketCloudSettings get() {
         val values = settingsRepository.values(BitbucketCloudSettings::class.java)
         return BitbucketCloudSettings(
             maxCommits = values.getInt(
@@ -40,5 +40,5 @@ class BitbucketCloudSettingsProvider(
         )
     }
 
-    override fun getSettingsClass(): Class<BitbucketCloudSettings> = BitbucketCloudSettings::class.java
+    override val settingsClass: Class<BitbucketCloudSettings> get() = BitbucketCloudSettings::class.java
 }

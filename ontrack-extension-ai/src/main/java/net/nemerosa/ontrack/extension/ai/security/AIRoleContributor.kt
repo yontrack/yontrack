@@ -22,7 +22,7 @@ class AIRoleContributor : RoleContributor {
         const val AI_ASSISTANT_USER = "AI_ASSISTANT_USER"
     }
 
-    override fun getGlobalRoles(): List<RoleDefinition> = listOf(
+    override val globalRoles: List<RoleDefinition> get() = listOf(
         RoleDefinition(
             id = AI_ASSISTANT_USER,
             name = "AI assistant user",
@@ -30,7 +30,7 @@ class AIRoleContributor : RoleContributor {
         )
     )
 
-    override fun getGlobalFunctionContributionsForGlobalRoles(): Map<String, List<Class<out GlobalFunction>>> =
+    override val globalFunctionContributionsForGlobalRoles: Map<String, List<Class<out GlobalFunction>>> get() =
         mapOf(
             AI_ASSISTANT_USER to listOf(AssistantUse::class.java),
         )
