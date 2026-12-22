@@ -98,6 +98,28 @@ class BranchPage {
         await this.page.locator(`#range-${id}`).click()
     }
 
+    buildRow({id}) {
+        return this.page.getByTestId(`branch-build-row-${id}`)
+    }
+
+    /**
+     * Clicks the empty space of a build row (#2282): the filler cell at its end, which holds nothing
+     */
+    async clickBuildRow({id}) {
+        await this.buildRow({id}).locator('td').last().click()
+    }
+
+    async checkBuildSelected({id}, selected = true) {
+        const row = this.buildRow({id})
+        if (selected) {
+            await expect(row).toHaveClass(/ot-branch-build-row-selected/)
+            await expect(this.page.locator(`#range-${id}`)).not.toHaveClass(/ot-hover-transparent-10/)
+        } else {
+            await expect(row).not.toHaveClass(/ot-branch-build-row-selected/)
+            await expect(this.page.locator(`#range-${id}`)).toHaveClass(/ot-hover-transparent-10/)
+        }
+    }
+
     async goToChangeLog() {
         await this.changeLogButton.click()
         const changeLogPage = new SCMChangeLogPage(this.page)

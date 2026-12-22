@@ -22,6 +22,7 @@ import {useQuery} from "@components/services/GraphQL";
 import AssistedBadge from "@components/extension/scm/assistants/AssistedBadge";
 import ActorBadge from "@components/common/actors/ActorBadge";
 import {AutoRefreshButton} from "@components/common/AutoRefresh";
+import {isRowSelectionClick} from "@components/branches/buildRowSelection";
 
 const {Column} = Table;
 
@@ -130,6 +131,21 @@ export default function BranchBuilds({
                     }
                     size="small"
                     dataSource={builds}
+                    // Clicking the empty space of a row selects its build, as its checkbox does (#2282)
+                    rowClassName={build =>
+                        !rangeSelection ? undefined :
+                            rangeSelection.isSelected(build.id) ?
+                                "ot-branch-build-row ot-branch-build-row-selected" :
+                                "ot-branch-build-row"
+                    }
+                    onRow={build => ({
+                        'data-testid': `branch-build-row-${build.id}`,
+                        onClick: event => {
+                            if (rangeSelection && isRowSelectionClick(event)) {
+                                rangeSelection.select(build.id)
+                            }
+                        },
+                    })}
                     footer={() => (
                         <>
                             <Space>

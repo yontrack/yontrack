@@ -44,6 +44,9 @@
     --ot-bg-form-list-item: #fcfcfc;
     --ot-bg-git-plot: #eee;
     --ot-bg-highlight: lightyellow;
+    /* Selected build row of the branch builds view (#2282): antd's primary, 10% over the container */
+    --ot-bg-row-selected: #e8f1ff;
+    --ot-accent-row-selected: #1677ff;
     --ot-bg-auto-refresh: hsl(80, 61%, 80%);
     --ot-bg-error-subtle: #FEE;
     --ot-bg-info-subtle: #eef;
@@ -125,6 +128,8 @@
     --ot-bg-form-list-item: #1f1f1f;
     --ot-bg-git-plot: #262626;
     --ot-bg-highlight: #3a2e10;
+    --ot-bg-row-selected: #141c28;
+    --ot-accent-row-selected: #1668dc;
     --ot-bg-auto-refresh: hsl(80, 30%, 24%);
     --ot-bg-error-subtle: #3a1f1f;
     --ot-bg-info-subtle: #1c2333;
@@ -486,6 +491,26 @@ button.ot-validation-stamp-filter-edition {
    the build column makes room for it in the measure row (#1932, see `BranchBuilds`). */
 .ant-table-measure-row .ot-branch-builds-toolbar {
     display: none;
+}
+
+/**
+ * Build rows of the branch builds view, selected by a click on their empty space (#2282). The hover
+ * tint is antd's own; a selected row gets a light primary tint, opaque, and a left accent, on every
+ * cell - the fixed ones on the left included, which have their own background. Hovered, it
+ * stays the same: a stronger tint takes the links of the row below a readable contrast, in the dark
+ * theme especially. The checkbox stays the cue which does not rely on colour.
+ */
+.ant-table-wrapper .ant-table-tbody > tr.ant-table-row.ot-branch-build-row {
+    cursor: pointer;
+}
+
+.ant-table-wrapper .ant-table-tbody > tr.ant-table-row.ot-branch-build-row-selected > td,
+.ant-table-wrapper .ant-table-tbody > tr.ant-table-row.ot-branch-build-row-selected:hover > td {
+    background: var(--ot-bg-row-selected);
+}
+
+.ant-table-wrapper .ant-table-tbody > tr.ant-table-row.ot-branch-build-row-selected > td:first-child {
+    box-shadow: inset 3px 0 0 var(--ot-accent-row-selected);
 }
 
 /**
