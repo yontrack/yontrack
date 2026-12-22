@@ -90,9 +90,9 @@ class WidgetBlockControllerIT : AbstractQLKTITSupport() {
             val blocks = data.path("widgetBlocks").associateBy { it.path("key").asString() }
             // Other blocks may be registered: the test one, the ones of the extensions
             mapOf(
-                "Stat" to listOf("title", "value", "unit", "link"),
-                "Text" to listOf("content"),
-                "List" to listOf("items", "content"),
+                "Stat" to listOf("title", "value", "unit", "tone", "link"),
+                "Text" to listOf("content", "tone"),
+                "List" to listOf("items", "content", "tone"),
                 "Table" to listOf("rows", "columns"),
                 "EntityLink" to listOf("kind", "entity", "text"),
             ).forEach { (key, options) ->
