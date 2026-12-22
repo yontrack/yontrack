@@ -2,6 +2,7 @@ package net.nemerosa.ontrack.extension.stash.client
 
 import net.nemerosa.ontrack.extension.stash.model.BitbucketRepository
 import net.nemerosa.ontrack.extension.stash.model.StashConfiguration
+import net.nemerosa.ontrack.extension.support.client.restClientBuilder
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -15,7 +16,6 @@ import org.springframework.test.web.client.match.MockRestRequestMatchers.request
 import org.springframework.test.web.client.response.MockRestResponseCreators.withStatus
 import org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess
 import org.springframework.web.client.HttpServerErrorException
-import org.springframework.web.client.RestTemplate
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 
@@ -29,8 +29,8 @@ class BitbucketClientImplMergePRTest {
 
     @BeforeEach
     fun init() {
-        val template = RestTemplate()
-        server = MockRestServiceServer.bindTo(template).build()
+        val builder = restClientBuilder()
+        server = MockRestServiceServer.bindTo(builder).build()
         client = BitbucketClientImpl(
             configuration = StashConfiguration(
                 name = "bitbucket",
@@ -41,7 +41,7 @@ class BitbucketClientImplMergePRTest {
                 autoMergeToken = null,
             ),
             maxCommits = 100,
-            template = template,
+            template = builder.build(),
         )
         server.expect(once(), requestTo(prPath)).andExpect(method(HttpMethod.GET))
             .andRespond(withSuccess("""{"id":12,"version":3}""", MediaType.APPLICATION_JSON))

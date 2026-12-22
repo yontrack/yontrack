@@ -33,7 +33,7 @@ class DefaultGitLabPipelinesServiceTest {
 
     private val client = DefaultGitLabClient(configuration)
 
-    private val server: MockRestServiceServer = MockRestServiceServer.bindTo(client.template).build()
+    private val server: MockRestServiceServer = MockRestServiceServer.bindTo(client.templateBuilder).build()
 
     private val clientFactory = mockk<GitLabClientFactory>().apply {
         every { create(configuration) } returns client
@@ -107,7 +107,7 @@ class DefaultGitLabPipelinesServiceTest {
     fun `A self-managed instance builds its own pipeline URLs`() {
         val selfManaged = configuration.copy(url = "https://gitlab.example.com/")
         val selfManagedClient = DefaultGitLabClient(selfManaged)
-        val selfManagedServer = MockRestServiceServer.bindTo(selfManagedClient.template).build()
+        val selfManagedServer = MockRestServiceServer.bindTo(selfManagedClient.templateBuilder).build()
         every { clientFactory.create(selfManaged) } returns selfManagedClient
         selfManagedServer.expect(requestTo("https://gitlab.example.com/api/v4/projects/$encodedProject/pipeline"))
             .andRespond(withSuccess(pipelineJson("pending"), MediaType.APPLICATION_JSON))

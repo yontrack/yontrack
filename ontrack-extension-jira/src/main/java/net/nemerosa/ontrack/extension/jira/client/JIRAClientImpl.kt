@@ -8,8 +8,8 @@ import net.nemerosa.ontrack.json.getRequiredTextField
 import org.apache.commons.lang3.StringUtils
 import org.springframework.web.client.HttpClientErrorException.Forbidden
 import org.springframework.web.client.HttpClientErrorException.NotFound
-import org.springframework.web.client.RestTemplate
-import org.springframework.web.client.getForObject
+import org.springframework.web.client.RestClient
+import org.springframework.web.client.body
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
@@ -18,7 +18,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentMap
 
 class JIRAClientImpl(
-    override val restTemplate: RestTemplate,
+    override val restClient: RestClient,
 ) : JIRAClient {
 
     private val issues: ConcurrentMap<Pair<String, String>, JIRAIssue> = ConcurrentHashMap()
@@ -46,14 +46,17 @@ class JIRAClientImpl(
         return try {
             // Uses JIRA "dev-status" integration to get commits linked to this issue.
             // API: /rest/dev-status/1.0/issue/detail?issueId=<id>&applicationType=github|stash|bitbucket&dataType=repository
-            val details = restTemplate.getForObject<JsonNode>(
-                "/rest/dev-status/1.0/issue/detail?issueId={issueId}&applicationType={applicationType}&dataType={dataType}",
-                mapOf(
-                    "issueId" to issue.id,
-                    "applicationType" to applicationType,
-                    "dataType" to "repository"
+            val details = restClient.get()
+                .uri(
+                    "/rest/dev-status/1.0/issue/detail?issueId={issueId}&applicationType={applicationType}&dataType={dataType}",
+                    mapOf(
+                        "issueId" to issue.id,
+                        "applicationType" to applicationType,
+                        "dataType" to "repository"
+                    )
                 )
-            )!!
+                .retrieve()
+                .body<JsonNode>()!!
             val repositories = details.path("details").firstOrNull()?.path("repositories")
             if (repositories != null && repositories.isArray) {
                 // Gets the matching repository
@@ -71,7 +74,7 @@ class JIRAClientImpl(
 
     private fun fetchIssue(key: String, configuration: JIRAConfiguration): JIRAIssue? {
         try {
-            val node = restTemplate.getForObject<JsonNode>("/rest/api/2/issue/$key?expand=names")!!
+            val node = restClient.get().uri("/rest/api/2/issue/$key?expand=names").retrieve().body<JsonNode>()!!
             return toIssue(configuration, node)
         } catch (_: Forbidden) {
             // The issue cannot be accessed
@@ -85,7 +88,7 @@ class JIRAClientImpl(
 
     override fun searchIssueStubs(jiraConfiguration: JIRAConfiguration, jql: String): List<JIRAIssueStub> =
         try {
-            val node = restTemplate.getForObject<JsonNode>("/rest/api/2/search?jql=$jql")!!
+            val node = restClient.get().uri("/rest/api/2/search?jql=$jql").retrieve().body<JsonNode>()!!
             node.path("issues").values().map {
                 it.getRequiredTextField("key")
             }.map { key ->
@@ -147,11 +150,11 @@ class JIRAClientImpl(
             "fields" to fields,
         )
 
-        val node = restTemplate.postForObject(
-            "/rest/api/2/issue",
-            payload,
-            JsonNode::class.java
-        ) ?: error("Could not create the issue (no answer)")
+        val node = restClient.post()
+            .uri("/rest/api/2/issue")
+            .body(payload)
+            .retrieve()
+            .body<JsonNode>() ?: error("Could not create the issue (no answer)")
 
         val key = node.getRequiredTextField("key")
 
@@ -162,26 +165,28 @@ class JIRAClientImpl(
     }
 
     override fun createLink(jiraConfiguration: JIRAConfiguration, sourceTicket: String, targetTicket: String, linkName: String) {
-        restTemplate.postForObject(
-            "/rest/api/2/issueLink",
-            mapOf(
-                "type" to mapOf(
-                    "name" to linkName,
-                ),
-                "inwardIssue" to mapOf(
-                    "key" to sourceTicket,
-                ),
-                "outwardIssue" to mapOf(
-                    "key" to targetTicket,
-                ),
-            ),
-            JsonNode::class.java
-        )
+        restClient.post()
+            .uri("/rest/api/2/issueLink")
+            .body(
+                mapOf(
+                    "type" to mapOf(
+                        "name" to linkName,
+                    ),
+                    "inwardIssue" to mapOf(
+                        "key" to sourceTicket,
+                    ),
+                    "outwardIssue" to mapOf(
+                        "key" to targetTicket,
+                    ),
+                )
+            )
+            .retrieve()
+            .body<JsonNode>()
     }
 
     override val projects: List<String>
         get() {
-            val node = restTemplate.getForObject<JsonNode>("/rest/api/2/project")!!
+            val node = restClient.get().uri("/rest/api/2/project").retrieve().body<JsonNode>()!!
             return node.values().map {
                 it.getRequiredTextField("key")
             }

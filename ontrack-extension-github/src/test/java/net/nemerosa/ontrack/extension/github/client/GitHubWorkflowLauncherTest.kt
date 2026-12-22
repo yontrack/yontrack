@@ -2,7 +2,7 @@ package net.nemerosa.ontrack.extension.github.client
 
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import net.nemerosa.ontrack.extension.support.client.restTemplateBuilder
+import net.nemerosa.ontrack.extension.support.client.restClientBuilder
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
@@ -15,7 +15,7 @@ import org.springframework.test.web.client.response.MockRestResponseCreators.wit
 import org.springframework.test.web.client.response.MockRestResponseCreators.withStatus
 import org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess
 import org.springframework.web.client.HttpClientErrorException
-import org.springframework.web.client.RestTemplate
+import org.springframework.web.client.RestClient
 import org.springframework.web.client.ResourceAccessException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
@@ -26,7 +26,7 @@ import kotlin.test.assertIs
 
 class GitHubWorkflowLauncherTest {
 
-    private lateinit var client: RestTemplate
+    private lateinit var client: RestClient
     private lateinit var server: MockRestServiceServer
     private val sleeps = mutableListOf<Duration>()
 
@@ -37,8 +37,9 @@ class GitHubWorkflowLauncherTest {
 
     @BeforeEach
     fun init() {
-        client = restTemplateBuilder().baseUri(ROOT).build()
-        server = MockRestServiceServer.bindTo(client).build()
+        val builder = restClientBuilder(baseUrl = ROOT)
+        server = MockRestServiceServer.bindTo(builder).build()
+        client = builder.build()
     }
 
     @Test

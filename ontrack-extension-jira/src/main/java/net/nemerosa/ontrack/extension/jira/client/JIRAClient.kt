@@ -4,7 +4,7 @@ import net.nemerosa.ontrack.extension.jira.JIRAConfiguration
 import net.nemerosa.ontrack.extension.jira.model.JIRAIssue
 import net.nemerosa.ontrack.extension.jira.model.JIRAIssueStub
 import net.nemerosa.ontrack.extension.jira.notifications.JiraCustomField
-import org.springframework.web.client.RestTemplate
+import org.springframework.web.client.RestClient
 
 interface JIRAClient : AutoCloseable {
 
@@ -60,9 +60,9 @@ interface JIRAClient : AutoCloseable {
     )
 
     /**
-     * Underlying REST template to use
+     * Underlying REST client to use
      */
-    val restTemplate: RestTemplate
+    val restClient: RestClient
 
     companion object {
         const val PROPERTY_JIRA_CLIENT_TYPE = "ontrack.extension.jira.client.type"

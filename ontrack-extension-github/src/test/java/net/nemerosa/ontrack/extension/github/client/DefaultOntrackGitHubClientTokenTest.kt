@@ -13,7 +13,7 @@ import org.springframework.test.web.client.MockRestServiceServer
 import org.springframework.test.web.client.match.MockRestRequestMatchers.header
 import org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo
 import org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess
-import org.springframework.web.client.getForObject
+import org.springframework.web.client.body
 
 class DefaultOntrackGitHubClientTokenTest {
 
@@ -42,8 +42,9 @@ class DefaultOntrackGitHubClientTokenTest {
             meterRegistry = mockk(relaxed = true),
         )
 
-        val template = client.createGitHubRestTemplate()
-        val server = MockRestServiceServer.bindTo(template).build()
+        val builder = client.createGitHubClientBuilder(graphql = false, token = null)
+        val server = MockRestServiceServer.bindTo(builder).build()
+        val restClient = builder.build()
 
         server.expect(once(), requestTo("https://api.github.com/first"))
             .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer token-1"))
@@ -52,8 +53,8 @@ class DefaultOntrackGitHubClientTokenTest {
             .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer token-2"))
             .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON))
 
-        template.getForObject<String>("/first")
-        template.getForObject<String>("/second")
+        restClient.get().uri("/first").retrieve().body<String>()
+        restClient.get().uri("/second").retrieve().body<String>()
 
         server.verify()
     }

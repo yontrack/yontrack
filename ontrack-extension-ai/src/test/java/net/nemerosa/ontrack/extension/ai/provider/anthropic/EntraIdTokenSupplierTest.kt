@@ -2,7 +2,7 @@ package net.nemerosa.ontrack.extension.ai.provider.anthropic
 
 import net.nemerosa.ontrack.extension.ai.AIConfigProperties
 import net.nemerosa.ontrack.extension.ai.provider.AIProviderAuthenticationException
-import net.nemerosa.ontrack.extension.support.client.restTemplateBuilder
+import net.nemerosa.ontrack.extension.support.client.restClientBuilder
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -18,7 +18,7 @@ import org.springframework.test.web.client.match.MockRestRequestMatchers.request
 import org.springframework.test.web.client.response.MockRestResponseCreators.withStatus
 import org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess
 import org.springframework.util.LinkedMultiValueMap
-import org.springframework.web.client.RestTemplate
+import org.springframework.web.client.RestClient
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Clock
@@ -30,7 +30,7 @@ import kotlin.test.assertFalse
 
 class EntraIdTokenSupplierTest {
 
-    private lateinit var restTemplate: RestTemplate
+    private lateinit var restClient: RestClient
     private lateinit var server: MockRestServiceServer
     private var now = Instant.parse("2026-12-20T10:00:00Z")
     private val clock = object : Clock() {
@@ -41,8 +41,9 @@ class EntraIdTokenSupplierTest {
 
     @BeforeEach
     fun before() {
-        restTemplate = restTemplateBuilder().build()
-        server = MockRestServiceServer.bindTo(restTemplate).build()
+        val builder = restClientBuilder()
+        server = MockRestServiceServer.bindTo(builder).build()
+        restClient = builder.build()
     }
 
     private fun properties(code: AIConfigProperties.EntraIdProperties.() -> Unit = {}) =
@@ -76,7 +77,7 @@ class EntraIdTokenSupplierTest {
                 )
             )
             .andRespond(tokenResponse("token-1"))
-        val supplier = EntraIdTokenSupplier(properties { clientSecret = "the-secret" }, restTemplate, clock)
+        val supplier = EntraIdTokenSupplier(properties { clientSecret = "the-secret" }, restClient, clock)
         assertEquals("token-1", supplier.get())
         server.verify()
     }
@@ -109,7 +110,7 @@ class EntraIdTokenSupplierTest {
                 )
             ))
             .andRespond(tokenResponse("token-2"))
-        val supplier = EntraIdTokenSupplier(properties { federatedTokenFile = file.toString() }, restTemplate, clock)
+        val supplier = EntraIdTokenSupplier(properties { federatedTokenFile = file.toString() }, restClient, clock)
         assertEquals("token-1", supplier.get())
         Files.writeString(file, "federated-2")
         now = now.plus(Duration.ofMinutes(10))
@@ -123,7 +124,7 @@ class EntraIdTokenSupplierTest {
             .andRespond(tokenResponse("token-1", expiresIn = 3600))
         server.expect(ExpectedCount.once(), requestTo("https://login.microsoftonline.com/my-tenant/oauth2/v2.0/token"))
             .andRespond(tokenResponse("token-2", expiresIn = 3600))
-        val supplier = EntraIdTokenSupplier(properties { clientSecret = "the-secret" }, restTemplate, clock)
+        val supplier = EntraIdTokenSupplier(properties { clientSecret = "the-secret" }, restClient, clock)
         assertEquals("token-1", supplier.get())
         now = now.plus(Duration.ofMinutes(50))
         assertEquals("token-1", supplier.get())
@@ -141,7 +142,7 @@ class EntraIdTokenSupplierTest {
                 clientSecret = "the-secret"
                 authorityHost = "https://login.microsoftonline.us/"
             },
-            restTemplate,
+            restClient,
             clock,
         )
         assertEquals("token-1", supplier.get())
@@ -156,7 +157,7 @@ class EntraIdTokenSupplierTest {
                     .contentType(MediaType.APPLICATION_JSON)
                     .body("""{"error":"invalid_client","error_description":"AADSTS7000215: Invalid client secret provided."}""")
             )
-        val supplier = EntraIdTokenSupplier(properties { clientSecret = "the-secret" }, restTemplate, clock)
+        val supplier = EntraIdTokenSupplier(properties { clientSecret = "the-secret" }, restClient, clock)
         val ex = assertThrows<AIProviderAuthenticationException> { supplier.get() }
         assertEquals(
             "The anthropic provider could not get an Entra ID token for the client my-client of the tenant my-tenant (HTTP 401).",

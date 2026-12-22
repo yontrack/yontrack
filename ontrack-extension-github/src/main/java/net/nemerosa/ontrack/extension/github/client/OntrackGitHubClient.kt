@@ -2,7 +2,7 @@ package net.nemerosa.ontrack.extension.github.client
 
 import tools.jackson.databind.JsonNode
 import net.nemerosa.ontrack.extension.github.model.*
-import org.springframework.web.client.RestTemplate
+import org.springframework.web.client.RestClient
 
 
 /**
@@ -38,7 +38,7 @@ interface OntrackGitHubClient {
     fun findRepositoriesByOrganization(organization: String): List<GitHubRepository>
 
     /**
-     * Creates a [RestTemplate] for accessing GitHub using REST.
+     * Creates a [RestClient] for accessing GitHub using REST.
      *
      * This should be used exclusively for calling the REST API of GitHub. For GraphQL calls,
      * please use the [graphQL] function.
@@ -47,7 +47,7 @@ interface OntrackGitHubClient {
      *
      * @see graphQL
      */
-    fun createGitHubRestTemplate(token: String? = null): RestTemplate
+    fun createGitHubRestClient(token: String? = null): RestClient
 
     /**
      * Performs a GraphQL call against GitHub.
@@ -59,7 +59,7 @@ interface OntrackGitHubClient {
      * @param code Code to run against the `data` node of the GraphQL response. Note that GraphQL level errors
      * have already been processed.
      * @return Response returns by [code]
-     * @see createGitHubRestTemplate
+     * @see createGitHubRestClient
      */
     fun <T> graphQL(
         message: String,

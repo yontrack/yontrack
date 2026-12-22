@@ -15,7 +15,7 @@ class BitbucketCloudMockMgt(connector: Connector) : Connected(connector) {
      * Pipeline runs recorded for a configuration and a repository, oldest first.
      *
      * The parameters go through the connector's own `query` map rather than into the path. Percent-encoding
-     * them here would be encoded a second time by the underlying `RestTemplate`, which leaves the server
+     * them here would be encoded a second time by the underlying `RestClient`, which leaves the server
      * reading a literal `%2F` instead of a `/`.
      */
     fun pipelineRuns(config: String, workspace: String, repository: String): List<MockBitbucketPipelineRun> =

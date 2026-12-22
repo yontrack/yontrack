@@ -4,7 +4,7 @@ import tools.jackson.databind.JsonNode
 import net.nemerosa.ontrack.common.Time
 import net.nemerosa.ontrack.extension.github.client.*
 import net.nemerosa.ontrack.extension.github.model.*
-import org.springframework.web.client.RestTemplate
+import org.springframework.web.client.RestClient
 
 class MockOntrackGitHubClient(
     private val configuration: GitHubEngineConfiguration
@@ -28,7 +28,7 @@ class MockOntrackGitHubClient(
         TODO("Not yet implemented")
     }
 
-    override fun createGitHubRestTemplate(token: String?): RestTemplate {
+    override fun createGitHubRestClient(token: String?): RestClient {
         TODO("Not yet implemented")
     }
 

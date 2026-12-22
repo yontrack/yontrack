@@ -9,8 +9,8 @@ import net.nemerosa.ontrack.extension.notifications.recording.NotificationRecord
 import net.nemerosa.ontrack.extension.notifications.recording.NotificationRecordingService
 import net.nemerosa.ontrack.extension.notifications.subscriptions.subscribe
 import net.nemerosa.ontrack.extension.queue.QueueNoAsync
-import net.nemerosa.ontrack.extension.support.client.MockRestTemplateContext
-import net.nemerosa.ontrack.extension.support.client.MockRestTemplateProvider
+import net.nemerosa.ontrack.extension.support.client.MockRestClientContext
+import net.nemerosa.ontrack.extension.support.client.MockRestClientProvider
 import net.nemerosa.ontrack.extension.support.client.success
 import net.nemerosa.ontrack.json.asJson
 import net.nemerosa.ontrack.json.getRequiredTextField
@@ -33,15 +33,15 @@ class JiraServiceDeskNotificationChannelIT : AbstractNotificationTestSupport() {
     private lateinit var jiraConfigurationService: JIRAConfigurationService
 
     @Autowired
-    private lateinit var mockRestTemplateProvider: MockRestTemplateProvider
-    private lateinit var mockRestTemplateContext: MockRestTemplateContext
+    private lateinit var mockRestClientProvider: MockRestClientProvider
+    private lateinit var mockRestClientContext: MockRestClientContext
 
     @Autowired
     private lateinit var notificationRecordingService: NotificationRecordingService
 
     @BeforeEach
     fun init() {
-        mockRestTemplateContext = mockRestTemplateProvider.createSession()
+        mockRestClientContext = mockRestClientProvider.createSession()
         asAdmin {
             notificationRecordingService.clearAll()
         }
@@ -49,7 +49,7 @@ class JiraServiceDeskNotificationChannelIT : AbstractNotificationTestSupport() {
 
     @AfterEach
     fun close() {
-        mockRestTemplateContext.close()
+        mockRestClientContext.close()
     }
 
     @Test
@@ -117,7 +117,7 @@ class JiraServiceDeskNotificationChannelIT : AbstractNotificationTestSupport() {
                     val build = build()
 
                     // Mocking the call to Jira
-                    mockRestTemplateContext.onPostJson(
+                    mockRestClientContext.onPostJson(
                         uri = "http://jira/rest/servicedeskapi/request",
                         body = mapOf(
                             "serviceDeskId" to serviceDeskId,
@@ -147,7 +147,7 @@ class JiraServiceDeskNotificationChannelIT : AbstractNotificationTestSupport() {
                     build.promote(pl)
 
                     // Checks that the call has been done
-                    mockRestTemplateContext.verify()
+                    mockRestClientContext.verify()
 
                     // Checks the output of the notification (key + url)
                     assertNotNull(
@@ -235,7 +235,7 @@ class JiraServiceDeskNotificationChannelIT : AbstractNotificationTestSupport() {
                     val build = build()
 
                     // Mocking the call to Jira
-                    mockRestTemplateContext.onGetJson(
+                    mockRestClientContext.onGetJson(
                         uri = "http://jira/rest/servicedeskapi/request",
                         parameters = mapOf(
                             "serviceDeskId" to serviceDeskId.toString(),
@@ -260,7 +260,7 @@ class JiraServiceDeskNotificationChannelIT : AbstractNotificationTestSupport() {
                     build.promote(pl)
 
                     // Checks that the call has been done
-                    mockRestTemplateContext.verify()
+                    mockRestClientContext.verify()
 
                     // Checks the output of the notification (key + url)
                     assertNotNull(

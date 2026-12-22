@@ -1,8 +1,9 @@
 package net.nemerosa.ontrack.extension.bitbucket.cloud
 
 import tools.jackson.databind.JsonNode
-import net.nemerosa.ontrack.extension.support.client.restTemplateBuilder
-import org.springframework.web.client.RestTemplate
+import net.nemerosa.ontrack.extension.support.client.restClientBuilder
+import org.springframework.web.client.RestClient
+import org.springframework.web.client.body
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -14,25 +15,21 @@ class BitbucketCloudTestWorkspaceIT {
 
     private val env: BitbucketCloudTestEnv get() = bitbucketCloudTestEnv
 
-    private fun basic(identity: BitbucketCloudTestIdentity): RestTemplate =
-        restTemplateBuilder()
-            .baseUri(BitbucketCloudTestRestApi.ROOT)
-            .basicAuthentication(identity.email, identity.token)
+    private fun basic(identity: BitbucketCloudTestIdentity): RestClient =
+        restClientBuilder(baseUrl = BitbucketCloudTestRestApi.ROOT)
+            .defaultHeaders { it.setBasicAuth(identity.email, identity.token) }
             .build()
 
-    private fun bearer(token: String): RestTemplate =
-        restTemplateBuilder()
-            .baseUri(BitbucketCloudTestRestApi.ROOT)
+    private fun bearer(token: String): RestClient =
+        restClientBuilder(baseUrl = BitbucketCloudTestRestApi.ROOT)
             .defaultHeader("Authorization", "Bearer $token")
             .build()
 
-    private fun assertReadsRepository(template: RestTemplate) {
-        val repository = template.getForObject(
-            "/2.0/repositories/{workspace}/{repository}",
-            JsonNode::class.java,
-            env.workspace,
-            env.repository,
-        )
+    private fun assertReadsRepository(template: RestClient) {
+        val repository = template.get()
+            .uri("/2.0/repositories/{workspace}/{repository}", env.workspace, env.repository)
+            .retrieve()
+            .body<JsonNode>()
         assertNotNull(repository, "Repository is readable") {
             assertEquals(env.project, it.path("project").path("key").asText(), "Repository project")
         }
@@ -68,14 +65,16 @@ class BitbucketCloudTestWorkspaceIT {
         val expected = BitbucketCloudTestFixture::class.java
             .getResourceAsStream("${BitbucketCloudTestFixture.RESOURCE_DIR}/${BitbucketCloudTestFixture.PIPELINES_FILE}")
             ?.use { it.reader().readText() }
-        val actual = basic(env.bot).getForObject(
-            "/2.0/repositories/{workspace}/{repository}/src/{branch}/{path}",
-            String::class.java,
-            env.workspace,
-            env.repository,
-            BitbucketCloudTestFixture.MAIN_BRANCH,
-            BitbucketCloudTestFixture.PIPELINES_FILE,
-        )
+        val actual = basic(env.bot).get()
+            .uri(
+                "/2.0/repositories/{workspace}/{repository}/src/{branch}/{path}",
+                env.workspace,
+                env.repository,
+                BitbucketCloudTestFixture.MAIN_BRANCH,
+                BitbucketCloudTestFixture.PIPELINES_FILE,
+            )
+            .retrieve()
+            .body<String>()
         assertEquals(
             expected?.trimEnd(),
             actual?.trimEnd(),

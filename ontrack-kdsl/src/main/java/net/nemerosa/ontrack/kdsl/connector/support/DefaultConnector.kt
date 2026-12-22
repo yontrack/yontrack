@@ -7,14 +7,12 @@ import net.nemerosa.ontrack.kdsl.connector.FileContent
 import org.springframework.core.io.ByteArrayResource
 import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
-import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.util.LinkedMultiValueMap
 import org.springframework.util.MultiValueMap
-import org.springframework.web.client.RestTemplate
-import org.springframework.web.client.getForEntity
-import org.springframework.web.client.postForEntity
+import org.springframework.web.client.RestClient
+import org.springframework.web.client.toEntity
 import org.springframework.web.util.UriComponentsBuilder
 import java.nio.charset.Charset
 
@@ -61,11 +59,11 @@ class DefaultConnector(
         } else {
             path
         }
-        val response = restTemplate(headers, noAuth).getForEntity<ByteArray>(uri)
-        return RestTemplateConnectorResponse(response)
+        val response = restClient(headers, noAuth).get().uri(uri).retrieve().toEntity<ByteArray>()
+        return RestClientConnectorResponse(response)
     }
 
-    class RestTemplateConnectorResponse(
+    class RestClientConnectorResponse(
         private val response: ResponseEntity<ByteArray>,
     ) : ConnectorResponse {
         override val statusCode: Int
@@ -82,17 +80,23 @@ class DefaultConnector(
     }
 
     override fun post(path: String, headers: Map<String, String>, body: Any?): ConnectorResponse {
-        val response = restTemplate(headers).postForEntity<ByteArray>(path, body)
-        return RestTemplateConnectorResponse(response)
+        val response = restClient(headers).post().uri(path)
+            .apply { if (body != null) body(body) }
+            .retrieve()
+            .toEntity<ByteArray>()
+        return RestClientConnectorResponse(response)
     }
 
     override fun put(path: String, headers: Map<String, String>, body: Any?) {
-        restTemplate(headers).put(path, body)
+        restClient(headers).put().uri(path)
+            .apply { if (body != null) body(body) }
+            .retrieve()
+            .toBodilessEntity()
     }
 
     override fun delete(path: String, headers: Map<String, String>): ConnectorResponse {
-        val response = restTemplate(headers).exchange(path, HttpMethod.DELETE, null, ByteArray::class.java)
-        return RestTemplateConnectorResponse(response)
+        val response = restClient(headers).delete().uri(path).retrieve().toEntity<ByteArray>()
+        return RestClientConnectorResponse(response)
     }
 
     override fun uploadFile(
@@ -118,21 +122,19 @@ class DefaultConnector(
             body.add(name, value)
         }
 
-        val requestEntity: HttpEntity<MultiValueMap<String, Any>> = HttpEntity(body)
-
-        val response = restTemplate(actualHeaders).postForEntity(
-            path,
-            requestEntity,
-            ByteArray::class.java
-        )
-        return RestTemplateConnectorResponse(response)
+        // The multipart content type, given as a header, gets its boundary from the form converter
+        val response = restClient(actualHeaders).post().uri(path)
+            .body(body)
+            .retrieve()
+            .toEntity<ByteArray>()
+        return RestClientConnectorResponse(response)
     }
 
-    private fun restTemplate(
+    private fun restClient(
         headers: Map<String, String>,
         noAuth: Boolean = false,
-    ): RestTemplate {
-        var builder = restTemplateBuilder().baseUri(url)
+    ): RestClient {
+        var builder = restClientBuilder(baseUrl = url)
         defaultHeaders.forEach { (name, value) ->
             if ((name != "Authorization" && name != X_ONTRACK_TOKEN) || !noAuth) {
                 builder = builder.defaultHeader(name, value)

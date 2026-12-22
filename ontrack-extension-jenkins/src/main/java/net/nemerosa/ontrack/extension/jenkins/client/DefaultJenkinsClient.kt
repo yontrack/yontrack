@@ -6,17 +6,16 @@ import kotlinx.coroutines.withContext
 import net.nemerosa.ontrack.common.untilTimeout
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
-import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
 import org.springframework.util.LinkedMultiValueMap
-import org.springframework.web.client.RestTemplate
+import org.springframework.web.client.RestClient
 import java.net.URI
 import java.time.Duration
 
 class DefaultJenkinsClient(
     url: String,
-    private val client: RestTemplate,
+    private val client: RestClient,
 ) : AbstractJenkinsClient(
     url
 ) {
@@ -26,14 +25,14 @@ class DefaultJenkinsClient(
     private val crumbs: JenkinsCrumbs by lazy {
         runBlocking {
             untilTimeout("Getting Jenkins authentication crumbs") {
-                client.getForObject("/crumbIssuer/api/json", JenkinsCrumbs::class.java)
+                client.get().uri("/crumbIssuer/api/json").retrieve().body(JenkinsCrumbs::class.java)
             }
         }
     }
 
     override val info: JenkinsInfo
         get() =
-            client.getForObject("/api/json", JenkinsInfo::class.java) ?: error("Cannot get Jenkins info")
+            client.get().uri("/api/json").retrieve().body(JenkinsInfo::class.java) ?: error("Cannot get Jenkins info")
 
     override fun fireAndForgetJob(job: String, parameters: Map<String, String>): URI? {
         val path = getJobPath(job)
@@ -47,10 +46,12 @@ class DefaultJenkinsClient(
             // Build without parameters
             if (parameters.isEmpty()) {
                 withContext(Dispatchers.IO) {
-                    client.postForLocation(
-                        "$path/build",
-                        ""
-                    )
+                    client.post()
+                        .uri("$path/build")
+                        .body("")
+                        .retrieve()
+                        .toBodilessEntity()
+                        .headers.location
                 }
             }
 
@@ -66,15 +67,15 @@ class DefaultJenkinsClient(
                 val headers = createCSRFHeaders()
                 headers.contentType = MediaType.MULTIPART_FORM_DATA
 
-                // Request to send
-                val requestEntity = HttpEntity(map, headers)
-
                 // Launches the job with parameters and get the queue item
                 withContext(Dispatchers.IO) {
-                    client.postForLocation(
-                        "$path/buildWithParameters",
-                        requestEntity
-                    )
+                    client.post()
+                        .uri("$path/buildWithParameters")
+                        .headers { it.addAll(headers) }
+                        .body(map)
+                        .retrieve()
+                        .toBodilessEntity()
+                        .headers.location
                 }
             }
         }
@@ -126,7 +127,7 @@ class DefaultJenkinsClient(
     }
 
     private fun getQueueStatus(queueItemURI: URI): JenkinsBuildId? {
-        val queueItem: JenkinsQueueItem? = client.getForObject("$queueItemURI/api/json", JenkinsQueueItem::class.java)
+        val queueItem: JenkinsQueueItem? = client.get().uri("$queueItemURI/api/json").retrieve().body(JenkinsQueueItem::class.java)
         return if (queueItem != null) {
             when {
                 queueItem.cancelled != null && queueItem.cancelled -> throw JenkinsJobCancelledException(queueItemURI.toString())
@@ -143,6 +144,6 @@ class DefaultJenkinsClient(
         buildId: JenkinsBuildId,
     ): JenkinsBuild? {
         val buildInfoUrl = "${buildId.url(job)}/api/json"
-        return client.getForObject(buildInfoUrl, JenkinsBuild::class.java)
+        return client.get().uri(buildInfoUrl).retrieve().body(JenkinsBuild::class.java)
     }
 }

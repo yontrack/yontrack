@@ -2,7 +2,7 @@ package net.nemerosa.ontrack.extension.artifactory.client
 
 import tools.jackson.databind.JsonNode
 import net.nemerosa.ontrack.extension.artifactory.model.ArtifactoryStatus
-import org.springframework.web.client.RestTemplate
+import org.springframework.web.client.RestClient
 
 interface ArtifactoryClient {
 
@@ -21,9 +21,9 @@ interface ArtifactoryClient {
     fun getStatuses(buildInfo: JsonNode): List<ArtifactoryStatus>
 
     /**
-     * Access to the underlying REST template
+     * Access to the underlying REST client
      */
-    val restTemplate: RestTemplate
+    val restClient: RestClient
 
     /**
      * AQL query

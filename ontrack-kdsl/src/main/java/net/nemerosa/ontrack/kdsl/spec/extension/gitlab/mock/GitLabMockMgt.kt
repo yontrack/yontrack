@@ -16,7 +16,7 @@ class GitLabMockMgt(connector: Connector) : Connected(connector) {
      *
      * The parameters go through the connector's own `query` map rather than into the path. A GitLab project
      * is a **path** - `group/subgroup/project` - and percent-encoding it here would be encoded a second time
-     * by the underlying `RestTemplate`, which leaves the server reading a literal `%2F`.
+     * by the underlying `RestClient`, which leaves the server reading a literal `%2F`.
      */
     fun pipelineRuns(config: String, project: String): List<MockGitLabPipelineRun> =
         connector.get(

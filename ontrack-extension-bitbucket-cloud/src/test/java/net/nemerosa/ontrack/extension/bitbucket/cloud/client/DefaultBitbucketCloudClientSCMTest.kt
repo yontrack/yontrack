@@ -25,7 +25,7 @@ class DefaultBitbucketCloudClientSCMTest {
         )
     )
 
-    private val server = MockRestServiceServer.bindTo(client.template).build()
+    private val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
 
     private val repo = "https://api.bitbucket.org/2.0/repositories/ws/repo"
 

@@ -2,12 +2,11 @@ package net.nemerosa.ontrack.extension.ai.provider.anthropic
 
 import net.nemerosa.ontrack.extension.ai.AIConfigProperties
 import net.nemerosa.ontrack.extension.ai.provider.AIProviderAuthenticationException
-import org.springframework.http.HttpEntity
-import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
 import org.springframework.util.LinkedMultiValueMap
 import org.springframework.web.client.RestClientResponseException
-import org.springframework.web.client.RestTemplate
+import org.springframework.web.client.RestClient
+import org.springframework.web.client.body
 import tools.jackson.databind.JsonNode
 import java.nio.file.Files
 import java.nio.file.Path
@@ -29,12 +28,12 @@ import java.util.function.Supplier
  * and each replica gets its own.
  *
  * @property properties Entra ID options
- * @property restTemplate Client of the token endpoint
+ * @property restClient Client of the token endpoint
  * @property clock Clock, for the expiry
  */
 class EntraIdTokenSupplier(
     private val properties: AIConfigProperties.EntraIdProperties,
-    private val restTemplate: RestTemplate,
+    private val restClient: RestClient,
     private val clock: Clock = Clock.systemUTC(),
 ) : Supplier<String> {
 
@@ -73,9 +72,13 @@ class EntraIdTokenSupplier(
                 add("client_assertion", Files.readString(Path.of(properties.federatedTokenFile.trim())).trim())
             }
         }
-        val headers = HttpHeaders().apply { contentType = MediaType.APPLICATION_FORM_URLENCODED }
         val response = try {
-            restTemplate.postForObject(tokenUrl, HttpEntity(form, headers), JsonNode::class.java)
+            restClient.post()
+                .uri(tokenUrl)
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .body(form)
+                .retrieve()
+                .body<JsonNode>()
         } catch (ex: RestClientResponseException) {
             throw failure(ex.statusCode.value(), ex)
         } catch (ex: Exception) {

@@ -1,8 +1,9 @@
 package net.nemerosa.ontrack.extension.bitbucket.cloud
 
 import tools.jackson.databind.JsonNode
-import net.nemerosa.ontrack.extension.support.client.restTemplateBuilder
-import org.springframework.web.client.RestTemplate
+import net.nemerosa.ontrack.extension.support.client.restClientBuilder
+import org.springframework.web.client.RestClient
+import org.springframework.web.client.body
 import org.springframework.web.util.UriComponentsBuilder
 import java.net.URI
 
@@ -10,7 +11,7 @@ import java.net.URI
  * [BitbucketCloudTestRepositoryApi] over the Bitbucket Cloud REST API.
  */
 class BitbucketCloudTestRestApi(
-    private val template: RestTemplate,
+    private val template: RestClient,
     private val root: String = ROOT,
     private val workspace: String,
     private val repository: String,
@@ -38,18 +39,18 @@ class BitbucketCloudTestRestApi(
         }
 
     override fun declinePullRequest(id: Int) {
-        template.postForObject(uri("pullrequests", id.toString(), "decline"), null, JsonNode::class.java)
+        template.post().uri(uri("pullrequests", id.toString(), "decline")).retrieve().body<JsonNode>()
     }
 
     override fun deleteBranch(name: String) {
-        template.delete(uri("refs", "branches", name))
+        template.delete().uri(uri("refs", "branches", name)).retrieve().toBodilessEntity()
     }
 
     private fun <T> paginate(first: URI, map: (JsonNode) -> T): List<T> {
         val results = mutableListOf<T>()
         var next: URI? = first
         while (next != null) {
-            val page = template.getForObject(next, JsonNode::class.java) ?: break
+            val page = template.get().uri(next).retrieve().body<JsonNode>() ?: break
             page.path("values").mapTo(results, map)
             next = page.path("next").takeIf { it.isTextual }?.let { URI.create(it.asText()) }
         }
@@ -61,7 +62,7 @@ class BitbucketCloudTestRestApi(
 
         fun of(env: BitbucketCloudTestEnv, identity: BitbucketCloudTestIdentity = env.bot) =
             BitbucketCloudTestRestApi(
-                template = restTemplateBuilder().basicAuthentication(identity.email, identity.token).build(),
+                template = restClientBuilder().defaultHeaders { it.setBasicAuth(identity.email, identity.token) }.build(),
                 workspace = env.workspace,
                 repository = env.repository,
             )

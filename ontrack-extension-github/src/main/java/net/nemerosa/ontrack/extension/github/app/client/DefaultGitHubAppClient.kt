@@ -2,9 +2,10 @@ package net.nemerosa.ontrack.extension.github.app.client
 
 import tools.jackson.databind.JsonNode
 import net.nemerosa.ontrack.json.parse
-import net.nemerosa.ontrack.extension.support.client.restTemplateBuilder
+import net.nemerosa.ontrack.extension.support.client.restClientBuilder
 import org.springframework.stereotype.Component
-import org.springframework.web.client.RestTemplate
+import org.springframework.web.client.RestClient
+import org.springframework.web.client.body
 
 /**
  * REST client to GitHub.
@@ -15,22 +16,20 @@ import org.springframework.web.client.RestTemplate
 class DefaultGitHubAppClient : GitHubAppClient {
 
     override fun getAppInstallations(jwt: String): List<GitHubAppInstallation> =
-        client(jwt).getForObject("/app/installations", JsonNode::class.java)
+        client(jwt).get().uri("/app/installations").retrieve().body<JsonNode>()
             ?.values()?.map {
                 it.parse()
             }
             ?: emptyList()
 
     override fun generateInstallationToken(jwt: String, appInstallationId: String): GitHubAppInstallationToken =
-        client(jwt).postForObject(
-            "/app/installations/$appInstallationId/access_tokens",
-            null,
-            GitHubAppInstallationToken::class.java
-        )
+        client(jwt).post()
+            .uri("/app/installations/$appInstallationId/access_tokens")
+            .retrieve()
+            .body<GitHubAppInstallationToken>()
             ?: throw GitHubAppClientCannotGetInstallationTokenException(appInstallationId)
 
-    private fun client(jwt: String): RestTemplate = restTemplateBuilder()
-        .baseUri("https://api.github.com")
+    private fun client(jwt: String): RestClient = restClientBuilder(baseUrl = "https://api.github.com")
         .defaultHeader("Authorization", "Bearer $jwt")
         .build()
 

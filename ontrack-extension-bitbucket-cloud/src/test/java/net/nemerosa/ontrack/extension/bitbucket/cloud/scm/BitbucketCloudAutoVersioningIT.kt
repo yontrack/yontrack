@@ -71,8 +71,8 @@ class BitbucketCloudAutoVersioningIT : AbstractBitbucketCloudTestSupport() {
         every { clientFactory.getBitbucketCloudClient(config) } returns botClient
         every { clientFactory.getBitbucketCloudClient(approverConfig) } returns approverClient
 
-        val bot = MockRestServiceServer.bindTo(botClient.template).ignoreExpectOrder(true).build()
-        val approver = MockRestServiceServer.bindTo(approverClient.template).build()
+        val bot = MockRestServiceServer.bindTo(botClient.templateBuilder).ignoreExpectOrder(true).build()
+        val approver = MockRestServiceServer.bindTo(approverClient.templateBuilder).build()
 
         val commit = """{"hash": "abc", "date": "2026-09-01T10:20:30+00:00", "message": "Initial"}"""
         val pr = """

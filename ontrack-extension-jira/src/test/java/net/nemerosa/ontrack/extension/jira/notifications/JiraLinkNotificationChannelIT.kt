@@ -8,8 +8,8 @@ import net.nemerosa.ontrack.extension.notifications.channels.NotificationResultT
 import net.nemerosa.ontrack.extension.notifications.recording.NotificationRecordFilter
 import net.nemerosa.ontrack.extension.notifications.recording.NotificationRecordingService
 import net.nemerosa.ontrack.extension.notifications.subscriptions.subscribe
-import net.nemerosa.ontrack.extension.support.client.MockRestTemplateContext
-import net.nemerosa.ontrack.extension.support.client.MockRestTemplateProvider
+import net.nemerosa.ontrack.extension.support.client.MockRestClientContext
+import net.nemerosa.ontrack.extension.support.client.MockRestClientProvider
 import net.nemerosa.ontrack.extension.support.client.success
 import net.nemerosa.ontrack.json.getRequiredTextField
 import net.nemerosa.ontrack.model.events.EventFactory
@@ -36,15 +36,15 @@ class JiraLinkNotificationChannelIT : AbstractNotificationTestSupport() {
     private lateinit var jiraConfigurationService: JIRAConfigurationService
 
     @Autowired
-    private lateinit var mockRestTemplateProvider: MockRestTemplateProvider
-    private lateinit var mockRestTemplateContext: MockRestTemplateContext
+    private lateinit var mockRestClientProvider: MockRestClientProvider
+    private lateinit var mockRestClientContext: MockRestClientContext
 
     @Autowired
     private lateinit var notificationRecordingService: NotificationRecordingService
 
     @BeforeEach
     fun init() {
-        mockRestTemplateContext = mockRestTemplateProvider.createSession()
+        mockRestClientContext = mockRestClientProvider.createSession()
         asAdmin {
             notificationRecordingService.clearAll()
         }
@@ -52,7 +52,7 @@ class JiraLinkNotificationChannelIT : AbstractNotificationTestSupport() {
 
     @AfterEach
     fun close() {
-        mockRestTemplateContext.close()
+        mockRestClientContext.close()
     }
 
     @Test
@@ -96,7 +96,7 @@ class JiraLinkNotificationChannelIT : AbstractNotificationTestSupport() {
                     // Mocking the call(s) to Jira
 
                     // 1. Getting the source ticket
-                    mockRestTemplateContext.onGetJson(
+                    mockRestClientContext.onGetJson(
                         uri = "http://jira/rest/api/2/search",
                         parameters = mapOf(
                             "jql" to """key = "$jiraSourceProjectName-123"""",
@@ -113,7 +113,7 @@ class JiraLinkNotificationChannelIT : AbstractNotificationTestSupport() {
                     )
 
                     // 2. Getting the target ticket
-                    mockRestTemplateContext.onGetJson(
+                    mockRestClientContext.onGetJson(
                         uri = "http://jira/rest/api/2/search",
                         parameters = mapOf(
                             "jql" to """project = "$jiraTargetProjectName" and labels = "${project.name}"""",
@@ -130,7 +130,7 @@ class JiraLinkNotificationChannelIT : AbstractNotificationTestSupport() {
                     )
 
                     // 3. Creating the link
-                    mockRestTemplateContext.onPostJson(
+                    mockRestClientContext.onPostJson(
                         uri = "http://jira/rest/api/2/issueLink",
                         body = mapOf(
                             "type" to mapOf(
@@ -158,7 +158,7 @@ class JiraLinkNotificationChannelIT : AbstractNotificationTestSupport() {
                     build.promote(pl)
 
                     // Checks that the calls have been done
-                    mockRestTemplateContext.verify()
+                    mockRestClientContext.verify()
 
                     // Checks the output of the notification (key + url)
                     assertNotNull(
@@ -225,7 +225,7 @@ class JiraLinkNotificationChannelIT : AbstractNotificationTestSupport() {
                     // Mocking the call(s) to Jira
 
                     // 1. Getting the source ticket
-                    mockRestTemplateContext.onGetJson(
+                    mockRestClientContext.onGetJson(
                         uri = "http://jira/rest/api/2/search",
                         parameters = mapOf(
                             "jql" to """key = "$jiraSourceProjectName-123"""",
@@ -240,7 +240,7 @@ class JiraLinkNotificationChannelIT : AbstractNotificationTestSupport() {
                     build.promote(pl)
 
                     // Checks that the calls have been done
-                    mockRestTemplateContext.verify()
+                    mockRestClientContext.verify()
 
                     // Checks the output of the notification (key + url)
                     assertNotNull(
@@ -305,7 +305,7 @@ class JiraLinkNotificationChannelIT : AbstractNotificationTestSupport() {
                     // Mocking the call(s) to Jira
 
                     // 1. Getting the source ticket
-                    mockRestTemplateContext.onGetJson(
+                    mockRestClientContext.onGetJson(
                         uri = "http://jira/rest/api/2/search",
                         parameters = mapOf(
                             "jql" to """key = "$jiraSourceProjectName-123"""",
@@ -322,7 +322,7 @@ class JiraLinkNotificationChannelIT : AbstractNotificationTestSupport() {
                     )
 
                     // 2. Getting the target ticket
-                    mockRestTemplateContext.onGetJson(
+                    mockRestClientContext.onGetJson(
                         uri = "http://jira/rest/api/2/search",
                         parameters = mapOf(
                             "jql" to """project = "$jiraTargetProjectName" and labels = "${project.name}"""",
@@ -344,7 +344,7 @@ class JiraLinkNotificationChannelIT : AbstractNotificationTestSupport() {
                     build.promote(pl)
 
                     // Checks that the calls have been done
-                    mockRestTemplateContext.verify()
+                    mockRestClientContext.verify()
 
                     // Checks the output of the notification (key + url)
                     assertNotNull(

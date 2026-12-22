@@ -1,44 +1,43 @@
 package net.nemerosa.ontrack.extension.support.client
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnNotWebApplication
-import org.springframework.boot.restclient.RestTemplateBuilder
 import org.springframework.http.HttpMethod
 import org.springframework.stereotype.Component
 import org.springframework.test.web.client.ExpectedCount
 import org.springframework.test.web.client.MockRestServiceServer
 import org.springframework.test.web.client.match.MockRestRequestMatchers.*
-import org.springframework.web.client.RestTemplate
+import org.springframework.web.client.RestClient
 import org.springframework.web.util.UriComponentsBuilder
 import java.net.URLEncoder
 
 @Component
 @ConditionalOnNotWebApplication
-class MockRestTemplateProvider : DefaultRestTemplateProvider() {
+class MockRestClientProvider : DefaultRestClientProvider() {
 
-    private var context: MockRestTemplateProviderContext? = null
+    private var context: MockRestClientProviderContext? = null
 
-    override fun createRestTemplate(
+    override fun createRestClient(
         rootUri: String,
-        configuration: RestTemplateBuilder.() -> RestTemplateBuilder
-    ): RestTemplate {
-        val template = super.createRestTemplate(rootUri, configuration)
-        context?.start(template)
-        return template
+        configuration: RestClient.Builder.() -> Unit
+    ): RestClient {
+        val builder = createRestClientBuilder(rootUri, configuration)
+        context?.start(builder)
+        return builder.build()
     }
 
-    fun createSession(): MockRestTemplateContext {
-        val context = MockRestTemplateProviderContext()
+    fun createSession(): MockRestClientContext {
+        val context = MockRestClientProviderContext()
         this.context = context
         return context
     }
 
-    private inner class MockRestTemplateProviderContext : MockRestTemplateContext {
+    private inner class MockRestClientProviderContext : MockRestClientContext {
 
-        private val actions = mutableListOf<MockRestTemplateAction>()
+        private val actions = mutableListOf<MockRestClientAction>()
         private var mockServer: MockRestServiceServer? = null
 
-        override fun onPostJson(uri: String, body: Any, outcome: MockRestTemplateOutcome) {
-            actions += MockRestTemplatePostJsonAction(
+        override fun onPostJson(uri: String, body: Any, outcome: MockRestClientOutcome) {
+            actions += MockRestClientPostJsonAction(
                 path = uri,
                 body = body,
                 outcome = outcome
@@ -48,10 +47,10 @@ class MockRestTemplateProvider : DefaultRestTemplateProvider() {
         override fun onGetJson(
             uri: String,
             parameters: Map<String, String>,
-            outcome: MockRestTemplateOutcome,
+            outcome: MockRestClientOutcome,
             expectedHeaders: Map<String, String>,
         ) {
-            actions += MockRestTemplateGetJsonAction(
+            actions += MockRestClientGetJsonAction(
                 path = uri,
                 parameters = parameters,
                 outcome = outcome,
@@ -59,8 +58,8 @@ class MockRestTemplateProvider : DefaultRestTemplateProvider() {
             )
         }
 
-        fun start(template: RestTemplate) {
-            mockServer = MockRestServiceServer.createServer(template)
+        fun start(builder: RestClient.Builder) {
+            mockServer = MockRestServiceServer.bindTo(builder).build()
             mockServer?.let {
                 actions.forEach { action ->
                     action.register(it)
@@ -78,15 +77,15 @@ class MockRestTemplateProvider : DefaultRestTemplateProvider() {
 
     }
 
-    private interface MockRestTemplateAction {
+    private interface MockRestClientAction {
         fun register(mockServer: MockRestServiceServer)
     }
 
-    private class MockRestTemplatePostJsonAction(
+    private class MockRestClientPostJsonAction(
         private val path: String,
         private val body: Any,
-        private val outcome: MockRestTemplateOutcome
-    ) : MockRestTemplateAction {
+        private val outcome: MockRestClientOutcome
+    ) : MockRestClientAction {
 
         override fun register(mockServer: MockRestServiceServer) {
             mockServer
@@ -98,12 +97,12 @@ class MockRestTemplateProvider : DefaultRestTemplateProvider() {
 
     }
 
-    private class MockRestTemplateGetJsonAction(
+    private class MockRestClientGetJsonAction(
         private val path: String,
         private val parameters: Map<String, String>,
-        private val outcome: MockRestTemplateOutcome,
+        private val outcome: MockRestClientOutcome,
         private val expectedHeaders: Map<String, String> = emptyMap(),
-    ) : MockRestTemplateAction {
+    ) : MockRestClientAction {
 
         override fun register(mockServer: MockRestServiceServer) {
             @Suppress("VulnerableCodeUsages")

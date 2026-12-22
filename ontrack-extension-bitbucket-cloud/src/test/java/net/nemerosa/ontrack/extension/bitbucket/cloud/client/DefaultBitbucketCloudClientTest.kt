@@ -70,7 +70,7 @@ class DefaultBitbucketCloudClientTest {
     @Test
     fun `API token validation calls the current user`() {
         val client = DefaultBitbucketCloudClient(apiTokenConfig)
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://api.bitbucket.org/2.0/user"))
             .andExpect(method(HttpMethod.GET))
             .andExpect(header(HttpHeaders.AUTHORIZATION, basic("bot@example.com", "secret")))
@@ -82,7 +82,7 @@ class DefaultBitbucketCloudClientTest {
     @Test
     fun `Access token validation calls the hook events`() {
         val client = DefaultBitbucketCloudClient(accessTokenConfig)
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://api.bitbucket.org/2.0/hook_events"))
             .andExpect(method(HttpMethod.GET))
             .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer access-secret"))
@@ -94,7 +94,7 @@ class DefaultBitbucketCloudClientTest {
     @Test
     fun `Validation fails on unauthorized`() {
         val client = DefaultBitbucketCloudClient(accessTokenConfig)
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://api.bitbucket.org/2.0/hook_events"))
             .andRespond(withStatus(HttpStatus.UNAUTHORIZED))
         assertThrows<Exception> {
@@ -106,7 +106,7 @@ class DefaultBitbucketCloudClientTest {
     @Test
     fun `Repositories of a workspace are paginated`() {
         val client = DefaultBitbucketCloudClient(accessTokenConfig)
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://api.bitbucket.org/2.0/repositories/ws?page=1"))
             .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer access-secret"))
             .andRespond(withSuccess(repositoryPage("repo-1", next = true), MediaType.APPLICATION_JSON))
@@ -120,7 +120,7 @@ class DefaultBitbucketCloudClientTest {
     @Test
     fun `Repository of a workspace`() {
         val client = DefaultBitbucketCloudClient(apiTokenConfig)
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://api.bitbucket.org/2.0/repositories/ws/repo-1"))
             .andRespond(withSuccess(repository("repo-1"), MediaType.APPLICATION_JSON))
         assertEquals("PRJ", client.getRepository("ws", "repo-1").project.key)

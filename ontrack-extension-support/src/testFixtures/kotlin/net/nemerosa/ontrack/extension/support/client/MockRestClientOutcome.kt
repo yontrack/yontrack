@@ -6,13 +6,13 @@ import org.springframework.http.MediaType
 import org.springframework.test.web.client.ResponseCreator
 import org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess
 
-sealed interface MockRestTemplateOutcome {
+sealed interface MockRestClientOutcome {
     val responseCreator: ResponseCreator
 }
 
-class MockRestTemplateSuccessOutcome(
+class MockRestClientSuccessOutcome(
     private val body: Any,
-) : MockRestTemplateOutcome {
+) : MockRestClientOutcome {
     override val responseCreator: ResponseCreator
         get() = withSuccess(
             body.asJson().format(),
@@ -20,4 +20,4 @@ class MockRestTemplateSuccessOutcome(
         )
 }
 
-fun success(body: Any) = MockRestTemplateSuccessOutcome(body)
+fun success(body: Any) = MockRestClientSuccessOutcome(body)

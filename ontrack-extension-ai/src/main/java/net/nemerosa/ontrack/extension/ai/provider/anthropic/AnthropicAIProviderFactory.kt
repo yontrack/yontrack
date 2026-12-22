@@ -18,10 +18,11 @@ import net.nemerosa.ontrack.extension.ai.provider.ConditionalOnAIEnabled
 import net.nemerosa.ontrack.extension.ai.provider.springai.AIProviderError
 import net.nemerosa.ontrack.extension.ai.provider.springai.AIProviderErrors
 import net.nemerosa.ontrack.extension.ai.provider.springai.SpringAIProvider
-import net.nemerosa.ontrack.extension.support.client.restTemplateBuilder
+import net.nemerosa.ontrack.extension.support.client.restClientBuilder
 import org.springframework.ai.anthropic.AnthropicChatModel
 import org.springframework.ai.anthropic.AnthropicChatOptions
 import org.springframework.ai.anthropic.http.okhttp.SpringAiAnthropicHttpClient
+import org.springframework.boot.http.client.HttpClientSettings
 import org.springframework.stereotype.Component
 
 /**
@@ -145,10 +146,10 @@ class AnthropicAIProviderFactory : AIProviderFactory {
                         FoundryAuthentication.ENTRA_ID -> bearerTokenSupplier(
                             EntraIdTokenSupplier(
                                 anthropic.foundry.entraId,
-                                restTemplateBuilder()
-                                    .connectTimeout(config.timeout)
-                                    .readTimeout(config.timeout)
-                                    .build(),
+                                restClientBuilder(
+                                    settings = HttpClientSettings.defaults()
+                                        .withTimeouts(config.timeout, config.timeout),
+                                ).build(),
                             )
                         )
                     }

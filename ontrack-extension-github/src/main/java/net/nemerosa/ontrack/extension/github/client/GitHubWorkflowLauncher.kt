@@ -10,9 +10,8 @@ import org.slf4j.LoggerFactory
 import org.springframework.web.client.HttpClientErrorException
 import org.springframework.web.client.HttpServerErrorException
 import org.springframework.web.client.ResourceAccessException
-import org.springframework.web.client.RestTemplate
-import org.springframework.web.client.getForObject
-import org.springframework.web.client.postForObject
+import org.springframework.web.client.RestClient
+import org.springframework.web.client.body
 import java.net.ConnectException
 import java.net.NoRouteToHostException
 import java.net.URLEncoder
@@ -52,7 +51,7 @@ internal class GitHubWorkflowLauncher(
     private val logger: Logger = LoggerFactory.getLogger(GitHubWorkflowLauncher::class.java)
 
     fun launch(
-        client: RestTemplate,
+        client: RestClient,
         repository: String,
         workflow: String,
         branch: String,
@@ -130,7 +129,7 @@ internal class GitHubWorkflowLauncher(
     }
 
     private fun dispatch(
-        client: RestTemplate,
+        client: RestClient,
         repository: String,
         workflow: String,
         body: Map<String, Any>,
@@ -139,7 +138,11 @@ internal class GitHubWorkflowLauncher(
         var attempt = 1
         while (true) {
             try {
-                return client.postForObject<JsonNode>("/repos/$repository/actions/workflows/$workflow/dispatches", body)
+                return client.post()
+                    .uri("/repos/$repository/actions/workflows/$workflow/dispatches")
+                    .body(body)
+                    .retrieve()
+                    .body<JsonNode>()
                     ?.path("workflow_run_id")
                     ?.takeIf { it.isIntegralNumber }
                     ?.asLong()
@@ -170,12 +173,15 @@ internal class GitHubWorkflowLauncher(
     }
 
     private fun getWorkflowRuns(
-        client: RestTemplate,
+        client: RestClient,
         repository: String,
         branch: String,
     ): List<WorkflowRun> {
         val encodedBranch = URLEncoder.encode(branch, Charsets.UTF_8)
-        return client.getForObject<JsonNode>("/repos/$repository/actions/runs?event=workflow_dispatch&branch=$encodedBranch")!!
+        return client.get()
+            .uri("/repos/$repository/actions/runs?event=workflow_dispatch&branch=$encodedBranch")
+            .retrieve()
+            .body<JsonNode>()!!
             .path("workflow_runs")
             .values().map {
                 it.parse()
@@ -183,13 +189,16 @@ internal class GitHubWorkflowLauncher(
     }
 
     private fun hasWorkflowId(
-        client: RestTemplate,
+        client: RestClient,
         repository: String,
         runId: Long,
         id: String,
     ): Boolean {
         val expectedName = "inputs-$id.properties"
-        val artifacts = client.getForObject<JsonNode>("/repos/$repository/actions/runs/$runId/artifacts")!!
+        val artifacts = client.get()
+            .uri("/repos/$repository/actions/runs/$runId/artifacts")
+            .retrieve()
+            .body<JsonNode>()!!
             .path("artifacts")
             .values().map {
                 it.parse<Artifact>()

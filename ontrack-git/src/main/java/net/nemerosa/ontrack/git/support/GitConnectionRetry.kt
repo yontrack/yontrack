@@ -12,7 +12,7 @@ import java.time.Duration
 object GitConnectionRetry {
 
     /**
-     * Launching a connection using RestTemplate and retrying in case of network issues.
+     * Launching a connection using a REST client and retrying in case of network issues.
      *
      * @param message Message to display in the exception
      * @param config Configuration for the retries

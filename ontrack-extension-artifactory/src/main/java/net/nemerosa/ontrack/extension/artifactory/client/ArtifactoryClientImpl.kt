@@ -3,26 +3,26 @@ package net.nemerosa.ontrack.extension.artifactory.client
 import tools.jackson.databind.JsonNode
 import net.nemerosa.ontrack.extension.artifactory.model.ArtifactoryStatus
 import org.springframework.web.client.HttpClientErrorException
-import org.springframework.web.client.RestTemplate
-import org.springframework.web.client.getForObject
-import org.springframework.web.client.postForObject
+import org.springframework.web.client.RestClient
+import org.springframework.web.client.body
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 class ArtifactoryClientImpl(
-    override val restTemplate: RestTemplate,
+    override val restClient: RestClient,
 ) : ArtifactoryClient {
 
     override fun aql(query: String): JsonNode {
-        return restTemplate.postForObject<JsonNode>(
-            "/api/search/aql",
-            query,
-        )!!
+        return restClient.post()
+            .uri("/api/search/aql")
+            .body(query)
+            .retrieve()
+            .body<JsonNode>()!!
     }
 
     override val buildNames: List<String>
         get() {
-            val node = restTemplate.getForObject<JsonNode>("/api/build")!!
+            val node = restClient.get().uri("/api/build").retrieve().body<JsonNode>()!!
             val names = mutableListOf<String>()
             node.path("build")
                 .forEach { numberNode ->
@@ -36,7 +36,7 @@ class ArtifactoryClientImpl(
 
     override fun getBuildNumbers(buildName: String): List<String> {
         try {
-            val node = restTemplate.getForObject<JsonNode>("/api/build/${buildName}")!!
+            val node = restClient.get().uri("/api/build/${buildName}").retrieve().body<JsonNode>()!!
             val numbers = mutableListOf<String>()
             node.path("buildsNumbers").forEach { numberNode ->
                 val number = numberNode.path("uri").asText().trimStart('/')
@@ -52,7 +52,7 @@ class ArtifactoryClientImpl(
     }
 
     override fun getBuildInfo(buildName: String, buildNumber: String): JsonNode {
-        return restTemplate.getForObject<JsonNode>("/api/build/${buildName}/${buildNumber}")!!.path("buildInfo")
+        return restClient.get().uri("/api/build/${buildName}/${buildNumber}").retrieve().body<JsonNode>()!!.path("buildInfo")
     }
 
     override fun getStatuses(buildInfo: JsonNode): List<ArtifactoryStatus> {

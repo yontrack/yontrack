@@ -107,3 +107,10 @@ The SDKs build their own Jackson 2 mappers and keep them to themselves. Nothing 
 Jackson 2 `ObjectMapper` bean or an MVC converter, so the single mapper configuration holds, and
 Yontrack's own sources still need no Jackson 2 import. As for fabric8, the Jackson 2 version is the
 one the Spring Boot BOM manages. It stays until those SDKs move to Jackson 3.
+
+## Amendment, 2026-12-22: `restClientBuilder()` replaces `restTemplateBuilder()` (#2269)
+
+`RestTemplate` and `RestTemplateBuilder` are deprecated by Spring Framework 7.1 and Spring Boot 4.2.
+The REST clients now build on `RestClient`, from `restClientBuilder()` in `ontrack-extension-support`
+(and its copy in `ontrack-kdsl`). It carries the same lenient converter on the Jackson 2 defaults,
+so what the clients send and accept does not change; the decision above holds as it stands.

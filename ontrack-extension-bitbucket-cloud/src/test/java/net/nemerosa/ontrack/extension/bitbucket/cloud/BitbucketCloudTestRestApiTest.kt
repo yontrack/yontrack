@@ -9,15 +9,15 @@ import org.springframework.test.web.client.RequestMatcher
 import org.springframework.test.web.client.match.MockRestRequestMatchers.method
 import org.springframework.test.web.client.response.MockRestResponseCreators.withNoContent
 import org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess
-import net.nemerosa.ontrack.extension.support.client.restTemplateBuilder
+import net.nemerosa.ontrack.extension.support.client.restClientBuilder
 import kotlin.test.assertEquals
 
 class BitbucketCloudTestRestApiTest {
 
-    private val template = restTemplateBuilder().build()
-    private val server = MockRestServiceServer.bindTo(template).build()
+    private val builder = restClientBuilder()
+    private val server = MockRestServiceServer.bindTo(builder).build()
     private val api = BitbucketCloudTestRestApi(
-        template = template,
+        template = builder.build(),
         root = "https://api.bitbucket.org",
         workspace = "ws",
         repository = "repo",

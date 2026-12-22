@@ -1,6 +1,6 @@
 package net.nemerosa.ontrack.extension.support.client
 
-interface MockRestTemplateContext {
+interface MockRestClientContext {
 
     /**
      * Posting JSON
@@ -8,7 +8,7 @@ interface MockRestTemplateContext {
     fun onPostJson(
         uri: String,
         body: Any,
-        outcome: MockRestTemplateOutcome,
+        outcome: MockRestClientOutcome,
     )
 
     /**
@@ -17,7 +17,7 @@ interface MockRestTemplateContext {
     fun onGetJson(
         uri: String,
         parameters: Map<String, String>,
-        outcome: MockRestTemplateOutcome,
+        outcome: MockRestClientOutcome,
         expectedHeaders: Map<String, String> = emptyMap(),
     )
 

@@ -1,7 +1,7 @@
 package net.nemerosa.ontrack.extension.notifications.http.channel
 
 import net.nemerosa.ontrack.extension.notifications.http.config.HttpConfiguration
-import net.nemerosa.ontrack.extension.notifications.http.config.createHttpConfigurationRestTemplate
+import net.nemerosa.ontrack.extension.notifications.http.config.createHttpConfigurationRestClient
 import net.nemerosa.ontrack.json.parseAsJson
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
@@ -129,26 +129,27 @@ fun executeHttpCall(
     requestTimeout: Duration,
     maxResponseBytes: Int,
 ): HttpCallResponse {
-    val restTemplate = createHttpConfigurationRestTemplate(
+    val restClient = createHttpConfigurationRestClient(
         configuration = configuration,
         connectTimeout = requestTimeout,
         readTimeout = requestTimeout,
     )
-    return restTemplate.execute(
-        uri,
-        HttpMethod.valueOf(method.name),
-        { request ->
+    return restClient.method(HttpMethod.valueOf(method.name))
+        .uri(uri)
+        .headers { requestHeaders ->
             if (body != null) {
-                request.headers.contentType = MediaType.APPLICATION_JSON
+                requestHeaders.contentType = MediaType.APPLICATION_JSON
             }
             headers.forEach { (name, value) ->
-                request.headers.set(name, value)
+                requestHeaders.set(name, value)
             }
+        }
+        .apply {
             if (body != null) {
-                request.body.write(body.toString().toByteArray(Charsets.UTF_8))
+                body(body.toString().toByteArray(Charsets.UTF_8))
             }
-        },
-        { response ->
+        }
+        .exchange { _, response ->
             val status = response.statusCode.value()
             val responseHeaders = HttpHeaders.copyOf(response.headers)
             // An error status without any content (a bare 404 for example) has no stream to read
@@ -168,5 +169,4 @@ fun executeHttpCall(
                 truncated = truncated,
             )
         }
-    ) ?: error("No response from $uri")
 }

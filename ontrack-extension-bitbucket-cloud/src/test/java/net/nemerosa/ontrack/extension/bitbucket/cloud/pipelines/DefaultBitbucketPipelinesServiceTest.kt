@@ -30,7 +30,7 @@ class DefaultBitbucketPipelinesServiceTest {
 
     private val client = DefaultBitbucketCloudClient(configuration)
 
-    private val server = MockRestServiceServer.bindTo(client.template).build()
+    private val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
 
     private val clientFactory = mockk<BitbucketCloudClientFactory>().apply {
         every { getBitbucketCloudClient(configuration) } returns client

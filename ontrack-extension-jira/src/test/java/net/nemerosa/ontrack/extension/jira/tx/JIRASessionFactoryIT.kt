@@ -3,8 +3,8 @@ package net.nemerosa.ontrack.extension.jira.tx
 import net.nemerosa.ontrack.extension.jira.JIRAConfiguration
 import net.nemerosa.ontrack.extension.jira.JIRAConfigurationService
 import net.nemerosa.ontrack.extension.jira.JIRAFixtures
-import net.nemerosa.ontrack.extension.support.client.MockRestTemplateContext
-import net.nemerosa.ontrack.extension.support.client.MockRestTemplateProvider
+import net.nemerosa.ontrack.extension.support.client.MockRestClientContext
+import net.nemerosa.ontrack.extension.support.client.MockRestClientProvider
 import net.nemerosa.ontrack.extension.support.client.success
 import net.nemerosa.ontrack.it.AbstractDSLTestSupport
 import org.junit.jupiter.api.AfterEach
@@ -21,8 +21,8 @@ import org.springframework.test.context.TestPropertySource
 class JIRASessionFactoryIT : AbstractDSLTestSupport() {
 
     @Autowired
-    private lateinit var mockRestTemplateProvider: MockRestTemplateProvider
-    private lateinit var mockRestTemplateContext: MockRestTemplateContext
+    private lateinit var mockRestClientProvider: MockRestClientProvider
+    private lateinit var mockRestClientContext: MockRestClientContext
 
     @Autowired
     private lateinit var jiraConfigurationService: JIRAConfigurationService
@@ -32,12 +32,12 @@ class JIRASessionFactoryIT : AbstractDSLTestSupport() {
 
     @BeforeEach
     fun init() {
-        mockRestTemplateContext = mockRestTemplateProvider.createSession()
+        mockRestClientContext = mockRestClientProvider.createSession()
     }
 
     @AfterEach
     fun close() {
-        mockRestTemplateContext.close()
+        mockRestClientContext.close()
     }
 
     @Test
@@ -75,7 +75,7 @@ class JIRASessionFactoryIT : AbstractDSLTestSupport() {
             }
 
             // Mocking the call to Jira
-            mockRestTemplateContext.onGetJson(
+            mockRestClientContext.onGetJson(
                 uri = "http://jira/rest/api/2/issue/ISS-123",
                 parameters = mapOf(
                     "expand" to "names",
@@ -114,7 +114,7 @@ class JIRASessionFactoryIT : AbstractDSLTestSupport() {
             val client = session.client
             client.getIssue("ISS-123", configuration)
 
-            mockRestTemplateContext.verify()
+            mockRestClientContext.verify()
         }
     }
 

@@ -3,7 +3,7 @@ package net.nemerosa.ontrack.extension.jenkins.client
 import io.mockk.mockk
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.springframework.web.client.RestTemplate
+import org.springframework.web.client.RestClient
 import kotlin.test.assertEquals
 
 class DefaultJenkinsClientTest {
@@ -13,7 +13,7 @@ class DefaultJenkinsClientTest {
     @BeforeEach
     fun before() {
         val url = "http://jenkins"
-        val client = mockk<RestTemplate>()
+        val client = mockk<RestClient>()
         jenkinsClient = DefaultJenkinsClient(url, client)
     }
 

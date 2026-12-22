@@ -8,8 +8,8 @@ import net.nemerosa.ontrack.extension.notifications.recording.NotificationRecord
 import net.nemerosa.ontrack.extension.notifications.recording.NotificationRecordingService
 import net.nemerosa.ontrack.extension.notifications.subscriptions.subscribe
 import net.nemerosa.ontrack.extension.queue.QueueNoAsync
-import net.nemerosa.ontrack.extension.support.client.MockRestTemplateContext
-import net.nemerosa.ontrack.extension.support.client.MockRestTemplateProvider
+import net.nemerosa.ontrack.extension.support.client.MockRestClientContext
+import net.nemerosa.ontrack.extension.support.client.MockRestClientProvider
 import net.nemerosa.ontrack.extension.support.client.success
 import net.nemerosa.ontrack.json.asJson
 import net.nemerosa.ontrack.json.getRequiredTextField
@@ -32,15 +32,15 @@ class JiraCreationNotificationChannelIT : AbstractNotificationTestSupport() {
     private lateinit var jiraConfigurationService: JIRAConfigurationService
 
     @Autowired
-    private lateinit var mockRestTemplateProvider: MockRestTemplateProvider
-    private lateinit var mockRestTemplateContext: MockRestTemplateContext
+    private lateinit var mockRestClientProvider: MockRestClientProvider
+    private lateinit var mockRestClientContext: MockRestClientContext
 
     @Autowired
     private lateinit var notificationRecordingService: NotificationRecordingService
 
     @BeforeEach
     fun init() {
-        mockRestTemplateContext = mockRestTemplateProvider.createSession()
+        mockRestClientContext = mockRestClientProvider.createSession()
         asAdmin {
             notificationRecordingService.clearAll()
         }
@@ -48,7 +48,7 @@ class JiraCreationNotificationChannelIT : AbstractNotificationTestSupport() {
 
     @AfterEach
     fun close() {
-        mockRestTemplateContext.close()
+        mockRestClientContext.close()
     }
 
     @Test
@@ -110,7 +110,7 @@ class JiraCreationNotificationChannelIT : AbstractNotificationTestSupport() {
                     val build = build()
 
                     // Mocking the call to Jira
-                    mockRestTemplateContext.onPostJson(
+                    mockRestClientContext.onPostJson(
                         uri = "http://jira/rest/api/2/issue",
                         body = mapOf(
                             "fields" to mapOf(
@@ -150,7 +150,7 @@ class JiraCreationNotificationChannelIT : AbstractNotificationTestSupport() {
                     build.promote(pl)
 
                     // Checks that the call has been done
-                    mockRestTemplateContext.verify()
+                    mockRestClientContext.verify()
 
                     // Checks the output of the notification (key + url)
                     assertNotNull(
@@ -232,7 +232,7 @@ class JiraCreationNotificationChannelIT : AbstractNotificationTestSupport() {
                     val build = build()
 
                     // Mocking the call to Jira
-                    mockRestTemplateContext.onPostJson(
+                    mockRestClientContext.onPostJson(
                         uri = "http://jira/rest/api/2/issue",
                         body = mapOf(
                             "fields" to mapOf(
@@ -267,7 +267,7 @@ class JiraCreationNotificationChannelIT : AbstractNotificationTestSupport() {
                     build.promote(pl)
 
                     // Checks that the call has been done
-                    mockRestTemplateContext.verify()
+                    mockRestClientContext.verify()
 
                     // Checks the output of the notification (key + url)
                     assertNotNull(
@@ -334,7 +334,7 @@ class JiraCreationNotificationChannelIT : AbstractNotificationTestSupport() {
                     // Mocking the calls to GET the issue, returning one
                     val jql =
                         """project = "$jiraProjectName" AND issuetype = "Service Issue" AND labels = "test" AND labels = "v${build.name}""""
-                    mockRestTemplateContext.onGetJson(
+                    mockRestClientContext.onGetJson(
                         uri = "http://jira/rest/api/2/search",
                         parameters = mapOf(
                             "jql" to jql,
@@ -353,7 +353,7 @@ class JiraCreationNotificationChannelIT : AbstractNotificationTestSupport() {
                     build.promote(pl)
 
                     // We expect the ticket to have been created
-                    mockRestTemplateContext.verify()
+                    mockRestClientContext.verify()
 
                     // Checks the outputs of the notification (key + url)
                     assertEquals(

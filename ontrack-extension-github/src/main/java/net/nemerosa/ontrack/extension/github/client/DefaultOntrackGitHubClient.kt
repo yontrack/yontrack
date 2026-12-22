@@ -19,15 +19,15 @@ import net.nemerosa.ontrack.model.metrics.increment
 import org.apache.commons.codec.binary.Base64
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
-import net.nemerosa.ontrack.extension.support.client.restTemplateBuilder
-import org.springframework.boot.restclient.RestTemplateRequestCustomizer
+import net.nemerosa.ontrack.extension.support.client.restClientBuilder
+import org.springframework.boot.http.client.HttpClientSettings
 import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
-import org.springframework.http.client.ClientHttpRequest
+import org.springframework.http.client.ClientHttpRequestInitializer
 import org.springframework.web.client.HttpClientErrorException
 import org.springframework.web.client.RestClientResponseException
-import org.springframework.web.client.RestTemplate
-import org.springframework.web.client.getForObject
+import org.springframework.web.client.RestClient
+import org.springframework.web.client.body
 import java.time.Duration
 import java.time.LocalDateTime
 import java.util.*
@@ -53,8 +53,8 @@ class DefaultOntrackGitHubClient(
 
     override fun getRateLimit(): GitHubRateLimit? =
         try {
-            createGitHubRestTemplate()("Gets rate limit") {
-                getForObject<JsonNode>("/rate_limit")!!.getJsonField("resources")?.run {
+            createGitHubRestClient()("Gets rate limit") {
+                get().uri("/rate_limit").retrieve().body<JsonNode>()!!.getJsonField("resources")?.run {
                     parse()
                 }
             }
@@ -82,10 +82,10 @@ class DefaultOntrackGitHubClient(
             )
         } else {
             // Getting a client
-            val client = createGitHubRestTemplate()
+            val client = createGitHubRestClient()
             // Gets the organization names
             client("Gets list of organizations") {
-                getForObject<JsonNode>("/user/orgs?per_page=100")!!.values().map { node ->
+                get().uri("/user/orgs?per_page=100").retrieve().body<JsonNode>()!!.values().map { node ->
                     node.parse()
                 }
             }
@@ -138,13 +138,13 @@ class DefaultOntrackGitHubClient(
         // Logging
         logger.debug("[github] Getting issue {}/{}", repository, id)
         // Getting a client
-        val client = createGitHubRestTemplate()
+        val client = createGitHubRestClient()
         // Gets the repository for this project
         val (owner, name) = getRepositoryParts(repository)
         // Gets the issue
         return try {
             client("Get issue $repository#$id") {
-                getForObject<JsonNode>("/repos/$owner/$name/issues/$id")!!.let {
+                get().uri("/repos/$owner/$name/issues/$id").retrieve().body<JsonNode>()!!.let {
                     GitHubIssue(
                         id = id,
                         url = it.getRequiredTextField("html_url"),
@@ -292,17 +292,19 @@ class DefaultOntrackGitHubClient(
         code: (data: JsonNode) -> T,
     ): T {
         // Getting a client
-        val client = createGitHubTemplate(graphql = true, token = token)
+        val client = createGitHubClient(graphql = true, token = token)
         // GraphQL call
         return client(message) {
-            val response = postForObject(
-                "/graphql",
-                mapOf(
-                    "query" to query,
-                    "variables" to variables
-                ),
-                JsonNode::class.java
-            )
+            val response = post()
+                .uri("/graphql")
+                .body(
+                    mapOf(
+                        "query" to query,
+                        "variables" to variables
+                    )
+                )
+                .retrieve()
+                .body<JsonNode>()
             if (response != null) {
                 val errors = response.path("errors")
                 if (errors != null && errors.isArray && errors.size() > 0) {
@@ -318,9 +320,9 @@ class DefaultOntrackGitHubClient(
         }
     }
 
-    private operator fun <T> RestTemplate.invoke(
+    private operator fun <T> RestClient.invoke(
         message: String,
-        code: RestTemplate.() -> T,
+        code: RestClient.() -> T,
     ): T {
         logger.debug("[github] {}", message)
         return try {
@@ -356,35 +358,46 @@ class DefaultOntrackGitHubClient(
         }
     }
 
-    override fun createGitHubRestTemplate(token: String?): RestTemplate =
-        createGitHubTemplate(graphql = false, token = token)
+    override fun createGitHubRestClient(token: String?): RestClient =
+        createGitHubClient(graphql = false, token = token)
 
-    private fun createGitHubTemplate(graphql: Boolean, token: String?): RestTemplate = restTemplateBuilder()
-        .baseUri(getApiRoot(configuration.url, graphql))
-        .connectTimeout(timeout)
-        .readTimeout(timeout)
-        .run {
+    private fun createGitHubClient(graphql: Boolean, token: String?): RestClient =
+        createGitHubClientBuilder(graphql, token).build()
+
+    /**
+     * Configured builder of the client, before it is built — so that a test can bind a mock server to it.
+     */
+    internal fun createGitHubClientBuilder(graphql: Boolean, token: String?): RestClient.Builder = restClientBuilder(
+        baseUrl = getApiRoot(configuration.url, graphql),
+        settings = HttpClientSettings.defaults().withTimeouts(timeout, timeout),
+    ).also { builder ->
+        // Not `apply`: `RestClient.Builder.apply(Consumer)` would win over it
+        with(builder) {
             if (token != null) {
                 defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer $token")
             } else {
                 when (configuration.authenticationType) {
-                    GitHubAuthenticationType.ANONYMOUS -> this // Nothing to be done
+                    GitHubAuthenticationType.ANONYMOUS -> {} // Nothing to be done
                     GitHubAuthenticationType.PASSWORD -> {
-                        basicAuthentication(requireNotNull(configuration.user) { "Username must not be null" }, requireNotNull(configuration.password) { "Password must not be null" })
+                        val user = requireNotNull(configuration.user) { "Username must not be null" }
+                        val password = requireNotNull(configuration.password) { "Password must not be null" }
+                        defaultHeaders { it.setBasicAuth(user, password) }
                     }
 
                     GitHubAuthenticationType.USER_TOKEN -> {
-                        basicAuthentication(requireNotNull(configuration.user) { "Username must not be null" }, requireNotNull(configuration.oauth2Token) { "Password must not be null" })
+                        val user = requireNotNull(configuration.user) { "Username must not be null" }
+                        val password = requireNotNull(configuration.oauth2Token) { "Password must not be null" }
+                        defaultHeaders { it.setBasicAuth(user, password) }
                     }
 
                     GitHubAuthenticationType.TOKEN -> {
                         defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer ${configuration.oauth2Token}")
                     }
 
-                    // The installation token is read on every request, not once: a template may outlive
+                    // The installation token is read on every request, not once: a client may outlive
                     // the token (e.g. the lookup of a workflow run) and the token cache renews it hourly
                     GitHubAuthenticationType.APP -> {
-                        requestCustomizers(RestTemplateRequestCustomizer<ClientHttpRequest> { request ->
+                        requestInitializer(ClientHttpRequestInitializer { request ->
                             request.headers.set(
                                 HttpHeaders.AUTHORIZATION,
                                 "Bearer ${gitHubAppTokenService.getAppInstallationToken(configuration)}"
@@ -394,20 +407,20 @@ class DefaultOntrackGitHubClient(
                 }
             }
         }
-        .build()
+    }
 
     override fun getPR(
         repository: String,
         pr: Int
     ): GitHubPR? {
         // Getting a client
-        val client = createGitHubRestTemplate()
+        val client = createGitHubRestClient()
         // Gets the repository for this project
         val (owner, name) = getRepositoryParts(repository)
         // Getting the PR
         return try {
             client("Get PR $repository#$pr") {
-                getForObject<GitHubPR>("/repos/$owner/$name/pulls/$pr")
+                get().uri("/repos/$owner/$name/pulls/$pr").retrieve().body<GitHubPR>()
             }
         } catch (ex: GitHubErrorsException) {
             if (ex.status == 404) {
@@ -455,8 +468,8 @@ class DefaultOntrackGitHubClient(
             if (askVisibility) {
                 // Unfortunately, as of now, the visibility flag is not available through the GraphQL API
                 // and a REST call is therefore needed to get this information
-                val rest = createGitHubRestTemplate()
-                visibility = rest.getForObject("/repos/${login}/${name}", GitHubRepositoryWithVisibility::class.java)
+                val rest = createGitHubRestClient()
+                visibility = rest.get().uri("/repos/${login}/${name}").retrieve().body<GitHubRepositoryWithVisibility>()
                     ?.visibility
                     ?.uppercase()
                     ?.let { GitHubRepositoryVisibility.valueOf(it) }
@@ -486,7 +499,7 @@ class DefaultOntrackGitHubClient(
         // Logging
         logger.debug("[github] Getting file {}/{}@{} with retryOnNotFound=$retryOnNotFound", repository, path, branch)
         // Getting a client
-        val client = createGitHubRestTemplate()
+        val client = createGitHubRestClient()
         // Gets the repository for this project
         val (owner, name) = getRepositoryParts(repository)
 
@@ -496,7 +509,7 @@ class DefaultOntrackGitHubClient(
                     "$this?ref=$branch"
                 }
                 client("Get file content $repository/$path@$branch") {
-                    getForObject<GitHubGetContentResponse>(restPath)!!.let {
+                    get().uri(restPath).retrieve().body<GitHubGetContentResponse>()!!.let {
                         GitHubFile(
                             content = it.content,
                             sha = it.sha,
@@ -539,9 +552,9 @@ class DefaultOntrackGitHubClient(
 
     private fun <T> retryOnNotFound(
         message: String,
-        call: RestTemplate.() -> T?,
+        call: RestClient.() -> T?,
     ): T? {
-        val client = createGitHubRestTemplate()
+        val client = createGitHubRestClient()
 
         fun internalCall(): T? {
             return try {
@@ -580,18 +593,20 @@ class DefaultOntrackGitHubClient(
         // Retries
         if (retryOnNotFound) {
             return retryOnNotFound("Get last commit for $branch") {
-                getForObject(
-                    "/repos/${owner}/${name}/git/ref/heads/${branch}",
-                    GitHubGetRefResponse::class.java
-                )?.`object`?.sha
+                get()
+                    .uri("/repos/${owner}/${name}/git/ref/heads/${branch}")
+                    .retrieve()
+                    .body<GitHubGetRefResponse>()
+                    ?.`object`?.sha
             }
         } else {
-            val client = createGitHubRestTemplate()
+            val client = createGitHubRestClient()
             return try {
-                client.getForObject(
-                    "/repos/${owner}/${name}/git/ref/heads/${branch}",
-                    GitHubGetRefResponse::class.java
-                )?.`object`?.sha
+                client.get()
+                    .uri("/repos/${owner}/${name}/git/ref/heads/${branch}")
+                    .retrieve()
+                    .body<GitHubGetRefResponse>()
+                    ?.`object`?.sha
             } catch (_: HttpClientErrorException.NotFound) {
                 null
             }
@@ -602,9 +617,10 @@ class DefaultOntrackGitHubClient(
         // Gets the repository for this project
         val (owner, name) = getRepositoryParts(repository)
         retryOnNotFound("Delete branch $branch") {
-            delete(
-                "/repos/${owner}/${name}/git/refs/heads/${branch}",
-            )
+            delete()
+                .uri("/repos/${owner}/${name}/git/refs/heads/${branch}")
+                .retrieve()
+                .toBodilessEntity()
         }
     }
 
@@ -615,14 +631,16 @@ class DefaultOntrackGitHubClient(
         val (owner, name) = getRepositoryParts(repository)
         // Retries
         return retryOnNotFound("Create branch $destination from $source (source commit = $sourceCommit)") {
-            postForObject(
-                "/repos/${owner}/${name}/git/refs",
-                mapOf(
-                    "ref" to "refs/heads/$destination",
-                    "sha" to sourceCommit
-                ),
-                GitHubGetRefResponse::class.java
-            )
+            post()
+                .uri("/repos/${owner}/${name}/git/refs")
+                .body(
+                    mapOf(
+                        "ref" to "refs/heads/$destination",
+                        "sha" to sourceCommit
+                    )
+                )
+                .retrieve()
+                .body<GitHubGetRefResponse>()
         }?.`object`?.sha
     }
 
@@ -635,20 +653,23 @@ class DefaultOntrackGitHubClient(
         message: String
     ) {
         // Getting a client
-        val client = createGitHubRestTemplate()
+        val client = createGitHubRestClient()
         // Gets the repository for this project
         val (owner, name) = getRepositoryParts(repository)
         // Call
         client("Setting file content at $path for branch $branch") {
-            put(
-                "/repos/$owner/$name/contents/$path",
-                mapOf(
-                    "message" to message,
-                    "content" to Base64.encodeBase64String(content),
-                    "sha" to sha,
-                    "branch" to branch
+            put()
+                .uri("/repos/$owner/$name/contents/$path")
+                .body(
+                    mapOf(
+                        "message" to message,
+                        "content" to Base64.encodeBase64String(content),
+                        "sha" to sha,
+                        "branch" to branch
+                    )
                 )
-            )
+                .retrieve()
+                .toBodilessEntity()
         }
     }
 
@@ -664,25 +685,29 @@ class DefaultOntrackGitHubClient(
         val (owner, name) = getRepositoryParts(repository)
         // Retries
         return retryOnNotFound("Creating PR from $head to $base") {
-            val pr = postForObject(
-                "/repos/$owner/$name/pulls",
-                mapOf(
-                    "title" to title,
-                    "head" to head,
-                    "base" to base,
-                    "body" to body
-                ),
-                GitHubPullRequestResponse::class.java
-            )
+            val pr = post()
+                .uri("/repos/$owner/$name/pulls")
+                .body(
+                    mapOf(
+                        "title" to title,
+                        "head" to head,
+                        "base" to base,
+                        "body" to body
+                    )
+                )
+                .retrieve()
+                .body<GitHubPullRequestResponse>()
             // Requesting reviewers
             if (pr != null && reviewers.isNotEmpty()) {
-                postForObject(
-                    "/repos/$owner/$name/pulls/${pr.number}/requested_reviewers",
-                    mapOf(
-                        "reviewers" to reviewers,
-                    ),
-                    JsonNode::class.java,
-                )
+                post()
+                    .uri("/repos/$owner/$name/pulls/${pr.number}/requested_reviewers")
+                    .body(
+                        mapOf(
+                            "reviewers" to reviewers,
+                        )
+                    )
+                    .retrieve()
+                    .body<JsonNode>()
             }
             // OK
             pr
@@ -701,33 +726,35 @@ class DefaultOntrackGitHubClient(
 
     override fun approvePR(repository: String, pr: Int, body: String, token: String?) {
         // Getting a client
-        val client = createGitHubRestTemplate(token)
+        val client = createGitHubRestClient(token)
         // Gets the repository for this project
         val (owner, name) = getRepositoryParts(repository)
         // Call
         client("Approving PR $pr") {
-            postForObject(
-                "/repos/$owner/$name/pulls/$pr/reviews",
-                mapOf(
-                    "body" to body,
-                    "event" to "APPROVE"
-                ),
-                JsonNode::class.java
-            )
+            post()
+                .uri("/repos/$owner/$name/pulls/$pr/reviews")
+                .body(
+                    mapOf(
+                        "body" to body,
+                        "event" to "APPROVE"
+                    )
+                )
+                .retrieve()
+                .body<JsonNode>()
         }
     }
 
     override fun enableAutoMerge(repository: String, pr: Int, message: String) {
         // Getting a client
-        val client = createGitHubRestTemplate()
+        val client = createGitHubRestClient()
         // Gets the repository for this project
         val (owner, name) = getRepositoryParts(repository)
         // Gets the GraphQL node ID for this PR
         val nodeId = client("Getting PR node ID") {
-            getForObject(
-                "/repos/${owner}/${name}/pulls/${pr}",
-                GitHubPullRequestResponse::class.java
-            )
+            get()
+                .uri("/repos/${owner}/${name}/pulls/${pr}")
+                .retrieve()
+                .body<GitHubPullRequestResponse>()
         }?.node_id ?: error("Cannot get PR node ID")
         // Only the GraphQL API is available
         graphQL(
@@ -758,15 +785,15 @@ class DefaultOntrackGitHubClient(
 
     override fun isPRMergeable(repository: String, pr: Int): Boolean {
         // Getting a client
-        val client = createGitHubRestTemplate()
+        val client = createGitHubRestClient()
         // Gets the repository for this project
         val (owner, name) = getRepositoryParts(repository)
         // Call
         return client("Checking if PR $pr is mergeable") {
-            val response = getForObject(
-                "/repos/$owner/$name/pulls/$pr",
-                GitHubPullRequestResponse::class.java
-            )
+            val response = get()
+                .uri("/repos/$owner/$name/pulls/$pr")
+                .retrieve()
+                .body<GitHubPullRequestResponse>()
             // We need both the mergeable flag and the mergeable state
             // Mergeable is not enough since it represents only the fact that the branch can be merged
             // from a Git-point of view and does not represent the checks
@@ -776,43 +803,48 @@ class DefaultOntrackGitHubClient(
 
     override fun mergePR(repository: String, pr: Int, message: String) {
         // Getting a client
-        val client = createGitHubRestTemplate()
+        val client = createGitHubRestClient()
         // Gets the repository for this project
         val (owner, name) = getRepositoryParts(repository)
         // Call
         client("Merging PR $pr") {
-            put(
-                "/repos/$owner/$name/pulls/$pr/merge",
-                mapOf(
-                    "commit_title" to message,
+            put()
+                .uri("/repos/$owner/$name/pulls/$pr/merge")
+                .body(
+                    mapOf(
+                        "commit_title" to message,
+                    )
                 )
-            )
+                .retrieve()
+                .toBodilessEntity()
         }
     }
 
     override fun mergeBranch(repository: String, head: String, base: String): GitHubCommit? {
-        val client = createGitHubRestTemplate()
+        val client = createGitHubRestClient()
         val (owner, name) = getRepositoryParts(repository)
-        return client.postForObject(
-            "/repos/$owner/$name/merges",
-            mapOf(
-                "base" to base,
-                "head" to head,
-            ),
-            GitHubCommit::class.java,
-        )
+        return client.post()
+            .uri("/repos/$owner/$name/merges")
+            .body(
+                mapOf(
+                    "base" to base,
+                    "head" to head,
+                )
+            )
+            .retrieve()
+            .body<GitHubCommit>()
     }
 
     override fun compareCommits(repository: String, base: String, head: String): List<GitHubCommit> {
         // Getting a client
-        val client = createGitHubRestTemplate()
+        val client = createGitHubRestClient()
         // Gets the repository for this project
         val (owner, name) = getRepositoryParts(repository)
         // Call
         return client<List<GitHubCommit>>("Comparing commits") {
-            getForObject<JsonNode>(
+            get().uri(
                 "/repos/$owner/$name/compare/$base...$head"
-            )!!.path("commits").values().map { commitNode ->
+            ).retrieve().body<JsonNode>()!!.path("commits").values().map { commitNode ->
                 commitNode.parse()
             }
         }.reversed()
@@ -825,15 +857,15 @@ class DefaultOntrackGitHubClient(
      */
     override fun isCommitInBranch(repository: String, commit: String, branch: String): Boolean {
         // Getting a client
-        val client = createGitHubRestTemplate()
+        val client = createGitHubRestClient()
         // Gets the repository for this project
         val (owner, name) = getRepositoryParts(repository)
         // Call
         return try {
             val status = client("Checking if commit $commit is in branch $branch") {
-                getForObject<JsonNode>(
+                get().uri(
                     "/repos/$owner/$name/compare/$branch...$commit?per_page=1"
-                )
+                ).retrieve().body<JsonNode>()
             }?.path("status")?.asText()
             status == "behind" || status == "identical"
         } catch (ex: GitHubErrorsException) {
@@ -852,15 +884,15 @@ class DefaultOntrackGitHubClient(
         commit: String
     ): GitHubCommit? {
         // Getting a client
-        val client = createGitHubRestTemplate()
+        val client = createGitHubRestClient()
         // Gets the repository for this project
         val (owner, name) = getRepositoryParts(repository)
         // Call
         return try {
             client("Getting commit $commit") {
-                getForObject<GitHubCommit>(
+                get().uri(
                     "/repos/$owner/$name/commits/$commit"
-                )
+                ).retrieve().body<GitHubCommit>()
             }
         } catch (ex: GitHubErrorsException) {
             if (ex.status == 404) {
@@ -883,7 +915,7 @@ class DefaultOntrackGitHubClient(
         retriesDelaySeconds: Int,
     ): Long {
         // Getting a client
-        val client = createGitHubRestTemplate()
+        val client = createGitHubRestClient()
         // Dispatching & looking for the launched workflow run
         return workflowLauncher.launch(
             client = client,
@@ -898,8 +930,8 @@ class DefaultOntrackGitHubClient(
     }
 
     override fun getWorkflowRun(repository: String, runId: Long): WorkflowRun {
-        val client = createGitHubRestTemplate()
-        return client.getForObject<WorkflowRun>("/repos/$repository/actions/runs/$runId")!!
+        val client = createGitHubRestClient()
+        return client.get().uri("/repos/$repository/actions/runs/$runId").retrieve().body<WorkflowRun>()!!
     }
 
     override fun waitUntilWorkflowRun(repository: String, runId: Long, retries: Int, retriesDelaySeconds: Int) {
@@ -920,7 +952,7 @@ class DefaultOntrackGitHubClient(
 
     override fun getIssueLastCommit(repository: String, key: Int): String? {
         // Getting a client
-        val client = createGitHubRestTemplate()
+        val client = createGitHubRestClient()
         // Gets the repository for this project
         val (owner, name) = getRepositoryParts(repository)
         // Search commits mentioning the issue, sorted by most recent
@@ -931,7 +963,7 @@ class DefaultOntrackGitHubClient(
                 "sort" to "committer-date",
                 "order" to "desc"
             )
-            val node = client.getForObject<JsonNode>(url, params)!!
+            val node = client.get().uri(url, params).retrieve().body<JsonNode>()!!
             val items = node.path("items")
             if (items.isArray && items.size() > 0) {
                 items[0].path("sha").asText(null)

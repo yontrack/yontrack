@@ -2,8 +2,8 @@ package net.nemerosa.ontrack.extension.jira.client
 
 import net.nemerosa.ontrack.extension.jira.JIRAConfiguration
 import net.nemerosa.ontrack.extension.jira.tx.JIRASessionFactory
-import net.nemerosa.ontrack.extension.support.client.MockRestTemplateContext
-import net.nemerosa.ontrack.extension.support.client.MockRestTemplateProvider
+import net.nemerosa.ontrack.extension.support.client.MockRestClientContext
+import net.nemerosa.ontrack.extension.support.client.MockRestClientProvider
 import net.nemerosa.ontrack.extension.support.client.success
 import net.nemerosa.ontrack.it.AbstractDSLTestSupport
 import net.nemerosa.ontrack.it.AsAdminTest
@@ -23,8 +23,8 @@ import kotlin.test.assertEquals
 class JiraClientIT : AbstractDSLTestSupport() {
 
     @Autowired
-    private lateinit var mockRestTemplateProvider: MockRestTemplateProvider
-    private lateinit var mockRestTemplateContext: MockRestTemplateContext
+    private lateinit var mockRestClientProvider: MockRestClientProvider
+    private lateinit var mockRestClientContext: MockRestClientContext
 
     @Autowired
     private lateinit var jiraSessionFactory: JIRASessionFactory
@@ -32,12 +32,12 @@ class JiraClientIT : AbstractDSLTestSupport() {
 
     @BeforeEach
     fun init() {
-        mockRestTemplateContext = mockRestTemplateProvider.createSession()
+        mockRestClientContext = mockRestClientProvider.createSession()
     }
 
     @AfterEach
     fun close() {
-        mockRestTemplateContext.close()
+        mockRestClientContext.close()
     }
 
     @Test
@@ -50,7 +50,7 @@ class JiraClientIT : AbstractDSLTestSupport() {
             password = "token",
         )
 
-        mockRestTemplateContext.onGetJson(
+        mockRestClientContext.onGetJson(
             uri = "http://jira/rest/api/2/issue/PRJ-136",
             parameters = mapOf(
                 "expand" to "names",
@@ -60,7 +60,7 @@ class JiraClientIT : AbstractDSLTestSupport() {
             )
         )
 
-        mockRestTemplateContext.onGetJson(
+        mockRestClientContext.onGetJson(
             uri = "http://jira/rest/dev-status/1.0/issue/detail",
             parameters = mapOf(
                 "issueId" to "304767",
@@ -99,7 +99,7 @@ class JiraClientIT : AbstractDSLTestSupport() {
         )
 
         // Checks that the calls have been done
-        mockRestTemplateContext.verify()
+        mockRestClientContext.verify()
 
         assertEquals("901130bc4655a8180c2034f0619768c7343095bb", commit)
     }

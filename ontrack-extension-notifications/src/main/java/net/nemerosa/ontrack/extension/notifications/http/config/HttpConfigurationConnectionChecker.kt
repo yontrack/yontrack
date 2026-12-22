@@ -2,7 +2,6 @@ package net.nemerosa.ontrack.extension.notifications.http.config
 
 import net.nemerosa.ontrack.model.support.ConnectionResult
 import org.springframework.http.HttpHeaders
-import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Component
 import org.springframework.web.client.RestClientException
@@ -18,9 +17,9 @@ import java.net.URI
 class HttpConfigurationConnectionChecker {
 
     fun check(configuration: HttpConfiguration): ConnectionResult {
-        val restTemplate = createHttpConfigurationRestTemplate(configuration)
+        val restClient = createHttpConfigurationRestClient(configuration)
         return try {
-            restTemplate.execute(URI(configuration.url), HttpMethod.GET, null) { response ->
+            restClient.get().uri(URI(configuration.url)).exchange { _, response ->
                 val status = response.statusCode
                 val code = status.value()
                 when {

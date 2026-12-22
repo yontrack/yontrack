@@ -5,12 +5,11 @@ import net.nemerosa.ontrack.extension.jira.model.JIRAIssueStub
 import net.nemerosa.ontrack.extension.jira.notifications.JiraCustomField
 import net.nemerosa.ontrack.json.getRequiredTextField
 import org.springframework.web.client.HttpClientErrorException
-import org.springframework.web.client.RestTemplate
-import org.springframework.web.client.getForObject
-import org.springframework.web.client.postForObject
+import org.springframework.web.client.RestClient
+import org.springframework.web.client.body
 
 class JiraServiceDeskImpl(
-    private val restTemplate: RestTemplate,
+    private val restClient: RestClient,
 ) : JiraServiceDesk {
 
     /**
@@ -24,7 +23,7 @@ class JiraServiceDeskImpl(
     ): List<JIRAIssueStub> =
         try {
             val node =
-                restTemplate.getForObject<JsonNode>("/rest/servicedeskapi/request?serviceDeskId=$serviceDeskId&requestTypeId=$requestTypeId&requestStatus=${requestStatus.requestStatus}&searchTerm=$searchTerm")!!
+                restClient.get().uri("/rest/servicedeskapi/request?serviceDeskId=$serviceDeskId&requestTypeId=$requestTypeId&requestStatus=${requestStatus.requestStatus}&searchTerm=$searchTerm").retrieve().body<JsonNode>()!!
             node.path("values").values().map {
                 JIRAIssueStub(
                     key = it.getRequiredTextField("issueKey"),
@@ -46,10 +45,11 @@ class JiraServiceDeskImpl(
             "requestFieldValues" to fields.associate { it.name to it.value }
         )
 
-        val node = restTemplate.postForObject<JsonNode>(
-            "/rest/servicedeskapi/request",
-            payload
-        )!!
+        val node = restClient.post()
+            .uri("/rest/servicedeskapi/request")
+            .body(payload)
+            .retrieve()
+            .body<JsonNode>()!!
 
         return JIRAIssueStub(
             key = node.getRequiredTextField("issueKey"),

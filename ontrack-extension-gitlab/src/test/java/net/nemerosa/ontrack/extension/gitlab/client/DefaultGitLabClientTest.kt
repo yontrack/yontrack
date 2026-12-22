@@ -43,7 +43,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `The personal access token is sent on every call`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://gitlab.com/api/v4/user"))
             .andExpect(method(HttpMethod.GET))
             .andExpect(header(DefaultGitLabClient.PRIVATE_TOKEN_HEADER, "secret"))
@@ -55,7 +55,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `The current user is the owner of the token`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://gitlab.com/api/v4/user"))
             .andRespond(withSuccess("""{"id":7,"username":"bot"}""", MediaType.APPLICATION_JSON))
         val user = client.getCurrentUser()
@@ -67,7 +67,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `A configuration URL with a trailing slash does not double the separator`() {
         val client = client(config.copy(url = "https://gitlab.example.com/"))
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://gitlab.example.com/api/v4/user"))
             .andRespond(withSuccess("""{"id":1,"username":"bot"}""", MediaType.APPLICATION_JSON))
         client.validate()
@@ -77,7 +77,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `Validation fails when the token is refused`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://gitlab.com/api/v4/user"))
             .andRespond(withStatus(HttpStatus.UNAUTHORIZED))
         assertThrows<Exception> {
@@ -96,7 +96,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `Projects are paginated by following the Link header`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         val first = "https://gitlab.com/api/v4/projects?membership=true&simple=true&order_by=path&sort=asc&per_page=100&page=1"
         val second = "https://gitlab.com/api/v4/projects?membership=true&simple=true&order_by=path&sort=asc&per_page=100&page=2"
         server.expect(requestTo(first))
@@ -116,7 +116,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `Pagination stops when there is no next link`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo(requestToProjects()))
             .andRespond(
                 withSuccess(projectPage("group/one"), MediaType.APPLICATION_JSON)
@@ -132,7 +132,7 @@ class DefaultGitLabClientTest {
         // every request: following it off the instance would hand the token to whoever sent it.
         // See https://github.com/yontrack/yontrack/security/code-scanning/355
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo(requestToProjects()))
             .andRespond(
                 withSuccess(projectPage("group/one"), MediaType.APPLICATION_JSON)
@@ -156,7 +156,7 @@ class DefaultGitLabClientTest {
             "https://gitlab.com.attacker.example/api/v4/projects?page=2",
         ).forEach { link ->
             val client = client()
-            val server = MockRestServiceServer.bindTo(client.template).build()
+            val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
             server.expect(requestTo(requestToProjects()))
                 .andRespond(
                     withSuccess(projectPage("group/one"), MediaType.APPLICATION_JSON)
@@ -178,7 +178,7 @@ class DefaultGitLabClientTest {
             "https://someone:else@gitlab.com/api/v4/projects?page=2",
         ).forEach { link ->
             val client = client()
-            val server = MockRestServiceServer.bindTo(client.template).build()
+            val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
             server.expect(requestTo(requestToProjects()))
                 .andRespond(
                     withSuccess(projectPage("group/one"), MediaType.APPLICATION_JSON)
@@ -192,7 +192,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `A next link outside the API path is refused`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo(requestToProjects()))
             .andRespond(
                 withSuccess(projectPage("group/one"), MediaType.APPLICATION_JSON)
@@ -209,7 +209,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `A next link is followed on the configured instance, whatever its own URL form`() {
         val client = client(config.copy(url = "https://gitlab.example.com/"))
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         val first =
             "https://gitlab.example.com/api/v4/projects?membership=true&simple=true&order_by=path&sort=asc&per_page=100&page=1"
         // The header's own URL form does not matter: only its page number is kept
@@ -234,7 +234,7 @@ class DefaultGitLabClientTest {
         // but its page number is dropped, and the request is rebuilt from the URL the client composed.
         // See https://github.com/yontrack/yontrack/security/code-scanning/357
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         val link = "https://gitlab.com/api/v4/projects?membership=false&order_by=id&private_token=stolen&page=2"
         val second =
             "https://gitlab.com/api/v4/projects?membership=true&simple=true&order_by=path&sort=asc&per_page=100&page=2"
@@ -264,7 +264,7 @@ class DefaultGitLabClientTest {
             "https://gitlab.com/api/v4/projects?page=1",
         ).forEach { link ->
             val client = client()
-            val server = MockRestServiceServer.bindTo(client.template).build()
+            val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
             server.expect(requestTo(requestToProjects()))
                 .andRespond(
                     withSuccess(projectPage("group/one"), MediaType.APPLICATION_JSON)
@@ -278,7 +278,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `The token travels on every request, paginated ones included`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo(requestToProjects()))
             .andExpect(header(DefaultGitLabClient.PRIVATE_TOKEN_HEADER, "secret"))
             .andRespond(withSuccess(projectPage("group/one"), MediaType.APPLICATION_JSON))
@@ -296,7 +296,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `Getting an issue of a project in a subgroup`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://gitlab.com/api/v4/projects/group%2Fsub%2Fproject/issues/12"))
             .andExpect(method(HttpMethod.GET))
             .andRespond(withSuccess(issueJson(), MediaType.APPLICATION_JSON))
@@ -316,7 +316,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `An unknown issue is null`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://gitlab.com/api/v4/projects/group%2Fproject/issues/404"))
             .andRespond(withStatus(HttpStatus.NOT_FOUND))
         assertNull(client.getIssue("group/project", 404))
@@ -326,7 +326,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `Getting a merge request`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://gitlab.com/api/v4/projects/group%2Fproject/merge_requests/3"))
             .andRespond(withSuccess(mergeRequestJson(), MediaType.APPLICATION_JSON))
         val mr = client.getMergeRequest("group/project", 3)
@@ -341,7 +341,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `An unknown merge request is null`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://gitlab.com/api/v4/projects/group%2Fproject/merge_requests/404"))
             .andRespond(withStatus(HttpStatus.NOT_FOUND))
         assertNull(client.getMergeRequest("group/project", 404))
@@ -351,7 +351,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `The last commit of an issue is the most recent one mentioning it`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo(requestToCommitSearch("group%2Fproject", 12)))
             .andExpect(method(HttpMethod.GET))
             .andRespond(
@@ -371,7 +371,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `The issue number is searched for as a reference, hash included`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         // The `#` must reach GitLab encoded, or it would be taken for the start of a fragment and the
         // search would run on an empty term.
         server.expect(requestTo(requestToCommitSearch("group%2Fproject", 12)))
@@ -388,7 +388,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `A commit mentioning a longer issue number is not a match`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo(requestToCommitSearch("group%2Fproject", 12)))
             .andRespond(
                 withSuccess(
@@ -406,7 +406,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `No commit for an issue is null rather than an error`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo(requestToCommitSearch("group%2Fproject", 99)))
             .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON))
         assertNull(client.getIssueLastCommit("group/project", 99))
@@ -416,7 +416,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `Searching the commits of an unknown project is null`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo(requestToCommitSearch("group%2Fnope", 12)))
             .andRespond(withStatus(HttpStatus.NOT_FOUND))
         assertNull(client.getIssueLastCommit("group/nope", 12))
@@ -426,7 +426,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `A commit without a date is only kept when no dated commit matches`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo(requestToCommitSearch("group%2Fproject", 12)))
             .andRespond(
                 withSuccess(
@@ -444,7 +444,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `A 429 is retried after the delay GitLab asks for`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://gitlab.com/api/v4/user"))
             .andRespond(
                 withStatus(HttpStatus.TOO_MANY_REQUESTS)
@@ -461,7 +461,7 @@ class DefaultGitLabClientTest {
     fun `A 429 without Retry-After falls back on RateLimit-Reset`() {
         val now = 1_000_000L
         val client = DefaultGitLabClient(config, sleeper = { slept += it }, epochSeconds = { now })
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://gitlab.com/api/v4/user"))
             .andRespond(
                 withStatus(HttpStatus.TOO_MANY_REQUESTS)
@@ -477,7 +477,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `A 429 with no rate limit header at all still waits`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://gitlab.com/api/v4/user"))
             .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS))
         server.expect(requestTo("https://gitlab.com/api/v4/user"))
@@ -490,7 +490,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `A rate limit which never lets up gives up`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         repeat(DefaultGitLabClient.MAX_RETRIES + 1) {
             server.expect(requestTo("https://gitlab.com/api/v4/user"))
                 .andRespond(
@@ -509,7 +509,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `Getting a project by its full path`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://gitlab.com/api/v4/projects/group%2Fsub%2Fproject"))
             .andExpect(method(HttpMethod.GET))
             .andRespond(
@@ -527,7 +527,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `An unknown project is null`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://gitlab.com/api/v4/projects/group%2Fnope"))
             .andRespond(withStatus(HttpStatus.NOT_FOUND))
         assertNull(client.getProject("group/nope"))
@@ -537,7 +537,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `The head of a branch, whose name is a single path segment`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         // `feature/one` is one segment of the URL, so its slash is encoded
         server.expect(requestTo("https://gitlab.com/api/v4/projects/group%2Fproject/repository/branches/feature%2Fone"))
             .andExpect(method(HttpMethod.GET))
@@ -550,7 +550,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `The head of an unknown branch is null`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://gitlab.com/api/v4/projects/group%2Fproject/repository/branches/nope"))
             .andRespond(withStatus(HttpStatus.NOT_FOUND))
         assertNull(client.getBranchLastCommit("group/project", "nope"))
@@ -560,7 +560,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `Creating a branch returns the head of the new branch`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(
             requestTo("https://gitlab.com/api/v4/projects/group%2Fproject/repository/branches?branch=release%2F1.0&ref=main")
         )
@@ -573,7 +573,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `Creating a branch GitLab does not describe back is an error`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo(Matchers.startsWith("https://gitlab.com/api/v4/projects/group%2Fproject/repository/branches")))
             .andRespond(withSuccess("""{"name":"release/1.0"}""", MediaType.APPLICATION_JSON))
         assertThrows<GitLabCannotCreateBranchException> {
@@ -585,7 +585,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `Deleting a branch`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://gitlab.com/api/v4/projects/group%2Fproject/repository/branches/feature%2Fone"))
             .andExpect(method(HttpMethod.DELETE))
             .andRespond(withStatus(HttpStatus.NO_CONTENT))
@@ -596,7 +596,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `Deleting a branch which does not exist is not an error`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://gitlab.com/api/v4/projects/group%2Fproject/repository/branches/nope"))
             .andRespond(withStatus(HttpStatus.NOT_FOUND))
         client.deleteBranch("group/project", "nope")
@@ -606,7 +606,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `Downloading a file at a ref`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(
             requestTo("https://gitlab.com/api/v4/projects/group%2Fproject/repository/files/src%2Fmain%2Fapp.yaml/raw?ref=main")
         )
@@ -620,7 +620,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `Downloading a file which does not exist is null`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo(Matchers.startsWith("https://gitlab.com/api/v4/projects/group%2Fproject/repository/files/")))
             .andRespond(withStatus(HttpStatus.NOT_FOUND))
         assertNull(client.download("group/project", "main", "nope.yaml"))
@@ -630,7 +630,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `Downloading a file which is not there yet is retried when the caller asks for it`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         val uri = "https://gitlab.com/api/v4/projects/group%2Fproject/repository/files/app.yaml/raw?ref=main"
         server.expect(requestTo(uri)).andRespond(withStatus(HttpStatus.NOT_FOUND))
         server.expect(requestTo(uri)).andRespond(withSuccess("name: app", MediaType.TEXT_PLAIN))
@@ -645,7 +645,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `Downloading a file which stays missing gives up after a bounded number of retries`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         val uri = "https://gitlab.com/api/v4/projects/group%2Fproject/repository/files/app.yaml/raw?ref=main"
         repeat(DefaultGitLabClient.NOT_FOUND_RETRIES) {
             server.expect(requestTo(uri)).andRespond(withStatus(HttpStatus.NOT_FOUND))
@@ -658,7 +658,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `Downloading a file which is not there is not retried by default`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo(Matchers.startsWith("https://gitlab.com/api/v4/projects/group%2Fproject/repository/files/")))
             .andRespond(withStatus(HttpStatus.NOT_FOUND))
         assertNull(client.download("group/project", "main", "app.yaml"))
@@ -673,7 +673,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `Uploading a file replaces it and sends back its last commit id`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://gitlab.com/api/v4/projects/group%2Fproject/repository/files/app.yaml?ref=main"))
             .andExpect(method(HttpMethod.GET))
             .andRespond(
@@ -697,7 +697,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `Uploading a file which is not there creates it`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://gitlab.com/api/v4/projects/group%2Fproject/repository/files/app.yaml?ref=main"))
             .andExpect(method(HttpMethod.GET))
             .andRespond(withStatus(HttpStatus.NOT_FOUND))
@@ -713,7 +713,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `Creating a merge request`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://gitlab.com/api/v4/projects/group%2Fproject/merge_requests"))
             .andExpect(method(HttpMethod.POST))
             .andExpect(header(DefaultGitLabClient.PRIVATE_TOKEN_HEADER, "secret"))
@@ -747,7 +747,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `Creating a merge request without reviewers sends none`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://gitlab.com/api/v4/projects/group%2Fproject/merge_requests"))
             .andExpect(jsonPath("$.reviewer_ids").doesNotExist())
             .andRespond(withSuccess(mergeRequestJson(iid = 12), MediaType.APPLICATION_JSON))
@@ -767,7 +767,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `Approving a merge request`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://gitlab.com/api/v4/projects/group%2Fproject/merge_requests/12/approve"))
             .andExpect(method(HttpMethod.POST))
             .andExpect(header(DefaultGitLabClient.PRIVATE_TOKEN_HEADER, "secret"))
@@ -779,7 +779,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `Merging a merge request always sends the sha`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://gitlab.com/api/v4/projects/group%2Fproject/merge_requests/12/merge"))
             .andExpect(method(HttpMethod.PUT))
             .andExpect(jsonPath("$.sha").value("abcdef"))
@@ -808,7 +808,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `Asking GitLab to merge on its own sends auto merge`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://gitlab.com/api/v4/projects/group%2Fproject/merge_requests/12/merge"))
             .andExpect(method(HttpMethod.PUT))
             .andExpect(jsonPath("$.sha").value("abcdef"))
@@ -830,7 +830,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `Looking a user up by its exact username`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://gitlab.com/api/v4/users?username=alice"))
             .andExpect(method(HttpMethod.GET))
             .andRespond(withSuccess("""[{"id":42,"username":"alice"}]""", MediaType.APPLICATION_JSON))
@@ -841,7 +841,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `An unknown user is null rather than an error`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://gitlab.com/api/v4/users?username=ghost"))
             .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON))
         assertNull(client.findUserByUsername("ghost"))
@@ -852,7 +852,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `Comparing two references goes through the merge base and returns the commits most recent first`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(
             requestTo("https://gitlab.com/api/v4/projects/group%2Fproject/repository/compare?from=v1&to=v2&straight=false")
         )
@@ -880,7 +880,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `A comparison is capped at the maximum number of commits`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo(Matchers.startsWith("https://gitlab.com/api/v4/projects/group%2Fproject/repository/compare")))
             .andRespond(
                 withSuccess(
@@ -899,7 +899,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `Comparing against an unknown reference is empty rather than an error`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo(Matchers.startsWith("https://gitlab.com/api/v4/projects/group%2Fproject/repository/compare")))
             .andRespond(withStatus(HttpStatus.NOT_FOUND))
         assertEquals(emptyList(), client.getCommits("group/project", "v1", "nope", 100))
@@ -909,7 +909,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `Getting a single commit`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://gitlab.com/api/v4/projects/group%2Fproject/repository/commits/abcdef"))
             .andExpect(method(HttpMethod.GET))
             .andRespond(
@@ -943,7 +943,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `An unknown commit is null`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://gitlab.com/api/v4/projects/group%2Fproject/repository/commits/nope"))
             .andRespond(withStatus(HttpStatus.NOT_FOUND))
         assertNull(client.getCommit("group/project", "nope"))
@@ -953,7 +953,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `Triggering a pipeline sends the ref and the variables as an array of hashes`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://gitlab.com/api/v4/projects/group%2Fsub%2Fproject/pipeline"))
             .andExpect(method(HttpMethod.POST))
             .andExpect(header(DefaultGitLabClient.PRIVATE_TOKEN_HEADER, "secret"))
@@ -987,7 +987,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `Triggering a pipeline without any variable sends an empty array`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://gitlab.com/api/v4/projects/group%2Fproject/pipeline"))
             .andExpect(method(HttpMethod.POST))
             .andExpect(content().json("""{"ref": "release/1.0", "variables": []}""", true))
@@ -999,7 +999,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `The token never travels in the body of a pipeline trigger`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://gitlab.com/api/v4/projects/group%2Fproject/pipeline"))
             .andExpect(header(DefaultGitLabClient.PRIVATE_TOKEN_HEADER, "secret"))
             .andExpect(content().string(Matchers.not(Matchers.containsString("secret"))))
@@ -1011,7 +1011,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `A pipeline GitLab does not describe back is an error`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://gitlab.com/api/v4/projects/group%2Fproject/pipeline"))
             .andRespond(withStatus(HttpStatus.CREATED))
         assertThrows<GitLabCannotTriggerPipelineException> {
@@ -1023,7 +1023,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `Getting a pipeline by its instance id`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://gitlab.com/api/v4/projects/group%2Fproject/pipelines/61"))
             .andExpect(method(HttpMethod.GET))
             .andRespond(withSuccess(pipelineJson(status = "success"), MediaType.APPLICATION_JSON))
@@ -1036,7 +1036,7 @@ class DefaultGitLabClientTest {
     @Test
     fun `An unknown pipeline is null`() {
         val client = client()
-        val server = MockRestServiceServer.bindTo(client.template).build()
+        val server = MockRestServiceServer.bindTo(client.templateBuilder).build()
         server.expect(requestTo("https://gitlab.com/api/v4/projects/group%2Fproject/pipelines/999"))
             .andRespond(withStatus(HttpStatus.NOT_FOUND))
         assertNull(client.getPipeline("group/project", 999))

@@ -9,13 +9,12 @@ import org.springframework.test.web.client.match.MockRestRequestMatchers.content
 import org.springframework.test.web.client.match.MockRestRequestMatchers.method
 import org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo
 import org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess
-import org.springframework.web.client.getForObject
-import org.springframework.web.client.postForObject
+import org.springframework.web.client.body
 import tools.jackson.databind.JsonNode
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-class RestTemplatesTest {
+class RestClientsTest {
 
     data class Sample(val name: String, val count: Int)
 
@@ -23,18 +22,19 @@ class RestTemplatesTest {
 
     @Test
     fun `the JSON converter is the Jackson 3 one`() {
-        val converters = restTemplateBuilder().build().messageConverters
+        val converters = clientMessageConverters()
         assertTrue(converters.any { it is JacksonJsonHttpMessageConverter })
     }
 
     @Test
     fun `reading a JSON node`() {
-        val template = restTemplateBuilder().build()
-        val server = MockRestServiceServer.bindTo(template).build()
+        val builder = restClientBuilder()
+        val server = MockRestServiceServer.bindTo(builder).build()
+        val client = builder.build()
         server.expect(requestTo("/sample"))
             .andRespond(withSuccess("""{"name":"test","count":2}""", MediaType.APPLICATION_JSON))
 
-        val node = template.getForObject<JsonNode>("/sample")
+        val node = client.get().uri("/sample").retrieve().body<JsonNode>()
 
         assertEquals("test", node?.path("name")?.asString())
         assertEquals(2, node?.path("count")?.asInt())
@@ -43,12 +43,13 @@ class RestTemplatesTest {
 
     @Test
     fun `reading a Kotlin data class ignores the unknown properties`() {
-        val template = restTemplateBuilder().build()
-        val server = MockRestServiceServer.bindTo(template).build()
+        val builder = restClientBuilder()
+        val server = MockRestServiceServer.bindTo(builder).build()
+        val client = builder.build()
         server.expect(requestTo("/sample"))
             .andRespond(withSuccess("""{"name":"test","count":2,"unknown":true}""", MediaType.APPLICATION_JSON))
 
-        val sample = template.getForObject<Sample>("/sample")
+        val sample = client.get().uri("/sample").retrieve().body<Sample>()
 
         assertEquals(Sample("test", 2), sample)
         server.verify()
@@ -56,14 +57,15 @@ class RestTemplatesTest {
 
     @Test
     fun `writing keeps the declaration order of the properties`() {
-        val template = restTemplateBuilder().build()
-        val server = MockRestServiceServer.bindTo(template).build()
+        val builder = restClientBuilder()
+        val server = MockRestServiceServer.bindTo(builder).build()
+        val client = builder.build()
         server.expect(requestTo("/sample"))
             .andExpect(method(HttpMethod.POST))
             .andExpect(content().string("""{"zeta":1,"alpha":2}"""))
             .andRespond(withSuccess("""{"name":"test","count":2}""", MediaType.APPLICATION_JSON))
 
-        template.postForObject<Sample>("/sample", Ordered(zeta = 1, alpha = 2))
+        client.post().uri("/sample").body(Ordered(zeta = 1, alpha = 2)).retrieve().body<Sample>()
 
         server.verify()
     }

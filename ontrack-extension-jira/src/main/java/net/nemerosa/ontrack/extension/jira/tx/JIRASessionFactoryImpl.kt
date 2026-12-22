@@ -5,7 +5,7 @@ import net.nemerosa.ontrack.extension.jira.client.JIRAClient
 import net.nemerosa.ontrack.extension.jira.client.JIRAClient.Companion.PROPERTY_JIRA_CLIENT_TYPE
 import net.nemerosa.ontrack.extension.jira.client.JIRAClient.Companion.PROPERTY_JIRA_CLIENT_TYPE_DEFAULT
 import net.nemerosa.ontrack.extension.jira.client.JIRAClientImpl
-import net.nemerosa.ontrack.extension.support.client.RestTemplateProvider
+import net.nemerosa.ontrack.extension.support.client.RestClientProvider
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.http.HttpHeaders
 import org.springframework.stereotype.Component
@@ -17,21 +17,19 @@ import org.springframework.stereotype.Component
     matchIfMissing = true,
 )
 class JIRASessionFactoryImpl(
-    private val restTemplateProvider: RestTemplateProvider,
+    private val restClientProvider: RestClientProvider,
 ) : JIRASessionFactory {
 
     override fun create(configuration: JIRAConfiguration): JIRASession {
 
         // Creates an HTTP client
-        val template = restTemplateProvider.createRestTemplate(
+        val restClient = restClientProvider.createRestClient(
             rootUri = configuration.apiUrl
                 ?.takeIf { it.isNotBlank() }
                 ?: configuration.url
         ) {
             if (configuration.user.isNullOrBlank()) {
-                if (configuration.password.isNullOrBlank()) {
-                    this // No authentication
-                } else {
+                if (!configuration.password.isNullOrBlank()) {
                     // Password as a token
                     this.defaultHeader(
                         HttpHeaders.AUTHORIZATION,
@@ -39,12 +37,14 @@ class JIRASessionFactoryImpl(
                     )
                 }
             } else {
-                this.basicAuthentication(requireNotNull(configuration.user) { "Username must not be null" }, requireNotNull(configuration.password) { "Password must not be null" })
+                val user = requireNotNull(configuration.user) { "Username must not be null" }
+                val password = requireNotNull(configuration.password) { "Password must not be null" }
+                defaultHeaders { it.setBasicAuth(user, password) }
             }
         }
 
         // Creates the client
-        val client: JIRAClient = JIRAClientImpl(template)
+        val client: JIRAClient = JIRAClientImpl(restClient)
 
         // Creates the session
         return object : JIRASession {

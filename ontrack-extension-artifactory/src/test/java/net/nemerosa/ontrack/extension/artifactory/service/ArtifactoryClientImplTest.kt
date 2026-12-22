@@ -13,17 +13,18 @@ import org.springframework.test.web.client.match.MockRestRequestMatchers.method
 import org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo
 import org.springframework.test.web.client.response.MockRestResponseCreators.withStatus
 import org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess
-import net.nemerosa.ontrack.extension.support.client.restTemplateBuilder
+import net.nemerosa.ontrack.extension.support.client.restClientBuilder
 import kotlin.test.assertEquals
 
 class ArtifactoryClientImplTest {
 
     @Test
     fun buildNumbers() {
-        val restTemplate = restTemplateBuilder().build()
-        val server = MockRestServiceServer.bindTo(restTemplate).build()
+        val builder = restClientBuilder()
+        val server = MockRestServiceServer.bindTo(builder).build()
+        val restClient = builder.build()
 
-        val client = ArtifactoryClientImpl(restTemplate)
+        val client = ArtifactoryClientImpl(restClient)
 
         server.expect(
             once(),
@@ -56,8 +57,9 @@ class ArtifactoryClientImplTest {
 
     @Test
     fun buildNumbersEmptyForBuildNotFound() {
-        val restTemplate = restTemplateBuilder().build()
-        val server = MockRestServiceServer.bindTo(restTemplate).build()
+        val builder = restClientBuilder()
+        val server = MockRestServiceServer.bindTo(builder).build()
+        val restClient = builder.build()
 
         server.expect(
             once(),
@@ -66,7 +68,7 @@ class ArtifactoryClientImplTest {
             .andExpect(method(HttpMethod.GET))
             .andRespond(withStatus(HttpStatus.NOT_FOUND))
 
-        val client = ArtifactoryClientImpl(restTemplate)
+        val client = ArtifactoryClientImpl(restClient)
 
         assertEquals(
             emptyList(),

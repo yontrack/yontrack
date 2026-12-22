@@ -1,20 +1,17 @@
 package net.nemerosa.ontrack.extension.jira.client
 
-import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
-import io.mockk.every
-import io.mockk.mockk
 import net.nemerosa.ontrack.extension.jira.JIRAConfiguration
 import net.nemerosa.ontrack.extension.jira.JIRAFixtures
 import net.nemerosa.ontrack.extension.jira.model.JIRALink
 import net.nemerosa.ontrack.extension.jira.model.JIRAStatus
 import net.nemerosa.ontrack.extension.jira.model.JIRAVersion
 import org.junit.jupiter.api.Test
-import org.springframework.http.HttpHeaders
+import net.nemerosa.ontrack.extension.support.client.restClientBuilder
 import org.springframework.http.HttpStatus
-import org.springframework.web.client.HttpClientErrorException
-import org.springframework.web.client.RestTemplate
-import org.springframework.web.client.getForObject
+import org.springframework.test.web.client.MockRestServiceServer
+import org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo
+import org.springframework.test.web.client.response.MockRestResponseCreators.withStatus
 import java.time.LocalDateTime
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -157,40 +154,25 @@ class JIRAClientImplTest {
 
     @Test
     fun `Forbidden access returns a null issue`() {
-        val template = mockk<RestTemplate>()
-        val client = JIRAClientImpl(template)
-        val config = JIRAFixtures.jiraConfiguration()
-
-        every {
-            template.getForObject<JsonNode>("/rest/api/2/issue/XXX-1?expand=names")
-        } throws HttpClientErrorException.create(
-            HttpStatus.FORBIDDEN,
-            "Forbidden",
-            HttpHeaders(),
-            ByteArray(0),
-            null
-        )
-
-        assertNull(client.getIssue("XXX-1", config))
+        expectIssueStatus(HttpStatus.FORBIDDEN)
     }
 
     @Test
     fun `Not found returns a null issue`() {
-        val template = mockk<RestTemplate>()
-        val client = JIRAClientImpl(template)
+        expectIssueStatus(HttpStatus.NOT_FOUND)
+    }
+
+    private fun expectIssueStatus(status: HttpStatus) {
+        val builder = restClientBuilder(baseUrl = "http://jira")
+        val server = MockRestServiceServer.bindTo(builder).build()
+        val client = JIRAClientImpl(builder.build())
         val config = JIRAFixtures.jiraConfiguration()
 
-        every {
-            template.getForObject<JsonNode>("/rest/api/2/issue/XXX-1?expand=names")
-        } throws HttpClientErrorException.create(
-            HttpStatus.NOT_FOUND,
-            "Not found",
-            HttpHeaders(),
-            ByteArray(0),
-            null
-        )
+        server.expect(requestTo("http://jira/rest/api/2/issue/XXX-1?expand=names"))
+            .andRespond(withStatus(status))
 
         assertNull(client.getIssue("XXX-1", config))
+        server.verify()
     }
 
     private fun config() = JIRAConfiguration(

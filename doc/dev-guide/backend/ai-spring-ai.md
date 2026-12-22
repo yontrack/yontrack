@@ -39,8 +39,8 @@ What came with it:
 - Two CVE pins went, since Boot 4.2.1 manages fixed versions: the OpenTelemetry BOM (1.67.0; Boot
   manages 1.68.0) and `graphql-java` (25.2; Boot manages 26.2, which shades Guava 33.8.0-jre).
 - `RestTemplate` and `RestTemplateBuilder` are deprecated by Framework 7.1 / Boot 4.2 (removal
-  planned for Framework 8). Yontrack's REST clients (`ontrack-extension-support`, `ontrack-kdsl`)
-  still build on them: the move to `RestClient` is a change of its own, not part of this upgrade.
+  planned for Framework 8). The move of Yontrack's REST clients (`ontrack-extension-support`,
+  `ontrack-kdsl`) to `RestClient` was a change of its own, not part of this upgrade (#2269).
 
 ## Verdict: go, on Spring AI 2.0.x
 

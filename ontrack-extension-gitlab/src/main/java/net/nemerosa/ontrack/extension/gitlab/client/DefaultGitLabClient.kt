@@ -21,7 +21,8 @@ import org.springframework.http.client.ClientHttpResponse
 import org.springframework.http.client.SimpleClientHttpRequestFactory
 import org.springframework.web.client.DefaultResponseErrorHandler
 import org.springframework.web.client.HttpClientErrorException
-import org.springframework.web.client.RestTemplate
+import org.springframework.web.client.RestClient
+import org.springframework.web.util.DefaultUriBuilderFactory
 import org.springframework.web.util.UriComponentsBuilder
 import java.net.HttpURLConnection
 import java.net.URI
@@ -37,7 +38,7 @@ import javax.net.ssl.SSLContext
 import javax.net.ssl.X509TrustManager
 
 /**
- * GitLab client over Spring's [RestTemplate], for both gitlab.com and self-managed instances.
+ * GitLab client over Spring's [RestClient], for both gitlab.com and self-managed instances.
  *
  * It replaces the `gitlab4j-api` client, and with it the whole Jersey stack. Beyond reading like the other
  * SCM clients and being testable with `MockRestServiceServer`, it puts three things under explicit control:
@@ -209,7 +210,7 @@ class DefaultGitLabClient(
 
     override fun createBranch(project: String, sourceBranch: String, newBranch: String): String {
         val created: GitLabBranch = withRateLimit {
-            template.exchange(
+            exchange(
                 projectUri(
                     project,
                     "repository/branches",
@@ -227,7 +228,7 @@ class DefaultGitLabClient(
     override fun deleteBranch(project: String, branch: String) {
         notFoundAsNull {
             withRateLimit {
-                template.exchange(
+                exchange(
                     projectUri(project, "repository/branches/${encodePathSegment(branch)}"),
                     HttpMethod.DELETE,
                     authEntity(),
@@ -251,7 +252,7 @@ class DefaultGitLabClient(
     private fun downloadOnce(project: String, ref: String, path: String): ByteArray? =
         notFoundAsNull {
             withRateLimit {
-                template.exchange(
+                exchange(
                     projectUri(
                         project,
                         "repository/files/${encodePathSegment(path.trimStart('/'))}/raw",
@@ -291,7 +292,7 @@ class DefaultGitLabClient(
             existing?.last_commit_id?.takeIf { it.isNotBlank() }?.let { put("last_commit_id", it) }
         }
         val method = if (existing != null) HttpMethod.PUT else HttpMethod.POST
-        withRateLimit { template.exchange(uri, method, authEntity(body), Void::class.java) }
+        withRateLimit { exchange(uri, method, authEntity(body), Void::class.java) }
     }
 
     /**
@@ -328,7 +329,7 @@ class DefaultGitLabClient(
             if (reviewerIds.isNotEmpty()) put("reviewer_ids", reviewerIds)
         }
         return withRateLimit {
-            template.exchange(
+            exchange(
                 projectUri(project, "merge_requests"),
                 HttpMethod.POST,
                 authEntity(body),
@@ -339,7 +340,7 @@ class DefaultGitLabClient(
 
     override fun approveMergeRequest(project: String, iid: Int) {
         withRateLimit {
-            template.exchange(
+            exchange(
                 projectUri(project, "merge_requests/$iid/approve"),
                 HttpMethod.POST,
                 authEntity(emptyMap<String, Any>()),
@@ -368,7 +369,7 @@ class DefaultGitLabClient(
             if (autoMerge) put("auto_merge", true)
         }
         return withRateLimit {
-            template.exchange(
+            exchange(
                 projectUri(project, "merge_requests/$iid/merge"),
                 HttpMethod.PUT,
                 authEntity(body),
@@ -425,7 +426,7 @@ class DefaultGitLabClient(
             "variables" to variables.map { (key, value) -> mapOf("key" to key, "value" to value) },
         )
         return withRateLimit {
-            template.exchange(
+            exchange(
                 projectUri(project, "pipeline"),
                 HttpMethod.POST,
                 authEntity(body),
@@ -457,14 +458,14 @@ class DefaultGitLabClient(
         uri("/projects/${encodeProjectPath(project)}/$path", *query)
 
     private inline fun <reified T : Any> getForObject(uri: URI): T =
-        withRateLimit { template.exchange(uri, HttpMethod.GET, authEntity(), T::class.java) }.body
+        withRateLimit { exchange(uri, HttpMethod.GET, authEntity(), T::class.java) }.body
             ?: throw GitLabNoResponseException(uri.toString())
 
     /**
      * A single page of a list endpoint, for the calls which only ever want the first one.
      */
     private fun <T> getForList(uri: URI, type: ParameterizedTypeReference<List<T>>): List<T> =
-        withRateLimit { template.exchange(uri, HttpMethod.GET, authEntity(), type) }.body ?: emptyList()
+        withRateLimit { exchange(uri, HttpMethod.GET, authEntity(), type) }.body ?: emptyList()
 
     /**
      * Items of every page, following the `Link` header GitLab sends: several endpoints return no total at
@@ -481,7 +482,7 @@ class DefaultGitLabClient(
         while (page != null && pages < MAX_PAGES) {
             val current = page
             val response: ResponseEntity<List<T>> =
-                withRateLimit { template.exchange(pageUri(first, current), HttpMethod.GET, authEntity(), type) }
+                withRateLimit { exchange(pageUri(first, current), HttpMethod.GET, authEntity(), type) }
             results += response.body ?: emptyList()
             // Strictly forward, so that a server repeating a page number cannot spin this loop
             page = nextPage(response.headers)?.takeIf { it > current }
@@ -625,14 +626,47 @@ class DefaultGitLabClient(
 
     private fun <T : Any> authEntity(body: T): HttpEntity<T> = HttpEntity(body, authHeaders())
 
-    internal val template: RestTemplate by lazy {
+    /**
+     * Builder of the [template], which the tests bind a mock server to before the first call.
+     *
+     * It is not `restClientBuilder()`, whose request factory is detected: this client needs the JDK one,
+     * prepared by [requestFactory]. Every call passes a [URI] built here, so the URI builder factory is
+     * only there to encode as `RestTemplate` did, should a template ever be passed.
+     */
+    internal val templateBuilder: RestClient.Builder by lazy {
         // Fails early, and on the configuration rather than on the first call
         token()
-        RestTemplate(requestFactory()).apply {
-            setMessageConverters(clientMessageConverters())
-            errorHandler = RedirectRejectingErrorHandler()
-        }
+        RestClient.builder()
+            .requestFactory(requestFactory())
+            .messageConverters(clientMessageConverters())
+            .uriBuilderFactory(
+                DefaultUriBuilderFactory().apply {
+                    encodingMode = DefaultUriBuilderFactory.EncodingMode.URI_COMPONENT
+                }
+            )
+            .defaultStatusHandler(RedirectRejectingErrorHandler())
     }
+
+    internal val template: RestClient by lazy {
+        templateBuilder.build()
+    }
+
+    private fun <T : Any> exchange(uri: URI, method: HttpMethod, entity: HttpEntity<*>, type: Class<T>): ResponseEntity<T> =
+        request(uri, method, entity).retrieve().toEntity(type)
+
+    private fun <T : Any> exchange(
+        uri: URI,
+        method: HttpMethod,
+        entity: HttpEntity<*>,
+        type: ParameterizedTypeReference<T>,
+    ): ResponseEntity<T> =
+        request(uri, method, entity).retrieve().toEntity(type)
+
+    private fun request(uri: URI, method: HttpMethod, entity: HttpEntity<*>): RestClient.RequestBodySpec =
+        template.method(method)
+            .uri(uri)
+            .headers { it.addAll(entity.headers) }
+            .apply { entity.body?.let { body(it) } }
 
     /**
      * `SimpleClientHttpRequestFactory` goes through the JDK's `HttpURLConnection`, which reads the JVM proxy

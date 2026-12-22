@@ -8,9 +8,9 @@ import net.nemerosa.ontrack.extension.issues.IssueServiceRegistry
 import net.nemerosa.ontrack.extension.issues.model.ConfiguredIssueService
 import net.nemerosa.ontrack.model.structure.Project
 import net.nemerosa.ontrack.model.structure.PropertyService
-import net.nemerosa.ontrack.extension.support.client.restTemplateBuilder
+import net.nemerosa.ontrack.extension.support.client.restClientBuilder
 import org.springframework.stereotype.Component
-import org.springframework.web.client.getForObject
+import org.springframework.web.client.body
 
 @Component
 class StashConfigurator(
@@ -32,15 +32,15 @@ class StashConfigurator(
 
     override fun getPullRequest(configuration: GitConfiguration, id: Int): GitPullRequest? =
         if (configuration is StashGitConfiguration) {
-            val restTemplate = restTemplateBuilder()
-                .baseUri(configuration.configuration.url)
-                .basicAuthentication(
-                    requireNotNull(configuration.configuration.user) { "Username must not be null" },
-                    requireNotNull(configuration.configuration.password) { "Password must not be null" },
-                )
+            val user = requireNotNull(configuration.configuration.user) { "Username must not be null" }
+            val password = requireNotNull(configuration.configuration.password) { "Password must not be null" }
+            val restClient = restClientBuilder(baseUrl = configuration.configuration.url)
+                .defaultHeaders { it.setBasicAuth(user, password) }
                 .build()
-            val json =
-                restTemplate.getForObject<JsonNode>("rest/api/1.0/projects/${configuration.project}/repos/${configuration.repository}/pull-requests/$id")!!
+            val json = restClient.get()
+                .uri("rest/api/1.0/projects/${configuration.project}/repos/${configuration.repository}/pull-requests/$id")
+                .retrieve()
+                .body<JsonNode>()!!
             GitPullRequest(
                 id = id,
                 key = "PR-$id",

@@ -4,15 +4,14 @@ import tools.jackson.databind.JsonNode
 import net.nemerosa.ontrack.extension.bitbucket.cloud.configuration.BitbucketCloudAuthType
 import net.nemerosa.ontrack.extension.bitbucket.cloud.configuration.BitbucketCloudConfiguration
 import net.nemerosa.ontrack.extension.bitbucket.cloud.model.*
-import net.nemerosa.ontrack.extension.support.client.restTemplateBuilder
+import net.nemerosa.ontrack.extension.support.client.restClientBuilder
 import org.springframework.core.io.ByteArrayResource
-import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
 import org.springframework.util.LinkedMultiValueMap
 import org.springframework.web.client.HttpClientErrorException
 import org.springframework.web.client.RestClientResponseException
-import org.springframework.web.client.RestTemplate
+import org.springframework.web.client.RestClient
 import org.springframework.web.util.UriComponentsBuilder
 import java.net.URI
 import java.time.LocalDateTime
@@ -80,38 +79,44 @@ class DefaultBitbucketCloudClient(
 
     override fun getBranchLastCommit(workspace: String, repository: String, branch: String): String? =
         notFoundAsNull {
-            template.getForObject(
-                repositoryUri(workspace, repository, "refs/branches/$branch"),
-                BitbucketCloudBranch::class.java
-            )?.target?.hash
+            template.get()
+                .uri(repositoryUri(workspace, repository, "refs/branches/$branch"))
+                .retrieve()
+                .body(BitbucketCloudBranch::class.java)
+                ?.target?.hash
         }
 
     override fun createBranch(workspace: String, repository: String, sourceBranch: String, newBranch: String): String {
         val hash = getBranchLastCommit(workspace, repository, sourceBranch)
             ?: throw BitbucketCloudBranchNotFoundException(workspace, repository, sourceBranch)
-        val created = template.postForObject(
-            repositoryUri(workspace, repository, "refs/branches"),
-            mapOf(
-                "name" to newBranch,
-                "target" to mapOf("hash" to hash),
-            ),
-            BitbucketCloudBranch::class.java
-        )
+        val created = template.post()
+            .uri(repositoryUri(workspace, repository, "refs/branches"))
+            .body(
+                mapOf(
+                    "name" to newBranch,
+                    "target" to mapOf("hash" to hash),
+                )
+            )
+            .retrieve()
+            .body(BitbucketCloudBranch::class.java)
         return created?.target?.hash ?: hash
     }
 
     override fun deleteBranch(workspace: String, repository: String, branch: String) {
         notFoundAsNull {
-            template.delete(repositoryUri(workspace, repository, "refs/branches/$branch"))
+            template.delete()
+                .uri(repositoryUri(workspace, repository, "refs/branches/$branch"))
+                .retrieve()
+                .toBodilessEntity()
         }
     }
 
     override fun download(workspace: String, repository: String, ref: String, path: String): ByteArray? =
         notFoundAsNull {
-            template.getForObject(
-                repositoryUri(workspace, repository, "src/$ref/${path.trimStart('/')}"),
-                ByteArray::class.java
-            )
+            template.get()
+                .uri(repositoryUri(workspace, repository, "src/$ref/${path.trimStart('/')}"))
+                .retrieve()
+                .body(ByteArray::class.java)
         }
 
     override fun upload(
@@ -130,14 +135,12 @@ class DefaultBitbucketCloudClient(
                 override fun getFilename(): String = filePath.substringAfterLast('/')
             })
         }
-        val headers = HttpHeaders().apply {
-            contentType = MediaType.MULTIPART_FORM_DATA
-        }
-        template.postForEntity(
-            repositoryUri(workspace, repository, "src"),
-            HttpEntity(body, headers),
-            Void::class.java
-        )
+        template.post()
+            .uri(repositoryUri(workspace, repository, "src"))
+            .contentType(MediaType.MULTIPART_FORM_DATA)
+            .body(body)
+            .retrieve()
+            .toBodilessEntity()
     }
 
     override fun getCommits(
@@ -155,7 +158,7 @@ class DefaultBitbucketCloudClient(
             "pagelen" to minOf(MAX_PAGE_LENGTH, maxCommits).coerceAtLeast(1),
         )
         while (next != null && results.size < maxCommits) {
-            val page = template.getForObject(next, BitbucketCloudCommitList::class.java) ?: break
+            val page = template.get().uri(next).retrieve().body(BitbucketCloudCommitList::class.java) ?: break
             results += page.values.take(maxCommits - results.size)
             next = page.next?.takeIf { it.isNotBlank() }?.let { URI.create(it) }
         }
@@ -164,18 +167,18 @@ class DefaultBitbucketCloudClient(
 
     override fun getCommit(workspace: String, repository: String, commit: String): BitbucketCloudCommit? =
         notFoundAsNull {
-            template.getForObject(
-                repositoryUri(workspace, repository, "commit/$commit"),
-                BitbucketCloudCommit::class.java
-            )
+            template.get()
+                .uri(repositoryUri(workspace, repository, "commit/$commit"))
+                .retrieve()
+                .body(BitbucketCloudCommit::class.java)
         }
 
     override fun getPullRequest(workspace: String, repository: String, id: Int): BitbucketCloudPullRequest? =
         notFoundAsNull {
-            template.getForObject(
-                repositoryUri(workspace, repository, "pullrequests/$id"),
-                BitbucketCloudPullRequest::class.java
-            )
+            template.get()
+                .uri(repositoryUri(workspace, repository, "pullrequests/$id"))
+                .retrieve()
+                .body(BitbucketCloudPullRequest::class.java)
         }
 
     override fun resolveReviewers(workspace: String, reviewers: List<String>): List<String> {
@@ -212,24 +215,26 @@ class DefaultBitbucketCloudClient(
         description: String,
         reviewers: List<String>,
     ): BitbucketCloudPullRequest =
-        template.postForObject(
-            repositoryUri(workspace, repository, "pullrequests"),
-            mapOf(
-                "title" to title,
-                "description" to description,
-                "source" to mapOf("branch" to mapOf("name" to from)),
-                "destination" to mapOf("branch" to mapOf("name" to to)),
-                "reviewers" to reviewers.map { mapOf("uuid" to it) },
-            ),
-            BitbucketCloudPullRequest::class.java
-        ) ?: throw BitbucketCloudNoResponseException("pullrequests")
+        template.post()
+            .uri(repositoryUri(workspace, repository, "pullrequests"))
+            .body(
+                mapOf(
+                    "title" to title,
+                    "description" to description,
+                    "source" to mapOf("branch" to mapOf("name" to from)),
+                    "destination" to mapOf("branch" to mapOf("name" to to)),
+                    "reviewers" to reviewers.map { mapOf("uuid" to it) },
+                )
+            )
+            .retrieve()
+            .body(BitbucketCloudPullRequest::class.java)
+            ?: throw BitbucketCloudNoResponseException("pullrequests")
 
     override fun approvePullRequest(workspace: String, repository: String, id: Int) {
-        template.postForEntity(
-            repositoryUri(workspace, repository, "pullrequests/$id/approve"),
-            null,
-            Void::class.java
-        )
+        template.post()
+            .uri(repositoryUri(workspace, repository, "pullrequests/$id/approve"))
+            .retrieve()
+            .toBodilessEntity()
     }
 
     override fun getPullRequestStatuses(workspace: String, repository: String, id: Int): List<String> =
@@ -247,16 +252,18 @@ class DefaultBitbucketCloudClient(
         closeSourceBranch: Boolean,
     ): BitbucketCloudMergeOutcome =
         try {
-            val response = template.postForEntity(
-                repositoryUri(workspace, repository, "pullrequests/$id/merge"),
-                mapOf(
-                    "type" to "pullrequest_merge_parameters",
-                    "message" to message,
-                    "close_source_branch" to closeSourceBranch,
-                    "merge_strategy" to strategy,
-                ),
-                Void::class.java
-            )
+            val response = template.post()
+                .uri(repositoryUri(workspace, repository, "pullrequests/$id/merge"))
+                .body(
+                    mapOf(
+                        "type" to "pullrequest_merge_parameters",
+                        "message" to message,
+                        "close_source_branch" to closeSourceBranch,
+                        "merge_strategy" to strategy,
+                    )
+                )
+                .retrieve()
+                .toBodilessEntity()
             if (response.statusCode.value() == 202) {
                 BitbucketCloudMergeOutcome.PENDING
             } else {
@@ -285,23 +292,27 @@ class DefaultBitbucketCloudClient(
         if (pipeline != null) {
             target["selector"] = mapOf("type" to "custom", "pattern" to pipeline)
         }
-        return template.postForObject(
-            repositoryUri(workspace, repository, "pipelines/"),
-            mapOf(
-                "target" to target,
-                "variables" to variables.map { (key, value) ->
-                    mapOf("key" to key, "value" to value, "secured" to false)
-                },
-            ),
-            BitbucketCloudPipeline::class.java
-        ) ?: throw BitbucketCloudNoResponseException("pipelines")
+        return template.post()
+            .uri(repositoryUri(workspace, repository, "pipelines/"))
+            .body(
+                mapOf(
+                    "target" to target,
+                    "variables" to variables.map { (key, value) ->
+                        mapOf("key" to key, "value" to value, "secured" to false)
+                    },
+                )
+            )
+            .retrieve()
+            .body(BitbucketCloudPipeline::class.java)
+            ?: throw BitbucketCloudNoResponseException("pipelines")
     }
 
     override fun getPipeline(workspace: String, repository: String, uuid: String): BitbucketCloudPipeline =
-        template.getForObject(
-            repositoryUri(workspace, repository, "pipelines/$uuid"),
-            BitbucketCloudPipeline::class.java
-        ) ?: throw BitbucketCloudNoResponseException("pipelines/$uuid")
+        template.get()
+            .uri(repositoryUri(workspace, repository, "pipelines/$uuid"))
+            .retrieve()
+            .body(BitbucketCloudPipeline::class.java)
+            ?: throw BitbucketCloudNoResponseException("pipelines/$uuid")
 
     /**
      * Items of all the pages, following the absolute `next` links.
@@ -310,7 +321,7 @@ class DefaultBitbucketCloudClient(
         val results = mutableListOf<T>()
         var next: URI? = first
         while (next != null) {
-            val page = template.getForObject(next, pageType.java) ?: break
+            val page = template.get().uri(next).retrieve().body(pageType.java) ?: break
             results += page.values
             next = page.next?.takeIf { it.isNotBlank() }?.let { URI.create(it) }
         }
@@ -363,12 +374,16 @@ class DefaultBitbucketCloudClient(
         get(T::class, path)
 
     private fun <T : Any> get(responseType: KClass<T>, path: String): T =
-        template.getForObject(path, responseType.java) ?: throw BitbucketCloudNoResponseException(path)
+        template.get().uri(path).retrieve().body(responseType.java) ?: throw BitbucketCloudNoResponseException(path)
 
-    internal val template: RestTemplate by lazy {
-        restTemplateBuilder()
-            .baseUri(ROOT_URI)
+    /**
+     * Builder of the [template], which the tests bind a mock server to before the first call.
+     */
+    internal val templateBuilder: RestClient.Builder =
+        restClientBuilder(baseUrl = ROOT_URI)
             .defaultHeader(HttpHeaders.AUTHORIZATION, authorizationHeader(configuration))
-            .build()
+
+    internal val template: RestClient by lazy {
+        templateBuilder.build()
     }
 }

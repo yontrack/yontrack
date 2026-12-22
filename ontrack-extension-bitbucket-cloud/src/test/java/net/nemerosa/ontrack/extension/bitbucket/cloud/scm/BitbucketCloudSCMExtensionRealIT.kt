@@ -17,7 +17,7 @@ import net.nemerosa.ontrack.model.files.downloadDocument
 import net.nemerosa.ontrack.model.structure.Project
 import kotlinx.coroutines.runBlocking
 import org.springframework.beans.factory.annotation.Autowired
-import net.nemerosa.ontrack.extension.support.client.restTemplateBuilder
+import net.nemerosa.ontrack.extension.support.client.restClientBuilder
 import kotlin.test.*
 
 /**
@@ -147,18 +147,21 @@ class BitbucketCloudSCMExtensionRealIT : AbstractBitbucketCloudTestSupport() {
             var prId: Int? = null
             try {
                 scm.upload(branch, base, "yontrack-test/pr.txt", "PR".toByteArray(), "Change for a pull request")
-                val pr = restTemplateBuilder()
-                    .basicAuthentication(env.bot.email, env.bot.token)
+                val pr = restClientBuilder()
+                    .defaultHeaders { it.setBasicAuth(env.bot.email, env.bot.token) }
                     .build()
-                    .postForObject(
-                        "${BitbucketCloudTestRestApi.ROOT}/2.0/repositories/${env.workspace}/${env.repository}/pullrequests",
+                    .post()
+                    .uri("${BitbucketCloudTestRestApi.ROOT}/2.0/repositories/${env.workspace}/${env.repository}/pullrequests")
+                    .body(
                         mapOf(
                             "title" to "Test PR $branch",
                             "source" to mapOf("branch" to mapOf("name" to branch)),
                             "destination" to mapOf("branch" to mapOf("name" to BitbucketCloudTestFixture.MAIN_BRANCH)),
-                        ),
-                        JsonNode::class.java
-                    ) ?: fail("Pull request created")
+                        )
+                    )
+                    .retrieve()
+                    .body(JsonNode::class.java)
+                    ?: fail("Pull request created")
                 val id = pr.path("id").asInt()
                 prId = id
 
