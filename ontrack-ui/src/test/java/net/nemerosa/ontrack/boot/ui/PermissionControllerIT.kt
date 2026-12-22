@@ -45,7 +45,7 @@ class PermissionControllerIT : AbstractWebTestSupport() {
     fun `Listing the global permissions still answers and is reported as deprecated`() {
         val group = doCreateAccountGroupWithGlobalRole(Roles.GLOBAL_PARTICIPANT)
         deprecated("GET /rest/accounts/permissions/globals") {
-            val roles = controller.globalPermissions
+            val roles = controller.getGlobalPermissions()
                 .filter { it.target.type == PermissionTargetType.GROUP && it.target.id == group.id() }
                 .map { it.role.id }
             assertEquals(listOf(Roles.GLOBAL_PARTICIPANT), roles)
@@ -55,7 +55,7 @@ class PermissionControllerIT : AbstractWebTestSupport() {
     @Test
     fun `Listing the global roles still answers and is reported as deprecated`() {
         deprecated("GET /rest/accounts/permissions/globals/roles") {
-            val roles = controller.globalRoles.map { it.id }
+            val roles = controller.getGlobalRoles().map { it.id }
             assertTrue(Roles.GLOBAL_ADMINISTRATOR in roles, "The administrator role is listed")
         }
     }
@@ -90,7 +90,7 @@ class PermissionControllerIT : AbstractWebTestSupport() {
     @Test
     fun `Listing the project roles still answers and is reported as deprecated`() {
         deprecated("GET /rest/accounts/permissions/projects/roles") {
-            val roles = controller.projectRoles.map { it.id }
+            val roles = controller.getProjectRoles().map { it.id }
             assertTrue(Roles.PROJECT_OWNER in roles, "The owner role is listed")
         }
     }
