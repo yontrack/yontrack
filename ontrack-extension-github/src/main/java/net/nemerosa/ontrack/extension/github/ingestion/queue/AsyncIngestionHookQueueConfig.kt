@@ -64,12 +64,12 @@ class AsyncIngestionHookQueueConfig(
         return Declarables(declarables)
     }
 
-    /**
-     * Durable queue (kept alive for reprocessing), with one consumer at a time
-     */
-    private fun queue(name: String): Queue = QueueBuilder.durable(name).singleActiveConsumer().build()
-
     companion object {
+
+        /**
+         * Durable queue (kept alive for reprocessing), with one consumer at a time
+         */
+        internal fun queue(name: String): Queue = QueueBuilder.durable(name).singleActiveConsumer().build()
 
         /**
          * Getting the routing key for a given payload
