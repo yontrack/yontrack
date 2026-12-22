@@ -419,7 +419,8 @@ The `schedule` alias sets the
 [validation schedule](../generated/properties/property-net.nemerosa.ontrack.extension.general.ValidationSchedulePropertyType.md)
 of a validation which runs again and again against the same build, like a soak test every 15 minutes. On the
 branch page, its cell then counts the earlier warnings and failures, and its hover card shows the run history and
-the next expected run.
+the next expected run. After two missed scheduled runs, it is
+[stuck](../concepts/branch-views/index.md#in-flight-and-stuck-validations).
 
 The schedule is a cron expression: 5 fields (minute, hour, day of month, month, day of week) as in most CI tools,
 6 fields (seconds first), or a macro such as `@daily`. It is read with the rules of Spring's cron expressions: one

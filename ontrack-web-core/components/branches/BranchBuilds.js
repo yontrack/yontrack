@@ -23,6 +23,7 @@ import AssistedBadge from "@components/extension/scm/assistants/AssistedBadge";
 import ActorBadge from "@components/common/actors/ActorBadge";
 import {AutoRefreshButton} from "@components/common/AutoRefresh";
 import {createRowSelectionGuard} from "@components/branches/buildRowSelection";
+import BuildExpectationLabel from "@components/branches/BuildExpectationLabel";
 
 const {Column} = Table;
 
@@ -279,6 +280,8 @@ export default function BranchBuilds({
                                     entityId={build.id}
                                     href={buildUri(build)}
                                 />
+                                {/* Validations in flight or stuck (#2283) */}
+                                <BuildExpectationLabel build={build}/>
                             </BuildBox>
                         }
                     />

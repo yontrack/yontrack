@@ -1,4 +1,5 @@
 import {Popover} from "antd";
+import {FaHourglassHalf} from "react-icons/fa";
 import Link from "next/link";
 import {promotionLevelUri} from "@components/common/Links";
 import {PromotionLevelImage} from "@components/promotionLevels/PromotionLevelImage";
@@ -19,7 +20,8 @@ import {
  *
  * Missing, the dashed outline is what marks the state, and the greying is what makes it visible at a
  * glance. Failed (a required validation did not pass, #2280), the medal is in a red ring with a ✕
- * badge, the badge carrying the meaning without the colour.
+ * badge, the badge carrying the meaning without the colour. Blocked (a required validation is stuck, #2283),
+ * an amber ring with an hourglass badge; pending (one is in flight), the dashed outline in blue.
  *
  * @param build Build
  * @param promotionLevel Promotion level the build does not have
@@ -28,6 +30,7 @@ import {
 export default function NotGrantedPromotionStep({build, promotionLevel, state = DEFAULT_NOT_GRANTED_STATE}) {
     const display = notGrantedPromotionState(state) ?? notGrantedPromotionState(DEFAULT_NOT_GRANTED_STATE)
     const failed = state === 'FAILED'
+    const blocked = state === 'BLOCKED'
     // The popover opens with its content, not before (#2190)
     const popover = useLoadedPopover()
     const autoPromotion = useBuildAutoPromotionConditions(build.id, promotionLevel.id, {condition: popover.requested})
@@ -66,6 +69,14 @@ export default function NotGrantedPromotionStep({build, promotionLevel, state = 
                         aria-hidden="true"
                         data-testid={`branch-promotion-level-failed-badge-${build.id}-${promotionLevel.id}`}
                     >✕</span>
+                }
+                {
+                    blocked &&
+                    <span
+                        className="ot-promotion-blocked-badge"
+                        aria-hidden="true"
+                        data-testid={`branch-promotion-level-blocked-badge-${build.id}-${promotionLevel.id}`}
+                    ><FaHourglassHalf focusable="false"/></span>
                 }
             </Link>
         </Popover>

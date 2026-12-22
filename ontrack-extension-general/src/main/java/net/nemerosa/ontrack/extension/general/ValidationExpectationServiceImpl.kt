@@ -1,0 +1,51 @@
+package net.nemerosa.ontrack.extension.general
+
+import net.nemerosa.ontrack.common.Time
+import net.nemerosa.ontrack.model.security.ProjectView
+import net.nemerosa.ontrack.model.security.SecurityService
+import net.nemerosa.ontrack.model.structure.Branch
+import net.nemerosa.ontrack.model.structure.PropertyService
+import net.nemerosa.ontrack.model.structure.StructureService
+import org.springframework.stereotype.Service
+
+@Service
+class ValidationExpectationServiceImpl(
+    private val securityService: SecurityService,
+    private val structureService: StructureService,
+    private val propertyService: PropertyService,
+    private val validationExpectationRepository: ValidationExpectationRepository,
+) : ValidationExpectationService {
+
+    override fun getBranchExpectations(branch: Branch): BranchValidationExpectations {
+        securityService.checkProjectFunction(branch, ProjectView::class.java)
+        val builds = validationExpectationRepository.getLatestBuilds(branch.id(), ValidationExpectations.TRACKED_BUILDS)
+        if (builds.isEmpty()) {
+            return BranchValidationExpectations(emptyMap())
+        }
+        val runs = validationExpectationRepository.getRunTimes(branch.id(), builds.minOf { it.id })
+        val validationStamps = structureService.getValidationStampListForBranch(branch.id)
+        val promotionLevels = structureService.getPromotionLevelListForBranch(branch.id)
+        // Names of the auto-promoted levels requiring each stamp
+        val requiredBy = mutableMapOf<Int, MutableList<String>>()
+        promotionLevels.forEach { pl ->
+            val property = propertyService.getPropertyValue(pl, AutoPromotionPropertyType::class.java)
+            if (property != null && !property.isEmpty()) {
+                AutoPromotionEffectivePrerequisites.of(property, validationStamps, promotionLevels)
+                    .validationStamps
+                    .forEach { vs -> requiredBy.getOrPut(vs.id()) { mutableListOf() } += pl.name }
+            }
+        }
+        val stamps = validationStamps.map { vs ->
+            ExpectedStamp(
+                id = vs.id(),
+                requiredBy = requiredBy[vs.id()] ?: emptyList(),
+                // A stored schedule which no longer parses is ignored, rather than failing the branch
+                schedule = propertyService.getPropertyValue(vs, ValidationSchedulePropertyType::class.java)
+                    ?.let { runCatching { it.schedule() }.getOrNull() },
+            )
+        }
+        return BranchValidationExpectations(
+            ValidationExpectations.compute(Time.now(), builds, runs, stamps)
+        )
+    }
+}

@@ -50,6 +50,23 @@ describe('the medal of a promotion not granted', () => {
         expect(screen.getByTestId('branch-promotion-level-failed-badge-10-2')).toHaveTextContent('✕')
     })
 
+    it('is drawn blocked, with an hourglass badge, when a required validation is stuck (#2283)', () => {
+        render(<NotGrantedPromotionStep build={build} promotionLevel={silver} state="BLOCKED"/>)
+        const trigger = screen.getByTestId('branch-promotion-level-trigger-10-2')
+        expect(trigger).toHaveAttribute('aria-label', 'SILVER: blocked')
+        expect(trigger).toHaveClass('ot-promotion-blocked')
+        expect(screen.getByTestId('branch-promotion-level-blocked-badge-10-2')).toBeInTheDocument()
+        expect(screen.queryByTestId('branch-promotion-level-failed-badge-10-2')).toBeNull()
+    })
+
+    it('is drawn pending, without a badge, when a required validation is in flight (#2283)', () => {
+        render(<NotGrantedPromotionStep build={build} promotionLevel={silver} state="PENDING"/>)
+        const trigger = screen.getByTestId('branch-promotion-level-trigger-10-2')
+        expect(trigger).toHaveAttribute('aria-label', 'SILVER: pending')
+        expect(trigger).toHaveClass('ot-promotion-pending')
+        expect(screen.queryByTestId('branch-promotion-level-blocked-badge-10-2')).toBeNull()
+    })
+
     it('is drawn missing while its state is not known', () => {
         render(<NotGrantedPromotionStep build={build} promotionLevel={silver}/>)
         expect(screen.getByTestId('branch-promotion-level-trigger-10-2')).toHaveAttribute('aria-label', 'SILVER: missing')
@@ -66,6 +83,14 @@ describe('the title of the popover of a promotion not granted', () => {
     it('shows the missing state', () => {
         render(<NotGrantedPromotionLevelTitle promotionLevel={silver} state="MISSING"/>)
         expect(screen.getByTestId('promotion-level-not-granted-state-2')).toHaveTextContent('Missing')
+    })
+
+    it('shows the blocked and pending states (#2283)', () => {
+        const {unmount} = render(<NotGrantedPromotionLevelTitle promotionLevel={silver} state="BLOCKED"/>)
+        expect(screen.getByTestId('promotion-level-not-granted-state-2')).toHaveTextContent('Blocked')
+        unmount()
+        render(<NotGrantedPromotionLevelTitle promotionLevel={silver} state="PENDING"/>)
+        expect(screen.getByTestId('promotion-level-not-granted-state-2')).toHaveTextContent('Pending')
     })
 
     it('says "Not granted" when the state is not known', () => {

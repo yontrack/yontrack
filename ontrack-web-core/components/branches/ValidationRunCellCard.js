@@ -1,4 +1,5 @@
-import {useEffect, useState} from "react";
+import {useCallback, useState} from "react";
+import {useEscapeToClose} from "@components/common/useEscapeToClose";
 import {Popover, Space, theme, Typography} from "antd";
 import Link from "next/link";
 import {FaArrowRight} from "react-icons/fa";
@@ -18,6 +19,7 @@ import {
     useValidationRunCellRunData,
 } from "@components/branches/ValidationRunCellRunData";
 import {findingsCountText} from "@components/extension/findings/findingsModel";
+import {StateSection} from "@components/branches/ValidationRunCellState";
 
 /**
  * Header: the stamp and its description, the status of the latest run, the build and the time of
@@ -107,11 +109,12 @@ function FooterSection({run, runData}) {
 
 /**
  * The sections of the card, in their order of display. Each one returns `null` when it has
- * nothing to show, and is then not drawn. The State section (#2283, #2284) comes with its own
- * issues, at its place in this list: Header, State, Run, Run data, History, Footer.
+ * nothing to show, and is then not drawn: Header, State (#2283, and #2284 to come), Run, Run data,
+ * History, Footer.
  */
 const SECTIONS = [
     HeaderSection,
+    StateSection,
     RunSection,
     RunDataSection,
     HistorySection,
@@ -135,11 +138,12 @@ const SECTIONS = [
  * @param validationStamp Validation stamp of the cell
  * @param run Latest run of the stamp for the build
  * @param runStatusCounts Counts of the runs of the build for the stamp, per last status, if loaded
+ * @param expectation Expectation of the validation for the build (#2283), if any
  * @param onAllRuns Opens the list of all the runs of the build for the stamp
  * @param hidden Whether the card must stay closed
  * @param children Trigger of the card
  */
-export default function ValidationRunCellCard({build, validationStamp, run, runStatusCounts, onAllRuns, hidden, children}) {
+export default function ValidationRunCellCard({build, validationStamp, run, runStatusCounts, expectation, onAllRuns, hidden, children}) {
     const popover = useLoadedPopover()
     const {history, finished: historyLoaded} = useValidationRunCellHistory({
         build,
@@ -155,6 +159,7 @@ export default function ValidationRunCellCard({build, validationStamp, run, runS
     const popoverProps = popover.props(loaded)
 
     const [open, setOpen] = useState(false)
+    const closeCard = useCallback(() => setOpen(false), [])
 
     // The card closes when the quick transition opens, and stays closed after it: until the
     // trigger is hovered or focused again. Adjusted during the render, not in an effect.
@@ -166,14 +171,7 @@ export default function ValidationRunCellCard({build, validationStamp, run, runS
 
     // Escape dismisses the card wherever the focus is: a card opened by the pointer too (WCAG 1.4.13)
     const shown = open && !hidden
-    useEffect(() => {
-        if (!shown) return undefined
-        const onKeyDown = (e) => {
-            if (e.key === 'Escape') setOpen(false)
-        }
-        document.addEventListener('keydown', onKeyDown)
-        return () => document.removeEventListener('keydown', onKeyDown)
-    }, [shown])
+    useEscapeToClose(shown, closeCard)
 
     // The card is drawn above a dialog: it closes before opening the list of all the runs
     const openAllRuns = () => {
@@ -208,6 +206,7 @@ export default function ValidationRunCellCard({build, validationStamp, run, runS
                                 validationStamp={validationStamp}
                                 run={run}
                                 runStatusCounts={runStatusCounts}
+                                expectation={expectation}
                                 history={history}
                                 runData={runData}
                                 onAllRuns={openAllRuns}

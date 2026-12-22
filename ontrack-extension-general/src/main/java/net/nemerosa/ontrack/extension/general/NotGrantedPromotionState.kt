@@ -12,7 +12,8 @@ import net.nemerosa.ontrack.model.structure.PromotionLevel
  */
 @APIDescription(
     "State of an auto-promoted level which a build does not have, the first of these values which applies: " +
-            "FAILED when the latest run of a required validation does not pass, MISSING otherwise."
+            "FAILED when the latest run of a required validation does not pass, BLOCKED when a required validation " +
+            "is stuck, PENDING when a required validation is in flight, MISSING otherwise."
 )
 enum class NotGrantedPromotionState {
 
@@ -21,6 +22,16 @@ enum class NotGrantedPromotionState {
      * promotion.
      */
     FAILED,
+
+    /**
+     * A required validation is expected and stuck (#2283).
+     */
+    BLOCKED,
+
+    /**
+     * A required validation is expected and in flight (#2283).
+     */
+    PENDING,
 
     /**
      * Anything else: a required validation which has not run yet, or a required promotion which the
@@ -33,7 +44,12 @@ enum class NotGrantedPromotionState {
          * State of a promotion not granted, from the state of its required validations.
          */
         fun of(validationStamps: List<AutoPromotionValidationStampCondition>): NotGrantedPromotionState =
-            if (validationStamps.any { it.failed }) FAILED else MISSING
+            when {
+                validationStamps.any { it.failed } -> FAILED
+                validationStamps.any { it.expectation == ValidationExpectationState.STUCK } -> BLOCKED
+                validationStamps.any { it.expectation == ValidationExpectationState.IN_FLIGHT } -> PENDING
+                else -> MISSING
+            }
     }
 }
 

@@ -10,6 +10,9 @@ import ValidationRunHistoryDialog, {
 } from "@components/validationRuns/ValidationRunHistoryDialog";
 import {earlierCounts, earlierCountsText} from "@components/branches/validationRunHistory";
 import {BUCKET_COLORS} from "@components/branches/ValidationRunCellHistory";
+import {EXPECTATION_DISPLAY, expectationOf} from "@components/branches/validationExpectations";
+import ValidationExpectationIcon, {ValidationExpectationStuckBadge} from "@components/branches/ValidationExpectationIcon";
+import ValidationExpectationCellCard from "@components/branches/ValidationExpectationCellCard";
 
 /**
  * A count badge on a corner of the status icon (#2278)
@@ -55,6 +58,15 @@ export default function ValidationRunCell({build, validationStamp, onChange}) {
         {warning: 0, failed: 0}
     const earlierText = earlierCountsText(earlier)
 
+    // Expected and not reported (#2283) - or, with a run, a continuous stamp which missed its scheduled runs
+    const expectation = expectationOf(build, validationStamp.id)
+    const expectationLabel = expectation ? EXPECTATION_DISPLAY[expectation.state].label.toLowerCase() : null
+    const label = run ?
+        `${validationStamp.name} \u2014 ${run.lastStatus.statusID.name}` +
+        `${earlierText ? `, ${earlierText}` : ''}` +
+        `${expectation?.state === 'STUCK' ? ', stuck' : ''}` :
+        undefined
+
     const historyDialog = useValidationRunHistoryDialog()
 
     const buildValidateDialog = useBuildValidateDialog({
@@ -72,9 +84,38 @@ export default function ValidationRunCell({build, validationStamp, onChange}) {
 
     return (
         <>
+            {/* Not run, but expected (#2283) */}
+            {
+                !run && expectation && <>
+                    <ValidationExpectationCellCard
+                        build={build}
+                        validationStamp={validationStamp}
+                        expectation={expectation}
+                    >
+                        {/* Full opacity, unlike the faded mark of a cell never run: the state has to read */}
+                        <span
+                            tabIndex={0}
+                            onClick={createValidation}
+                            style={{
+                                display: 'inline-flex',
+                                verticalAlign: 'middle',
+                                cursor: isAuthorized(build, 'build', 'validate') ? 'pointer' : undefined,
+                            }}
+                        >
+                            <ValidationExpectationIcon
+                                state={expectation.state}
+                                label={`${validationStamp.name}: ${expectationLabel}`}
+                                testId={`validation-expectation-${expectation.state.toLowerCase()}-${build.id}-${validationStamp.id}`}
+                                hourglassTestId={`validation-expectation-hourglass-${build.id}-${validationStamp.id}`}
+                            />
+                        </span>
+                    </ValidationExpectationCellCard>
+                    <BuildValidateDialog buildValidateDialog={buildValidateDialog}/>
+                </>
+            }
             {/* Not run */}
             {
-                !run && <>
+                !run && !expectation && <>
                     <ValidationRunStatusNone
                         disabled={!isAuthorized(build, 'build', 'validate')}
                         onClick={createValidation}
@@ -86,7 +127,7 @@ export default function ValidationRunCell({build, validationStamp, onChange}) {
             {
                 run && <ValidationRunQuickTransition
                     run={run}
-                    label={`${validationStamp.name} \u2014 ${run.lastStatus.statusID.name}${earlierText ? `, ${earlierText}` : ''}`}
+                    label={label}
                     onChange={onChange}
                     // The hover card steps aside while the quick-transition popover is open
                     wrapTrigger={(trigger, {open}) =>
@@ -95,6 +136,7 @@ export default function ValidationRunCell({build, validationStamp, onChange}) {
                             validationStamp={validationStamp}
                             run={run}
                             runStatusCounts={validation.runStatusCounts}
+                            expectation={expectation}
                             onAllRuns={() => historyDialog.start({id: run.id})}
                             hidden={open}
                         >
@@ -125,6 +167,12 @@ export default function ValidationRunCell({build, validationStamp, onChange}) {
                                 color={BUCKET_COLORS.failed}
                                 corner="right"
                                 testId={`validation-run-cell-badge-failed-${build.id}-${validationStamp.id}`}
+                            />
+                        }
+                        {
+                            expectation?.state === 'STUCK' &&
+                            <ValidationExpectationStuckBadge
+                                testId={`validation-expectation-hourglass-${build.id}-${validationStamp.id}`}
                             />
                         }
                     </span>

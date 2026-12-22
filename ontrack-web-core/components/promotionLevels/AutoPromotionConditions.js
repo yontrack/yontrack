@@ -1,4 +1,5 @@
 import {Space, Spin, Tag, Typography} from "antd";
+import {EXPECTATION_DISPLAY} from "@components/branches/validationExpectations";
 import Link from "next/link";
 import {gql} from "graphql-request";
 import {useQuery} from "@components/services/GraphQL";
@@ -110,7 +111,7 @@ function PromotionLevelRow({promotionLevel}) {
 }
 
 function ValidationStampCondition({condition}) {
-    const {validationStamp, lastRun, failed} = condition
+    const {validationStamp, lastRun, failed, expectation} = condition
     const stamp = <ValidationStamp
         validationStamp={validationStamp}
         displayLink={false}
@@ -134,7 +135,17 @@ function ValidationStampCondition({condition}) {
                 </Link> :
                 <Space size={8}>
                     <span style={{opacity: 0.5}}>{stamp}</span>
-                    <Tag>Not run</Tag>
+                    {
+                        // Expected and not reported yet (#2283)
+                        expectation ?
+                            <Tag
+                                color={EXPECTATION_DISPLAY[expectation].color}
+                                data-testid={`auto-promotion-vs-${expectation.toLowerCase().replace('_', '-')}-${validationStamp.name}`}
+                            >
+                                {EXPECTATION_DISPLAY[expectation].label}
+                            </Tag> :
+                            <Tag>Not run</Tag>
+                    }
                 </Space>
         }
     </span>
@@ -176,6 +187,7 @@ const buildConditionsFields = `
         validationStamp { ${entityFields} }
         passed
         failed
+        expectation
         lastRun {
             id
             lastStatus {

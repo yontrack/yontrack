@@ -346,7 +346,7 @@ class AutoPromotionConditionsGraphQLIT : AbstractQLKTITSupport() {
         buildConditions(build, pl).path("state").takeUnless { it.isNull }?.asString()
 
     @Test
-    fun `A promotion not granted is missing while a required validation has not run`() {
+    fun `A promotion not granted is pending while a required validation has not reported on the latest build`() {
         project {
             branch {
                 val unit = validationStamp("UNIT.TESTS")
@@ -355,7 +355,8 @@ class AutoPromotionConditionsGraphQLIT : AbstractQLKTITSupport() {
                 silver.autoPromote(AutoPromotionProperty(emptyList(), ".*TESTS", "", emptyList()))
                 build {
                     validate(unit)
-                    assertEquals("MISSING", state(this, silver))
+                    // INTEGRATION.TESTS is required and not reported yet: in flight (#2283)
+                    assertEquals("PENDING", state(this, silver))
                 }
             }
         }
@@ -373,7 +374,7 @@ class AutoPromotionConditionsGraphQLIT : AbstractQLKTITSupport() {
                     validate(unit, ValidationRunStatusID.STATUS_FAILED)
                     assertEquals("FAILED", state(this, silver))
                     validate(unit)
-                    assertEquals("MISSING", state(this, silver), "Fixed by its last run")
+                    assertEquals("PENDING", state(this, silver), "Fixed by its last run, INTEGRATION.TESTS still in flight")
                 }
             }
         }
@@ -389,7 +390,8 @@ class AutoPromotionConditionsGraphQLIT : AbstractQLKTITSupport() {
                 silver.autoPromote(AutoPromotionProperty(emptyList(), ".*TESTS", "SLOW.*", emptyList()))
                 build {
                     validate(slow, ValidationRunStatusID.STATUS_FAILED)
-                    assertEquals("MISSING", state(this, silver))
+                    // Not failed: UNIT.TESTS, the only required validation, is in flight (#2283)
+                    assertEquals("PENDING", state(this, silver))
                 }
             }
         }

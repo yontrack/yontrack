@@ -8,6 +8,7 @@ class AutoPromotionConditionsServiceImpl(
     private val propertyService: PropertyService,
     private val structureService: StructureService,
     private val validationRunService: ValidationRunService,
+    private val validationExpectationService: ValidationExpectationService,
 ) : AutoPromotionConditionsService {
 
     override fun getConditions(promotionLevel: PromotionLevel): AutoPromotionConditions? =
@@ -34,8 +35,12 @@ class AutoPromotionConditionsServiceImpl(
         }
     }
 
-    override fun getNotGrantedPromotions(build: Build): List<NotGrantedPromotion> {
+    override fun getNotGrantedPromotions(
+        build: Build,
+        expectations: BranchValidationExpectations?,
+    ): List<NotGrantedPromotion> {
         val branchId = build.branch.id
+        val actualExpectations by lazy { expectations ?: validationExpectationService.getBranchExpectations(build.branch) }
         // Read once for all the levels of the branch
         val branchValidationStamps = structureService.getValidationStampListForBranch(branchId)
         val branchPromotionLevels = structureService.getPromotionLevelListForBranch(branchId)
@@ -48,7 +53,7 @@ class AutoPromotionConditionsServiceImpl(
                         // Only the validations decide the state: the required promotions are not read
                         NotGrantedPromotion(
                             promotionLevel = promotionLevel,
-                            state = NotGrantedPromotionState.of(validationStampConditions(build, effective)),
+                            state = NotGrantedPromotionState.of(validationStampConditions(build, effective, actualExpectations)),
                         )
                     }
             }
@@ -60,7 +65,12 @@ class AutoPromotionConditionsServiceImpl(
         granted: Boolean,
     ): AutoPromotionBuildConditions {
         val (property, effective) = effectiveProperty
-        val validationStamps = validationStampConditions(build, effective)
+        val validationStamps = validationStampConditions(
+            build,
+            effective,
+            // Granted or not, so that a validation reads the same in every popover (#2283)
+            validationExpectationService.getBranchExpectations(build.branch),
+        )
         return AutoPromotionBuildConditions(
             include = property.include,
             exclude = property.exclude,
@@ -80,6 +90,7 @@ class AutoPromotionConditionsServiceImpl(
     private fun validationStampConditions(
         build: Build,
         effective: AutoPromotionEffectivePrerequisites,
+        expectations: BranchValidationExpectations,
     ): List<AutoPromotionValidationStampCondition> =
         effective.validationStamps.map { vs ->
             AutoPromotionValidationStampCondition(
@@ -92,6 +103,7 @@ class AutoPromotionConditionsServiceImpl(
                 ).firstOrNull(),
                 // Same rule as the auto promotion itself
                 passed = validationRunService.isValidationRunPassedForAutoPromotion(build, vs),
+                expectation = expectations.stateOf(build, vs.id()),
             )
         }
 

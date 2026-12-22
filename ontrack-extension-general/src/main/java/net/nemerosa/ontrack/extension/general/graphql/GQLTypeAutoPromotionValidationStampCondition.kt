@@ -23,5 +23,6 @@ class GQLTypeAutoPromotionValidationStampCondition : GQLType {
                 AutoPromotionValidationStampCondition::failed,
                 "Does the latest run not count as passed for the auto promotion? False when the validation never ran."
             )
+            .enumField(AutoPromotionValidationStampCondition::expectation)
             .build()
 }

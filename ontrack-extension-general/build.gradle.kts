@@ -7,6 +7,7 @@ dependencies {
     api(project(":ontrack-extension-support"))
 
     implementation(project(":ontrack-ui-graphql"))
+    implementation(project(":ontrack-repository-support"))
     implementation("org.apache.commons:commons-lang3")
     implementation(project(":ontrack-extension-casc"))
     implementation(project(":ontrack-extension-config"))

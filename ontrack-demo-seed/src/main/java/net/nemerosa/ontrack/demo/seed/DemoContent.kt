@@ -101,6 +101,12 @@ object DemoContent {
      */
     const val MAINTENANCE = "release-1.3"
 
+    /**
+     * A feature branch of [SERVICE] whose latest build is waiting for [INTEGRATION_TESTS], which never
+     * reported: the validation is stuck and SILVER, which requires it, blocked (#2283).
+     */
+    const val STUCK_BRANCH = "feature-visit-reminders"
+
     const val BRONZE = "BRONZE"
     const val SILVER = "SILVER"
     const val GOLD = "GOLD"
@@ -1305,6 +1311,40 @@ object DemoContent {
                         commits = listOf(
                             priyaNair.wrote("feat(security): make the session cookie lifetime configurable"),
                         ),
+                    ),
+                ),
+            ),
+            // #2283 - the integration environment of this branch went down after its sixth build: the
+            // tests of the seventh never reported. Six builds ran them, three hours after their creation,
+            // which is what the server learns the limit from - 1.5 x 3 h - and the seventh is older than
+            // that from the moment it is seeded: its tests are stuck, whenever the demo is looked at, and
+            // SILVER, which requires them, is blocked. Off the curated branches, so that their stories
+            // are unchanged.
+            BranchSpec(
+                name = STUCK_BRANCH,
+                description = "Reminders of the next visit, by e-mail. Its integration environment is down.",
+                promotionLevels = listOf(bronze, silverAuto),
+                validationStamps = listOf(buildStamp, unitTests, integrationTests),
+                builds = (1..6).map { n ->
+                    BuildSpec(
+                        name = "$n",
+                        description = "Visit reminders, step $n.",
+                        creation = DaysAgo(14L - 2 * n),
+                        promotionLevels = listOf(BRONZE, SILVER),
+                        validations = listOf(
+                            ValidationSpec(BUILD, PASSED),
+                            ValidationSpec(UNIT_TESTS, PASSED),
+                            ValidationSpec(INTEGRATION_TESTS, PASSED),
+                        ),
+                    )
+                } + BuildSpec(
+                    name = "7",
+                    description = "Reminders sent in the language of the owner. The integration tests never reported.",
+                    creation = HoursAgo(8),
+                    promotionLevels = listOf(BRONZE),
+                    validations = listOf(
+                        ValidationSpec(BUILD, PASSED),
+                        ValidationSpec(UNIT_TESTS, PASSED),
                     ),
                 ),
             ),

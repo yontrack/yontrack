@@ -1,0 +1,167 @@
+import "@testing-library/jest-dom"
+import {act, fireEvent, render, screen, within} from "@testing-library/react"
+
+// antd reads the responsive breakpoints; jsdom ships no `matchMedia`.
+Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: jest.fn().mockImplementation(query => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addListener: jest.fn(),
+        removeListener: jest.fn(),
+        addEventListener: jest.fn(),
+        removeEventListener: jest.fn(),
+        dispatchEvent: jest.fn(),
+    })),
+})
+
+/**
+ * Cells of validations which a build is expected to get and which have not reported (#2283): their
+ * look, their accessible name and the State section of their hover card.
+ */
+
+// History (#2278) and run data (#2279) loaded by the hover card, set by the tests which need them
+let mockHistory = null
+let mockRunData = null
+
+jest.mock("../../../components/services/GraphQL", () => ({
+    useQuery: (query, {initialData = null, condition = true} = {}) => ({
+        data: condition ?
+            ((String(query).includes('ValidationRunCellRunData') ? mockRunData : mockHistory) ?? initialData) :
+            initialData,
+        loading: false,
+        error: null,
+        finished: condition,
+    }),
+    callGraphQL: jest.fn(),
+}))
+
+jest.mock("../../../components/validationRuns/ValidationRunHistoryDialog", () => ({
+    __esModule: true,
+    useValidationRunHistoryDialog: () => ({start: jest.fn()}),
+    default: () => null,
+}))
+
+jest.mock("../../../components/builds/BuildValidateDialog", () => ({
+    __esModule: true,
+    useBuildValidateDialog: () => ({start: jest.fn()}),
+    default: () => null,
+}))
+
+jest.mock("../../../components/common/actors/ActorBadge", () => ({
+    __esModule: true,
+    default: ({signature, prefix}) => <span>{prefix} {signature.user}</span>,
+}))
+
+import ValidationRunCell from "@components/branches/ValidationRunCell"
+import {RefDataContext} from "@components/providers/RefDataProvider"
+
+const validationRunStatuses = {
+    getAccessibleStatuses: () => [],
+    roots: [],
+    list: [],
+}
+
+const validationStamp = {id: 10, name: 'security-scan', image: false, description: 'Scans the image'}
+
+const expectation = {
+    validationStampId: 10,
+    state: 'IN_FLIGHT',
+    requiredBy: ['SILVER'],
+    historyRuns: 6,
+    historyBuilds: 7,
+    elapsedMinutes: 23,
+    limitMinutes: 30,
+    limitBuilds: 6,
+    missedScheduledRuns: null,
+}
+
+const buildWith = (expectations, validationRuns = []) => ({
+    id: 1,
+    name: '1.2.3',
+    validations: [{validationStamp, validationRuns}],
+    validationExpectations: expectations,
+    authorizations: [],
+})
+
+const renderCell = (build) => render(
+    <RefDataContext.Provider value={{validationRunStatuses}}>
+        <ValidationRunCell build={build} validationStamp={validationStamp}/>
+    </RefDataContext.Provider>
+)
+
+const elapse = () => act(() => {
+    jest.advanceTimersByTime(1000)
+})
+
+beforeEach(() => {
+    jest.useFakeTimers()
+})
+
+afterEach(() => {
+    jest.useRealTimers()
+})
+
+describe('an expected validation which has not reported', () => {
+
+    it('is drawn in flight, without an hourglass', () => {
+        renderCell(buildWith([expectation]))
+        const cell = screen.getByRole('img', {name: 'security-scan: in flight'})
+        expect(cell).toHaveAttribute('data-testid', 'validation-expectation-in_flight-1-10')
+        expect(screen.queryByTestId('validation-expectation-hourglass-1-10')).not.toBeInTheDocument()
+    })
+
+    it('is drawn stuck, with an hourglass', () => {
+        renderCell(buildWith([{...expectation, state: 'STUCK', elapsedMinutes: 130}]))
+        expect(screen.getByRole('img', {name: 'security-scan: stuck'})).toBeInTheDocument()
+        expect(screen.getByTestId('validation-expectation-hourglass-1-10')).toBeInTheDocument()
+    })
+
+    it('says in its hover card why it is expected, how long it waits and its limit', () => {
+        renderCell(buildWith([{...expectation, state: 'STUCK', elapsedMinutes: 130}]))
+        fireEvent.mouseEnter(screen.getByRole('img', {name: 'security-scan: stuck'}))
+        elapse()
+        const state = screen.getByTestId('validation-run-cell-card-state')
+        expect(state).toHaveTextContent('Stuck')
+        expect(state).toHaveTextContent('Required by SILVER · ran on 6 of the last 7 builds')
+        expect(state).toHaveTextContent('Waiting for 2 h 10 min')
+        expect(state).toHaveTextContent('Limit 30 min, learned from 6 builds')
+    })
+
+    it('says when no limit is learned yet', () => {
+        renderCell(buildWith([{...expectation, limitMinutes: null, limitBuilds: 2}]))
+        fireEvent.mouseEnter(screen.getByRole('img', {name: 'security-scan: in flight'}))
+        elapse()
+        expect(screen.getByTestId('validation-run-cell-card-state')).toHaveTextContent('No limit yet (fewer than 5 builds)')
+    })
+
+    it('is drawn as a plain cell when not expected', () => {
+        renderCell(buildWith([]))
+        expect(screen.queryByRole('img', {name: /in flight|stuck/})).not.toBeInTheDocument()
+    })
+})
+
+describe('a continuous validation which missed its scheduled runs', () => {
+
+    const run = {
+        id: 42,
+        runInfo: {runTime: 65},
+        lastStatus: {
+            creation: {time: '2026-12-01T10:00:00Z', user: 'admin'},
+            description: null,
+            statusID: {id: 'PASSED', name: 'Passed'},
+        },
+    }
+
+    it('keeps its status, with an hourglass, and says so in its name and its hover card', () => {
+        renderCell(buildWith([{...expectation, state: 'STUCK', missedScheduledRuns: 2, nextExpectedRun: '2026-12-01T10:15:00'}], [run]))
+        const trigger = screen.getByRole('button', {name: 'security-scan — Passed, stuck'})
+        expect(screen.getByTestId('validation-expectation-hourglass-1-10')).toBeInTheDocument()
+        fireEvent.mouseEnter(trigger)
+        elapse()
+        const state = screen.getByTestId('validation-run-cell-card-state')
+        expect(state).toHaveTextContent('2 missed scheduled runs')
+        expect(state).toHaveTextContent('Next expected run')
+    })
+})

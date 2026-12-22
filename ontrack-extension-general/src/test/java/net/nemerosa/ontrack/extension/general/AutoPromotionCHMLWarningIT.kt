@@ -192,7 +192,8 @@ class AutoPromotionCHMLWarningIT : AbstractDSLTestSupport() {
                     val conditions = autoPromotionConditionsService.getBuildConditions(this, pl)
                     assertNotNull(conditions) {
                         assertFalse(it.validationStamps.first().failed)
-                        assertEquals(NotGrantedPromotionState.MISSING, it.state)
+                        // Not failed: NOT.RUN is required and in flight (#2283)
+                        assertEquals(NotGrantedPromotionState.PENDING, it.state)
                     }
                 }
             }

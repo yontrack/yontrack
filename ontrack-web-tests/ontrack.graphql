@@ -69,6 +69,122 @@ interface ProjectEntity {
 "Information about the promotion of a build"
 union BuildPromotionInfoItemData = PromotionLevel | PromotionRun
 
+"Whether the AI assistant is available to the current user, and with which models"
+type AIAssistantAvailability {
+  "Whether the assistant is available to the current user: enabled by the deployer, allowed by the licence, and the user holds the AssistantUse function"
+  available: Boolean!
+  "Model used when the user does not choose one - null when the assistant is not available"
+  defaultModel: String
+  "Maximum length, in characters, of a message of the user - null when the assistant is not available. A longer message is refused."
+  maxMessageLength: Int
+  "Maximum number of turns of a session - null when the assistant is not available. A client warns before it is reached."
+  maxTurnsPerSession: Int
+  "Models the user may choose from - empty when the assistant is not available. A user chooses only when there are several."
+  models: [String!]!
+}
+
+"Daily token budget of a user, across all their sessions. The day is the UTC day."
+type AIAssistantDailyBudget {
+  "Tokens a user may use in a day, input and output"
+  budget: Int!
+  "Whether nothing remains: the turns stop before calling the model"
+  exhausted: Boolean!
+  "Tokens which remain today, never negative"
+  remaining: Int!
+  "When the budget is renewed, the next midnight: UTC, ISO 8601"
+  resetsAt: String!
+  "Tokens used today, by every session - deleted ones included"
+  used: Int!
+}
+
+"Conversation between a user and an AI assistant, made of turns. Visible to its owner only."
+type AIAssistantSession {
+  "ID of the assistant"
+  assistant: String!
+  "What the session is about, if anything"
+  context: AIAssistantSessionContext
+  "When the session started: UTC, ISO 8601"
+  created: String!
+  "Unique ID"
+  id: String!
+  "Total of the input tokens of the calls to the model"
+  inputTokens: Int!
+  "Last message of the user, or last step stored: UTC, ISO 8601"
+  lastActivity: String!
+  "Model the turns of the session call"
+  model: String!
+  "Total of the output tokens of the calls to the model"
+  outputTokens: Int!
+  state: AIAssistantSessionState!
+  "Steps of the session, by turn, then by number"
+  steps(
+    "Only the steps whose number is greater than this one, for polling"
+    since: Int
+  ): [AIAssistantSessionStep!]!
+  "Total of the tokens of the calls to the model"
+  totalTokens: Int!
+  "Number of turns of the session - the messages sent, the one refused by the cap on the turns included. 0 when there is none."
+  turns: Int!
+}
+
+"What an assistant session is about: a type, owned by the feature which started the session, and an ID within that type"
+type AIAssistantSessionContext {
+  "ID of what the session is about, within the type"
+  id: String!
+  "Type of what the session is about"
+  type: String!
+}
+
+type AIAssistantSessionPayload implements PayloadInterface {
+  "List of errors"
+  errors: [PayloadUserError]
+  "The session"
+  session: AIAssistantSession
+}
+
+"Step of an assistant session, stored as soon as it happens"
+type AIAssistantSessionStep {
+  "Cap which ended the turn, for a cap reached"
+  cap: AIAssistantCap
+  "Input tokens of the call to the model, for a model reply"
+  inputTokens: Int!
+  kind: AIAssistantSessionStepKind!
+  "Order in which the step was stored, from 1, per session. A client polls the steps after the last number it got."
+  number: Int!
+  "Output tokens of the call to the model, for a model reply"
+  outputTokens: Int!
+  "Message of the user, text of the model reply, message of an error"
+  text: String
+  "When the step was stored: UTC, ISO 8601"
+  timestamp: String!
+  "Tools the model asked to call, for a model reply"
+  toolCalls: [AIAssistantToolCall!]!
+  "Results of the tools, for tool results"
+  toolResults: [AIAssistantToolResult!]!
+  "Turn the step belongs to, from 1. The steps are shown by turn, then by number."
+  turn: Int!
+}
+
+"Call of a tool by the model"
+type AIAssistantToolCall {
+  "Arguments of the call"
+  arguments: JSON
+  "ID given by the model, which the result refers to"
+  id: String!
+  "Name of the tool"
+  name: String!
+}
+
+"Result of a tool call"
+type AIAssistantToolResult {
+  "Result, as text"
+  content: String!
+  "Name of the tool"
+  name: String!
+  "ID of the tool call"
+  toolCallId: String!
+}
+
 type Account {
   "For an agent, what it did: its events, newest first, on the projects the caller can see (the events without a project for the administrators only). Only the owner of the agent and the administrators read it; anybody else is refused. Empty for a person. A page holds at most 100 events. There is no total count: `pageInfo.nextPage` tells whether there are more events. The events follow the retention of the events. Requires the Agent governance licence (`extension.agents`)."
   agentActivity(
@@ -389,6 +505,8 @@ type AutoPromotionPromotionLevelCondition {
 
 "State of a validation stamp required by an auto promotion, for a build"
 type AutoPromotionValidationStampCondition {
+  "State of the validation when the build is expected to get it and it has not reported (#2283) - null otherwise"
+  expectation: ValidationExpectationState
   "Does the latest run not count as passed for the auto promotion? False when the validation never ran."
   failed: Boolean
   "Latest run of the validation stamp for the build - null when it never ran"
@@ -920,6 +1038,11 @@ type Build implements Authorizable & ProjectEntity {
   jenkinsBuildProperty: Property
   "State of this build in every slot of its project, in environment order"
   journey: [BuildSlotJourney!]!
+  "The last build before this one, on its branch and in build order, which matches a build filter. The `count` of the filter is ignored, and a `since*` criterion makes it not applicable. An empty filter gives the previous build."
+  lastBuildBefore(
+    "Build filter, applied on the branch of this build"
+    filter: StandardBuildFilter!
+  ): BuildBefore!
   "List of links."
   linkProperty: Property
   "Associates an arbitrary message (and its type) to an entity. Will be displayed as a decorator in the UI."
@@ -1017,6 +1140,8 @@ type Build implements Authorizable & ProjectEntity {
     "Size of the page"
     size: Int = 20
   ): BuildLinkPaginated
+  "Validations which this build is expected to get and which have not reported: in flight, or stuck beyond the limit learned from their history. Only the latest 40 builds of a branch are tracked. Computed once per request for the whole branch."
+  validationExpectations: [ValidationExpectation!]!
   "Validations for this build"
   validationRuns(
     "Maximum number of validation runs"
@@ -1075,6 +1200,16 @@ type BuildAutoVersioning {
   lastEligibleBuild: Build
   "Last auto versioning entry for this dependency."
   status: AutoVersioningAuditEntry
+}
+
+"The last build before a given one, on its branch and in build order, which matches a build filter."
+type BuildBefore {
+  "Matching build, null when none matches or when the filter cannot apply"
+  build: Build
+  "Number of builds from the matching build to the given one: 1 for the previous build. Null when there is no matching build."
+  distance: Int
+  "Why the filter cannot apply on the branch, null when it can"
+  error: String
 }
 
 "Form to create a new build filter."
@@ -2317,6 +2452,22 @@ type DeleteValidationStampNonAgentEvidencePropertyPayload implements Payload {
   validationStamp: ValidationStamp
 }
 
+"Output type for the deleteValidationStampValidationSchedulePropertyById mutation."
+type DeleteValidationStampValidationSchedulePropertyByIdPayload implements Payload {
+  "List of errors"
+  errors: [UserError]
+  "Validation stamp updated"
+  validationStamp: ValidationStamp
+}
+
+"Output type for the deleteValidationStampValidationScheduleProperty mutation."
+type DeleteValidationStampValidationSchedulePropertyPayload implements Payload {
+  "List of errors"
+  errors: [UserError]
+  "Validation stamp updated"
+  validationStamp: ValidationStamp
+}
+
 "Output type for the deleteWebhook mutation."
 type DeleteWebhookPayload implements Payload {
   "List of errors"
@@ -2853,13 +3004,13 @@ type Finding {
   ): FindingObservationPaginated
   "Project the finding belongs to"
   project: Project!
-  "Time the finding was resolved in its project, if it is. Null when the finding is exposed only on disabled branches."
+  "Time the finding was resolved in its project, if it is. Null when the finding is exposed only on branches which do not count: outside the branch model, or disabled."
   resolvedAt: LocalDateTime
   "Where and when the finding resolved in its project: the latest end of a period of its exposures on the branches which count, with its branch, its stamp, its run and its build. Null unless the finding is resolved in its project."
   resolvedIn: FindingSighting
   "Name of the scanner which reported the finding"
   scanner: String!
-  "State of the finding in its project, rolled up from its exposure on the branches which count: the branches matched by the branch model of the project (all of them when it has none), the disabled branches left out. Evaluated when it is read, so that an acceptance past its expiry stops counting. Null when the finding is exposed only on disabled branches."
+  "State of the finding in its project, rolled up from its exposure on the branches which count: the branches matched by the branch model of the project (all of them when it has none), the disabled branches left out. Evaluated when it is read, so that an acceptance past its expiry stops counting. Null when the finding is exposed only on branches which do not count: outside the branch model, or disabled."
   state: FindingState
   "Short description of the finding"
   title: String!
@@ -4245,6 +4396,8 @@ type Mutation {
   ): CreateWebhookPayload
   "Creates a widget definition, as a draft private to its author"
   createWidgetDefinitionDraft(input: CreateWidgetDefinitionDraftInput!): WidgetDefinitionPayload
+  "Deletes an assistant session of the current user, with its steps. Its tokens stay in the daily budget of the user."
+  deleteAIAssistantSession(input: DeleteAIAssistantSessionInput!): DeletionPayload
   "Deletes an account"
   deleteAccount(
     "Input for the mutation"
@@ -4769,6 +4922,16 @@ type Mutation {
     "Input for the mutation"
     input: DeleteValidationStampNonAgentEvidencePropertyByIdInput
   ): DeleteValidationStampNonAgentEvidencePropertyByIdPayload
+  "Deletes the validation schedule property on a validation stamp identified by name."
+  deleteValidationStampValidationScheduleProperty(
+    "Input for the mutation"
+    input: DeleteValidationStampValidationSchedulePropertyInput
+  ): DeleteValidationStampValidationSchedulePropertyPayload
+  "Deletes the validation schedule property on a validation stamp."
+  deleteValidationStampValidationSchedulePropertyById(
+    "Input for the mutation"
+    input: DeleteValidationStampValidationSchedulePropertyByIdInput
+  ): DeleteValidationStampValidationSchedulePropertyByIdPayload
   "Deleting an existing webhook"
   deleteWebhook(
     "Input for the mutation"
@@ -5110,6 +5273,8 @@ type Mutation {
   ): ScheduleAutoVersioningPayload
   "Selects a dashboard"
   selectDashboard(input: SelectDashboardInput!): SelectDashboardPayload
+  "Sends a message to an assistant session of the current user: a new turn, processed after the previous ones. Returns at once, with the session running: poll its steps."
+  sendAIAssistantMessage(input: SendAIAssistantMessageInput!): AIAssistantSessionPayload
   "Sets the auto versioning configuration for a branch"
   setAutoVersioningConfig(
     "Input for the mutation"
@@ -5585,6 +5750,16 @@ type Mutation {
     "Input for the mutation"
     input: SetValidationStampPropertyByIdInput
   ): SetValidationStampPropertyByIdPayload
+  "Set the validation schedule property on a validation stamp identified by name."
+  setValidationStampValidationScheduleProperty(
+    "Input for the mutation"
+    input: SetValidationStampValidationSchedulePropertyInput
+  ): SetValidationStampValidationSchedulePropertyPayload
+  "Set the validation schedule property on a validation stamp."
+  setValidationStampValidationSchedulePropertyById(
+    "Input for the mutation"
+    input: SetValidationStampValidationSchedulePropertyByIdInput
+  ): SetValidationStampValidationSchedulePropertyByIdPayload
   "Creates or updates a CHML validation stamp"
   setupCHMLValidationStamp(
     "Input for the mutation"
@@ -5637,6 +5812,8 @@ type Mutation {
   ): ShareSCMFileChangeFilterPayload
   "Shares a private published widget definition with every user"
   shareWidgetDefinition(input: ShareWidgetDefinitionInput!): WidgetDefinitionPayload
+  "Starts an assistant session for the current user, with no turn yet"
+  startAIAssistantSession(input: StartAIAssistantSessionInput!): AIAssistantSessionPayload
   "Starts a pipeline for a slot and a build"
   startSlotPipeline(
     "Input for the mutation"
@@ -6102,7 +6279,7 @@ type Project implements Authorizable & ProjectEntity {
   disabled: Boolean!
   "Is this project a favourite of the current user?"
   favourite: Boolean
-  "Security findings of the project, by default the most severe first, then the most recently seen. The findings exposed only on disabled branches are left out, unless the filter asks for one of these branches. Empty for a user who is not granted the view of the findings of the project."
+  "Security findings of the project, by default the most severe first, then the most recently seen. The findings exposed only on branches which do not count — outside the branch model, or disabled — are left out, unless the filter asks for one of these branches. Empty for a user who is not granted the view of the findings of the project."
   findings(
     "Filter on the findings"
     filter: FindingFilter,
@@ -6529,6 +6706,22 @@ type Query {
     "Restricts the list to the agents of this owner, given by email"
     owner: String
   ): [Account!]!
+  "Whether the AI assistant is available to the current user - enabled by the deployer allowed by the licence, and the user holds the AssistantUse function - and which models are listed."
+  aiAssistant: AIAssistantAvailability!
+  "Daily token budget of the current user: what was used today and what remains. Refused when the assistant is not available to the current user."
+  aiAssistantDailyBudget: AIAssistantDailyBudget!
+  "Whether a session of the current user about this was deleted after a time without activity, having had at least one message, with no session started about it since. Refused when the assistant is not available to the current user."
+  aiAssistantExpiredSession(
+    "What the session was about"
+    context: AIAssistantSessionContextInput!
+  ): Boolean!
+  "Gets an assistant session of the current user, null when it does not exist or belongs to somebody else - administrators included. Refused when the assistant is not available to the current user."
+  aiAssistantSession(id: String!): AIAssistantSession
+  "Assistant sessions of the current user, the most recently active first. Refused when the assistant is not available to the current user."
+  aiAssistantSessions(
+    "Only the sessions about this"
+    context: AIAssistantSessionContextInput
+  ): [AIAssistantSession!]!
   "Public keys of the instance, with which the endorsements of the entries of its trails are verified - empty while no key exists"
   auditTrailKeys: [AuditTrailKey!]!
   "Status of the audit trail: licence, evidence storage and instance key - requires the global settings"
@@ -6704,7 +6897,7 @@ type Query {
     "ID of the finding"
     id: Int!
   ): Finding
-  "Security findings having the given external ID (a CVE, a rule ID) across all the projects, by project name. Only the projects whose findings the user is granted the view of are searched. The findings exposed only on disabled branches are left out."
+  "Security findings having the given external ID (a CVE, a rule ID) across all the projects, by project name. Only the projects whose findings the user is granted the view of are searched. The findings exposed only on branches which do not count — outside the branch model, or disabled — are left out."
   findings(
     "External ID of the findings"
     externalId: String!
@@ -7068,7 +7261,7 @@ type Query {
   ): SearchResults!
   "List of types of search results"
   searchResultTypes: [SearchResultType!]!
-  "Security findings of all the projects whose external ID contains the given text, ignoring case, one per external ID, open, accepted or resolved, ranked by the number of projects in which they are open, then by severity, the highest first, then by external ID. A blank text finds nothing. Only the projects whose findings the user is granted the view of are searched. The findings exposed only on disabled branches are left out."
+  "Security findings of all the projects whose external ID contains the given text, ignoring case, one per external ID, open, accepted or resolved, ranked by the number of projects in which they are open, then by severity, the highest first, then by external ID. A blank text finds nothing. Only the projects whose findings the user is granted the view of are searched. The findings exposed only on branches which do not count — outside the branch model, or disabled — are left out."
   searchedFindings(
     "Maximum number of findings to return, at most 100"
     size: Int = 20,
@@ -7216,6 +7409,8 @@ type QueuePayload {
   id: String!
   "ID of the target processor"
   processor: String!
+  "Why the message is processed read-only, as it was dispatched. When absent, the message is not processed read-only."
+  readOnly: JSON
 }
 
 "QueueRecordFilterInfo"
@@ -8634,6 +8829,22 @@ type SetValidationStampPropertyPayload implements Payload {
   validationStamp: ValidationStamp
 }
 
+"Output type for the setValidationStampValidationSchedulePropertyById mutation."
+type SetValidationStampValidationSchedulePropertyByIdPayload implements Payload {
+  "List of errors"
+  errors: [UserError]
+  "Validation stamp updated"
+  validationStamp: ValidationStamp
+}
+
+"Output type for the setValidationStampValidationScheduleProperty mutation."
+type SetValidationStampValidationSchedulePropertyPayload implements Payload {
+  "List of errors"
+  errors: [UserError]
+  "Validation stamp updated"
+  validationStamp: ValidationStamp
+}
+
 "Ontrack settings"
 type Settings {
   "List of all settings and their values"
@@ -9526,6 +9737,8 @@ type ValidateJsonWorkflowPayload implements Payload {
 }
 
 type Validation {
+  "Number of validation runs of the build for this validation stamp, per last status of the runs. Statuses without any run are not listed. Computed once per build for all its validation stamps."
+  runStatusCounts: [ValidationRunStatusCount!]!
   "Associated validation runs"
   validationRuns(
     "Maximum number of validation runs"
@@ -9553,6 +9766,30 @@ type ValidationDataTypeDescriptor {
   feature: ExtensionFeatureDescription
   "ID (FQDN) of the validation data type"
   id: String
+}
+
+"Validation which a build is expected to get and which has not reported (in flight or stuck)"
+type ValidationExpectation {
+  "Minutes since the creation of the build"
+  elapsedMinutes: Int
+  "Number of the preceding builds looked at (at most 20)"
+  historyBuilds: Int
+  "Number of the preceding builds (at most 20) having a run of the validation stamp"
+  historyRuns: Int
+  "Number of builds the limit is learned from"
+  limitBuilds: Int
+  "Limit after which the validation is stuck, in minutes, learned from the history of the stamp - null when fewer than 5 builds have a run of it"
+  limitMinutes: Int
+  "For a validation stamp with a schedule which already ran on the build, the number of scheduled runs missed since its last run - null otherwise"
+  missedScheduledRuns: Int
+  "For a validation stamp with a schedule which already ran on the build, the first fire time of its schedule after its last run - null otherwise"
+  nextExpectedRun: LocalDateTime
+  "Names of the auto-promoted levels requiring the validation stamp - empty when only the history expects it"
+  requiredBy: [String!]!
+  "In flight or stuck"
+  state: ValidationExpectationState!
+  "ID of the validation stamp"
+  validationStampId: Int!
 }
 
 "Association between an issue and some validation runs."
@@ -9655,6 +9892,14 @@ type ValidationRunStatus implements Authorizable {
   statusID: ValidationRunStatusID
 }
 
+"Number of validation runs having a given last status"
+type ValidationRunStatusCount {
+  "Number of runs"
+  count: Int!
+  "Last status of the runs"
+  statusID: ValidationRunStatusID!
+}
+
 type ValidationRunStatusID {
   "List of following statuses"
   followingStatuses: [String!]!
@@ -9666,6 +9911,21 @@ type ValidationRunStatusID {
   passed: Boolean
   "root field"
   root: Boolean
+}
+
+"Schedule of the runs of a validation stamp"
+type ValidationSchedule {
+  "Cron expression, as entered"
+  cron: String!
+  "Readable form of the cron, such as \"Every 15 minutes\", or the cron itself"
+  description: String!
+  "Next expected run for a build: the first fire time of the cron after the creation of the last run of the build for this validation stamp. Null when the build has no run."
+  nextExpectedRun(
+    "ID of the build"
+    buildId: Int!
+  ): LocalDateTime
+  "Time zone in which the cron is evaluated"
+  timeZone: String!
 }
 
 type ValidationStamp implements Authorizable & ProjectEntity {
@@ -9727,6 +9987,10 @@ type ValidationStamp implements Authorizable & ProjectEntity {
     "Size of the page"
     size: Int = 20
   ): ValidationRunPaginated
+  "Schedule of the runs of the validation stamp, null when it has none"
+  validationSchedule: ValidationSchedule
+  "Cron schedule of the runs of a validation stamp, for validations running again and again, such as a soak test every 15 minutes."
+  validationScheduleProperty: Property
   "Workflows which have been launched by a notification on an event for this entity, most recent first. Resolved by scanning the 100 most recent workflow notification records for this entity, so the list may be truncated on entities which accumulate many of them, like a project or a branch."
   workflowInstances: [WorkflowInstance!]!
 }
@@ -10077,6 +10341,40 @@ type WorkflowValidation {
   errors: [String!]!
 }
 
+"Cap on the use of the assistant, set by the configuration"
+enum AIAssistantCap {
+  "Daily token budget of the user"
+  DAILY_BUDGET
+  "Maximum number of tokens in a turn"
+  TOKENS_PER_TURN
+  "Maximum number of tool calls in a turn"
+  TOOL_CALLS_PER_TURN
+  "Maximum number of turns of a session"
+  TURNS_PER_SESSION
+}
+
+"Whether a turn of an assistant session is being processed"
+enum AIAssistantSessionState {
+  "No turn being processed: the session waits for a message"
+  IDLE
+  "A turn is being processed, or waiting to be"
+  RUNNING
+}
+
+"Kind of a step of an assistant session"
+enum AIAssistantSessionStepKind {
+  "A cap was reached: the turn is over, the text says which cap, in words for the user"
+  CAP_REACHED
+  "The turn failed: it is over"
+  ERROR
+  "Reply of the model to one call: a text, tool calls, or both"
+  MODEL_REPLY
+  "Results of the tools called by the previous model reply"
+  TOOL_RESULTS
+  "Message of the user, the first step of a turn"
+  USER_MESSAGE
+}
+
 "Kind of an account: a person, or a registered agent"
 enum AccountKind {
   "A registered agent: a non-human principal acting with its own API tokens, owned by a human account"
@@ -10362,10 +10660,12 @@ enum MessageType {
   WARNING
 }
 
-"State of an auto-promoted level which a build does not have, the first of these values which applies: FAILED when the latest run of a required validation does not pass, MISSING otherwise."
+"State of an auto-promoted level which a build does not have, the first of these values which applies: FAILED when the latest run of a required validation does not pass, BLOCKED when a required validation is stuck, PENDING when a required validation is in flight, MISSING otherwise."
 enum NotGrantedPromotionState {
+  BLOCKED
   FAILED
   MISSING
+  PENDING
 }
 
 "Type of result for a notification"
@@ -10526,6 +10826,12 @@ enum TrailVerificationProblemType {
   UNKNOWN_KEY
 }
 
+"State of a validation which a build is expected to get and which has not reported"
+enum ValidationExpectationState {
+  IN_FLIGHT
+  STUCK
+}
+
 "Defines how validation runs should be sorted"
 enum ValidationRunSortingMode {
   ID
@@ -10644,6 +10950,14 @@ scalar Long
 
 "UUID"
 scalar UUID
+
+"What an assistant session is about"
+input AIAssistantSessionContextInput {
+  "ID of what the session is about, within the type, at most 200 characters"
+  id: String!
+  "Type of what the session is about, at most 100 characters"
+  type: String!
+}
 
 "Input type for the addSlotWorkflow mutation."
 input AddSlotWorkflowInput {
@@ -11299,6 +11613,11 @@ input CreateWidgetDefinitionDraftInput {
   variables: [WidgetDefinitionVariableInput!]! = []
   "How the result of the query is displayed"
   view: JSON
+}
+
+input DeleteAIAssistantSessionInput {
+  "ID of a session of the current user"
+  id: String!
 }
 
 "Input type for the deleteAccountGroup mutation."
@@ -12034,6 +12353,22 @@ input DeleteValidationStampNonAgentEvidencePropertyByIdInput {
 
 "Input type for the deleteValidationStampNonAgentEvidenceProperty mutation."
 input DeleteValidationStampNonAgentEvidencePropertyInput {
+  "Branch name"
+  branch: String!
+  "Project name"
+  project: String!
+  "Validation name"
+  validation: String!
+}
+
+"Input type for the deleteValidationStampValidationSchedulePropertyById mutation."
+input DeleteValidationStampValidationSchedulePropertyByIdInput {
+  "ID of the validation stamp"
+  id: Int!
+}
+
+"Input type for the deleteValidationStampValidationScheduleProperty mutation."
+input DeleteValidationStampValidationSchedulePropertyInput {
   "Branch name"
   branch: String!
   "Project name"
@@ -13041,6 +13376,13 @@ input SemanticChangeLogTemplatingServiceConfig {
   issues: Boolean
   "List of type=title sections"
   sections: [String!]
+}
+
+input SendAIAssistantMessageInput {
+  "ID of a session of the current user"
+  sessionId: String!
+  "Message of the user"
+  text: String!
 }
 
 "Input type for the setAutoVersioningConfigByName mutation."
@@ -14211,6 +14553,30 @@ input SetValidationStampPropertyInput {
   value: JSON
 }
 
+"Input type for the setValidationStampValidationSchedulePropertyById mutation."
+input SetValidationStampValidationSchedulePropertyByIdInput {
+  "Cron expression of the expected runs: 5 fields, 6 fields (seconds first) or a macro such as @daily"
+  cron: String!
+  "ID of the validation stamp"
+  id: Int!
+  "Time zone in which the cron is evaluated, such as Europe/Brussels. UTC by default."
+  timeZone: String
+}
+
+"Input type for the setValidationStampValidationScheduleProperty mutation."
+input SetValidationStampValidationSchedulePropertyInput {
+  "Branch name"
+  branch: String!
+  "Cron expression of the expected runs: 5 fields, 6 fields (seconds first) or a macro such as @daily"
+  cron: String!
+  "Project name"
+  project: String!
+  "Time zone in which the cron is evaluated, such as Europe/Brussels. UTC by default."
+  timeZone: String
+  "Validation name"
+  validation: String!
+}
+
 "Input type for the setupCHMLValidationStamp mutation."
 input SetupCHMLValidationStampInput {
   "Name of the branch"
@@ -14415,6 +14781,15 @@ input StandardBuildFilter {
   withValidationStamp: String
   "... with status"
   withValidationStampStatus: String
+}
+
+input StartAIAssistantSessionInput {
+  "ID of the assistant"
+  assistant: String!
+  "What the session is about, if anything"
+  context: AIAssistantSessionContextInput
+  "Model to use, one of the models of the assistant availability - the default model when absent"
+  model: String
 }
 
 "Input type for the startSlotPipelineDeployment mutation."

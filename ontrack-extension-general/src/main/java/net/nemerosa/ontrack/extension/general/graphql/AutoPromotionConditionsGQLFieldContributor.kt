@@ -3,6 +3,7 @@ package net.nemerosa.ontrack.extension.general.graphql
 import graphql.schema.GraphQLFieldDefinition
 import net.nemerosa.ontrack.extension.general.AutoPromotionConditionsService
 import net.nemerosa.ontrack.extension.general.NotGrantedMedalsService
+import net.nemerosa.ontrack.extension.general.ValidationExpectationService
 import net.nemerosa.ontrack.graphql.schema.GQLProjectEntityFieldContributor
 import net.nemerosa.ontrack.graphql.support.intArgument
 import net.nemerosa.ontrack.graphql.support.listType
@@ -29,6 +30,7 @@ class AutoPromotionConditionsGQLFieldContributor(
     private val gqlTypeAutoPromotionBuildConditions: GQLTypeAutoPromotionBuildConditions,
     private val gqlTypeNotGrantedPromotion: GQLTypeNotGrantedPromotion,
     private val notGrantedMedalsService: NotGrantedMedalsService,
+    private val validationExpectationService: ValidationExpectationService,
 ) : GQLProjectEntityFieldContributor {
 
     override fun getFields(
@@ -98,7 +100,15 @@ class AutoPromotionConditionsGQLFieldContributor(
                 .dataFetcher { env ->
                     val build: Build = env.getSource()!!
                     if (notGrantedMedalsService.isEnabled(build.branch)) {
-                        autoPromotionConditionsService.getNotGrantedPromotions(build)
+                        autoPromotionConditionsService.getNotGrantedPromotions(
+                            build,
+                            // Once per request for all the builds of the branch (#2283)
+                            ValidationExpectationsGQLFieldContributor.branchExpectations(
+                                env,
+                                build.branch,
+                                validationExpectationService,
+                            ),
+                        )
                     } else {
                         emptyList()
                     }

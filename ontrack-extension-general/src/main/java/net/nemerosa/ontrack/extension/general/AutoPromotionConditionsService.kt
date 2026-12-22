@@ -35,6 +35,13 @@ interface AutoPromotionConditionsService {
     /**
      * Auto-promoted levels of the build's branch which the build does not have, in branch order, with
      * their state (#2280). A level without auto promotion is not listed.
+     *
+     * @param build Build to get the levels of
+     * @param expectations Expected validations of the build's branch (#2283), computed when `null` - a
+     * caller listing several builds of a branch computes them once and passes them
      */
-    fun getNotGrantedPromotions(build: Build): List<NotGrantedPromotion>
+    fun getNotGrantedPromotions(
+        build: Build,
+        expectations: BranchValidationExpectations? = null,
+    ): List<NotGrantedPromotion>
 }

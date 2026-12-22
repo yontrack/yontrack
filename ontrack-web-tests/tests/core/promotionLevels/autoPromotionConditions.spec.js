@@ -25,7 +25,7 @@ const setup = async (ontrack, {grantSilver = true, notGrantedMedals = true} = {}
     if (notGrantedMedals) await branch.setNotGrantedMedals(true)
     const buildVs = await branch.createValidationStamp('BUILD')
     const unitTests = await branch.createValidationStamp('UNIT.TESTS')
-    await branch.createValidationStamp('INTEGRATION.TESTS')
+    const integrationTests = await branch.createValidationStamp('INTEGRATION.TESTS')
     const securityScan = await branch.createValidationStamp('SECURITY.SCAN')
     const bronze = await branch.createPromotionLevel('BRONZE')
     const silver = await branch.createPromotionLevel('SILVER')
@@ -41,7 +41,7 @@ const setup = async (ontrack, {grantSilver = true, notGrantedMedals = true} = {}
     await build.validate(securityScan)
     await build.promote(bronze)
     const silverRun = grantSilver ? await build.promote(silver) : null
-    return {branch, build, bronze, silver, gold, silverRun, buildRun}
+    return {branch, build, bronze, silver, gold, silverRun, buildRun, stamps: [buildVs, unitTests, integrationTests]}
 }
 
 const checkBuildConditions = async (popover, {buildRun}) => {
@@ -55,8 +55,8 @@ const checkBuildConditions = async (popover, {buildRun}) => {
     await expect(conditions.getByTestId('auto-promotion-vs-UNIT.TESTS')).toContainText('Failed')
     await expect(conditions.getByTestId('auto-promotion-vs-failed-UNIT.TESTS')).toHaveText('Failed')
     await expect(conditions.getByTestId('auto-promotion-vs-failed-BUILD')).toHaveCount(0)
-    // Never ran
-    await expect(conditions.getByTestId('auto-promotion-vs-INTEGRATION.TESTS')).toContainText('Not run')
+    // Never ran, required and on the latest build: in flight (#2283)
+    await expect(conditions.getByTestId('auto-promotion-vs-INTEGRATION.TESTS')).toContainText('In flight')
     // Not required
     await expect(conditions.getByTestId('auto-promotion-vs-SECURITY.SCAN')).toHaveCount(0)
     // Granted
@@ -175,9 +175,14 @@ test('the not-granted medal of the branch builds view links to the promotion lev
 })
 
 test('the not-granted medal of the branch builds view tells a failed promotion from a missing one', async ({page, ontrack}) => {
-    const {branch, build: failedBuild, silver} = await setup(ontrack, {grantSilver: false})
-    // Nothing failed on this one: SILVER is missing
+    const {branch, build: failedBuild, silver, stamps} = await setup(ontrack, {grantSilver: false})
+    // Nothing failed on this one, and the next build ran the tests it lacks, which is no longer waited
+    // for here (#2283): SILVER is missing
     const missingBuild = await branch.createBuild()
+    const nextBuild = await branch.createBuild()
+    for (const stamp of stamps) {
+        await nextBuild.validate(stamp)
+    }
 
     await login(page, ontrack)
     const branchPage = new BranchPage(page, branch)
@@ -230,6 +235,8 @@ test('the medals and the validations of the branch builds view are aligned, gran
     await gold.setAutoPromotionProperty({include: '.*TESTS'})
     const iron = await branch.createPromotionLevel('IRON')
     await build.promote(iron)
+    // Neither required nor run before: not expected, a plain empty cell (#2283)
+    await branch.createValidationStamp('LINT')
 
     await login(page, ontrack)
     for (const level of [iron, gold]) {
@@ -250,6 +257,8 @@ test('the medals and the validations of the branch builds view are aligned, gran
         'validation passed': page.locator('[data-status="PASSED"]').first(),
         'validation failed': page.locator('[data-status="FAILED"]').first(),
         'validation not run': page.locator('[data-status="NONE"]').first(),
+        // INTEGRATION.TESTS, required by SILVER (#2283)
+        'validation in flight': page.locator('.ot-validation-expectation').first(),
     }
     const centers = {}
     for (const [name, medal] of Object.entries(medals)) {

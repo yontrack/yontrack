@@ -505,6 +505,8 @@ type AutoPromotionPromotionLevelCondition {
 
 "State of a validation stamp required by an auto promotion, for a build"
 type AutoPromotionValidationStampCondition {
+  "State of the validation when the build is expected to get it and it has not reported (#2283) - null otherwise"
+  expectation: ValidationExpectationState
   "Does the latest run not count as passed for the auto promotion? False when the validation never ran."
   failed: Boolean
   "Latest run of the validation stamp for the build - null when it never ran"
@@ -1138,6 +1140,8 @@ type Build implements Authorizable & ProjectEntity {
     "Size of the page"
     size: Int = 20
   ): BuildLinkPaginated
+  "Validations which this build is expected to get and which have not reported: in flight, or stuck beyond the limit learned from their history. Only the latest 40 builds of a branch are tracked. Computed once per request for the whole branch."
+  validationExpectations: [ValidationExpectation!]!
   "Validations for this build"
   validationRuns(
     "Maximum number of validation runs"
@@ -9764,6 +9768,30 @@ type ValidationDataTypeDescriptor {
   id: String
 }
 
+"Validation which a build is expected to get and which has not reported (in flight or stuck)"
+type ValidationExpectation {
+  "Minutes since the creation of the build"
+  elapsedMinutes: Int
+  "Number of the preceding builds looked at (at most 20)"
+  historyBuilds: Int
+  "Number of the preceding builds (at most 20) having a run of the validation stamp"
+  historyRuns: Int
+  "Number of builds the limit is learned from"
+  limitBuilds: Int
+  "Limit after which the validation is stuck, in minutes, learned from the history of the stamp - null when fewer than 5 builds have a run of it"
+  limitMinutes: Int
+  "For a validation stamp with a schedule which already ran on the build, the number of scheduled runs missed since its last run - null otherwise"
+  missedScheduledRuns: Int
+  "For a validation stamp with a schedule which already ran on the build, the first fire time of its schedule after its last run - null otherwise"
+  nextExpectedRun: LocalDateTime
+  "Names of the auto-promoted levels requiring the validation stamp - empty when only the history expects it"
+  requiredBy: [String!]!
+  "In flight or stuck"
+  state: ValidationExpectationState!
+  "ID of the validation stamp"
+  validationStampId: Int!
+}
+
 "Association between an issue and some validation runs."
 type ValidationIssue {
   "Associated issue"
@@ -10632,10 +10660,12 @@ enum MessageType {
   WARNING
 }
 
-"State of an auto-promoted level which a build does not have, the first of these values which applies: FAILED when the latest run of a required validation does not pass, MISSING otherwise."
+"State of an auto-promoted level which a build does not have, the first of these values which applies: FAILED when the latest run of a required validation does not pass, BLOCKED when a required validation is stuck, PENDING when a required validation is in flight, MISSING otherwise."
 enum NotGrantedPromotionState {
+  BLOCKED
   FAILED
   MISSING
+  PENDING
 }
 
 "Type of result for a notification"
@@ -10794,6 +10824,12 @@ enum TrailVerificationProblemType {
   SCHEMA_VERSION
   SEQ
   UNKNOWN_KEY
+}
+
+"State of a validation which a build is expected to get and which has not reported"
+enum ValidationExpectationState {
+  IN_FLIGHT
+  STUCK
 }
 
 "Defines how validation runs should be sorted"

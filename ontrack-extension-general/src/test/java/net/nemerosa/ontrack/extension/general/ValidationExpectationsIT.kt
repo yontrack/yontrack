@@ -1,0 +1,156 @@
+package net.nemerosa.ontrack.extension.general
+
+import net.nemerosa.ontrack.common.Time
+import net.nemerosa.ontrack.graphql.AbstractQLKTITSupport
+import net.nemerosa.ontrack.model.structure.Branch
+import net.nemerosa.ontrack.model.structure.Build
+import net.nemerosa.ontrack.model.structure.ValidationStamp
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * Expected validations of the builds of a branch (#2283), read from the database and through GraphQL.
+ */
+class ValidationExpectationsIT : AbstractQLKTITSupport() {
+
+    @Autowired
+    private lateinit var validationExpectationService: ValidationExpectationService
+
+    @Autowired
+    private lateinit var autoPromotionConditionsService: AutoPromotionConditionsService
+
+    /**
+     * A branch with:
+     *
+     * * `TESTS`, required by `SILVER`, which ran 20 min after the creation of builds 1 to 6;
+     * * `LINT`, neither required nor run: never expected;
+     * * build 7, created 2 hours ago, without `TESTS`: stuck (limit of 30 min);
+     * * build 8, created 10 min ago, without `TESTS`: in flight.
+     */
+    private fun scenario(code: Branch.(tests: ValidationStamp, lint: ValidationStamp, builds: List<Build>) -> Unit) {
+        asAdmin {
+            project {
+                branch {
+                    setProperty(this, NotGrantedMedalsPropertyType::class.java, NotGrantedMedalsProperty(enabled = true))
+                    val tests = validationStamp("TESTS")
+                    val lint = validationStamp("LINT")
+                    val silver = promotionLevel("SILVER")
+                    setProperty(
+                        silver, AutoPromotionPropertyType::class.java,
+                        AutoPromotionProperty(listOf(tests), "", "", emptyList())
+                    )
+                    val now = Time.now()
+                    val builds = (1..8).map { n ->
+                        val creation = when (n) {
+                            8 -> now.minusMinutes(10)
+                            7 -> now.minusHours(2)
+                            else -> now.minusHours(24L - n)
+                        }
+                        build("$n").updateBuildSignature(time = creation).also { build ->
+                            if (n <= 6) {
+                                build.validateWithTime(tests, time = creation.plusMinutes(20))
+                            }
+                        }
+                    }
+                    code(tests, lint, builds)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `Stuck and in-flight validations computed from the database`() {
+        scenario { tests, _, builds ->
+            val expectations = validationExpectationService.getBranchExpectations(this)
+            builds.take(6).forEach { build ->
+                assertTrue(expectations.forBuild(build).isEmpty(), "Build ${build.name} has its run")
+            }
+            val stuck = expectations.forBuild(builds[6]).single()
+            assertEquals(tests.id(), stuck.validationStampId)
+            assertEquals(ValidationExpectationState.STUCK, stuck.state)
+            assertEquals(listOf("SILVER"), stuck.requiredBy)
+            assertEquals(30, stuck.limitMinutes)
+            assertEquals(6, stuck.limitBuilds)
+            val inFlight = expectations.forBuild(builds[7]).single()
+            assertEquals(ValidationExpectationState.IN_FLIGHT, inFlight.state)
+            assertEquals(6, inFlight.historyRuns)
+            assertEquals(7, inFlight.historyBuilds)
+        }
+    }
+
+    @Test
+    fun `A run on a newer build ends the tracking of an older one`() {
+        scenario { tests, _, builds ->
+            builds[7].validate(tests)
+            val expectations = validationExpectationService.getBranchExpectations(this)
+            assertTrue(expectations.forBuild(builds[6]).isEmpty())
+            assertTrue(expectations.forBuild(builds[7]).isEmpty())
+        }
+    }
+
+    @Test
+    fun `Expected validations and promotion states through GraphQL`() {
+        scenario { tests, _, _ ->
+            val data = run(
+                """
+                    {
+                        branches(id: $id) {
+                            builds {
+                                name
+                                validationExpectations {
+                                    validationStampId
+                                    state
+                                    requiredBy
+                                    historyRuns
+                                    historyBuilds
+                                    elapsedMinutes
+                                    limitMinutes
+                                    limitBuilds
+                                    missedScheduledRuns
+                                }
+                                notGrantedPromotions {
+                                    promotionLevel { name }
+                                    state
+                                }
+                            }
+                        }
+                    }
+                """
+            )
+            val builds = data.path("branches").path(0).path("builds").associateBy { it.path("name").asString() }
+            val stuck = builds.getValue("7").path("validationExpectations").single()
+            assertEquals(tests.id(), stuck.path("validationStampId").asInt())
+            assertEquals("STUCK", stuck.path("state").asString())
+            assertEquals("SILVER", stuck.path("requiredBy").path(0).asString())
+            assertEquals(30, stuck.path("limitMinutes").asInt())
+            assertTrue(stuck.path("missedScheduledRuns").isNull)
+            assertEquals("IN_FLIGHT", builds.getValue("8").path("validationExpectations").single().path("state").asString())
+            assertTrue(builds.getValue("1").path("validationExpectations").isEmpty)
+            assertEquals(
+                "BLOCKED",
+                builds.getValue("7").path("notGrantedPromotions").single().path("state").asString()
+            )
+            assertEquals(
+                "PENDING",
+                builds.getValue("8").path("notGrantedPromotions").single().path("state").asString()
+            )
+        }
+    }
+
+    @Test
+    fun `Expectation of each required validation in the conditions of a promotion`() {
+        scenario { _, _, builds ->
+            val silver = structureService.findPromotionLevelByName(project.name, name, "SILVER").get()
+            val conditions = autoPromotionConditionsService.getBuildConditions(builds[6], silver)!!
+            assertEquals(NotGrantedPromotionState.BLOCKED, conditions.state)
+            assertEquals(ValidationExpectationState.STUCK, conditions.validationStamps.single().expectation)
+            assertNull(
+                autoPromotionConditionsService.getBuildConditions(builds[0], silver)!!
+                    .validationStamps.single().expectation
+            )
+        }
+    }
+}

@@ -57,6 +57,10 @@
     --ot-border-not-granted: rgb(128, 128, 128);
     --ot-border-failed: #CF1322;
     --ot-fg-on-failed: #FFF;
+    /* Expected validations (#2283): at least 3:1 against the page as graphics */
+    --ot-border-in-flight: #0958D9;
+    --ot-border-stuck: #AD6800;
+    --ot-fg-on-stuck: #FFF;
     --ot-border-subtle: lightgray;
     --ot-border-strong: black;
     --ot-border-well: darkgrey;
@@ -142,6 +146,9 @@
     --ot-border-not-granted: #8c8c8c;
     --ot-border-failed: #E84749;
     --ot-fg-on-failed: #141414;
+    --ot-border-in-flight: #4096FF;
+    --ot-border-stuck: #FAAD14;
+    --ot-fg-on-stuck: #141414;
     --ot-border-subtle: #303030;
     --ot-border-strong: #595959;
     --ot-border-well: #424242;
@@ -582,6 +589,90 @@ button.ot-validation-stamp-filter-edition {
     line-height: 12px;
     text-align: center;
     pointer-events: none;
+}
+
+/**
+ * A validation a build is expected to get and which has not reported (#2283), the size of a compact
+ * status icon. In flight: a static dashed blue circle - no animation, a running validation cannot be told
+ * from a waiting one. Stuck: an amber ring with an hourglass, which carries the meaning without the colour.
+ */
+.ot-validation-expectation {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    vertical-align: middle;
+}
+
+.ot-validation-expectation-in-flight {
+    border: 2px dashed var(--ot-border-in-flight);
+}
+
+.ot-validation-expectation-stuck {
+    border: 2px solid var(--ot-border-stuck);
+    color: var(--ot-border-stuck);
+    font-size: 11px;
+}
+
+/* Hourglass on the status of a continuous validation which missed its scheduled runs */
+.ot-validation-expectation-badge {
+    position: absolute;
+    bottom: -6px;
+    right: -8px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--ot-border-stuck);
+    color: var(--ot-fg-on-stuck);
+    font-size: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+
+/**
+ * Promotions not granted while a required validation is in flight (pending) or stuck (blocked), #2283.
+ * Pending: the dashed outline, in blue. Blocked: an amber ring with an hourglass badge, like failed.
+ */
+.ot-promotion-pending .ot-promotion-not-granted-medal {
+    outline-color: var(--ot-border-in-flight);
+}
+
+.ot-promotion-blocked {
+    position: relative;
+    box-shadow: 0 0 0 2px var(--ot-border-stuck);
+}
+
+.ot-promotion-blocked .ot-promotion-not-granted-medal {
+    outline: none;
+}
+
+.ot-promotion-blocked-badge {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--ot-border-stuck);
+    color: var(--ot-fg-on-stuck);
+    font-size: 7px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+
+/**
+ * Row label of a build with expected validations (#2283)
+ */
+.ot-build-expectation-label {
+    margin-inline-end: 0;
+    cursor: default;
 }
 
 /**

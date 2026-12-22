@@ -4,6 +4,9 @@
  */
 const states = {
     FAILED: {label: 'Failed', color: 'error', className: 'ot-promotion-failed'},
+    // A required validation is stuck or in flight (#2283)
+    BLOCKED: {label: 'Blocked', color: 'warning', className: 'ot-promotion-blocked'},
+    PENDING: {label: 'Pending', color: 'processing', className: 'ot-promotion-pending'},
     MISSING: {label: 'Missing'},
 }
 

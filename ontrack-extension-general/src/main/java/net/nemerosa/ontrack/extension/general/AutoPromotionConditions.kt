@@ -54,6 +54,8 @@ data class AutoPromotionValidationStampCondition(
     val lastRun: ValidationRun?,
     @APIDescription("Does the latest run count as passed for the auto promotion?")
     val passed: Boolean,
+    @APIDescription("State of the validation when the build is expected to get it and it has not reported (#2283) - null otherwise")
+    val expectation: ValidationExpectationState? = null,
 ) {
     /**
      * The latest run does not count as passed for the auto promotion. A validation which never ran

@@ -3,6 +3,7 @@ import {gqlDecorationFragment} from "@components/services/fragments";
 import {gqlValidationChipStamp} from "@components/primitives/ValidationChipFragments";
 import {gqlSignatureActorFields} from "@components/common/actors/actors";
 import {gqlAssistedChangeFields} from "@components/extension/scm/assistants/assistants";
+import {gqlValidationExpectationFields} from "@components/branches/validationExpectations";
 
 export const gqlBuilds = gql`
     query LoadBuilds(
@@ -47,6 +48,10 @@ export const gqlBuilds = gql`
                             id
                         }
                         state
+                    }
+                    # Validations expected and not reported: in flight or stuck (#2283)
+                    validationExpectations {
+                        ${gqlValidationExpectationFields}
                     }
                     promotionRuns(lastPerLevel: true) {
                         id

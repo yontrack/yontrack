@@ -58,6 +58,40 @@ It is the view to use when the build list itself is the subject - looking for a 
 comparing validation results across many builds, or selecting two builds for a
 [change log](../../integrations/changelogs/changelogs.md).
 
+### In-flight and stuck validations
+
+A build is often still waiting for some of its validations. The Builds view says so: a validation which
+the build is **expected** to get, and which has not reported, is **in flight** - a dashed blue circle - and
+**stuck** - an amber ring with an hourglass - once it is late beyond what its history allows. The row of
+such a build carries a label, _In flight · 23 min_ or _Stuck · 2 h 10 min_, timed from the creation of
+the build, and hovering it lists the validations still pending and why each one is expected. The hover
+card of the cell says the same, with how long the build has been waiting and the limit.
+
+Nothing tells Yontrack that a validation has started, so all of this is **inferred**, and computed when the
+page asks for it - never stored, and never alerted on:
+
+* a validation is **expected** when it is required by an [auto promotion](../model/auto-promotion.md) of
+  the branch, or when it ran on at least 80 % of the last 20 builds before this one;
+* it stops being expected as soon as a **newer build** of the branch has a run of it, whatever its
+  status: the pipeline has moved on. A newer build without such a run does not change anything - its
+  own tests may still be running;
+* it is **stuck** when the time since the creation of the build exceeds a **limit learned** from the last
+  20 builds having a run of it: 1.5 × the 95th percentile of the time between the creation of a build
+  and its first run, and at least 15 minutes. With fewer than 5 such builds, there is no limit yet: the
+  validation can be in flight, never stuck;
+* a validation with a [schedule](../../configuration/ci-config.md#validations) which already ran on the
+  build is stuck after **2 missed scheduled runs** - two fire times of its cron passed since its last run;
+* only the latest 40 builds of a branch are looked at.
+
+A promotion which requires such a validation shows it too - **Pending** or **Blocked**, see
+[Seeing the conditions](../model/auto-promotion.md#seeing-the-conditions).
+
+The GraphQL API exposes this as the `validationExpectations` field of `Build`: for each validation stamp,
+its `state` (`IN_FLIGHT` or `STUCK`), the promotions requiring it (`requiredBy`), how often it ran before
+(`historyRuns` of `historyBuilds`), the minutes since the creation of the build (`elapsedMinutes`), the
+learned limit (`limitMinutes`, null without enough history, from `limitBuilds` builds) and, for a scheduled
+validation, the `missedScheduledRuns`.
+
 ## The Pipeline view
 
 !!! warning "Experimental"

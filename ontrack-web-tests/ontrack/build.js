@@ -53,11 +53,32 @@ const buildInstance = (branch, data) => {
     build.promote = async (promotionLevel, config) => createPromotionRun(build, promotionLevel, config)
     build.promoteWithFieldValues = async (promotionLevel, fieldValues) => createPromotionRunWithFieldValues(build, promotionLevel, fieldValues)
     build.validate = async (validationStamp, config) => createValidationRun(build, validationStamp, config)
+    build.updateCreationTime = async (time) => updateBuildCreationTime(build, time)
     build.linkTo = async (other, qualifier = "") => createBuildLink(build, other, qualifier)
 
     build.autoVersioningCheck = async () => build.ontrack.autoVersioning.autoVersioningCheck(build)
 
     build.promotionRuns = async (promotionLevel) => getBuildPromotionRuns(build, promotionLevel)
 
+    return build
+}
+/**
+ * Backdates a build: its creation time, a `Date`, sent in UTC.
+ */
+const updateBuildCreationTime = async (build, time) => {
+    await graphQLCallMutation(
+        build.ontrack.connection,
+        'updateBuild',
+        gql`
+            mutation UpdateBuildCreationTime($id: Int!, $time: LocalDateTime!) {
+                updateBuild(input: {id: $id, creation: $time}) {
+                    errors {
+                        message
+                    }
+                }
+            }
+        `,
+        {id: Number(build.id), time: time.toISOString().replace('Z', '')}
+    )
     return build
 }
