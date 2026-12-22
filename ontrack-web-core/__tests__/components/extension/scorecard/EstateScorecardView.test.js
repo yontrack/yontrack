@@ -148,7 +148,9 @@ describe('The scorecard of an estate', () => {
         expect(screen.getByTestId('estate-cell-gamma-delivery.leadTime')).toHaveAttribute('data-fill', 'none')
         const unknown = screen.getByTestId('estate-cell-beta-delivery.mttr')
         expect(unknown).toHaveAttribute('data-fill', 'unknown')
-        expect(unknown).toHaveStyle({borderStyle: 'dashed', backgroundColor: 'transparent'})
+        // The inline declarations: jsdom 31 computes `transparent` as `rgba(0, 0, 0, 0)`
+        expect(unknown.style.borderStyle).toBe('dashed')
+        expect(unknown.style.backgroundColor).toBe('transparent')
         expect(unknown.querySelector('svg')).not.toBeNull()
         expect(unknown).toHaveTextContent('Unknown')
     })

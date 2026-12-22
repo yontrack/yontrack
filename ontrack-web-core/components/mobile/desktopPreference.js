@@ -23,6 +23,7 @@
 import {deleteCookie, setCookie} from "cookies-next"
 import {DESKTOP_UI_COOKIE_NAME, DESKTOP_UI_COOKIE_VALUE} from "@components/mobile/desktopUiCookie"
 import {MOBILE_HOME} from "@components/mobile/mobileRoutes"
+import {assignLocation} from "@components/common/browserNavigation"
 
 /*
  * No `maxAge` and no `expires`: this is a **session** cookie, and deliberately
@@ -59,7 +60,7 @@ const options = {
 export function switchToDesktopUI(href) {
     if (typeof document === 'undefined') return
     setCookie(DESKTOP_UI_COOKIE_NAME, DESKTOP_UI_COOKIE_VALUE, options)
-    window.location.assign(href)
+    assignLocation(href)
 }
 
 /**
@@ -73,5 +74,5 @@ export function switchToDesktopUI(href) {
 export function switchToMobileUI() {
     if (typeof document === 'undefined') return
     deleteCookie(DESKTOP_UI_COOKIE_NAME, options)
-    window.location.assign(MOBILE_HOME)
+    assignLocation(MOBILE_HOME)
 }

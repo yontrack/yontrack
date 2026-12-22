@@ -15,7 +15,8 @@ const config = {
     // coverage runs only. See `jest.coverage.js` for the denominator and for the contract the
     // JSON summary is.
     ...coverage,
-    testEnvironment: 'jsdom',
+    // jsdom 31, through our own environment rather than jest-environment-jsdom (#2289)
+    testEnvironment: '<rootDir>/jest.environment.js',
     // The default 5s budget is tight for the component tests: the first `render()` in a worker pays
     // antd's cssinjs cold start, which on a contended CI agent can blow past 5s before the test's own
     // `waitFor` (1s) ever gets a chance to run.

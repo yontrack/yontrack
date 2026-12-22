@@ -26,3 +26,13 @@ if (typeof window !== 'undefined' && !window.MessageChannel) {
         }
     }
 }
+
+// jsdom 31 implements enough of CSS animations (`AnimationEvent`, `TransitionEvent`, the
+// `animation` and `transition` style properties and their `webkit` forms) for antd's motion
+// library to conclude that animations run; jsdom 20 did not. They do not run: jsdom never fires
+// `animationend` nor `transitionend`, so a Modal's content would mount one commit late and a
+// Popover would never finish closing (#2289). The motion is turned off, as under jsdom 20.
+jest.mock('@rc-component/motion/lib/util/motion', () => ({
+    ...jest.requireActual('@rc-component/motion/lib/util/motion'),
+    supportTransition: false,
+}))
