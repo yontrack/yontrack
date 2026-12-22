@@ -92,6 +92,33 @@ its `state` (`IN_FLIGHT` or `STUCK`), the promotions requiring it (`requiredBy`)
 learned limit (`limitMinutes`, null without enough history, from `limitBuilds` builds) and, for a scheduled
 validation, the `missedScheduledRuns`.
 
+### Validations which only run on a schedule
+
+Some validations only run in a scheduled job - a nightly one, say - on the **latest build** of the branch at
+that time, rather than in the pipeline of each build. Their [validation schedule](../../configuration/ci-config.md#description-and-properties-of-a-validation)
+says so (`runsOn: LATEST_BUILD`), and the Builds view then reads them differently:
+
+* the header of their column carries a **clock** badge, and its tooltip gives the schedule;
+* on the latest build, a validation without a run is **scheduled** - a grey-blue ring with a clock. Its hover
+  card says when the next run starts and, once at least 5 runs are known, how long it usually takes to report -
+  the median time between the scheduled run starting and the run reporting - and how to trigger it by hand
+  when the schedule gives a link or a command;
+* it is **stuck** - the amber ring with an hourglass - when its scheduled run, the first one after the creation
+  of the build, has not reported within 1.5 × that usual time (at least 15 minutes), or before the next run
+  when the usual time is not known yet;
+* an older build without a run is **superseded** - a grey arrow: the job went to a newer build. Its hover card
+  names the newer build which got the run. Before the validation has any run, older builds are left alone;
+* a run, whenever it reports, shows its result instead.
+
+Such a validation is never [in flight](#in-flight-and-stuck-validations), and does not count in the row label:
+the rules of promotions and history do not apply to it. A promotion requiring it is **Scheduled** or
+**Superseded**, see [Seeing the conditions](../model/auto-promotion.md#seeing-the-conditions).
+
+In the GraphQL API, `validationExpectations` gives such a validation the state `SCHEDULED` or `SUPERSEDED`, or
+`STUCK` with the `stuckReason` `SCHEDULED_RUN_MISSED`, with the `scheduledRun`, the `nextRun`, the
+`typicalDurationMinutes`, the `lastRun` on the branch and, when superseded, the newer build which got the run
+(`supersededBy`).
+
 ## The Pipeline view
 
 !!! warning "Experimental"

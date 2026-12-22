@@ -107,6 +107,17 @@ object DemoContent {
      */
     const val STUCK_BRANCH = "feature-visit-reminders"
 
+    /**
+     * A feature branch of [SERVICE] whose performance tests, [NIGHTLY_PERF], only run in the nightly job, on
+     * the latest build of the branch at that time (#2284): the builds that job skipped show superseded.
+     */
+    const val NIGHTLY_BRANCH = "feature-owner-search"
+
+    /**
+     * Performance tests, run every night on the latest build of [NIGHTLY_BRANCH] only (#2284).
+     */
+    const val NIGHTLY_PERF = "NIGHTLY.PERF"
+
     const val BRONZE = "BRONZE"
     const val SILVER = "SILVER"
     const val GOLD = "GOLD"
@@ -1313,6 +1324,40 @@ object DemoContent {
                         ),
                     ),
                 ),
+            ),
+            // #2284 - performance tests which only run in the nightly job, on the latest build of the branch at
+            // that time. The nightly job tested builds 2, 4 and 6, the latest; builds 1, 3 and 5 were replaced
+            // before the night came, and show superseded rather than missing - whenever the demo is looked
+            // at, since the latest build has its run. No promotion requires them, so that no promotion story
+            // changes. Off the curated branches.
+            BranchSpec(
+                name = NIGHTLY_BRANCH,
+                description = "Search of the owners by any of their pets. Its performance tests run every night.",
+                promotionLevels = listOf(bronze),
+                validationStamps = listOf(
+                    buildStamp,
+                    unitTests,
+                    ValidationStampSpec(
+                        NIGHTLY_PERF,
+                        "Performance tests of the search, in the nightly job, on the latest build of the branch.",
+                        schedule = "0 2 * * *",
+                        scheduleOnLatestBuild = true,
+                        scheduleTimeZone = "Europe/Brussels",
+                        scheduleTriggerText = "gh workflow run nightly-perf.yml --ref feature/owner-search",
+                    ),
+                ),
+                builds = (1..6).map { n ->
+                    BuildSpec(
+                        name = "$n",
+                        description = "Owner search, step $n.",
+                        creation = DaysAgo(13L - 2 * n),
+                        promotionLevels = listOf(BRONZE),
+                        validations = listOf(
+                            ValidationSpec(BUILD, PASSED),
+                            ValidationSpec(UNIT_TESTS, PASSED),
+                        ) + if (n % 2 == 0) listOf(ValidationSpec(NIGHTLY_PERF, PASSED)) else emptyList(),
+                    )
+                },
             ),
             // #2283 - the integration environment of this branch went down after its sixth build: the
             // tests of the seventh never reported. Six builds ran them, three hours after their creation,

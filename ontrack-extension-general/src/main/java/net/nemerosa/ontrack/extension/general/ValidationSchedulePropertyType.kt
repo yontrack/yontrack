@@ -25,7 +25,7 @@ class ValidationSchedulePropertyType(
     override val name: String = "Validation schedule"
 
     override val description: String =
-        "Cron schedule of the runs of a validation stamp, for validations running again and again, such as a soak test every 15 minutes."
+        "Cron schedule of the runs of a validation stamp: for validations running again and again on the same build, such as a soak test every 15 minutes, or only in a scheduled job on the latest build of the branch, such as a nightly one."
 
     override val supportedEntityTypes: Set<ProjectEntityType> = setOf(ProjectEntityType.VALIDATION_STAMP)
 

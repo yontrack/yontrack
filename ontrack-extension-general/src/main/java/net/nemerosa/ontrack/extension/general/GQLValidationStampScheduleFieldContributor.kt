@@ -60,6 +60,30 @@ class GQLValidationStampScheduleFieldContributor(
             )
             .field(
                 GraphQLFieldDefinition.newFieldDefinition()
+                    .name("runsOn")
+                    .description("Which build each scheduled run validates: SAME_BUILD or LATEST_BUILD (#2284)")
+                    .type(GraphQLNonNull(GraphQLString))
+                    .dataFetcher { env -> env.getSource<ValidationScheduleData>()!!.property.effectiveRunsOn().name }
+                    .build()
+            )
+            .field(
+                GraphQLFieldDefinition.newFieldDefinition()
+                    .name("triggerUrl")
+                    .description("Link to the job running the validation, to trigger it by hand (#2284)")
+                    .type(GraphQLString)
+                    .dataFetcher { env -> env.getSource<ValidationScheduleData>()!!.property.triggerUrl }
+                    .build()
+            )
+            .field(
+                GraphQLFieldDefinition.newFieldDefinition()
+                    .name("triggerText")
+                    .description("How to trigger the validation by hand, such as a command (#2284)")
+                    .type(GraphQLString)
+                    .dataFetcher { env -> env.getSource<ValidationScheduleData>()!!.property.triggerText }
+                    .build()
+            )
+            .field(
+                GraphQLFieldDefinition.newFieldDefinition()
                     .name("nextExpectedRun")
                     .description(
                         "Next expected run for a build: the first fire time of the cron after the creation " +
@@ -100,8 +124,10 @@ class GQLValidationStampScheduleFieldContributor(
                         val validationStamp: ValidationStamp = env.getSource()!!
                         // A stored schedule which no longer parses (a time zone gone from the JVM) shows as none
                         propertyService.getPropertyValue(validationStamp, ValidationSchedulePropertyType::class.java)
-                            ?.let { property -> runCatching { property.schedule() }.getOrNull() }
-                            ?.let { ValidationScheduleData(validationStamp, it) }
+                            ?.let { property ->
+                                runCatching { property.schedule() }.getOrNull()
+                                    ?.let { ValidationScheduleData(validationStamp, property, it) }
+                            }
                     }
                     .build()
             )
@@ -111,6 +137,7 @@ class GQLValidationStampScheduleFieldContributor(
 
     private data class ValidationScheduleData(
         val validationStamp: ValidationStamp,
+        val property: ValidationScheduleProperty,
         val schedule: ValidationSchedule,
     )
 }

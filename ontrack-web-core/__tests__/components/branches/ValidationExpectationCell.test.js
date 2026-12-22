@@ -85,9 +85,9 @@ const buildWith = (expectations, validationRuns = []) => ({
     authorizations: [],
 })
 
-const renderCell = (build) => render(
+const renderCell = (build, stamp = validationStamp) => render(
     <RefDataContext.Provider value={{validationRunStatuses}}>
-        <ValidationRunCell build={build} validationStamp={validationStamp}/>
+        <ValidationRunCell build={build} validationStamp={stamp}/>
     </RefDataContext.Provider>
 )
 
@@ -97,6 +97,8 @@ const elapse = () => act(() => {
 
 beforeEach(() => {
     jest.useFakeTimers()
+    // A fixed now, before the scheduled runs of the tests (#2284)
+    jest.setSystemTime(new Date('2026-12-22T12:00:00Z'))
 })
 
 afterEach(() => {
@@ -163,5 +165,89 @@ describe('a continuous validation which missed its scheduled runs', () => {
         const state = screen.getByTestId('validation-run-cell-card-state')
         expect(state).toHaveTextContent('2 missed scheduled runs')
         expect(state).toHaveTextContent('Next expected run')
+    })
+})
+
+describe('a validation which only runs on a schedule, on the latest build (#2284)', () => {
+
+    const nightly = {
+        ...validationStamp,
+        validationSchedule: {
+            runsOn: 'LATEST_BUILD',
+            description: 'Every day at 02:00 (UTC)',
+            timeZone: 'UTC',
+            triggerUrl: 'https://ci.example.com/nightly',
+            triggerText: 'gh workflow run nightly.yml',
+        },
+    }
+
+    const scheduled = {
+        ...expectation,
+        state: 'SCHEDULED',
+        requiredBy: [],
+        historyRuns: 0,
+        historyBuilds: 0,
+        limitMinutes: 60,
+        limitBuilds: 5,
+        scheduledRun: '2026-12-23T02:00:00',
+        nextRun: '2026-12-23T02:00:00',
+        typicalDurationMinutes: 40,
+        lastRun: {
+            id: 5,
+            creation: {time: '2026-12-22T02:40:00'},
+            build: {id: 0, name: '1.2.2'},
+            lastStatus: {statusID: {id: 'PASSED', name: 'Passed'}},
+        },
+    }
+
+    it('is drawn scheduled, with a clock, and says when it is expected and how to trigger it', () => {
+        renderCell(buildWith([scheduled]), nightly)
+        const cell = screen.getByRole('img', {name: 'security-scan: scheduled'})
+        expect(cell).toHaveAttribute('data-testid', 'validation-expectation-scheduled-1-10')
+        expect(cell).toHaveClass('ot-validation-expectation-scheduled')
+        fireEvent.mouseEnter(cell)
+        elapse()
+        const state = screen.getByTestId('validation-run-cell-card-state')
+        expect(state).toHaveTextContent('Scheduled')
+        expect(state).toHaveTextContent('Runs on a schedule on the latest build of the branch (Every day at 02:00 (UTC))')
+        expect(screen.getByTestId('validation-run-cell-card-state-next-run')).toHaveTextContent('usually reports 40 min later')
+        expect(screen.getByTestId('validation-manual-trigger')).toHaveTextContent('gh workflow run nightly.yml')
+        expect(screen.getByRole('link', {name: 'Open the job'})).toHaveAttribute('href', 'https://ci.example.com/nightly')
+        expect(screen.getByTestId('validation-run-cell-card-state-last-run')).toHaveTextContent('on 1.2.2 · Passed')
+    })
+
+    it('is drawn superseded, with an arrow, naming the newer build which got the run', () => {
+        renderCell(buildWith([{...scheduled, state: 'SUPERSEDED', supersededByBuildName: '1.2.4'}]), nightly)
+        const cell = screen.getByRole('img', {name: 'security-scan: superseded'})
+        expect(cell).toHaveClass('ot-validation-expectation-superseded')
+        fireEvent.mouseEnter(cell)
+        elapse()
+        expect(screen.getByTestId('validation-run-cell-card-state-superseded'))
+            .toHaveTextContent('Not run: the scheduled run went to a newer build (1.2.4)')
+        expect(screen.getByTestId('validation-manual-trigger')).toBeInTheDocument()
+    })
+
+    it('is drawn stuck when its scheduled run has not reported', () => {
+        renderCell(buildWith([{...scheduled, state: 'STUCK', stuckReason: 'SCHEDULED_RUN_MISSED', scheduledRun: '2026-12-22T02:00:00'}]), nightly)
+        const cell = screen.getByRole('img', {name: 'security-scan: stuck'})
+        expect(screen.getByTestId('validation-expectation-hourglass-1-10')).toBeInTheDocument()
+        fireEvent.mouseEnter(cell)
+        elapse()
+        expect(screen.getByTestId('validation-run-cell-card-state-late')).toHaveTextContent('has not reported')
+        expect(screen.getByTestId('validation-run-cell-card-state-late')).toHaveTextContent('(limit 1 h)')
+    })
+
+    it('says when the scheduled run started, once it has, while it is still within its limit', () => {
+        renderCell(buildWith([{...scheduled, scheduledRun: '2026-12-22T02:00:00'}]), nightly)
+        fireEvent.mouseEnter(screen.getByRole('img', {name: 'security-scan: scheduled'}))
+        elapse()
+        expect(screen.getByTestId('validation-run-cell-card-state-next-run')).toHaveTextContent('The scheduled run started at')
+    })
+
+    it('has no manual trigger when the schedule has none', () => {
+        renderCell(buildWith([scheduled]), {...nightly, validationSchedule: {...nightly.validationSchedule, triggerUrl: null, triggerText: null}})
+        fireEvent.mouseEnter(screen.getByRole('img', {name: 'security-scan: scheduled'}))
+        elapse()
+        expect(screen.queryByTestId('validation-manual-trigger')).not.toBeInTheDocument()
     })
 })

@@ -11,7 +11,24 @@
 export const EXPECTATION_DISPLAY = {
     IN_FLIGHT: {label: 'In flight', color: 'processing'},
     STUCK: {label: 'Stuck', color: 'warning'},
+    // Validations which only run on a schedule, on the latest build of the branch (#2284)
+    SCHEDULED: {label: 'Scheduled', color: 'geekblue'},
+    SUPERSEDED: {label: 'Superseded', color: 'default'},
 }
+
+/**
+ * States which the row label of a build counts: a validation waiting for its schedule, or superseded, is
+ * neither in flight nor stuck (#2284).
+ */
+const ROW_STATES = ['IN_FLIGHT', 'STUCK']
+
+/**
+ * Whether a validation stamp only runs on a schedule, on the latest build of the branch (#2284).
+ *
+ * @param validationStamp Validation stamp, with its `validationSchedule` when loaded
+ */
+export const isScheduledOnLatestBuild = validationStamp =>
+    validationStamp?.validationSchedule?.runsOn === 'LATEST_BUILD'
 
 /**
  * Minimum number of builds with a run of a validation stamp for the server to learn its limit, as
@@ -47,7 +64,7 @@ export const minutesText = minutes => {
  * @return `state`, `label` and the `expectations`, or null when nothing is expected
  */
 export const rowExpectationSummary = build => {
-    const expectations = build.validationExpectations ?? []
+    const expectations = (build.validationExpectations ?? []).filter(it => ROW_STATES.includes(it.state))
     if (expectations.length === 0) return null
     const state = expectations.some(it => it.state === 'STUCK') ? 'STUCK' : 'IN_FLIGHT'
     const elapsed = Math.max(...expectations.map(it => it.elapsedMinutes))
@@ -87,4 +104,39 @@ export const gqlValidationExpectationFields = `
     limitBuilds
     missedScheduledRuns
     nextExpectedRun
+    stuckReason
+    scheduledRun
+    nextRun
+    typicalDurationMinutes
+    supersededByBuildName
+    lastRun {
+        id
+        creation {
+            time
+        }
+        build {
+            id
+            name
+            displayName
+        }
+        lastStatus {
+            statusID {
+                id
+                name
+            }
+        }
+    }
+`
+
+/**
+ * GraphQL fields of `ValidationStamp.validationSchedule` which the branch builds view reads (#2284).
+ */
+export const gqlValidationScheduleFields = `
+    validationSchedule {
+        runsOn
+        description
+        timeZone
+        triggerUrl
+        triggerText
+    }
 `

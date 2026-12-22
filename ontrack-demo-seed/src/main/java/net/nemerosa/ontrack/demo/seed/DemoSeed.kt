@@ -516,7 +516,16 @@ class DemoSeed(
         spec.promotionLevels.forEach { branch.createPromotionLevel(it.name, it.description, it.workflow) }
         spec.validationStamps.forEach { branch.createValidationStamp(it.name, it.description, it.findings, it.tests, it.chml, it.onPromotion, it.dataType) }
         spec.validationStamps.filter { it.nonAgentEvidence }.forEach { branch.restrictEvidenceToNonAgents(it.name) }
-        spec.validationStamps.forEach { stamp -> stamp.schedule?.let { branch.setValidationSchedule(stamp.name, it) } }
+        spec.validationStamps.forEach { stamp ->
+            stamp.schedule?.let {
+                branch.setValidationSchedule(
+                    stamp.name, it,
+                    latestBuild = stamp.scheduleOnLatestBuild,
+                    timeZone = stamp.scheduleTimeZone,
+                    triggerText = stamp.scheduleTriggerText,
+                )
+            }
+        }
         // A third pass, after both: auto promotion and promotion dependencies name other promotion
         // levels and validation stamps of the same branch, and the property is written with their
         // ids, so all of them have to exist first. Before the builds, so that a build promoted here

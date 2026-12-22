@@ -436,8 +436,18 @@ interface DemoBranch {
 
     /**
      * Sets the schedule of the runs of [validationStamp] - see [ValidationStampSpec.schedule].
+     *
+     * @param latestBuild Whether the scheduled runs go to the latest build of the branch (#2284)
+     * @param timeZone Time zone of the cron, UTC when `null`
+     * @param triggerText How to trigger the scheduled job by hand
      */
-    fun setValidationSchedule(validationStamp: String, cron: String)
+    fun setValidationSchedule(
+        validationStamp: String,
+        cron: String,
+        latestBuild: Boolean = false,
+        timeZone: String? = null,
+        triggerText: String? = null,
+    )
 
     /**
      * @param token Token the build is created through, and everything done to it through the

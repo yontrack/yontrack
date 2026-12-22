@@ -24,8 +24,14 @@ var ValidationStamp.validationSchedule: ValidationScheduleProperty?
 /**
  * @property cron Cron expression: 5 fields, 6 fields (seconds first) or a macro such as `@daily`
  * @property timeZone Time zone of the cron, UTC when `null`
+ * @property runsOn `SAME_BUILD` (by default, when `null`) or `LATEST_BUILD` (#2284)
+ * @property triggerUrl Link to the job running the validation, to trigger it by hand (#2284)
+ * @property triggerText How to trigger the validation by hand, such as a command (#2284)
  */
 data class ValidationScheduleProperty(
     val cron: String,
     val timeZone: String? = null,
+    val runsOn: String? = null,
+    val triggerUrl: String? = null,
+    val triggerText: String? = null,
 )

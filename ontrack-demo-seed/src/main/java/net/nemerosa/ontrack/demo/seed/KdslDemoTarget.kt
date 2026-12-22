@@ -895,8 +895,19 @@ private class KdslDemoBranch(
         validationStamps.getValue(validationStamp).nonAgentEvidence = true
     }
 
-    override fun setValidationSchedule(validationStamp: String, cron: String) {
-        validationStamps.getValue(validationStamp).validationSchedule = ValidationScheduleProperty(cron = cron)
+    override fun setValidationSchedule(
+        validationStamp: String,
+        cron: String,
+        latestBuild: Boolean,
+        timeZone: String?,
+        triggerText: String?,
+    ) {
+        validationStamps.getValue(validationStamp).validationSchedule = ValidationScheduleProperty(
+            cron = cron,
+            timeZone = timeZone,
+            runsOn = if (latestBuild) "LATEST_BUILD" else null,
+            triggerText = triggerText,
+        )
     }
 
     override fun createBuild(name: String, description: String, creation: LocalDateTime, token: DemoToken?): DemoBuild {

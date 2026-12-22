@@ -12,8 +12,10 @@ import net.nemerosa.ontrack.model.structure.PromotionLevel
  */
 @APIDescription(
     "State of an auto-promoted level which a build does not have, the first of these values which applies: " +
-            "FAILED when the latest run of a required validation does not pass, BLOCKED when a required validation " +
-            "is stuck, PENDING when a required validation is in flight, MISSING otherwise."
+            "FAILED when the latest run of a required validation does not pass, SUPERSEDED when a required validation " +
+            "only runs on a schedule and its runs went to a newer build, BLOCKED when a required validation is stuck, " +
+            "SCHEDULED when a required validation waits for its scheduled run, PENDING when a required validation " +
+            "is in flight, MISSING otherwise."
 )
 enum class NotGrantedPromotionState {
 
@@ -24,9 +26,20 @@ enum class NotGrantedPromotionState {
     FAILED,
 
     /**
-     * A required validation is expected and stuck (#2283).
+     * A required validation only runs on a schedule, and its runs went to a newer build (#2284).
+     */
+    SUPERSEDED,
+
+    /**
+     * A required validation is expected and stuck (#2283) - or, only running on a schedule, its scheduled
+     * run has not reported (#2284).
      */
     BLOCKED,
+
+    /**
+     * A required validation only runs on a schedule, and waits for its scheduled run (#2284).
+     */
+    SCHEDULED,
 
     /**
      * A required validation is expected and in flight (#2283).
@@ -46,7 +59,9 @@ enum class NotGrantedPromotionState {
         fun of(validationStamps: List<AutoPromotionValidationStampCondition>): NotGrantedPromotionState =
             when {
                 validationStamps.any { it.failed } -> FAILED
+                validationStamps.any { it.expectation == ValidationExpectationState.SUPERSEDED } -> SUPERSEDED
                 validationStamps.any { it.expectation == ValidationExpectationState.STUCK } -> BLOCKED
+                validationStamps.any { it.expectation == ValidationExpectationState.SCHEDULED } -> SCHEDULED
                 validationStamps.any { it.expectation == ValidationExpectationState.IN_FLIGHT } -> PENDING
                 else -> MISSING
             }

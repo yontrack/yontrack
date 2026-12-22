@@ -163,3 +163,11 @@ class ValidationScheduleCronException(cron: String) : InputException(
 class ValidationScheduleTimeZoneException(timeZone: String) : InputException(
     "\"$timeZone\" is not a valid time zone for a validation schedule. Use an ID such as Europe/Brussels or UTC."
 )
+
+class ValidationScheduleRunsOnException(runsOn: String) : InputException(
+    "\"$runsOn\" is not a valid value for the builds a validation schedule runs on. Use SAME_BUILD or LATEST_BUILD."
+)
+
+class ValidationScheduleTriggerUrlException(triggerUrl: String) : InputException(
+    "\"$triggerUrl\" is not a valid trigger URL for a validation schedule. Use an http:// or https:// link."
+)

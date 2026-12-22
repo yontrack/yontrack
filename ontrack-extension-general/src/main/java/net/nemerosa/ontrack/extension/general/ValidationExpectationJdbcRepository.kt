@@ -13,12 +13,13 @@ class ValidationExpectationJdbcRepository(
 
     override fun getLatestBuilds(branchId: Int, count: Int): List<ValidationHistoryBuild> =
         namedParameterJdbcTemplate.query(
-            "SELECT ID, CREATION FROM BUILDS WHERE BRANCHID = :branchId ORDER BY ID DESC LIMIT :count",
+            "SELECT ID, NAME, CREATION FROM BUILDS WHERE BRANCHID = :branchId ORDER BY ID DESC LIMIT :count",
             params("branchId", branchId).addValue("count", count),
         ) { rs, _ ->
             ValidationHistoryBuild(
                 id = rs.getInt("ID"),
                 creation = Time.fromStorage(rs.getString("CREATION"))!!,
+                name = rs.getString("NAME"),
             )
         }
 

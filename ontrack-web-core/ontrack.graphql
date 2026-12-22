@@ -9782,12 +9782,26 @@ type ValidationExpectation {
   limitMinutes: Int
   "For a validation stamp with a schedule which already ran on the build, the number of scheduled runs missed since its last run - null otherwise"
   missedScheduledRuns: Int
+  "For a validation stamp which only runs on a schedule, on the latest build of the branch, and which the latest build waits for: its last run on the branch - null otherwise"
+  lastRun: ValidationRun
   "For a validation stamp with a schedule which already ran on the build, the first fire time of its schedule after its last run - null otherwise"
   nextExpectedRun: LocalDateTime
+  "For a validation stamp which only runs on a schedule, on the latest build of the branch: the next fire time of the schedule"
+  nextRun: LocalDateTime
   "Names of the auto-promoted levels requiring the validation stamp - empty when only the history expects it"
   requiredBy: [String!]!
-  "In flight or stuck"
+  "For a validation stamp which only runs on a schedule, on the latest build of the branch: the scheduled run the build waits for, the first fire time of the schedule after the creation of the build"
+  scheduledRun: LocalDateTime
+  "In flight, stuck, scheduled or superseded"
   state: ValidationExpectationState!
+  "Why the validation is stuck - null when it is not"
+  stuckReason: ValidationExpectationStuckReason
+  "For a superseded validation, the nearest newer build having a run of the stamp - null when none has one yet"
+  supersededBy: Build
+  "For a superseded validation, the name of the nearest newer build having a run of the stamp - null when none has one yet"
+  supersededByBuildName: String
+  "For a validation stamp which only runs on a schedule, on the latest build of the branch: the median time between a scheduled run starting and reporting, in minutes - null when fewer than 5 runs"
+  typicalDurationMinutes: Int
   "ID of the validation stamp"
   validationStampId: Int!
 }
@@ -9924,8 +9938,14 @@ type ValidationSchedule {
     "ID of the build"
     buildId: Int!
   ): LocalDateTime
+  "Which build each scheduled run validates: SAME_BUILD or LATEST_BUILD (#2284)"
+  runsOn: String!
   "Time zone in which the cron is evaluated"
   timeZone: String!
+  "How to trigger the validation by hand, such as a command (#2284)"
+  triggerText: String
+  "Link to the job running the validation, to trigger it by hand (#2284)"
+  triggerUrl: String
 }
 
 type ValidationStamp implements Authorizable & ProjectEntity {
@@ -10666,6 +10686,8 @@ enum NotGrantedPromotionState {
   FAILED
   MISSING
   PENDING
+  SCHEDULED
+  SUPERSEDED
 }
 
 "Type of result for a notification"
@@ -10829,7 +10851,16 @@ enum TrailVerificationProblemType {
 "State of a validation which a build is expected to get and which has not reported"
 enum ValidationExpectationState {
   IN_FLIGHT
+  SCHEDULED
   STUCK
+  SUPERSEDED
+}
+
+"Why a validation is stuck"
+enum ValidationExpectationStuckReason {
+  LIMIT
+  MISSED_SCHEDULED_RUNS
+  SCHEDULED_RUN_MISSED
 }
 
 "Defines how validation runs should be sorted"
@@ -14559,8 +14590,14 @@ input SetValidationStampValidationSchedulePropertyByIdInput {
   cron: String!
   "ID of the validation stamp"
   id: Int!
+  "Which build each scheduled run validates: SAME_BUILD (by default) or LATEST_BUILD"
+  runsOn: String
   "Time zone in which the cron is evaluated, such as Europe/Brussels. UTC by default."
   timeZone: String
+  "How to trigger the validation by hand, such as a command - for LATEST_BUILD"
+  triggerText: String
+  "Link to the job running the validation, to trigger it by hand - for LATEST_BUILD"
+  triggerUrl: String
 }
 
 "Input type for the setValidationStampValidationScheduleProperty mutation."
@@ -14571,8 +14608,14 @@ input SetValidationStampValidationSchedulePropertyInput {
   cron: String!
   "Project name"
   project: String!
+  "Which build each scheduled run validates: SAME_BUILD (by default) or LATEST_BUILD"
+  runsOn: String
   "Time zone in which the cron is evaluated, such as Europe/Brussels. UTC by default."
   timeZone: String
+  "How to trigger the validation by hand, such as a command - for LATEST_BUILD"
+  triggerText: String
+  "Link to the job running the validation, to trigger it by hand - for LATEST_BUILD"
+  triggerUrl: String
   "Validation name"
   validation: String!
 }

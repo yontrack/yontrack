@@ -14,6 +14,8 @@ class NotGrantedPromotionStateTest {
     private fun failed() = AutoPromotionValidationStampCondition(mockk<ValidationStamp>(), mockk<ValidationRun>(), passed = false)
     private fun inFlight() = AutoPromotionValidationStampCondition(mockk<ValidationStamp>(), lastRun = null, passed = false, expectation = ValidationExpectationState.IN_FLIGHT)
     private fun stuck() = AutoPromotionValidationStampCondition(mockk<ValidationStamp>(), lastRun = null, passed = false, expectation = ValidationExpectationState.STUCK)
+    private fun scheduled() = AutoPromotionValidationStampCondition(mockk<ValidationStamp>(), lastRun = null, passed = false, expectation = ValidationExpectationState.SCHEDULED)
+    private fun superseded() = AutoPromotionValidationStampCondition(mockk<ValidationStamp>(), lastRun = null, passed = false, expectation = ValidationExpectationState.SUPERSEDED)
     private fun passed() = AutoPromotionValidationStampCondition(mockk<ValidationStamp>(), mockk<ValidationRun>(), passed = true)
 
     @Test
@@ -78,11 +80,36 @@ class NotGrantedPromotionStateTest {
         assertEquals(
             listOf(
                 NotGrantedPromotionState.FAILED,
+                NotGrantedPromotionState.SUPERSEDED,
                 NotGrantedPromotionState.BLOCKED,
+                NotGrantedPromotionState.SCHEDULED,
                 NotGrantedPromotionState.PENDING,
                 NotGrantedPromotionState.MISSING,
             ),
             NotGrantedPromotionState.entries.toList()
         )
+    }
+
+    @Test
+    fun `Scheduled when a required validation waits for its scheduled run, over pending`() {
+        assertEquals(
+            NotGrantedPromotionState.SCHEDULED,
+            NotGrantedPromotionState.of(listOf(inFlight(), scheduled(), notRun()))
+        )
+    }
+
+    @Test
+    fun `Blocked wins over scheduled`() {
+        assertEquals(NotGrantedPromotionState.BLOCKED, NotGrantedPromotionState.of(listOf(scheduled(), stuck())))
+    }
+
+    @Test
+    fun `Superseded wins over blocked`() {
+        assertEquals(NotGrantedPromotionState.SUPERSEDED, NotGrantedPromotionState.of(listOf(stuck(), superseded(), scheduled())))
+    }
+
+    @Test
+    fun `Failed wins over superseded`() {
+        assertEquals(NotGrantedPromotionState.FAILED, NotGrantedPromotionState.of(listOf(superseded(), failed())))
     }
 }

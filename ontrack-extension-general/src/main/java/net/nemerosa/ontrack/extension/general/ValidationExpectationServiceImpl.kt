@@ -36,12 +36,13 @@ class ValidationExpectationServiceImpl(
             }
         }
         val stamps = validationStamps.map { vs ->
+            val property = propertyService.getPropertyValue(vs, ValidationSchedulePropertyType::class.java)
             ExpectedStamp(
                 id = vs.id(),
                 requiredBy = requiredBy[vs.id()] ?: emptyList(),
                 // A stored schedule which no longer parses is ignored, rather than failing the branch
-                schedule = propertyService.getPropertyValue(vs, ValidationSchedulePropertyType::class.java)
-                    ?.let { runCatching { it.schedule() }.getOrNull() },
+                schedule = property?.let { runCatching { it.schedule() }.getOrNull() },
+                runsOn = property?.effectiveRunsOn() ?: ValidationScheduleRunsOn.SAME_BUILD,
             )
         }
         return BranchValidationExpectations(

@@ -27,10 +27,30 @@ class ValidationSchedulePropertyMutationProvider : PropertyMutationProvider<Vali
             ValidationScheduleProperty::timeZone.name,
             "Time zone in which the cron is evaluated, such as Europe/Brussels. UTC by default."
         ),
+        optionalStringInputField(
+            ValidationScheduleProperty::runsOn.name,
+            "Which build each scheduled run validates: SAME_BUILD (by default) or LATEST_BUILD"
+        ),
+        optionalStringInputField(
+            ValidationScheduleProperty::triggerUrl.name,
+            "Link to the job running the validation, to trigger it by hand - for LATEST_BUILD"
+        ),
+        optionalStringInputField(
+            ValidationScheduleProperty::triggerText.name,
+            "How to trigger the validation by hand, such as a command - for LATEST_BUILD"
+        ),
     )
 
     override fun readInput(entity: ProjectEntity, input: MutationInput) = ValidationScheduleProperty(
         cron = input.getRequiredInput(ValidationScheduleProperty::cron.name),
         timeZone = input.getInput<String>(ValidationScheduleProperty::timeZone.name)?.takeIf { it.isNotBlank() },
+        runsOn = input.getInput<String>(ValidationScheduleProperty::runsOn.name)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { value ->
+                ValidationScheduleRunsOn.entries.firstOrNull { it.name == value }
+                    ?: throw ValidationScheduleRunsOnException(value)
+            },
+        triggerUrl = input.getInput<String>(ValidationScheduleProperty::triggerUrl.name)?.takeIf { it.isNotBlank() },
+        triggerText = input.getInput<String>(ValidationScheduleProperty::triggerText.name)?.takeIf { it.isNotBlank() },
     ).validate()
 }

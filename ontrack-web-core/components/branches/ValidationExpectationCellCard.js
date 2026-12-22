@@ -6,7 +6,7 @@ import {buildKnownName} from "@components/common/Titles";
 import {StateSection} from "@components/branches/ValidationRunCellState";
 
 /**
- * Hover card of a validation cell without any run, which the build is expected to get (#2283): the stamp,
+ * Hover card of a validation cell without any run, which the build is expected to get (#2283, #2284): the stamp,
  * the build and the State section. The card of a cell with a run (`ValidationRunCellCard`) has the same
  * State section, among its others.
  *
@@ -38,7 +38,7 @@ export default function ValidationExpectationCellCard({build, validationStamp, e
                             <Typography.Text strong>{validationStamp.name}</Typography.Text>
                             <Typography.Text type="secondary">{buildKnownName(build)}</Typography.Text>
                         </Space>
-                        <StateSection expectation={expectation}/>
+                        <StateSection expectation={expectation} validationStamp={validationStamp}/>
                     </Space>
                 </div>
             }

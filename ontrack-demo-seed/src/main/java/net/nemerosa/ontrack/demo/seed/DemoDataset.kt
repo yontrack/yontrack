@@ -550,6 +550,19 @@ data class ValidationStampSpec(
      */
     val schedule: String? = null,
     /**
+     * With [schedule], the stamp only runs in a scheduled job, on the latest build of the branch, like a
+     * nightly job (#2284), rather than again and again on the same build
+     */
+    val scheduleOnLatestBuild: Boolean = false,
+    /**
+     * Time zone of [schedule], UTC when `null`
+     */
+    val scheduleTimeZone: String? = null,
+    /**
+     * How to trigger the scheduled job by hand (#2284)
+     */
+    val scheduleTriggerText: String? = null,
+    /**
      * Any other data type of the stamp (#2279), with its config - for the types which have no spec
      * of their own. Its runs declare their data in [ValidationSpec.data].
      */

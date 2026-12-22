@@ -1,6 +1,7 @@
 import {
     expectationOf,
     expectationReasonText,
+    isScheduledOnLatestBuild,
     minutesText,
     rowExpectationSummary,
 } from "@components/branches/validationExpectations";
@@ -50,5 +51,23 @@ describe('validationExpectations', () => {
         expect(expectationReasonText(stuck)).toBe('Ran on 18 of the last 20 builds')
         expect(expectationReasonText({...inFlight, requiredBy: ['SILVER', 'GOLD'], historyRuns: 5, historyBuilds: 5}))
             .toBe('Required by SILVER, GOLD · ran on 5 of the last 5 builds')
+    })
+
+    test('a validation scheduled or superseded makes no row label (#2284)', () => {
+        const scheduled = {validationStampId: 12, state: 'SCHEDULED', elapsedMinutes: 600, requiredBy: [], historyRuns: 0, historyBuilds: 0}
+        const superseded = {...scheduled, state: 'SUPERSEDED'}
+        expect(rowExpectationSummary({validationExpectations: [scheduled, superseded]})).toBeNull()
+        expect(rowExpectationSummary({validationExpectations: [scheduled, inFlight]})).toEqual({
+            state: 'IN_FLIGHT',
+            label: 'In flight · 23 min',
+            expectations: [inFlight],
+        })
+    })
+
+    test('a validation stamp only running on the latest build (#2284)', () => {
+        expect(isScheduledOnLatestBuild({validationSchedule: {runsOn: 'LATEST_BUILD'}})).toBe(true)
+        expect(isScheduledOnLatestBuild({validationSchedule: {runsOn: 'SAME_BUILD'}})).toBe(false)
+        expect(isScheduledOnLatestBuild({validationSchedule: null})).toBe(false)
+        expect(isScheduledOnLatestBuild({})).toBe(false)
     })
 })

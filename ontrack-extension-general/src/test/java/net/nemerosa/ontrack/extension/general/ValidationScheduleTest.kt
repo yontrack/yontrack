@@ -91,3 +91,20 @@ class ValidationScheduleTest {
         assertEquals(expected, ValidationSchedule.parse(cron.trim(), timeZone?.trim()).description)
     }
 }
+
+class ValidationSchedulePropertyTriggerTest {
+
+    @Test
+    fun `An http or https trigger URL is accepted`() {
+        ValidationScheduleProperty(cron = "0 2 * * *", triggerUrl = "https://ci.example.com/nightly").validate()
+        ValidationScheduleProperty(cron = "0 2 * * *", triggerUrl = "http://ci.example.com/nightly").validate()
+        ValidationScheduleProperty(cron = "0 2 * * *", triggerUrl = null).validate()
+    }
+
+    @Test
+    fun `A trigger URL which is not an http link is rejected`() {
+        kotlin.test.assertFailsWith<ValidationScheduleTriggerUrlException> {
+            ValidationScheduleProperty(cron = "0 2 * * *", triggerUrl = "javascript:alert(1)").validate()
+        }
+    }
+}

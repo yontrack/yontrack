@@ -40,6 +40,116 @@ class ValidationSchedulePropertyIT : AbstractGeneralExtensionTestSupport() {
     }
 
     @Test
+    fun `Setting a schedule on the latest build, with its manual trigger`() {
+        asAdmin {
+            project {
+                branch {
+                    val vs = validationStamp()
+                    run(
+                        """
+                            mutation {
+                                setValidationStampValidationSchedulePropertyById(input: {
+                                    id: ${vs.id},
+                                    cron: "0 2 * * *",
+                                    runsOn: "LATEST_BUILD",
+                                    triggerUrl: "https://ci.example.com/nightly",
+                                    triggerText: "gh workflow run nightly.yml"
+                                }) {
+                                    errors { message }
+                                }
+                            }
+                        """
+                    ).let { data ->
+                        assertNoUserError(data, "setValidationStampValidationSchedulePropertyById")
+                    }
+                    run("""{ validationStamp(id: ${vs.id}) { validationSchedule { runsOn triggerUrl triggerText } } }""")
+                        .path("validationStamp").path("validationSchedule").let { schedule ->
+                            assertEquals("LATEST_BUILD", schedule.path("runsOn").asString())
+                            assertEquals("https://ci.example.com/nightly", schedule.path("triggerUrl").asString())
+                            assertEquals("gh workflow run nightly.yml", schedule.path("triggerText").asString())
+                        }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `A schedule stored without runs-on runs on the same build`() {
+        asAdmin {
+            project {
+                branch {
+                    val vs = validationStamp()
+                    setProperty(vs, ValidationSchedulePropertyType::class.java, ValidationScheduleProperty(cron = "*/15 * * * *"))
+                    assertEquals(
+                        ValidationScheduleRunsOn.SAME_BUILD,
+                        getProperty(vs, ValidationSchedulePropertyType::class.java)?.effectiveRunsOn()
+                    )
+                    run("""{ validationStamp(id: ${vs.id}) { validationSchedule { runsOn } } }""").let { data ->
+                        assertEquals("SAME_BUILD", data.path("validationStamp").path("validationSchedule").path("runsOn").asString())
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `A trigger URL which is not an http link is rejected`() {
+        asAdmin {
+            project {
+                branch {
+                    val vs = validationStamp()
+                    run(
+                        """
+                            mutation {
+                                setValidationStampValidationSchedulePropertyById(input: {
+                                    id: ${vs.id},
+                                    cron: "0 2 * * *",
+                                    runsOn: "LATEST_BUILD",
+                                    triggerUrl: "javascript:alert(1)"
+                                }) {
+                                    errors { message }
+                                }
+                            }
+                        """
+                    ).let { data ->
+                        val message = data.path("setValidationStampValidationSchedulePropertyById")
+                            .path("errors").path(0).path("message").asString()
+                        assertTrue(message.contains("not a valid trigger URL"), message)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `An invalid runs-on is rejected`() {
+        asAdmin {
+            project {
+                branch {
+                    val vs = validationStamp()
+                    run(
+                        """
+                            mutation {
+                                setValidationStampValidationSchedulePropertyById(input: {
+                                    id: ${vs.id},
+                                    cron: "0 2 * * *",
+                                    runsOn: "NIGHTLY"
+                                }) {
+                                    errors { message }
+                                }
+                            }
+                        """
+                    ).let { data ->
+                        val message = data.path("setValidationStampValidationSchedulePropertyById")
+                            .path("errors").path(0).path("message").asString()
+                        assertTrue(message.contains("NIGHTLY"), message)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     fun `An invalid cron is rejected`() {
         asAdmin {
             project {

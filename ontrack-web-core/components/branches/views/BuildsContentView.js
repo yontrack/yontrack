@@ -1,4 +1,5 @@
 import {useContext} from "react";
+import {gqlValidationScheduleFields} from "@components/branches/validationExpectations";
 import {gql} from "graphql-request";
 import {gqlBuilds} from "@components/branches/branchQueries";
 import BranchBuilds from "@components/branches/BranchBuilds";
@@ -53,6 +54,8 @@ export default function BuildsContentView({branch}) {
                         description
                         annotatedDescription
                         image
+                        # Validations which only run on a schedule, on the latest build (#2284)
+                        ${gqlValidationScheduleFields}
                         dataType {
                             descriptor {
                                 id

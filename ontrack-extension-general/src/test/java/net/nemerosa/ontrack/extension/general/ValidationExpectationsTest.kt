@@ -172,3 +172,187 @@ class ValidationExpectationsTest {
         assertEquals((6..45).toSet(), result.keys)
     }
 }
+
+/**
+ * Validations which only run on a schedule, on the latest build of the branch (#2284).
+ */
+class ScheduledValidationExpectationsTest {
+
+    private val now: LocalDateTime = LocalDateTime.of(2026, 12, 22, 12, 0)
+
+    /** Every day at 02:00 UTC */
+    private val nightly = ValidationSchedule.parse("0 2 * * *")
+
+    private val stamp = ExpectedStamp(
+        id = 100,
+        schedule = nightly,
+        runsOn = ValidationScheduleRunsOn.LATEST_BUILD,
+    )
+
+    private fun compute(
+        builds: List<ValidationHistoryBuild>,
+        runs: Map<Int, ValidationRunTimes> = emptyMap(),
+        stamps: List<ExpectedStamp> = listOf(stamp),
+    ) = ValidationExpectations.compute(now, builds, mapOf(100 to runs), stamps)
+
+    private fun build(id: Int, creation: LocalDateTime) = ValidationHistoryBuild(id, creation, name = "b$id")
+
+    @Test
+    fun `The latest build waiting for the next scheduled run is scheduled`() {
+        val result = compute(listOf(build(1, now.minusHours(1))))
+        val expectation = result.getValue(1).single()
+        assertEquals(ValidationExpectationState.SCHEDULED, expectation.state)
+        assertEquals(LocalDateTime.of(2026, 12, 23, 2, 0), expectation.scheduledRun)
+        assertEquals(LocalDateTime.of(2026, 12, 23, 2, 0), expectation.nextRun)
+        assertNull(expectation.stuckReason)
+        assertNull(expectation.typicalDurationMinutes)
+    }
+
+    @Test
+    fun `An older build without a run is superseded`() {
+        val result = compute(
+            builds = listOf(
+                build(1, now.minusDays(3)),
+                build(2, now.minusDays(2).minusHours(1)),
+                build(3, now.minusHours(1)),
+            ),
+            // The run of the night before went to build 2
+            runs = mapOf(2 to ValidationRunTimes(now.minusDays(1).withHour(2).plusMinutes(40))),
+        )
+        val superseded = result.getValue(1).single()
+        assertEquals(ValidationExpectationState.SUPERSEDED, superseded.state)
+        assertEquals(2, superseded.supersededByBuildId)
+        assertEquals("b2", superseded.supersededByBuildName)
+        assertNull(superseded.lastRunBuildId, "The last run is only given to the latest build")
+        assertFalse(result.containsKey(2), "A build with a run shows its result")
+        assertEquals(ValidationExpectationState.SCHEDULED, result.getValue(3).single().state)
+        assertEquals(2, result.getValue(3).single().lastRunBuildId)
+    }
+
+    @Test
+    fun `An older build is superseded even when no newer build has a run yet`() {
+        val result = compute(
+            builds = listOf(build(1, now.minusDays(3)), build(2, now.minusDays(2)), build(3, now.minusHours(1))),
+            runs = mapOf(1 to ValidationRunTimes(now.minusDays(3).withHour(2).plusMinutes(30))),
+        )
+        val superseded = result.getValue(2).single()
+        assertEquals(ValidationExpectationState.SUPERSEDED, superseded.state)
+        assertNull(superseded.supersededByBuildId)
+    }
+
+    @Test
+    fun `Older builds are not superseded before the stamp has any run`() {
+        val result = compute(listOf(build(1, now.minusDays(2)), build(2, now.minusHours(1))))
+        assertFalse(result.containsKey(1))
+        assertEquals(ValidationExpectationState.SCHEDULED, result.getValue(2).single().state)
+    }
+
+    @Test
+    fun `A run reported later on an older build wins over superseded`() {
+        val result = compute(
+            builds = listOf(build(1, now.minusDays(1)), build(2, now.minusMinutes(30))),
+            runs = mapOf(1 to ValidationRunTimes(now.minusMinutes(5))),
+        )
+        assertFalse(result.containsKey(1))
+    }
+
+    /**
+     * Builds 1..[count], one per day at 01:00, each with a run [minutes] after the 02:00 run started,
+     * and a latest build [latest] created at [latestCreation].
+     */
+    private fun withHistory(count: Int, minutes: (Int) -> Long, latestCreation: LocalDateTime) =
+        compute(
+            builds = (1..count).map { build(it, now.minusDays((count - it + 2).toLong()).withHour(1)) } +
+                    build(count + 1, latestCreation),
+            runs = (1..count).associateWith { id ->
+                val creation = now.minusDays((count - id + 2).toLong()).withHour(2)
+                ValidationRunTimes(creation.plusMinutes(minutes(id)))
+            },
+        ).getValue(count + 1).single()
+
+    @Test
+    fun `The typical duration is the median over the runs`() {
+        // 20, 30, 40, 50, 60 -> 40
+        val expectation = withHistory(5, { 10L + it * 10 }, latestCreation = now.minusHours(1))
+        assertEquals(40, expectation.typicalDurationMinutes)
+        assertEquals(60, expectation.limitMinutes)
+        assertEquals(5, expectation.limitBuilds)
+    }
+
+    @Test
+    fun `No typical duration with fewer than 5 runs`() {
+        val expectation = withHistory(4, { 30 }, latestCreation = now.minusHours(1))
+        assertNull(expectation.typicalDurationMinutes)
+        assertEquals(4, expectation.limitBuilds)
+    }
+
+    @Test
+    fun `Late after 1,5 times the typical duration of the scheduled run`() {
+        // Created yesterday at 23:00, the run of 02:00 should have reported by 03:00
+        val expectation = withHistory(5, { 10L + it * 10 }, latestCreation = now.minusDays(1).withHour(23))
+        assertEquals(ValidationExpectationState.STUCK, expectation.state)
+        assertEquals(ValidationExpectationStuckReason.SCHEDULED_RUN_MISSED, expectation.stuckReason)
+        assertEquals(LocalDateTime.of(2026, 12, 22, 2, 0), expectation.scheduledRun)
+        assertEquals(LocalDateTime.of(2026, 12, 23, 2, 0), expectation.nextRun)
+    }
+
+    @Test
+    fun `Not late within the limit after the scheduled run`() {
+        val expectation = withHistory(5, { 10L + it * 10 }, latestCreation = now.minusHours(1).minusMinutes(30))
+        // Created at 10:30, next run tomorrow at 02:00
+        assertEquals(ValidationExpectationState.SCHEDULED, expectation.state)
+        val running = compute(
+            builds = listOf(build(1, now.minusDays(1)), build(2, LocalDateTime.of(2026, 12, 22, 1, 0))),
+            runs = mapOf(1 to ValidationRunTimes(now.minusDays(1).plusHours(1))),
+        )
+        // No typical duration: late only after the next fire time, tomorrow at 02:00
+        val waiting = running.getValue(2).single()
+        assertEquals(ValidationExpectationState.SCHEDULED, waiting.state)
+        assertEquals(LocalDateTime.of(2026, 12, 22, 2, 0), waiting.scheduledRun)
+        assertEquals(24 * 60L, waiting.limitMinutes)
+    }
+
+    @Test
+    fun `The late limit is at least 15 minutes`() {
+        val expectation = withHistory(5, { 2 }, latestCreation = now.minusHours(1))
+        assertEquals(15, expectation.limitMinutes)
+    }
+
+    @Test
+    fun `Late after the next fire time when no duration is learned`() {
+        val result = compute(listOf(build(1, now.minusDays(2))))
+        val expectation = result.getValue(1).single()
+        assertEquals(ValidationExpectationState.STUCK, expectation.state)
+        assertEquals(ValidationExpectationStuckReason.SCHEDULED_RUN_MISSED, expectation.stuckReason)
+    }
+
+    @Test
+    fun `A scheduled stamp is never in flight by the rules of promotions and history`() {
+        val required = stamp.copy(requiredBy = listOf("SILVER"))
+        val result = compute(
+            builds = (1..10).map { build(it, now.minusDays(11L - it).withHour(1)) } + build(11, now.minusMinutes(5)),
+            runs = (1..10).associateWith { ValidationRunTimes(now.minusDays(11L - it).withHour(2).plusMinutes(30)) },
+            stamps = listOf(required),
+        )
+        val expectation = result.getValue(11).single()
+        assertEquals(ValidationExpectationState.SCHEDULED, expectation.state)
+        assertEquals(listOf("SILVER"), expectation.requiredBy)
+    }
+
+    @Test
+    fun `A scheduled stamp which ran on the latest build is not expected again`() {
+        val result = compute(
+            builds = listOf(build(1, now.minusDays(3))),
+            runs = mapOf(1 to ValidationRunTimes(now.minusDays(3).plusHours(2))),
+        )
+        assertTrue(result.isEmpty())
+    }
+
+    @Test
+    fun `A continuous stamp is unchanged by the runs-on field`() {
+        val continuous = ExpectedStamp(id = 100, schedule = ValidationSchedule.parse("*/15 * * * *"))
+        assertEquals(ValidationScheduleRunsOn.SAME_BUILD, continuous.runsOn)
+        val result = compute(listOf(build(1, now.minusHours(1))), stamps = listOf(continuous))
+        assertTrue(result.isEmpty())
+    }
+}

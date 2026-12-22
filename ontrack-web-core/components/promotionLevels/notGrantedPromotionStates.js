@@ -4,8 +4,12 @@
  */
 const states = {
     FAILED: {label: 'Failed', color: 'error', className: 'ot-promotion-failed'},
+    // A required validation only runs on a schedule, and its runs went to a newer build (#2284)
+    SUPERSEDED: {label: 'Superseded', color: 'default', className: 'ot-promotion-superseded'},
     // A required validation is stuck or in flight (#2283)
     BLOCKED: {label: 'Blocked', color: 'warning', className: 'ot-promotion-blocked'},
+    // A required validation only runs on a schedule, and waits for its scheduled run (#2284)
+    SCHEDULED: {label: 'Scheduled', color: 'geekblue', className: 'ot-promotion-scheduled'},
     PENDING: {label: 'Pending', color: 'processing', className: 'ot-promotion-pending'},
     MISSING: {label: 'Missing'},
 }

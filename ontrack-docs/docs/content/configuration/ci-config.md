@@ -422,6 +422,12 @@ branch page, its cell then counts the earlier warnings and failures, and its hov
 the next expected run. After two missed scheduled runs, it is
 [stuck](../concepts/branch-views/index.md#in-flight-and-stuck-validations).
 
+A validation which only runs in a scheduled job, such as a nightly one, on the latest build of the branch at that
+time rather than in the pipeline of each build, sets `runsOn: LATEST_BUILD`. The branch page then shows the latest
+build as [scheduled](../concepts/branch-views/index.md#validations-which-only-run-on-a-schedule) and the builds the
+job skipped as superseded. `triggerUrl` (a link to the job) and `triggerText` (such as a command) say how to run it
+by hand, when its result is needed before the next run.
+
 The schedule is a cron expression: 5 fields (minute, hour, day of month, month, day of week) as in most CI tools,
 6 fields (seconds first), or a macro such as `@daily`. It is read with the rules of Spring's cron expressions: one
 restricting both the day of the month and the day of the week fires when both match, where Unix cron fires when either
@@ -441,6 +447,8 @@ branch:
         schedule:
           cron: "0 2 * * *"
           timeZone: Europe/Brussels
+          runsOn: LATEST_BUILD
+          triggerText: gh workflow run nightly-e2e.yml
 ```
 
 ##### Promotions

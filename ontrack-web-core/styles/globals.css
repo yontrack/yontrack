@@ -61,6 +61,10 @@
     --ot-border-in-flight: #0958D9;
     --ot-border-stuck: #AD6800;
     --ot-fg-on-stuck: #FFF;
+    /* Scheduled validations (#2284): neutral grey-blue, and grey for superseded - 3:1 as graphics */
+    --ot-border-scheduled: #4A6382;
+    --ot-fg-on-scheduled: #FFF;
+    --ot-fg-superseded: #6B7280;
     --ot-border-subtle: lightgray;
     --ot-border-strong: black;
     --ot-border-well: darkgrey;
@@ -149,6 +153,9 @@
     --ot-border-in-flight: #4096FF;
     --ot-border-stuck: #FAAD14;
     --ot-fg-on-stuck: #141414;
+    --ot-border-scheduled: #8BA3C2;
+    --ot-fg-on-scheduled: #141414;
+    --ot-fg-superseded: #A0A6AE;
     --ot-border-subtle: #303030;
     --ot-border-strong: #595959;
     --ot-border-well: #424242;
@@ -1017,4 +1024,84 @@ button.ot-validation-stamp-filter-edition {
         clip: rect(0, 0, 0, 0);
         white-space: nowrap;
     }
+}
+
+/**
+ * Validations which only run on a schedule, on the latest build of the branch (#2284). Scheduled: an empty
+ * cell with a neutral clock badge. Superseded: a grey "passed on" arrow, never a cross nor a dash. The glyph
+ * carries the meaning, not the colour.
+ */
+.ot-validation-expectation-scheduled {
+    position: relative;
+    border: 2px solid var(--ot-border-scheduled);
+    color: var(--ot-border-scheduled);
+    font-size: 12px;
+}
+
+.ot-validation-expectation-superseded {
+    color: var(--ot-fg-superseded);
+    font-size: 15px;
+}
+
+/* Clock badge on the header of a validation stamp which only runs on a schedule */
+.ot-validation-stamp-scheduled-header {
+    position: relative;
+    display: inline-flex;
+}
+
+.ot-validation-stamp-scheduled-badge {
+    position: absolute;
+    bottom: -4px;
+    right: -6px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--ot-border-scheduled);
+    color: var(--ot-fg-on-scheduled);
+    font-size: 9px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+
+/**
+ * Promotions not granted while a required validation waits for its scheduled run (scheduled), or had its
+ * runs go to a newer build (superseded), #2284 - each with a badge carrying the meaning.
+ */
+.ot-promotion-scheduled,
+.ot-promotion-superseded {
+    position: relative;
+}
+
+.ot-promotion-scheduled .ot-promotion-not-granted-medal {
+    outline-color: var(--ot-border-scheduled);
+}
+
+.ot-promotion-superseded .ot-promotion-not-granted-medal {
+    outline-color: var(--ot-fg-superseded);
+}
+
+.ot-promotion-scheduled-badge,
+.ot-promotion-superseded-badge {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    color: var(--ot-fg-on-scheduled);
+    font-size: 7px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+
+.ot-promotion-scheduled-badge {
+    background: var(--ot-border-scheduled);
+}
+
+.ot-promotion-superseded-badge {
+    background: var(--ot-fg-superseded);
 }

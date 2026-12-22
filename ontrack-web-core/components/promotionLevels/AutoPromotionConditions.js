@@ -1,5 +1,6 @@
 import {Space, Spin, Tag, Typography} from "antd";
-import {EXPECTATION_DISPLAY} from "@components/branches/validationExpectations";
+import {EXPECTATION_DISPLAY, gqlValidationScheduleFields, isScheduledOnLatestBuild} from "@components/branches/validationExpectations";
+import {ManualTrigger} from "@components/branches/ValidationRunCellState";
 import Link from "next/link";
 import {gql} from "graphql-request";
 import {useQuery} from "@components/services/GraphQL";
@@ -146,6 +147,11 @@ function ValidationStampCondition({condition}) {
                             </Tag> :
                             <Tag>Not run</Tag>
                     }
+                    {
+                        // Only runs on a schedule, on the latest build of the branch: how to run it now (#2284)
+                        expectation && isScheduledOnLatestBuild(validationStamp) &&
+                        <ManualTrigger schedule={validationStamp.validationSchedule}/>
+                    }
                 </Space>
         }
     </span>
@@ -184,7 +190,10 @@ const buildConditionsFields = `
     ${patternsFields}
     state
     validationStamps {
-        validationStamp { ${entityFields} }
+        validationStamp {
+            ${entityFields}
+            ${gqlValidationScheduleFields}
+        }
         passed
         failed
         expectation
