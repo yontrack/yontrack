@@ -412,7 +412,7 @@ class CoreBuildFilterJdbcRepository(
         if (isNotBlank(sincePromotionLevel)) {
             // Gets the promotion level ID
             val promotionLevelId = structureRepository
-                .getPromotionLevelByName(branch, sincePromotionLevel)
+                .getPromotionLevelByName(branch, sincePromotionLevel!!)
                 .map { it.id() }
                 .orElse(-1)
             // Gets the last build having this promotion level
@@ -840,13 +840,14 @@ class CoreBuildFilterJdbcRepository(
         try {
 
             // From build
-            fromId = structureRepository.getBuildByName(branch.project.name, branch.name, from)
-                .orElseThrow { BuildNotFoundException(branch.project.name, branch.name, from) }
-                .id()
+            fromId = from
+                ?.let { structureRepository.getBuildByName(branch.project.name, branch.name, it).orElse(null) }
+                ?.id()
+                ?: throw BuildNotFoundException(branch.project.name, branch.name, from)
 
             // To build
             if (isNotBlank(to)) {
-                toId = structureRepository.getBuildByName(branch.project.name, branch.name, to)
+                toId = structureRepository.getBuildByName(branch.project.name, branch.name, to!!)
                     .orElseThrow { BuildNotFoundException(branch.project.name, branch.name, to) }
                     .id()
             }
