@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binding editor mockup</title>
+<style>
+  :root {
+    --bg: #f5f5f5; --panel: #ffffff; --border: #e5e5e5; --text: #1f1f1f; --muted: #6b6b6b;
+    --primary: #1677ff; --primary-bg: #e6f4ff; --code-bg: #fafafa;
+    --success: #1b7a3a; --success-bg: #ecf8ef; --warning: #8a5a00; --warning-bg: #fff6e0;
+    --error: #b42318; --error-bg: #fdecea; --info: #0b5cad; --info-bg: #e8f1fb;
+    --note: #fffbe6; --note-border: #ffe58f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #141414; --panel: #1f1f1f; --border: #333; --text: #e8e8e8; --muted: #a0a0a0;
+      --primary: #4096ff; --primary-bg: #112a45; --code-bg: #181818;
+      --success: #6fd38f; --success-bg: #12291a; --warning: #f0b84a; --warning-bg: #2e2410;
+      --error: #ff8a80; --error-bg: #2e1513; --info: #79b4f5; --info-bg: #0f2236;
+      --note: #2b2611; --note-border: #5c4f14;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header { background: var(--panel); border-bottom: 1px solid var(--border); padding: 10px 20px; }
+  .crumbs { color: var(--muted); font-size: 12px; }
+  .crumbs a { color: var(--primary); text-decoration: none; }
+  h1 { font-size: 18px; margin: 2px 0 0; display: flex; align-items: center; gap: 12px; }
+  .draft { font-size: 11px; font-weight: 500; padding: 1px 8px; border-radius: 10px;
+           background: var(--warning-bg); color: var(--warning); }
+  .actions { margin-left: auto; display: flex; gap: 8px; }
+  button { font: inherit; border: 1px solid var(--border); background: var(--panel); color: var(--text);
+           padding: 4px 12px; border-radius: 6px; cursor: pointer; }
+  button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+  button.link { border: none; background: none; color: var(--primary); padding: 2px 4px; }
+  button.small { padding: 1px 8px; font-size: 12px; }
+  .assume { margin: 12px 20px 0; padding: 8px 12px; background: var(--note);
+            border: 1px solid var(--note-border); border-radius: 6px; font-size: 13px; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.2fr); gap: 16px; padding: 16px 20px; align-items: start; }
+  @media (max-width: 1300px) { main { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); } main > .chat { grid-row: span 2; } }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  /* Definition header: name, description, scope, save status, publish */
+  .defhead { margin: 16px 20px 0; padding: 10px 14px; display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+  .defhead .f { display: flex; flex-direction: column; gap: 2px; }
+  .defhead label { font-size: 12px; color: var(--muted); }
+  .defhead .name { flex: 1 1 14em; }
+  .defhead .desc { flex: 2 1 20em; }
+  .defhead .scope { flex: 0 0 10em; }
+  .defhead .scope select { width: 100%; }
+  .defhead .end { flex: 0 0 auto; flex-direction: row; align-items: center; gap: 10px; }
+  .defhead .status { font-size: 13px; color: var(--muted); }
+  /* Preview expanded: it takes the whole width under the definition header */
+  main.expanded { grid-template-columns: minmax(0, 1fr); }
+  main.expanded > section:not(.previewcard) { display: none; }
+  /* Assistant */
+  .chat { display: flex; flex-direction: column; min-height: 640px; }
+  .chat-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+  .chat-head b { font-size: 14px; }
+  .chat-head .meta { margin-left: auto; font-size: 11px; color: var(--muted); }
+  .chat-sub { display: flex; justify-content: space-between; padding: 6px 14px; font-size: 11px; color: var(--muted); border-bottom: 1px solid var(--border); }
+  .msgs { flex: 1; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; overflow: auto; }
+  .msg { max-width: 92%; padding: 8px 10px; border-radius: 8px; font-size: 13px; }
+  .msg.user { align-self: flex-end; background: var(--primary-bg); }
+  .msg.bot { align-self: flex-start; background: var(--code-bg); border: 1px solid var(--border); }
+  .tool { font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+  .tool .ok { color: var(--success); }
+  .proposal { border: 1px solid var(--border); border-radius: 8px; font-size: 13px; }
+  .proposal .ph { display: flex; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--border); font-weight: 600; }
+  .proposal .ph button { margin-left: auto; }
+  .proposal .pb { padding: 8px 10px; color: var(--muted); font-size: 12px; }
+  .tag-ok { font-size: 11px; padding: 0 8px; border-radius: 10px; background: var(--success-bg); color: var(--success); margin-left: auto; font-weight: 500; }
+  .compose { border-top: 1px solid var(--border); padding: 10px 14px; display: flex; gap: 8px; align-items: flex-end; }
+  .compose textarea { flex: 1; font: inherit; font-size: 13px; color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; resize: none; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; }
+  .card > h2 { font-size: 14px; margin: 0; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+  .tabs { display: flex; gap: 0; border-bottom: 1px solid var(--border); padding: 0 8px; }
+  .tab { padding: 10px 14px; cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent; }
+  .tab.on { color: var(--primary); border-bottom-color: var(--primary); font-weight: 500; }
+  .tab .new { font-size: 10px; background: var(--primary-bg); color: var(--primary); padding: 0 6px;
+              border-radius: 8px; margin-left: 4px; }
+  .pane { display: none; }
+  .pane.on { display: block; }
+  .blocks { display: grid; grid-template-columns: 180px minmax(0, 1fr); min-height: 560px; }
+  @media (max-width: 700px) { .blocks { grid-template-columns: 1fr; } }
+  .outline { border-right: 1px solid var(--border); padding: 8px 0; font-size: 13px; }
+  .outline h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted);
+                margin: 10px 12px 4px; display: flex; justify-content: space-between; align-items: center; }
+  .node { padding: 4px 12px; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+  .node:hover { background: var(--code-bg); }
+  .node.on { background: var(--primary-bg); color: var(--primary); }
+  .node .kind { font-size: 11px; color: var(--muted); margin-left: auto; font-family: ui-monospace, Menlo, monospace; }
+  .node.l2 { padding-left: 30px; }
+  .node.l3 { padding-left: 48px; }
+  .node .moves { display: none; gap: 2px; margin-left: 4px; }
+  .node.on .moves { display: inline-flex; }
+  .moves span { font-size: 11px; color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; }
+  .form { padding: 12px 16px; }
+  .form h3 { margin: 0 0 2px; font-size: 15px; }
+  .form .desc { color: var(--muted); font-size: 12px; margin: 0 0 12px; }
+  .opt { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+  .opt-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .opt-head b { font-size: 13px; }
+  .req { color: var(--error); }
+  .seg { margin-left: auto; display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; font-size: 12px; }
+  .seg span { padding: 1px 10px; cursor: pointer; }
+  .seg span.on { background: var(--primary); color: #fff; }
+  input, select { font: inherit; font-size: 13px; color: var(--text); background: var(--panel);
+                  border: 1px solid var(--border); border-radius: 6px; padding: 3px 8px; }
+  .mono { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0; }
+  .row label { color: var(--muted); font-size: 12px; min-width: 64px; }
+  .chain { margin: 8px 0 4px; }
+  .step { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; background: var(--code-bg);
+          border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; margin: 4px 0; font-size: 12.5px; }
+  .step .handle { color: var(--muted); cursor: grab; }
+  .step .name { font-weight: 600; font-family: ui-monospace, Menlo, monospace; }
+  .step .x { margin-left: auto; color: var(--muted); cursor: pointer; }
+  .step.sub { margin-left: 22px; }
+  .step.fmt { border-style: dashed; }
+  .resolved { margin-top: 8px; font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: baseline; }
+  .resolved code { background: var(--code-bg); border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; color: var(--text); }
+  .picker { margin-top: 6px; border: 1px solid var(--primary); border-radius: 6px; padding: 6px 10px; font-size: 12.5px;
+            background: var(--panel); box-shadow: 0 4px 14px rgba(0,0,0,.08); }
+  .picker .t { color: var(--muted); font-size: 11px; margin-bottom: 4px; }
+  .picker div.k { padding: 1px 0; cursor: pointer; }
+  .picker div.k:hover { color: var(--primary); }
+  .picker .v { color: var(--muted); }
+  .picker .sel { color: var(--primary); font-weight: 600; }
+  .addmenu { font-size: 12px; color: var(--muted); }
+  pre.json { margin: 0; padding: 12px 14px; background: var(--code-bg); font-size: 12px; line-height: 1.5;
+             min-height: 560px; overflow: auto; }
+  .preview { padding: 14px; display: grid; gap: 14px; }
+  .wcard { border: 1px solid var(--border); border-radius: 8px; padding: 14px; background: var(--panel); }
+  .wtitle { font-size: 13px; font-weight: 600; margin-bottom: 10px; }
+  .stat .t { color: var(--muted); font-size: 12px; }
+  .stat .v { font-size: 30px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .tone-success { color: var(--success); }
+  .tone-warning { color: var(--warning); }
+  .tone-error { color: var(--error); }
+  .tone-info { color: var(--info); }
+  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; border-radius: 10px; font-size: 12px; font-weight: 500; }
+  .chip.tone-success { background: var(--success-bg); }
+  .chip.tone-warning { background: var(--warning-bg); }
+  .chip.tone-error { background: var(--error-bg); }
+  .chip.tone-info { background: var(--info-bg); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  td a { color: var(--primary); text-decoration: none; }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  .tones { display: flex; gap: 8px; flex-wrap: wrap; }
+  .foot { padding: 0 20px 20px; color: var(--muted); font-size: 12px; }
+  .notice { margin: 10px 16px; padding: 8px 12px; border-radius: 6px; background: var(--warning-bg); color: var(--warning); font-size: 13px; display: none; }
+  body.invalid .notice { display: block; }
+  body.invalid .blocks { opacity: .55; pointer-events: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="crumbs"><a href="#">Home</a> / <a href="#">Widget library</a></div>
+  <h1>Widget designer
+    <span class="actions">
+      <button id="toggleInvalid" title="Simulate an invalid JSON in the View tab">Simulate invalid JSON</button>
+      <button>✕ Close</button>
+    </span>
+  </h1>
+</header>
+
+<section class="card defhead" aria-label="Definition">
+  <div class="f name"><label for="d-name">Name</label><input id="d-name" value="Validation trend"></div>
+  <div class="f desc"><label for="d-desc">Description</label>
+    <input id="d-desc" value="Pass rate of the validations of a branch over the last 30 days, runs per day and the last failures"></div>
+  <div class="f scope"><label for="d-scope">Scope</label>
+    <select id="d-scope" title="Shared: every user sees the definition once it is published. This cannot be undone."><option>Private</option><option>Shared</option></select></div>
+  <div class="f end"><span class="status" role="status">Draft saved</span><button class="primary">✓ Publish</button></div>
+</section>
+
+<div class="assume"><b>Mockup.</b> The definition is the planned demo, <i>Validation trend</i>.
+  The <code>summary</code> dataset and the per-day <code>passed</code> count rely on
+  <b>conditional counts</b> (a <code>where</code> on an aggregation, and <code>aggregate</code>
+  over the whole list), decided in Q29. The assistant column is static.</div>
+
+<main>
+  <!-- Assistant (static) -->
+  <section class="card chat" aria-label="Assistant">
+    <div class="chat-head"><b>Assistant</b>
+      <span class="meta">claude-sonnet-5-5</span>
+      <button class="small">New conversation</button></div>
+    <div class="chat-sub"><span>Draft “Validation trend”</span><span title="Renewed at midnight UTC">41k of 500k tokens used today</span></div>
+    <div class="msgs">
+      <div class="msg user">Show the pass rate of the validations of a branch over the last 30 days, the runs per day, and the last 5 failures. The rate is green from 90%, orange from 70%.</div>
+      <div class="tool"><span class="ok">✓</span> Read the GraphQL schema: <span class="mono">Branch.validationRuns</span></div>
+      <div class="tool"><span class="ok">✓</span> Ran the query on <span class="mono">yontrack / main</span>: 412 runs</div>
+      <div class="tool"><span class="ok">✓</span> Listed the blocks and the transforms</div>
+      <div class="tool"><span class="ok">✓</span> Validated the definition: no problem</div>
+      <div class="msg bot">I declared one variable, the branch. The runs are read once into a
+        <span class="mono">runs</span> dataset, then bucketed by day with a conditional count of the passed ones.
+        The rate uses <span class="mono">derive percent</span> and its tone comes from a threshold.</div>
+      <div class="proposal">
+        <div class="ph">Proposed widget definition <span class="tag-ok">Accepted</span></div>
+        <div class="pb">3 datasets · Stat, ChartBar, Table · 1 variable</div>
+      </div>
+      <div class="msg user">Show WARNING in orange in the table too.</div>
+      <div class="tool"><span class="ok">✓</span> Validated the definition: no problem</div>
+      <div class="msg bot">Added <span class="mono">WARNING → warning</span> to the lookup of the Status cell.</div>
+      <div class="proposal">
+        <div class="ph">Proposed widget definition <button class="small primary" title="Replaces the query, the variables and the view of the draft with this proposal">Accept</button></div>
+        <div class="pb">1 change: tone of the Status cell · <button class="link small">Show the preview</button></div>
+      </div>
+    </div>
+    <div class="compose">
+      <textarea rows="2" placeholder="Ask the assistant to change the widget…"></textarea>
+      <button class="primary">Send</button>
+    </div>
+  </section>
+
+  <!-- Editor -->
+  <section class="card">
+    <div class="tabs">
+      <div class="tab">Query</div>
+      <div class="tab">Variables</div>
+      <div class="tab on" data-pane="blocks">Blocks <span class="new">new</span></div>
+      <div class="tab" data-pane="json">View (JSON)</div>
+    </div>
+
+    <div class="notice">⚠ The view in the <b>View (JSON)</b> tab is not valid JSON. The Blocks tab is
+      read-only until the JSON is fixed.</div>
+
+    <!-- Blocks tab -->
+    <div class="pane on" id="pane-blocks">
+      <div class="blocks">
+        <nav class="outline">
+          <h3>Datasets <button class="link small">+ Add</button></h3>
+          <div class="node" data-form="ds-runs">▦ runs <span class="kind">$path</span></div>
+          <div class="node on" data-form="ds-byday">▦ byDay <span class="kind">bucket</span>
+            <span class="moves"><span>↑</span><span>↓</span><span>✕</span></span></div>
+          <div class="node" data-form="ds-summary">▦ summary <span class="kind">aggregate</span></div>
+
+          <h3>Blocks <button class="link small">+ Add</button></h3>
+          <div class="node" data-form="b-stat">▭ Pass rate <span class="kind">Stat</span>
+            <span class="moves"><span>↑</span><span>↓</span><span>✕</span></span></div>
+          <div class="node" data-form="b-chart">▭ Runs per day <span class="kind">ChartBar</span></div>
+          <div class="node" data-form="b-table">▭ Last failures <span class="kind">Table</span></div>
+          <div class="node l2" data-form="b-cell-stamp">› Stamp <span class="kind">EntityLink</span></div>
+          <div class="node l2" data-form="b-cell-status">› Status <span class="kind">Text</span></div>
+          <div class="node l2" data-form="b-cell-when">› When <span class="kind">Text</span></div>
+        </nav>
+
+        <div class="form">
+
+          <!-- Dataset byDay -->
+          <div class="fpane on" id="ds-byday">
+            <h3>Dataset <span class="mono">byDay</span></h3>
+            <p class="desc">Computed once, in the declared order. Read by blocks as <span class="mono">$data /byDay</span>.
+              It can read <span class="mono">$path</span> and the datasets above it only.</p>
+
+            <div class="opt">
+              <div class="opt-head"><b>Source</b>
+                <span class="seg"><span>$path</span><span class="on">$data</span><span>$var</span></span></div>
+              <div class="row"><label>Pointer</label>
+                <input class="mono" value="/runs" size="22"> <button class="small">Pick…</button></div>
+
+              <div class="chain">
+                <div class="row"><label>Transforms</label><span class="addmenu">applied in order, drag to reorder</span></div>
+                <div class="step"><span class="handle">⋮⋮</span><span class="name">bucket</span>
+                  by <input class="mono" value="/creation/time" size="14">
+                  unit <select><option>day</option><option>week</option><option>month</option></select>
+                  <span class="x">✕</span></div>
+                <div class="step sub"><span class="name">aggregate</span> <input class="mono" value="total" size="6"> =
+                  <select><option>count</option><option>sum</option><option>min</option><option>max</option><option>avg</option></select>
+                  <span class="x">✕</span></div>
+                <div class="step sub"><span class="name">aggregate</span> <input class="mono" value="passed" size="6"> =
+                  <select><option>count</option></select>
+                  where <input class="mono" value="/status" size="8"> <select><option>eq</option></select>
+                  <input class="mono" value="PASSED" size="8"> <span class="x">✕</span></div>
+                <div class="row" style="margin-left:22px"><button class="link small">+ aggregation</button></div>
+                <div class="step"><span class="handle">⋮⋮</span><span class="name">derive</span>
+                  <input class="mono" value="rate" size="5"> =
+                  <select><option>percent</option><option>ratio</option><option>difference</option><option>between</option></select>
+                  of <input class="mono" value="/passed" size="8"> , <input class="mono" value="/total" size="8">
+                  <span class="x">✕</span></div>
+                <div class="row"><button class="link small">+ transform ▾</button>
+                  <span class="addmenu">filter · sort · limit · flatten · pluck · distinct · reverse · group-by · bucket · derive · first · last · count · sum · min · max · avg</span></div>
+              </div>
+
+              <div class="resolved">→ <code>[30 items] [{"key":"2026-11-23","total":14,"passed":13,"rate":92.9}, …]</code></div>
+            </div>
+          </div>
+
+          <!-- Stat block -->
+          <div class="fpane" id="b-stat">
+            <h3>Stat <span class="mono" style="color:var(--muted);font-weight:400">· Pass rate</span></h3>
+            <p class="desc">One value shown large, with an optional title above it, an optional unit after it and an optional link.</p>
+
+            <div class="opt">
+              <div class="opt-head"><b>title</b> <span class="mono" style="color:var(--muted)">text</span>
+                <span class="seg"><span class="on">Literal</span><span>Binding</span></span></div>
+              <input value="Pass rate, last 30 days" style="width:100%">
+            </div>
+
+            <div class="opt">
+              <div class="opt-head"><b>value</b> <span class="req">*</span> <span class="mono" style="color:var(--muted)">value</span>
+                <span class="seg"><span>Literal</span><span class="on">Binding</span></span></div>
+              <div class="row"><label>Source</label>
+                <span class="seg" style="margin-left:0"><span>$path</span><span class="on">$data</span><span>$item</span><span>$var</span></span></div>
+              <div class="row"><label>Pointer</label>
+                <input class="mono" value="/summary/rate" size="22"> <button class="small primary">Pick…</button></div>
+              <div class="picker">
+                <div class="t">From the preview result. Click a field to use its pointer.</div>
+                <div class="k">▾ runs <span class="v">[412]</span></div>
+                <div class="k" style="padding-left:14px">▸ 0 <span class="v">{status, creation, validationStamp}</span></div>
+                <div class="k">▸ byDay <span class="v">[30]</span></div>
+                <div class="k">▾ summary <span class="v">{…}</span></div>
+                <div class="k" style="padding-left:14px">total <span class="v">412</span></div>
+                <div class="k" style="padding-left:14px">passed <span class="v">360</span></div>
+                <div class="k sel" style="padding-left:14px">rate <span class="v">87.38…</span> ✓</div>
+              </div>
+              <div class="chain">
+                <div class="row"><label>Transforms</label><span class="addmenu">none</span> <button class="link small">+ transform ▾</button></div>
+                <div class="step fmt"><span class="name">format</span>
+                  <select><option>number</option><option>date</option><option>duration</option><option>lookup</option><option>threshold</option></select>
+                  decimals <input class="mono" value="1" size="2"> unit <input class="mono" value="%" size="3">
+                  <span class="x">✕</span></div>
+              </div>
+              <div class="resolved">→ <code>87.4%</code></div>
+            </div>
+
+            <div class="opt">
+              <div class="opt-head"><b>tone</b> <span class="mono" style="color:var(--muted)">tone</span>
+                <span class="seg"><span>Literal</span><span class="on">Binding</span></span></div>
+              <div class="row"><label>Source</label><span class="mono">$data</span> <input class="mono" value="/summary/rate" size="18"></div>
+              <div class="step fmt"><span class="name">format</span> <select><option>threshold</option></select></div>
+              <div class="step sub">from <input class="mono" value="90" size="3"> →
+                <span class="chip tone-success">✓ success</span> <span class="x">✕</span></div>
+              <div class="step sub">from <input class="mono" value="70" size="3"> →
+                <span class="chip tone-warning">⚠ warning</span> <span class="x">✕</span></div>
+              <div class="step sub">otherwise → <span class="chip tone-error">✕ error</span></div>
+              <div class="row" style="margin-left:22px"><button class="link small">+ step</button></div>
+              <div class="resolved">→ <span class="chip tone-warning">⚠ warning</span> (87.4 is from 70 and under 90)</div>
+            </div>
+
+            <div class="opt">
+              <div class="opt-head"><b>unit</b> <span class="mono" style="color:var(--muted)">text</span>
+                <span class="seg"><span class="on">Literal</span><span>Binding</span></span></div>
+              <input placeholder="Not set" style="width:100%">
+            </div>
+          </div>
+
+          <!-- Status cell -->
+          <div class="fpane" id="b-cell-status">
+            <h3>Text <span class="mono" style="color:var(--muted);font-weight:400">· cell Status of Last failures</span></h3>
+            <p class="desc">Inside a table, <span class="mono">$item</span> reads the current row.</p>
+            <div class="opt">
+              <div class="opt-head"><b>text</b> <span class="req">*</span>
+                <span class="seg"><span>Literal</span><span class="on">Binding</span></span></div>
+              <div class="row"><label>Source</label><span class="mono">$item</span> <input class="mono" value="/status" size="14"></div>
+              <div class="resolved">→ first row: <code>FAILED</code></div>
+            </div>
+            <div class="opt">
+              <div class="opt-head"><b>tone</b>
+                <span class="seg"><span>Literal</span><span class="on">Binding</span></span></div>
+              <div class="row"><label>Source</label><span class="mono">$item</span> <input class="mono" value="/status" size="14"></div>
+              <div class="step fmt"><span class="name">format</span> <select><option>lookup</option></select></div>
+              <div class="step sub"><input class="mono" value="FAILED" size="10"> → <span class="chip tone-error">✕ error</span></div>
+              <div class="step sub"><input class="mono" value="WARNING" size="10"> → <span class="chip tone-warning">⚠ warning</span></div>
+              <div class="step sub">otherwise → <span class="chip">neutral</span></div>
+              <div class="resolved">→ first row: <span class="chip tone-error">✕ error</span></div>
+            </div>
+          </div>
+
+          <!-- Generic placeholder for other nodes -->
+          <div class="fpane" id="other">
+            <h3 id="other-title">…</h3>
+            <p class="desc">Same kind of form: the options of the block come from its schema, each one a literal or a binding.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- JSON tab -->
+    <div class="pane" id="pane-json">
+<pre class="json mono">{
+  "version": 1,
+  "datasets": {
+    "runs": {"$path": "/branches/0/validationRuns"},
+    "byDay": {"$data": "/runs", "transforms": [
+      {"type": "bucket", "by": "/creation/time", "unit": "day", "aggregate": {
+        "total":  {"type": "count"},
+        "passed": {"type": "count", "where": {"by": "/status", "op": "eq", "value": "PASSED"}}
+      }},
+      {"type": "derive", "name": "rate", "op": "percent", "of": ["/passed", "/total"]}
+    ]},
+    "summary": {"$data": "/runs", "transforms": [ … ]}
+  },
+  "blocks": [
+    {
+      "type": "Stat",
+      "options": {
+        "title": "Pass rate, last 30 days",
+        "value": {"$data": "/summary/rate", "format": {"type": "number", "decimals": 1, "unit": "%"}},
+        "tone":  {"$data": "/summary/rate", "format": {"type": "threshold",
+                   "steps": [{"from": 90, "tone": "success"}, {"from": 70, "tone": "warning"}],
+                   "default": "error"}}
+      }
+    },
+    {
+      "type": "ChartBar",
+      "options": {
+        "data": {"$data": "/byDay"},
+        "category": "/key",
+        "series": [{"field": "/passed", "label": "Passed"}, {"field": "/total", "label": "Runs"}]
+      }
+    },
+    {
+      "type": "Table",
+      "options": {
+        "rows": {"$data": "/runs", "transforms": [
+          {"type": "filter", "by": "/status", "op": "ne", "value": "PASSED"},
+          {"type": "sort", "by": "/creation/time", "order": "desc"},
+          {"type": "limit", "count": 5}
+        ]},
+        …
+      }
+    }
+  ]
+}</pre>
+    </div>
+  </section>
+
+  <!-- Preview -->
+  <section class="card previewcard" aria-label="Preview">
+    <h2 style="display:flex;align-items:center;gap:6px">Preview <span style="font-weight:400;color:var(--muted);font-size:12px">· project yontrack, branch main</span>
+      <button id="toggleExpand" class="small" style="margin-left:auto" aria-pressed="false"
+              title="Shows the preview on the whole width of the page (Esc to go back)">⤢ Expand</button></h2>
+    <div class="preview">
+      <div class="wcard stat">
+        <div class="t">Pass rate, last 30 days</div>
+        <div class="v tone-warning"><span aria-hidden="true">⚠</span> 87.4%</div>
+      </div>
+
+      <div class="wcard">
+        <div class="wtitle">Runs per day</div>
+        <svg viewBox="0 0 360 140" width="100%" role="img" aria-label="Runs and passed runs per day">
+          <g id="bars"></g>
+          <line x1="20" y1="120" x2="355" y2="120" stroke="currentColor" stroke-opacity=".2"/>
+          <text x="20" y="135" font-size="9" fill="currentColor" fill-opacity=".55">Nov 23</text>
+          <text x="320" y="135" font-size="9" fill="currentColor" fill-opacity=".55">Dec 22</text>
+        </svg>
+        <div class="legend"><span><i style="background:#9db8e8"></i>Runs</span><span><i style="background:#1677ff"></i>Passed</span>
+          <span>Empty days are kept, so gaps show.</span></div>
+      </div>
+
+      <div class="wcard">
+        <div class="wtitle">Last failures</div>
+        <table>
+          <thead><tr><th>Stamp</th><th>Status</th><th>When</th></tr></thead>
+          <tbody>
+            <tr><td><a href="#">ui-tests</a></td><td><span class="chip tone-error">✕ FAILED</span></td><td>2 hours ago</td></tr>
+            <tr><td><a href="#">sonarqube</a></td><td><span class="chip tone-warning">⚠ WARNING</span></td><td>5 hours ago</td></tr>
+            <tr><td><a href="#">kdsl-acceptance</a></td><td><span class="chip tone-error">✕ FAILED</span></td><td>yesterday</td></tr>
+            <tr><td><a href="#">integration-tests</a></td><td><span class="chip tone-error">✕ FAILED</span></td><td>2 days ago</td></tr>
+            <tr><td><a href="#">dast</a></td><td><span class="chip">DEFECTIVE</span></td><td>3 days ago</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="wcard">
+        <div class="wtitle">The five tones (each has an icon, so colour is never the only signal)</div>
+        <div class="tones">
+          <span class="chip tone-success">✓ success</span><span class="chip tone-warning">⚠ warning</span>
+          <span class="chip tone-error">✕ error</span><span class="chip tone-info">ℹ info</span><span class="chip">neutral</span>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="foot">Click the outline nodes: <b>byDay</b>, <b>Pass rate</b> and <b>Status</b> have full forms. The other
+  nodes show a placeholder. The View (JSON) tab shows what the form writes.</div>
+
+<script>
+  // Tabs
+  document.querySelectorAll('.tab[data-pane]').forEach(tab => tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('on'))
+    tab.classList.add('on')
+    document.querySelectorAll('.pane').forEach(p => p.classList.remove('on'))
+    document.getElementById('pane-' + tab.dataset.pane).classList.add('on')
+  }))
+  // Outline
+  document.querySelectorAll('.node').forEach(node => node.addEventListener('click', () => {
+    document.querySelectorAll('.node').forEach(n => n.classList.remove('on'))
+    node.classList.add('on')
+    document.querySelectorAll('.fpane').forEach(f => f.style.display = 'none')
+    const pane = document.getElementById(node.dataset.form)
+    if (pane) {
+      pane.style.display = 'block'
+    } else {
+      document.getElementById('other-title').textContent = node.childNodes[0].textContent.trim() + ' · ' + node.querySelector('.kind').textContent
+      document.getElementById('other').style.display = 'block'
+    }
+  }))
+  document.querySelectorAll('.fpane').forEach(f => f.style.display = f.classList.contains('on') ? 'block' : 'none')
+  // Invalid JSON simulation
+  document.getElementById('toggleInvalid').addEventListener('click', () => document.body.classList.toggle('invalid'))
+  // Preview: expand / collapse
+  const main = document.querySelector('main'), expand = document.getElementById('toggleExpand')
+  const setExpanded = (on) => {
+    main.classList.toggle('expanded', on)
+    expand.setAttribute('aria-pressed', String(on))
+    expand.textContent = on ? '⤡ Collapse' : '⤢ Expand'
+  }
+  expand.addEventListener('click', () => setExpanded(!main.classList.contains('expanded')))
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') setExpanded(false) })
+  // Bars
+  const total = [14,12,15,0,0,13,16,14,12,15,11,0,0,14,13,17,15,12,14,0,0,16,15,13,14,12,0,0,15,14]
+  const passed = [13,10,14,0,0,11,15,12,9,14,10,0,0,12,12,15,11,10,13,0,0,14,13,10,12,11,0,0,13,12]
+  const g = document.getElementById('bars'), w = 335 / total.length
+  total.forEach((t, i) => {
+    const x = 20 + i * w, h = t * 6, hp = passed[i] * 6
+    g.insertAdjacentHTML('beforeend',
+      `<rect x="${x + 1}" y="${120 - h}" width="${w - 2}" height="${h}" fill="#9db8e8" rx="1"/>` +
+      `<rect x="${x + 2.5}" y="${120 - hp}" width="${w - 5}" height="${hp}" fill="#1677ff" rx="1"/>`)
+  })
+</script>
+</body>
+</html>
