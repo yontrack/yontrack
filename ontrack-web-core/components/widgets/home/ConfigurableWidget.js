@@ -72,7 +72,7 @@ export default function ConfigurableWidget({definition, variables}) {
             return (
                 <LoadingContainer loading={result.status === 'loading'}>
                     {/* The view pads itself, or not: see its `padding` */}
-                    <ViewRenderer view={loadedDefinition.view} data={result.data}/>
+                    <ViewRenderer view={loadedDefinition.view} data={result.data} variables={variables}/>
                 </LoadingContainer>
             )
     }

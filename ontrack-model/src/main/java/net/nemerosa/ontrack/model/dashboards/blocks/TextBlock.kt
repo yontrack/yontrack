@@ -28,5 +28,6 @@ class TextBlock : AbstractBlock(
             ).asJson(),
             required = true,
         )
+        tone("tone", "Tone of the text - success, warning, error, info or neutral - shown by its colour and an icon")
     },
 )

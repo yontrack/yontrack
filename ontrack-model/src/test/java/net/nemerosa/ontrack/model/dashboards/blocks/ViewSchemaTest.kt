@@ -255,17 +255,23 @@ class ViewSchemaTest {
     fun `The formatters and the transforms of the schema are the fixed lists`() {
         val schema = ViewSchema.create(id = "test", blocks = emptyList())
         assertEquals(
-            listOf("date", "duration", "number"),
+            listOf("date", "duration", "number", "lookup", "threshold"),
             schema.path("\$defs").path("formatter").path("oneOf")
                 .values().map { it.path("properties").path("type").path("const").asString() }
         )
-        assertEquals(listOf("date", "duration", "number"), ViewFormatter.entries.map { it.key })
+        assertEquals(listOf("date", "duration", "number", "lookup", "threshold"), ViewFormatter.entries.map { it.key })
         assertEquals(
-            listOf("sort", "limit", "count", "sum", "group-by"),
+            listOf(
+                "sort", "limit", "filter", "derive", "flatten", "pluck", "distinct", "reverse", "group-by", "bucket",
+                "count", "sum", "min", "max", "avg", "first", "last", "aggregate",
+            ),
             schema.path("\$defs").path("transform").path("oneOf")
                 .values().map { it.path("properties").path("type").path("const").asString() }
         )
-        assertEquals(listOf("sort", "limit", "count", "sum", "group-by"), ViewTransform.entries.map { it.key })
+        assertEquals(listOf(
+                "sort", "limit", "filter", "derive", "flatten", "pluck", "distinct", "reverse", "group-by", "bucket",
+                "count", "sum", "min", "max", "avg", "first", "last", "aggregate",
+            ), ViewTransform.entries.map { it.key })
     }
 
     @Test

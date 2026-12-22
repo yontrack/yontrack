@@ -14,5 +14,9 @@ class ListBlock : AbstractBlock(
     options = blockOptions {
         array("items", "Items of the list: each one is the current item of the blocks of its line", required = true)
         blocks("content", "Blocks shown in each line, one under the other", required = true)
+        tone(
+            "tone",
+            "Tone of each line. A binding is read in each line, where \$item reads the item of the line."
+        )
     },
 )

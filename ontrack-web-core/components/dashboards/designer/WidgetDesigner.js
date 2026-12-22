@@ -18,6 +18,10 @@ import WidgetDesignerLayout from "@components/dashboards/designer/WidgetDesigner
 import WidgetDesignerPreview from "@components/dashboards/designer/WidgetDesignerPreview";
 import WidgetDesignerProblems from "@components/dashboards/designer/WidgetDesignerProblems";
 import WidgetDesignerVariables from "@components/dashboards/designer/WidgetDesignerVariables";
+import WidgetDesignerBlocks from "@components/dashboards/designer/blocks/WidgetDesignerBlocks";
+import usePreviewRun from "@components/dashboards/designer/usePreviewRun";
+import useWidgetViewSchema from "@components/dashboards/designer/useWidgetViewSchema";
+import {viewCompletions, viewProblemLines} from "@components/dashboards/designer/viewTextAssist";
 
 const SCOPES = [
     {value: "PRIVATE", label: "Private"},
@@ -46,6 +50,10 @@ const SAVE_STATUS = {
  *   enabled, licensed and granted). Accepting a proposal is an edit like any other: it loads the
  *   proposal into the tabs, and saves the draft. Before each message, what waits is saved, so that
  *   the assistant reads the draft as it is on the screen.
+ * - The view is edited in two tabs: *Blocks*, a form generated from the schema of the views, and
+ *   *View*, its JSON, which is the source of truth - the form reads and rewrites it. The designer
+ *   holds what the preview runs (`usePreviewRun`), so that the form shows what each binding
+ *   resolves to in the same result.
  *
  * @param draft The draft: `DesignerDefinition` of `WidgetDesignerService`
  * @param published The published definition the draft was opened on, `null` for a new definition
@@ -70,6 +78,10 @@ export default function WidgetDesigner({draft, published, canShare, onPublished,
         variables: draft.variables ?? [],
         view: draft.view ?? null,
     }))
+
+    // What the preview runs, held here for the Blocks tab
+    const previewRun = usePreviewRun({query: previewed.query, variables: previewed.variables})
+    const viewSchema = useWidgetViewSchema()
 
     const scopes = scopeChoice({published, canShare})
     const [scope, setScope] = useState(scopes.initial)
@@ -326,8 +338,22 @@ export default function WidgetDesigner({draft, published, canShare, onPublished,
                         </Space>,
                     },
                     {
+                        key: "blocks",
+                        label: <span data-testid="widget-designer-tab-blocks">Blocks</span>,
+                        children: <WidgetDesignerBlocks
+                            viewText={content.viewText}
+                            onChange={viewText => change({viewText})}
+                            schema={viewSchema}
+                            data={previewRun.result.data}
+                            variables={previewRun.values}
+                            variableNames={(content.variables ?? []).map(it => it.name).filter(it => !!it)}
+                        />,
+                    },
+                    {
                         key: "view",
                         label: tab("view", "View"),
+                        // Always mounted, so that Ace's undo takes back a change made in the Blocks tab
+                        forceRender: true,
                         children: <Space orientation="vertical" style={{width: '100%'}}>
                             <WidgetDesignerProblems area="view" problems={areas.view}/>
                             <CodeEditor
@@ -335,6 +361,8 @@ export default function WidgetDesigner({draft, published, canShare, onPublished,
                                 mode="json"
                                 label="View, as JSON"
                                 value={content.viewText}
+                                problems={viewProblemLines(areas.view, content.viewText)}
+                                completions={viewSchema ? viewCompletions(viewSchema) : []}
                                 onChange={viewText => change({viewText})}
                             />
                         </Space>,
@@ -364,6 +392,7 @@ export default function WidgetDesigner({draft, published, canShare, onPublished,
                         query={previewed.query}
                         variables={previewed.variables}
                         view={previewed.view}
+                        run={previewRun}
                     />
                 }
             />

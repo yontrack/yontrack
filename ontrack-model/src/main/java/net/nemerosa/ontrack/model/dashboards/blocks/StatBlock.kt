@@ -15,6 +15,7 @@ class StatBlock : AbstractBlock(
         text("title", "Title above the value")
         value("value", "Value to show. Its format is the one of its binding.", required = true)
         text("unit", "Unit shown after the value, as in builds or %")
+        tone("tone", "Tone of the value - success, warning, error, info or neutral - shown by its colour and an icon")
         text(
             "link",
             "Where the value leads when clicked: a page of Yontrack, as in /project/12, or an http(s) address. " +

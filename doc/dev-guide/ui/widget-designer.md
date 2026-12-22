@@ -14,7 +14,7 @@ reached from, [Widget blocks and views](widget-blocks.md) is what the view tab e
 | Who             | The holders of `DashboardEdition`                                                    |
 | Backend         | Nothing of its own: the mutations and the validation of `WidgetDefinitionController` |
 | Mobile          | Not offered: `mobileRoutes.js` names it for the interstitial                         |
-| UI test         | `ontrack-web-tests/tests/core/dashboards/widgetDesigner.spec.js`, page object `widgetDesigner.js`; the assistant in `widgetDesignerAssistant.spec.js` |
+| UI test         | `ontrack-web-tests/tests/core/dashboards/widgetDesigner.spec.js`, page object `widgetDesigner.js`; the Blocks tab and the expanded preview in `widgetDesignerBlocks.spec.js`; the assistant in `widgetDesignerAssistant.spec.js` |
 
 ## The page always works on a draft
 
@@ -41,9 +41,12 @@ published definition alike.
 `WidgetDesignerLayout`: a header, then the areas side by side.
 
 - **Header** — name, description, scope, the state of the automatic save and "Publish".
-- **Editor** — three tabs: *Query* (`CodeEditor`, Ace in `graphqlschema` mode), *Variables*
-  (`WidgetDesignerVariables`) and *View* (`CodeEditor`, Ace in `json` mode).
-- **Preview** — `WidgetDesignerPreview`.
+- **Editor** — four tabs: *Query* (`CodeEditor`, Ace in `graphqlschema` mode), *Variables*
+  (`WidgetDesignerVariables`), *Blocks* (`blocks/WidgetDesignerBlocks`, see
+  [below](#the-blocks-tab)) and *View* (`CodeEditor`, Ace in `json` mode, see
+  [below](#the-view-tab)).
+- **Preview** — `WidgetDesignerPreview`, with an *Expand* / *Collapse* toggle (see
+  [below](#preview-expanded)).
 - **Conversation** — the area of the assistant, `WidgetDesignerAssistant`, in a first column, only
   for a user holding `assistant/use` (see [below](#the-conversation-with-the-assistant)). Without
   it, the page is the manual editor, complete as it is, with no trace of the assistant.
@@ -53,6 +56,75 @@ query editor without its own providers, schema fetching and storage, which is a 
 application inside the page; `react-ace` is what the UI already uses for YAML and JSON, follows
 the theme (`useAceTheme`) and takes the problems of the server as gutter annotations. What is
 lost is completion against the schema. The Ace mode is imported in `_app.js`, with the others.
+
+## The Blocks tab
+
+`components/dashboards/designer/blocks/` (#2286): the view as a form, beside its JSON.
+
+- **The JSON of the *View* tab is the source of truth.** The tab parses the text at each render;
+  a change made in the form rewrites the **whole** view, `JSON.stringify(view, null, 2)`, and goes
+  through the same `change({viewText})` as a keystroke in Ace — so it is saved by the automatic
+  save, and the *View* tab shows it. Every edit (`viewEdit`: `setIn`, `removeIn`, `moveIn`,
+  `renameKey`) **keeps the order of the keys**, a new key going at the end of its object. The
+  *View* tab is always mounted (`forceRender`), so that Ace's undo takes a change of the form back.
+- **While the text is not JSON**, the tab shows a notice and the last view which was, read-only
+  (`ConfigProvider componentDisabled`, and the update refuses anything).
+- **The outline** (`BlocksOutline`, `outlineOf`): the datasets — added under a free name,
+  removed, renamed in their form (a name taken or not a name is refused; what reads the dataset is
+  not changed) — then the blocks, a block held by an option right under it, found in the view
+  itself whatever the block: an option holding a block (a column's `cell`), a list of blocks (a
+  List's `content`), or a list of objects holding blocks (a Table's `columns`). Blocks are added at
+  the end of the view, from the registered types; a block of a list of blocks is moved up and
+  down, and removed.
+- **The form of a node is generated from the schema of the views**, `widgetViewSchema`
+  (`useWidgetViewSchema`), read by `viewSchemaModel` — no block is known by name, and a new block
+  gets its form with no UI work:
+
+  | Option kind (`optionKind`)                         | Field (`OptionField`)                                      |
+  |----------------------------------------------------|------------------------------------------------------------|
+  | `text`, `number`, `boolean`, `value`, `tone`       | **Literal** or **Binding**, switched by a `Segmented`      |
+  | `array` (and the `repeat` of a block)              | A binding                                                  |
+  | `pointer`, `choice`                                | A literal; a pointer is picked in the first item of the block's array |
+  | `block`, `blocks`                                  | Opened in the outline; set, replaced or added from the registered types |
+  | `objects` (columns, series)                        | An editable list, each object with the fields of its own options |
+  | anything else                                      | JSON                                                       |
+
+  An optional literal left empty removes the option. A new block, column or cell gets its
+  required options only (`newBlock`, `newOptions`), a cell being a `Text` when there is one.
+- **A binding** (`BindingEditor`, also the form of a dataset, which reads `$path` or `$data`
+  only): its source, its pointer — typed, or **picked** in a tree (`PointerPicker`,
+  `pointerTree`) of what the source reads in the preview: the result for `$path`, the datasets for
+  `$data`, the current item for `$item`; a variable name for `$var` — its transforms
+  (`TransformList`: added from `$defs.transform.oneOf`, reordered with `@dnd-kit/sortable` — by
+  the handle, with the mouse or the keyboard — and removed) and its format
+  (`$defs.formatter.oneOf`). The arguments of a transform, a formatter or an aggregation are
+  fields generated from their schema too (`ArgumentFields`, `argumentKind`), with dedicated
+  sub-forms for a condition (`where`, `filter`: `by`, `op`, and a value of the type the author
+  chooses — a text stays a text even when it reads as a number — or a `$var`), an `aggregate`
+  (named aggregations, each with its `where`), the operands of a `derive`, the values of a
+  `lookup` and the steps of a `threshold`.
+- **The value each binding and dataset resolves to** is shown under it (`ResolvedValue`,
+  `shortValue`: shortened, "No value" for none), with `resolveBinding` against the result of the
+  preview: `scopeAt` gives a dataset the datasets above it only, and a block the datasets and, as
+  the current item, the **first** item of its repeat or of the rows of the block holding it. A
+  tone of a block which has rows or lines — of a List, of the columns of a Table — is read in each
+  of them, and is shown against the first one (`scopeAt(..., {inRows: true})`).
+  For this, the designer holds what the preview runs (`usePreviewRun`: the sample values and the
+  result) and gives it to `WidgetDesignerPreview` as `run`; a preview without `run` — a proposal
+  of the assistant — runs its own.
+
+## The View tab
+
+- **Completion**: `CodeEditor` takes `completions`, the words `viewCompletions` reads in the
+  schema — the keys of a view, of a block and of a binding, the block types, the option names,
+  the transforms, the formatters, the aggregations and their arguments, the tones and the
+  operators — offered as the author types, with their kind. It is not aware of the position in
+  the document: it is a list of what the schema allows. `ext-language_tools` is imported by the
+  editor which needs it, when it loads.
+- **Inline problems**: the problems of the view are annotations of the gutter, at the line their
+  `location` leads to (`viewProblemLines`, `lineOfPointer` — a small JSON reader keeping the line
+  of each node; a location which does not exist goes to the closest node above it, a text which is
+  not JSON to its first line).
 
 ## Automatic save
 
@@ -77,7 +149,9 @@ that moment loses the text which was not JSON.
 The problems of `widgetDefinitionValidation` are put against the area their `location` belongs to
 (`problemsByArea`): `/query…`, `/variables…` and `/view…` on their tab — a count on the label and
 the list above the editor — and anything else, the name in practice, under the header. A problem
-of the query which has a `line` is also an annotation in the gutter of the editor.
+of the query which has a `line` is also an annotation in the gutter of the editor, and so is every
+problem of the view, at the line of its location (see [the View tab](#the-view-tab)). The *Blocks*
+tab has no count of its own: the problems of the view are on the *View* tab.
 
 ## Publication
 
@@ -111,6 +185,14 @@ mutation an author writes in the editor never runs.
 Each variable which has a name gets an input for a **sample value** (`WidgetVariableInput`),
 starting from its default (`sampleValues`). The sample values are not saved. "Raw result" shows
 the JSON the view is bound to.
+
+## Preview expanded
+
+`WidgetDesignerLayout` has an *Expand* / *Collapse* toggle above the preview (`aria-pressed`;
+Escape collapses). Expanded, the preview takes the whole width under the header; the assistant
+and the editor are hidden with `display: none`, **not unmounted**, so that they keep their state
+— the conversation, the tab, the selection of the outline. The state is **never remembered**,
+neither in the browser nor in the preferences: the designer always opens collapsed.
 
 ## The conversation with the assistant
 

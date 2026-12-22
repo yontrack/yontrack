@@ -1,6 +1,6 @@
 # Examples of widget definitions
 
-Three complete [widget definitions](index.md), each with its query, its variables and its
+Four complete [widget definitions](index.md), each with its query, its variables and its
 [view](views.md). They are the ones of the Yontrack demo: on an instance seeded with the demo data,
 they are shared definitions of the widget library, and they are placed on the shared dashboard
 _Configurable widgets_.
@@ -14,6 +14,7 @@ tab.
 | [Latest promoted builds](#latest-promoted-builds) | A table, links to entities, a relative date, a promotion badge, a `sort` transform; a project, a text and a number variable |
 | [Open findings by severity](#open-findings-by-severity) | A stat and a bar chart fed by counts the query returns |
 | [Builds of a branch](#builds-of-a-branch) | A stat and a text made of several values; a branch variable feeding two variables of the query |
+| [Validation trend](#validation-trend) | Datasets, a rate computed in the view, runs per day, a filter, and tones from a threshold and a lookup |
 
 ## Latest promoted builds
 
@@ -259,3 +260,164 @@ What to notice:
   branch, while the query only fetches the latest one (`size: 1`).
 * The content of the `Text` is a list: two literals and two bindings, put end to end. The date is
   formatted by its binding.
+
+## Validation trend
+
+The pass rate of the validations of a branch, its runs per day and its last failures.
+
+**Variables**
+
+| Name | Label | Type | Required | Default | Query variables |
+|------|-------|------|----------|---------|-----------------|
+| `branch` | Branch | Branch | Yes | | project: `project`, branch: `branch` |
+
+**Query**
+
+```graphql
+query ValidationTrend($project: String!, $branch: String!) {
+  branches(project: $project, name: $branch) {
+    id
+    name
+    validationStamps {
+      id
+      name
+      validationRunsPaginated(size: 50) {
+        pageItems {
+          id
+          creation {
+            time
+          }
+          lastStatus {
+            statusID {
+              id
+              name
+            }
+          }
+          validationStamp {
+            id
+            name
+            image
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+**View**
+
+```json
+{
+  "version": 1,
+  "datasets": {
+    "runs": {
+      "$path": "/branches/0/validationStamps",
+      "transforms": [{"type": "flatten", "by": "/validationRunsPaginated/pageItems"}]
+    },
+    "summary": {
+      "$data": "/runs",
+      "transforms": [
+        {
+          "type": "aggregate",
+          "aggregate": {
+            "total": {"type": "count"},
+            "passed": {"type": "count", "where": {"by": "/lastStatus/statusID/id", "op": "eq", "value": "PASSED"}}
+          }
+        },
+        {"type": "derive", "name": "rate", "op": "percent", "of": ["/passed", "/total"]}
+      ]
+    },
+    "byDay": {
+      "$data": "/runs",
+      "transforms": [
+        {
+          "type": "bucket",
+          "by": "/creation/time",
+          "unit": "day",
+          "aggregate": {
+            "total": {"type": "count"},
+            "passed": {"type": "count", "where": {"by": "/lastStatus/statusID/id", "op": "eq", "value": "PASSED"}}
+          }
+        }
+      ]
+    },
+    "failures": {
+      "$data": "/runs",
+      "transforms": [
+        {"type": "filter", "by": "/lastStatus/statusID/id", "op": "ne", "value": "PASSED"},
+        {"type": "sort", "by": "/creation/time", "order": "desc"},
+        {"type": "limit", "count": 5}
+      ]
+    }
+  },
+  "blocks": [
+    {
+      "type": "Stat",
+      "options": {
+        "title": "Pass rate",
+        "value": {"$data": "/summary/rate", "format": {"type": "number", "decimals": 1, "unit": "%"}},
+        "tone": {
+          "$data": "/summary/rate",
+          "format": {
+            "type": "threshold",
+            "steps": [{"from": 90, "tone": "success"}, {"from": 70, "tone": "warning"}],
+            "default": "error"
+          }
+        }
+      }
+    },
+    {
+      "type": "ChartBar",
+      "options": {
+        "data": {"$data": "/byDay"},
+        "category": "/key",
+        "series": [
+          {"field": "/passed", "label": "Passed"},
+          {"field": "/total", "label": "Runs"}
+        ],
+        "height": 200
+      }
+    },
+    {
+      "type": "Table",
+      "options": {
+        "rows": {"$data": "/failures"},
+        "columns": [
+          {
+            "title": "Validation",
+            "cell": {"type": "EntityLink", "options": {"kind": "VALIDATION_STAMP", "entity": {"$item": "/validationStamp"}}}
+          },
+          {
+            "title": "Status",
+            "cell": {"type": "Text", "options": {"content": {"$item": "/lastStatus/statusID/name"}}},
+            "tone": {
+              "$item": "/lastStatus/statusID/id",
+              "format": {"type": "lookup", "values": {"FAILED": "error", "WARNING": "warning", "DEFECTIVE": "error"}, "default": "neutral"}
+            }
+          },
+          {
+            "title": "When",
+            "cell": {"type": "Text", "options": {"content": {"$item": "/creation/time", "format": {"type": "date", "style": "relative"}}}}
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+What to notice:
+
+* **The query returns raw runs; the view computes the rest.** The API has no field for the pass
+  rate of a branch, nor for its runs per day: the [datasets](views.md#datasets) of the view compute
+  them, once, for the three blocks.
+* `runs` joins the runs of every validation stamp into one list with a `flatten`, which the other
+  datasets read with `$data`, each one declared below it.
+* `summary` is one object: an `aggregate` counts all the runs, and only the passed ones with a
+  `where`, then a `derive` adds their `percent`.
+* `byDay` groups the runs per day with a `bucket`, the days without any run included, and the
+  chart plots the two counts of each day.
+* The stat takes its [tone](views.md#tones) from the rate itself, through a `threshold`, and the
+  status of a failure takes its own from a `lookup`: a colour and an icon, never the colour alone.
+

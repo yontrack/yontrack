@@ -61,7 +61,7 @@ export class WidgetDesignerPage {
     }
 
     /**
-     * The tab of the editor: `query`, `variables` or `view`.
+     * The tab of the editor: `query`, `variables`, `blocks` or `view`.
      */
     tab(key) {
         return this.page.getByTestId(`widget-designer-tab-${key}`)
@@ -110,6 +110,61 @@ export class WidgetDesignerPage {
         await this.page.getByTestId("widget-designer-variable-add").click()
         await this.page.getByTestId(`widget-designer-variable-${index}-name`).fill(name)
         await this.page.getByTestId(`widget-designer-variable-${index}-label`).fill(label)
+    }
+
+    /**
+     * A node of the outline of the Blocks tab, by its path in the view, as in `blocks.0` or
+     * `datasets.runs`.
+     */
+    outlineNode(path) {
+        return this.page.getByTestId(`widget-designer-outline-node-${path}`)
+    }
+
+    /**
+     * Adds a dataset in the Blocks tab and renames it.
+     */
+    async addDataset(name) {
+        await this.tab("blocks").click()
+        await this.page.getByTestId("widget-designer-outline-add-dataset").click()
+        const input = this.page.getByTestId("widget-designer-dataset-name")
+        await input.fill(name)
+        await input.press("Enter")
+        await expect(this.outlineNode(`datasets.${name}`)).toBeVisible()
+    }
+
+    /**
+     * Adds a block at the end of the view in the Blocks tab, which selects it.
+     */
+    async addBlock(type) {
+        await this.tab("blocks").click()
+        await this.page.getByTestId("widget-designer-outline-add-block").click()
+        await this.page.getByTestId(`widget-designer-outline-add-block-${type}`).click()
+    }
+
+    /**
+     * Picks a pointer from the result of the preview, for the binding of a binding editor.
+     *
+     * @param binding Test ID of the binding editor, as in `widget-designer-dataset-binding`
+     * @param pointer The pointer to pick
+     */
+    async pick(binding, pointer) {
+        await this.page.getByTestId(`${binding}-pick`).click()
+        await this.page.getByTestId(`${binding}-picker`).getByTestId(`${binding}-picker-node-${pointer}`).click()
+        await expect(this.page.getByTestId(`${binding}-pointer`)).toHaveValue(pointer)
+    }
+
+    /**
+     * The value a binding resolves to in the preview.
+     */
+    resolved(binding) {
+        return this.page.getByTestId(`${binding}-resolved`)
+    }
+
+    /**
+     * The button expanding and collapsing the preview.
+     */
+    expandToggle() {
+        return this.page.getByTestId("widget-designer-preview-expand")
     }
 
     /**

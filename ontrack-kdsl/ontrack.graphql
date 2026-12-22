@@ -10788,6 +10788,8 @@ enum WidgetDefinitionProblemCode {
   QUERY_VARIABLE_UNDECLARED
   "A variable of the definition cannot be used as it is declared"
   VARIABLE_INVALID
+  "A binding reads a dataset which the view does not declare, or not above it"
+  VIEW_DATA_REFERENCE
   "The view does not follow the schema of the views"
   VIEW_INVALID
   "A path of the view is not a well-formed JSON Pointer"
@@ -10798,6 +10800,8 @@ enum WidgetDefinitionProblemCode {
   VIEW_TRANSFORM_ORDER
   "A block of the view has a type which this instance does not know"
   VIEW_UNKNOWN_BLOCK
+  "A binding reads a variable which the definition does not declare"
+  VIEW_VARIABLE_REFERENCE
 }
 
 """

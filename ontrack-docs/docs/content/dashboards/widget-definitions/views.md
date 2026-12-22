@@ -1,8 +1,8 @@
 # Views and blocks
 
 The **view** of a [widget definition](index.md) says how the result of its query is displayed. It
-is an ordered list of **blocks** - a stat, a table, a chart, a text... - written as JSON in the
-_View_ tab of the [designer](index.md#the-widget-designer).
+is an ordered list of **blocks** - a stat, a table, a chart, a text... - built in the _Blocks_ tab of
+the [designer](index.md#the-widget-designer), or written as JSON in its _View_ tab.
 
 A view is data: you choose blocks and set their options. It is never a template and never code.
 
@@ -25,6 +25,7 @@ A view is data: you choose blocks and set their options. It is never a template 
 |-------|----------|-------------|
 | `version` | Yes | Always `1`. |
 | `padding` | No | `true` or `false`: is there some space between the blocks and the edges of the widget? `true` when omitted. |
+| `datasets` | No | Named [datasets](#datasets), computed once and read by the blocks. |
 | `blocks` | Yes | The blocks, displayed one under the other in their order. May be empty. |
 
 Nothing else is accepted at this level.
@@ -101,6 +102,14 @@ always a [pointer](#pointers) written as it is. The reference of each block says
 ```
 
 ```json
+{"$data": "/summary/rate"}
+```
+
+```json
+{"$var": "branch"}
+```
+
+```json
 {"$path": "/projects", "transforms": [{"type": "count"}], "format": {"type": "number"}}
 ```
 
@@ -108,11 +117,13 @@ always a [pointer](#pointers) written as it is. The reference of each block says
 |-------|-------------|
 | `$path` | Pointer into the **result of the query**: what the _Raw result_ of the designer shows. |
 | `$item` | Pointer into the **current item**: the row of a table, the line of a list, the item of a repeat. |
+| `$data` | Pointer into the [datasets](#datasets) of the view, starting with the name of a dataset. |
+| `$var` | Name of a **variable** of the definition: its value, as set on the dashboard. |
 | `transforms` | Optional. An ordered list of [transforms](#transforms), applied to the array the pointer leads to. |
 | `format` | Optional. One [formatter](#formatters), applied last. |
 
-A binding has exactly one of `$path` and `$item`. The value is computed in this order: the pointer,
-then the transforms in their order, then the format.
+A binding has exactly one of `$path`, `$item`, `$data` and `$var`. The value is computed in this
+order: the pointer, then the transforms in their order, then the format.
 
 ### Pointers
 
@@ -160,6 +171,49 @@ block:
 A `repeat` which does not lead to an array displays nothing. A `repeat` may itself use `$item`, to
 repeat over an array of the current item.
 
+### Datasets
+
+When several blocks need the same computed data, compute it once in a **dataset**, and read it with
+`$data`:
+
+```json
+{
+  "version": 1,
+  "datasets": {
+    "runs": {"$path": "/branches/0/validationRuns"},
+    "failures": {"$data": "/runs", "transforms": [
+      {"type": "filter", "by": "/lastStatus/statusID/id", "op": "ne", "value": "PASSED"}
+    ]}
+  },
+  "blocks": [
+    {"type": "Stat", "options": {"title": "Failures", "value": {"$data": "/failures", "transforms": [{"type": "count"}]}}},
+    {"type": "Table", "options": {"rows": {"$data": "/failures", "transforms": [{"type": "limit", "count": 5}]}, "columns": [...]}}
+  ]
+}
+```
+
+* A dataset is written like a binding, and reads the result of the query (`$path`) or **a dataset
+  above it** (`$data`) - never the current item, nor one declared below.
+* `{"$data": "/failures"}` is the whole dataset, `{"$data": "/summary/rate"}` a field of it.
+* The name of a dataset is made of letters, digits, `_` and `-`.
+
+### Tones
+
+`Stat` and `Text`, the columns of a `Table` and the lines of a `List` take a `tone`: one of
+`success`, `warning`, `error`, `info` and `neutral`. A tone is shown by a colour of the theme and,
+but for `neutral`, an icon, so that it never relies on the colour alone. There is no free colour.
+
+A tone is a literal - `"tone": "info"` - or a binding, with a [`threshold`](#formatters) for a
+number or a [`lookup`](#formatters) for a status:
+
+```json
+"tone": {"$data": "/summary/rate", "format": {"type": "threshold", "steps": [{"from": 90, "tone": "success"}, {"from": 70, "tone": "warning"}], "default": "error"}}
+```
+
+```json
+"tone": {"$item": "/status", "format": {"type": "lookup", "values": {"FAILED": "error", "WARNING": "warning"}, "default": "neutral"}}
+```
+
 ### Formatters
 
 `format` turns a value into the text to display.
@@ -169,6 +223,8 @@ repeat over an array of the current item.
 | `date` | A text holding an ISO 8601 date or timestamp | `style`: `date`, `time`, `datetime` (default) or `relative` |
 | `duration` | A number which is not negative | `unit` of that number: `milliseconds`, `seconds` (default), `minutes`, `hours` or `days` |
 | `number` | A number | `decimals`: from 0 to 20 (default: as many as the number has); `unit`: a text displayed after the number |
+| `lookup` | Anything | `values` (required): what each value becomes, by the value as a text; `default`: what a value without a match becomes |
+| `threshold` | A number | `steps` (required): a list of `{"from": <number>, "tone": <tone>}`; `default`: the tone below every step |
 
 ```json
 {"$path": "/build/creation/time", "format": {"type": "date", "style": "relative"}}
@@ -191,6 +247,10 @@ What is displayed:
 * `number` - with the separators of the language of your browser, followed by the `unit` exactly as
   it is written, without any space added: `"unit": "%"` gives `87.3%` and `"unit": " builds"`
   gives `3 builds`.
+* `lookup` - the value under the key equal to the value, else the `default`, else the value
+  itself: a label (`{"PASSED": "Passed"}`) or a [tone](#tones).
+* `threshold` - the tone of the step with the highest `from` the number reaches; below every step,
+  or for anything but a number, the `default`.
 
 A formatter given a value it does not apply to - a `date` on a number, for instance - displays that
 value unchanged.
@@ -203,9 +263,19 @@ value unchanged.
 |--------|-----------|--------|
 | `sort` | `by`: pointer in each item (default: the item itself); `order`: `asc` (default) or `desc` | The array, sorted: numbers first and as numbers, then anything else as text. Items without a value are last in both orders. |
 | `limit` | `count` (required) | The first `count` items |
-| `count` | - | A number: how many items |
-| `sum` | `by`: pointer in each item (default: the item itself) | A number: the sum. An item without a number counts for 0. |
-| `group-by` | `by` (required): pointer in each item | An array of groups, `{"key": ..., "items": [...]}`, in the order the values are met |
+| `filter` | A [condition](#conditions): `by`, `op` (required) and `value` | The items matching it |
+| `derive` | `name`, `op` and `of` (required) | Each item with a computed field added - see [Derive](#derive) |
+| `flatten` | `by` (required): pointer to an array in each item | Those arrays, joined into one |
+| `pluck` | `by` (required) | The value at `by` of each item |
+| `distinct` | `by` (default: the item itself) | The first item for each value |
+| `reverse` | - | The items in reverse order |
+| `group-by` | `by` (required); `aggregate` | Groups, `{"key": ..., "items": [...]}`, in the order the values are met, with a field per [aggregation](#aggregations) |
+| `bucket` | `by` (required): pointer to a timestamp; `unit` (required): `day`, `week` or `month`; `aggregate` | Groups by period, `{"key": "2026-12-07", "items": [...]}`, sorted by date, the empty periods included |
+| `count` | `where` | A number: how many items |
+| `sum` | `by` (default: the item itself); `where` | A number: the sum. An item without a number counts for 0. |
+| `min`, `max`, `avg` | `by` (default: the item itself); `where` | A number: the lowest, the highest, the average. Items without a number are skipped. |
+| `first`, `last` | - | The first, the last item |
+| `aggregate` | `aggregate` (required) | One object with a field per [aggregation](#aggregations), as `{"total": 412, "passed": 360}` |
 
 ```json
 {"$path": "/builds", "transforms": [
@@ -214,16 +284,67 @@ value unchanged.
 ]}
 ```
 
-* `count` and `sum` give a number: nothing can follow them but a `format`. A view with a transform
-  after one of them is refused at publication.
-* After a `group-by`, the items are the groups: the next pointers read `/key` and `/items`. Items
-  without a value are grouped under the key `null`.
-* A transform applied to anything but an array gives no value.
+* `count`, `sum`, `min`, `max` and `avg` give a number: nothing can follow them but a `format`.
+  `first`, `last` and `aggregate` give one item or one object: only a `derive` can follow them. A
+  view breaking this is refused at publication.
+* After a `group-by` or a `bucket`, the items are the groups: the next pointers read `/key`,
+  `/items` and the fields of the aggregations. Items without a value are grouped under the key
+  `null`.
+* A `bucket` is in your time zone, a week starting on Monday. Items without a timestamp are left
+  out.
+* A transform applied to anything but an array gives no value - but `derive`, which also applies to
+  the object of a `first`, a `last` or an `aggregate`.
 
-The list of transforms is fixed, and there is none for anything else. **A computation the
-transforms cannot do belongs to the query**: look for a field of the API which already returns the
-number. In particular, there is no transform counting the items of each group: see
-[Charts](#charts).
+#### Conditions
+
+A `filter`, and the `where` of an aggregation, is a condition on each item:
+`{"by": "/status", "op": "eq", "value": "PASSED"}`.
+
+| `op` | The value at `by`... |
+|------|----------------------|
+| `eq`, `ne` | is, or is not, the `value` |
+| `lt`, `le`, `gt`, `ge` | is below, at most, above, at least the `value`: two numbers, or two texts - a timestamp compares as a text |
+| `in` | is one of the `value`, a list |
+| `contains` | is a text containing the `value` |
+| `exists`, `missing` | is there, or not - without any `value` |
+
+The `value` may be a variable of the definition: `{"$var": "status"}`. Several filters in a row
+keep the items matching all of them; for "one of", use `in`.
+
+#### Aggregations
+
+An `aggregate` names some `count`, `sum`, `min`, `max` and `avg`, each one becoming a field:
+
+```json
+{"type": "group-by", "by": "/severity", "aggregate": {
+  "open": {"type": "count"},
+  "critical": {"type": "count", "where": {"by": "/critical", "op": "eq", "value": true}}
+}}
+```
+
+An aggregation takes the arguments of the transform of the same name, and a `where` to count only
+some items. `key` and `items` are not names of an aggregation.
+
+#### Derive
+
+`derive` adds a field computed from two operands - a pointer in the item, or a number:
+
+```json
+{"type": "derive", "name": "rate", "op": "percent", "of": ["/passed", "/total"]}
+```
+
+| `op` | Field |
+|------|-------|
+| `ratio` | a ÷ b |
+| `percent` | a ÷ b × 100 |
+| `difference` | a - b |
+| `between` | the seconds from the timestamp a to the timestamp b, for the `duration` formatter |
+
+It has no value when an operand has none, or when b is 0 for `ratio` and `percent`. A `derive` is
+one operation, never a formula: one cannot hold another.
+
+The list of transforms is fixed. **A computation the transforms cannot do belongs to the query**:
+look for a field of the API which already returns the number.
 
 ## Block reference
 
@@ -257,6 +378,7 @@ One value shown large - a count, a sum, a name, a date - with an optional title 
 | `title` | No | text | Title above the value. |
 | `unit` | No | text | Unit shown after the value. |
 | `link` | No | text | Where the value leads when clicked: a page of Yontrack, as in `/project/12`, or an `http(s)` address. Anything else is not a link. |
+| `tone` | No | [tone](#tones) | Tone of the value. |
 
 ```json
 {
@@ -275,6 +397,7 @@ Plain text. It is never read as HTML nor as markdown, and it keeps its line brea
 | Option | Required | Kind | Description |
 |--------|----------|------|-------------|
 | `content` | Yes | value, or a list of values | Text to show. A list is put end to end, without any separator. |
+| `tone` | No | [tone](#tones) | Tone of the text. |
 
 ```json
 {
@@ -298,6 +421,7 @@ A list with one line per item of an array. Each line sets the current item for t
 |--------|----------|------|-------------|
 | `items` | Yes | array (a binding) | Items of the list. |
 | `content` | Yes | list of blocks | Blocks shown in each line, one under the other. In them, `$item` reads the item of the line. |
+| `tone` | No | [tone](#tones) | Tone of each line. A binding here is read in the line: `$item` reads its item. |
 
 ```json
 {
@@ -325,6 +449,7 @@ A table too wide for its widget scrolls sideways. When it is the only block of t
 | `columns` | Yes | list of columns | Columns of the table, in their order. |
 | `columns[].title` | Yes | text | Title of the column. A binding here is read outside the rows. |
 | `columns[].cell` | Yes | one block | What a cell of the column shows. In it, `$item` reads the item of the row. |
+| `columns[].tone` | No | [tone](#tones) | Tone of the cells of the column. A binding here is read in each row. |
 
 ```json
 {
@@ -457,11 +582,11 @@ linked to the page of the validation run when one is given.
 
 Three blocks draw a chart over the items of an array. They share the same rules:
 
-* **A chart computes nothing.** It draws numbers which are already in its data. Sorting, limiting
-  and grouping are the transforms of the binding of `data`; anything else is the business of the
-  query. In particular, **no transform counts the items of each group**: to plot a count per
-  category, the query must return those counts, as `findingsSummary { open { severity count } }`
-  does in the [Open findings by severity](examples.md#open-findings-by-severity) example.
+* **A chart computes nothing.** It draws numbers which are already in its data: the transforms of
+  the binding of `data` prepare them. To plot a count per category, group the items with an
+  [aggregation](#aggregations) - `{"type": "group-by", "by": "/status", "aggregate": {"count":
+  {"type": "count"}}}` - and plot the field `/count`; per day, use a `bucket`, as the
+  [Validation trend](examples.md#validation-trend) example does.
 * The fields of a chart - `category`, `field`, `name`, `value` - are [pointers](#pointers) read
   **in each item** of `data`, written as they are: `"/count"`, never a binding.
 * Only a number is drawn, as it is, without any formatter. An item whose field leads to anything
@@ -552,7 +677,10 @@ saved in the designer:
   with the required ones;
 * it uses only blocks the instance knows;
 * its pointers are well-formed;
-* nothing follows a `count` or a `sum`.
+* nothing follows a `count`, a `sum`, a `min`, a `max` or an `avg`, and only a `derive` follows a
+  `first`, a `last` or an `aggregate`;
+* a `$data` names a dataset of the view - in a dataset, one declared above it;
+* a `$var` names a variable of the definition.
 
 What is **not** checked is whether the paths lead somewhere in the result of the query: this is
 what the preview is for.

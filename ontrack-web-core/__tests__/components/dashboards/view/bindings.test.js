@@ -192,7 +192,7 @@ describe("Transforms", () => {
     })
 
     it("gives no value for an unknown transform, or for transforms which are not a list", () => {
-        expect(applyTransforms(data.numbers, [{type: "reverse"}])).toBeUndefined()
+        expect(applyTransforms(data.numbers, [{type: "shuffle"}])).toBeUndefined()
         expect(applyTransforms(data.numbers, [null])).toBeUndefined()
         expect(applyTransforms(data.numbers, {type: "count"})).toBeUndefined()
     })

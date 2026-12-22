@@ -8,8 +8,9 @@ import {applyFormat} from "@components/dashboards/view/formatters";
  * Nothing here is an expression language: a binding is a JSON Pointer, an ordered list of named
  * transforms and one named formatter, and nothing a user writes is ever evaluated.
  *
- * A **scope** is what a binding reads: `{data, item}`, where `data` is the result of the query and
- * `item` the current item - `undefined` outside any repeat.
+ * A **scope** is what a binding reads: `{data, item, datasets, variables}`, where `data` is the
+ * result of the query, `item` the current item - `undefined` outside any repeat - `datasets` the
+ * datasets of the view, by name, and `variables` the values of the variables of the definition.
  */
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -17,10 +18,24 @@ const isObject = (value) => value !== null && typeof value === 'object' && !Arra
 const has = (object, name) => Object.prototype.hasOwnProperty.call(object, name)
 
 /**
- * A binding is a JSON object with `$path` or `$item`. A literal is never an object.
+ * What a binding reads: one of these, and one only.
+ */
+const SOURCES = ['$path', '$item', '$data', '$var']
+
+/**
+ * A binding is a JSON object with `$path`, `$item`, `$data` or `$var`. A literal is never an object.
  */
 export function isBinding(value) {
-    return isObject(value) && (has(value, '$path') || has(value, '$item'))
+    return isObject(value) && SOURCES.some(source => has(value, source))
+}
+
+/**
+ * Value of a variable, `undefined` for none.
+ */
+const readVariable = (variables, name) => {
+    if (!isObject(variables) || typeof name !== 'string' || !has(variables, name)) return undefined
+    const value = variables[name]
+    return value === null ? undefined : value
 }
 
 const BLOCK_FIELDS = ['type', 'options', 'repeat']
@@ -42,17 +57,53 @@ export function isBlock(value) {
  */
 export function resolveBinding(binding, scope) {
     if (!isBinding(binding)) return undefined
-    const path = has(binding, '$path')
-    const item = has(binding, '$item')
-    // Exactly one of the two
-    if (path && item) return undefined
-    // `$item` without a current item gives no value, even with an empty pointer
-    if (item && scope?.item === undefined) return undefined
-    const value = path
-        ? readPointer(scope?.data, binding.$path)
-        : readPointer(scope.item, binding.$item)
+    const sources = SOURCES.filter(source => has(binding, source))
+    // Exactly one source
+    if (sources.length !== 1) return undefined
+    let value
+    switch (sources[0]) {
+        case '$path':
+            value = readPointer(scope?.data, binding.$path)
+            break
+        case '$item':
+            // `$item` without a current item gives no value, even with an empty pointer
+            if (scope?.item === undefined) return undefined
+            value = readPointer(scope.item, binding.$item)
+            break
+        case '$data':
+            // The pointer starts with the name of a dataset: the whole object of datasets is no value
+            if (typeof binding.$data !== 'string' || !binding.$data.startsWith('/')) return undefined
+            value = readPointer(scope?.datasets ?? {}, binding.$data)
+            break
+        default:
+            value = readVariable(scope?.variables, binding.$var)
+    }
     if (value === undefined) return undefined
-    return applyFormat(applyTransforms(value, binding.transforms), binding.format)
+    return applyFormat(applyTransforms(value, binding.transforms, scope), binding.format)
+}
+
+/**
+ * The datasets of a view, computed once, in their order: a dataset reads the result of the query
+ * (`$path`) or a dataset above it (`$data`), never the current item, and gives no value otherwise.
+ *
+ * @param datasets The `datasets` of the view, if any
+ * @param data The result of the query
+ * @param variables Values of the variables of the definition
+ * @returns The value of each dataset, by name - `undefined` for a dataset giving no value
+ */
+export function computeDatasets(datasets, data, variables) {
+    const result = {}
+    if (!isObject(datasets)) return result
+    Object.keys(datasets).forEach(name => {
+        const dataset = datasets[name]
+        const readable = isObject(dataset) && !has(dataset, '$item') && !has(dataset, '$var') &&
+            (has(dataset, '$path') !== has(dataset, '$data'))
+        // Only the datasets above this one are visible from it
+        result[name] = readable
+            ? resolveBinding(dataset, {data, item: undefined, datasets: {...result}, variables})
+            : undefined
+    })
+    return result
 }
 
 const resolveValue = (value, scope) => {

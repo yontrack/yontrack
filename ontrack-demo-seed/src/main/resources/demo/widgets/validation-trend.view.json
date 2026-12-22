@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "datasets": {
+    "runs": {
+      "$path": "/branches/0/validationStamps",
+      "transforms": [{"type": "flatten", "by": "/validationRunsPaginated/pageItems"}]
+    },
+    "summary": {
+      "$data": "/runs",
+      "transforms": [
+        {
+          "type": "aggregate",
+          "aggregate": {
+            "total": {"type": "count"},
+            "passed": {"type": "count", "where": {"by": "/lastStatus/statusID/id", "op": "eq", "value": "PASSED"}}
+          }
+        },
+        {"type": "derive", "name": "rate", "op": "percent", "of": ["/passed", "/total"]}
+      ]
+    },
+    "byDay": {
+      "$data": "/runs",
+      "transforms": [
+        {
+          "type": "bucket",
+          "by": "/creation/time",
+          "unit": "day",
+          "aggregate": {
+            "total": {"type": "count"},
+            "passed": {"type": "count", "where": {"by": "/lastStatus/statusID/id", "op": "eq", "value": "PASSED"}}
+          }
+        }
+      ]
+    },
+    "failures": {
+      "$data": "/runs",
+      "transforms": [
+        {"type": "filter", "by": "/lastStatus/statusID/id", "op": "ne", "value": "PASSED"},
+        {"type": "sort", "by": "/creation/time", "order": "desc"},
+        {"type": "limit", "count": 5}
+      ]
+    }
+  },
+  "blocks": [
+    {
+      "type": "Stat",
+      "options": {
+        "title": "Pass rate",
+        "value": {"$data": "/summary/rate", "format": {"type": "number", "decimals": 1, "unit": "%"}},
+        "tone": {
+          "$data": "/summary/rate",
+          "format": {
+            "type": "threshold",
+            "steps": [{"from": 90, "tone": "success"}, {"from": 70, "tone": "warning"}],
+            "default": "error"
+          }
+        }
+      }
+    },
+    {
+      "type": "ChartBar",
+      "options": {
+        "data": {"$data": "/byDay"},
+        "category": "/key",
+        "series": [
+          {"field": "/passed", "label": "Passed"},
+          {"field": "/total", "label": "Runs"}
+        ],
+        "height": 200
+      }
+    },
+    {
+      "type": "Table",
+      "options": {
+        "rows": {"$data": "/failures"},
+        "columns": [
+          {
+            "title": "Validation",
+            "cell": {"type": "EntityLink", "options": {"kind": "VALIDATION_STAMP", "entity": {"$item": "/validationStamp"}}}
+          },
+          {
+            "title": "Status",
+            "cell": {"type": "Text", "options": {"content": {"$item": "/lastStatus/statusID/name"}}},
+            "tone": {
+              "$item": "/lastStatus/statusID/id",
+              "format": {"type": "lookup", "values": {"FAILED": "error", "WARNING": "warning", "DEFECTIVE": "error"}, "default": "neutral"}
+            }
+          },
+          {
+            "title": "When",
+            "cell": {"type": "Text", "options": {"content": {"$item": "/creation/time", "format": {"type": "date", "style": "relative"}}}}
+          }
+        ]
+      }
+    }
+  ]
+}

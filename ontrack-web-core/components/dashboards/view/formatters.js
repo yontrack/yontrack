@@ -81,10 +81,40 @@ const number = (value, {decimals, unit}) => {
     return typeof unit === 'string' ? `${text}${unit}` : text
 }
 
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
+
+/**
+ * The value of the key equal to the value as a text; else the default; else the value itself.
+ */
+const lookup = (value, {values, default: fallback}) => {
+    if (!isObject(values)) return value
+    const key = typeof value === 'object' ? JSON.stringify(value) : String(value)
+    if (Object.prototype.hasOwnProperty.call(values, key)) return values[key]
+    return typeof fallback === 'string' ? fallback : value
+}
+
+/**
+ * The tone of the step with the highest `from` which is not above the number; else the default,
+ * which is no value when not set.
+ */
+const threshold = (value, {steps, default: fallback}) => {
+    const tone = typeof fallback === 'string' ? fallback : undefined
+    if (!Array.isArray(steps) || !isNumber(value)) return tone
+    let best = undefined
+    steps.forEach(step => {
+        if (isObject(step) && isNumber(step.from) && typeof step.tone === 'string' && step.from <= value) {
+            if (best === undefined || step.from > best.from) best = step
+        }
+    })
+    return best ? best.tone : tone
+}
+
 const formatters = new Map([
     ['date', date],
     ['duration', duration],
     ['number', number],
+    ['lookup', lookup],
+    ['threshold', threshold],
 ])
 
 /**

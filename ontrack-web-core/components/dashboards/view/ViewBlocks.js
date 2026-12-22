@@ -10,10 +10,13 @@ import BlockError from "@components/dashboards/view/BlockError";
 /**
  * Resolves the options of the block in the current scope, and hands them over to its component.
  * It is rendered inside the error boundary of the block.
+ *
+ * The component also gets the options as they are written, `rawOptions`, for an option it reads
+ * item by item - the tone of the cells of a column, read in each row.
  */
 function ResolvedBlock({Component, block}) {
     const scope = useViewScope()
-    return <Component options={resolveOptions(block.options, scope)}/>
+    return <Component options={resolveOptions(block.options, scope)} rawOptions={block.options ?? {}}/>
 }
 
 function BlockInstance({block}) {

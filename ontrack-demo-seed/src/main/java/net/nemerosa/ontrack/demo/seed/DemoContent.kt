@@ -250,6 +250,7 @@ object DemoContent {
     const val PROMOTED_BUILDS_DEFINITION = "Latest promoted builds"
     const val OPEN_FINDINGS_DEFINITION = "Open findings by severity"
     const val BRANCH_BUILDS_DEFINITION = "Builds of a branch"
+    const val VALIDATION_TREND_DEFINITION = "Validation trend"
 
     /**
      * Two label categories, not one. A single category would put the same word on every chip
@@ -3244,6 +3245,23 @@ object DemoContent {
                 ),
                 view = WidgetDefinitionFiles.view("builds-of-a-branch"),
             ),
+            // Post-processing in the view (#2286): datasets, a conditional count, a derived rate, a
+            // bucket per day, a filter, and tones from a threshold and a lookup
+            DemoWidgetDefinition(
+                name = VALIDATION_TREND_DEFINITION,
+                description = "The pass rate of the validations of a branch, its runs per day and its last failures.",
+                query = WidgetDefinitionFiles.query("validation-trend"),
+                variables = listOf(
+                    DemoWidgetVariable(
+                        name = "branch",
+                        label = "Branch",
+                        type = DemoWidgetVariableType.BRANCH,
+                        required = true,
+                        targets = DemoWidgetVariableTargets(project = "project", branch = "branch"),
+                    ),
+                ),
+                view = WidgetDefinitionFiles.view("validation-trend"),
+            ),
         ),
         widgets = listOf(
             configurableWidget(
@@ -3271,6 +3289,14 @@ object DemoContent {
                     "branch" to mapOf("project" to SERVICE, "branch" to MAIN),
                 ),
                 layout = DemoWidgetLayout(x = 8, y = 20, w = 4, h = 20),
+            ),
+            configurableWidget(
+                uuid = "1c1f9c3e-8bfa-4a1f-8a0b-4e2f0b0d1a34",
+                definition = VALIDATION_TREND_DEFINITION,
+                variables = mapOf(
+                    "branch" to mapOf("project" to SERVICE, "branch" to MAIN),
+                ),
+                layout = DemoWidgetLayout(x = 0, y = 40, w = 12, h = 30),
             ),
         ),
     )

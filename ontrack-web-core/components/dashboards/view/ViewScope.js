@@ -1,18 +1,20 @@
 import {createContext, useContext, useMemo} from "react";
 
 /**
- * What the bindings of a block read: `data`, the result of the query, and `item`, the current
- * item - `undefined` outside any repeat.
+ * What the bindings of a block read: `data`, the result of the query, `item`, the current item -
+ * `undefined` outside any repeat - `datasets`, the datasets of the view by name, and `variables`,
+ * the values of the variables of the definition by name.
  */
-const ViewScopeContext = createContext({data: undefined, item: undefined})
+const ViewScopeContext = createContext({data: undefined, item: undefined, datasets: {}, variables: {}})
 
 export const useViewScope = () => useContext(ViewScopeContext)
 
 /**
- * Sets the result of the query for a view, outside any item.
+ * Sets the result of the query for a view, its datasets and the values of its variables, outside
+ * any item.
  */
-export function ViewData({data, children}) {
-    const scope = useMemo(() => ({data, item: undefined}), [data])
+export function ViewData({data, datasets = {}, variables = {}, children}) {
+    const scope = useMemo(() => ({data, item: undefined, datasets, variables}), [data, datasets, variables])
     return <ViewScopeContext.Provider value={scope}>{children}</ViewScopeContext.Provider>
 }
 
@@ -32,7 +34,7 @@ export function ViewData({data, children}) {
  * ```
  */
 export function ViewItem({value, children}) {
-    const {data} = useViewScope()
-    const scope = useMemo(() => ({data, item: value}), [data, value])
+    const parent = useViewScope()
+    const scope = useMemo(() => ({...parent, item: value}), [parent, value])
     return <ViewScopeContext.Provider value={scope}>{children}</ViewScopeContext.Provider>
 }

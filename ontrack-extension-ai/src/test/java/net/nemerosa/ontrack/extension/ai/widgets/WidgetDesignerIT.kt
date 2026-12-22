@@ -142,6 +142,8 @@ class WidgetDesignerIT : AbstractQLKTITSupport() {
             assertFalse(indexed.has("options"))
             assertFalse(index.has("definitions"))
             assertTrue(index.path("view").path("properties").has("blocks"))
+            // The transforms and the formatters, by their keys (#2286)
+            assertTrue(index.path("transforms").any { it.path("key").asString() == "count" })
 
             // The `Stat` block, with its options and the definitions they need
             val details = steps.result("c1b")
@@ -149,7 +151,8 @@ class WidgetDesignerIT : AbstractQLKTITSupport() {
             assertEquals("Stat", stat.path("key").asString())
             assertTrue(stat.path("options").path("properties").has("value"))
             assertTrue(details.path("definitions").has("binding"))
-            assertTrue(details.path("definitions").has("transform"))
+            // The transforms are asked for apart, never given as a definition (#2286)
+            assertFalse(details.path("definitions").has("transform"))
             assertFalse(details.path("definitions").properties().any { it.key.startsWith("block") })
 
             // The invalid proposal: its problems are returned to the model

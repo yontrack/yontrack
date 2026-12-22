@@ -193,9 +193,9 @@ class WidgetDefinitionViewValidatorTest {
 
     @Test
     fun `An unknown transform and an unknown formatter are problems`() {
-        val problem = problems("""{"version": 1, "blocks": [{"type": "Stat", "options": {"value": {"PATH": "/a", "transforms": [{"type": "reverse"}]}}}]}""")
+        val problem = problems("""{"version": 1, "blocks": [{"type": "Stat", "options": {"value": {"PATH": "/a", "transforms": [{"type": "shuffle"}]}}}]}""")
             .assertOne(WidgetDefinitionProblemCode.VIEW_INVALID, "/view/blocks/0/options/value/transforms/0")
-        assertEquals("Unknown type of transform: \"reverse\".", problem.message)
+        assertEquals("Unknown type of transform: \"shuffle\".", problem.message)
         problems("""{"version": 1, "blocks": [{"type": "Stat", "options": {"value": {"PATH": "/a", "format": {"type": "money"}}}}]}""")
             .assertOne(WidgetDefinitionProblemCode.VIEW_INVALID, "/view/blocks/0/options/value/format")
     }

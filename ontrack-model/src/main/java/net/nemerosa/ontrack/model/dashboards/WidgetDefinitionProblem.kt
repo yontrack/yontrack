@@ -81,4 +81,10 @@ enum class WidgetDefinitionProblemCode {
 
     /** A transform follows one which reduces the array to a number */
     VIEW_TRANSFORM_ORDER,
+
+    /** A binding reads a dataset which the view does not declare, or not above it */
+    VIEW_DATA_REFERENCE,
+
+    /** A binding reads a variable which the definition does not declare */
+    VIEW_VARIABLE_REFERENCE,
 }

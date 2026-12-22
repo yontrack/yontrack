@@ -7,8 +7,8 @@ import tools.jackson.databind.JsonNode
  * The JSON schema of the _view_ of a widget definition: the shape of a view, the bindings, and
  * every block it is given.
  *
- * A view is `{"version": 1, "blocks": [...]}`, with an optional boolean `padding`, and a block is
- * `{"type": "<key>", "options": {...}, "repeat": <binding>}`. The exact shapes are written down in
+ * A view is `{"version": 1, "blocks": [...]}`, with an optional boolean `padding` and optional
+ * named `datasets`, and a block is `{"type": "<key>", "options": {...}, "repeat": <binding>}`. The exact shapes are written down in
  * `doc/dev-guide/ui/widget-blocks.md`, and are the contract between the backend, the frontend
  * renderer and whatever writes a view.
  *
@@ -44,6 +44,21 @@ object ViewSchema {
     /** One of the transforms */
     const val DEF_TRANSFORM = "transform"
 
+    /** A condition on the items of an array, for a filter or an aggregation */
+    const val DEF_CONDITION = "condition"
+
+    /** One aggregation: a count, a sum, a min, a max or an average */
+    const val DEF_AGGREGATION = "aggregation"
+
+    /** Named aggregations, each one becoming a field */
+    const val DEF_AGGREGATE = "aggregate"
+
+    /** A named dataset of the view */
+    const val DEF_DATASET = "dataset"
+
+    /** A tone: a literal one of the [TONES], or a binding */
+    const val DEF_TONE = "tone"
+
     /** A literal string, or a binding */
     const val DEF_TEXT = "text"
 
@@ -64,6 +79,26 @@ object ViewSchema {
 
     /** An ordered list of blocks */
     const val DEF_BLOCKS = "blocks"
+
+    /**
+     * The tones a block may show a value in: never a free colour.
+     */
+    val TONES = listOf("success", "warning", "error", "info", "neutral")
+
+    /**
+     * The operators of a [condition][DEF_CONDITION].
+     */
+    val CONDITION_OPERATORS = listOf("eq", "ne", "lt", "le", "gt", "ge", "in", "contains", "exists", "missing")
+
+    /**
+     * Names an aggregation cannot take: the fields of a group.
+     */
+    val RESERVED_AGGREGATE_NAMES = listOf("key", "items")
+
+    /**
+     * A name of a dataset, or of a variable.
+     */
+    const val NAME_PATTERN = "^[A-Za-z_][A-Za-z0-9_-]*$"
 
     /**
      * Name of the definition of the block of a given key.
@@ -98,8 +133,28 @@ object ViewSchema {
                 "oneOf" to ViewFormatter.entries.map { typed(it.key, it.description, it.properties, it.required) },
             ),
             DEF_TRANSFORM to mapOf(
-                "description" to "One step changing an array, or reducing it to a number. From a fixed list.",
+                "description" to "One step changing an array, or reducing it to a number or to one object. From a fixed list.",
                 "oneOf" to ViewTransform.entries.map { typed(it.key, it.description, it.properties, it.required) },
+            ),
+            DEF_CONDITION to condition(),
+            DEF_AGGREGATION to mapOf(
+                "description" to "One aggregation of the items of an array, optionally only of those matching a condition",
+                "oneOf" to ViewAggregation.entries.map { typed(it.key, it.description, it.properties, emptyList()) },
+            ),
+            DEF_AGGREGATE to mapOf(
+                "description" to "Named aggregations: each name becomes a field holding its value. key and items are not names.",
+                "type" to "object",
+                "minProperties" to 1,
+                "propertyNames" to mapOf("not" to mapOf("enum" to RESERVED_AGGREGATE_NAMES)),
+                "additionalProperties" to mapOf("\$ref" to ref(DEF_AGGREGATION)),
+            ),
+            DEF_DATASET to dataset(),
+            DEF_TONE to mapOf(
+                "description" to "A tone: one of ${TONES.joinToString()}, or a binding - with a threshold or a lookup formatter, typically",
+                "anyOf" to listOf(
+                    mapOf("enum" to TONES),
+                    mapOf("\$ref" to ref(DEF_BINDING)),
+                ),
             ),
             DEF_TEXT to literalOrBinding("A text: a literal, or a binding", "string"),
             DEF_NUMBER to literalOrBinding("A number: a literal, or a binding", "number"),
@@ -129,6 +184,12 @@ object ViewSchema {
                 "version" to mapOf(
                     "description" to "Version of the shape of the view",
                     "const" to VERSION,
+                ),
+                "datasets" to mapOf(
+                    "description" to "Named datasets, computed once in this order: a binding reads one with \$data, and a dataset reads only the ones above it",
+                    "type" to "object",
+                    "propertyNames" to mapOf("pattern" to NAME_PATTERN),
+                    "additionalProperties" to mapOf("\$ref" to ref(DEF_DATASET)),
                 ),
                 "padding" to mapOf(
                     "description" to "Is there some padding around the blocks? Yes by default. Set to false for a view which must reach the edges of the widget, like a single table.",
@@ -163,21 +224,78 @@ object ViewSchema {
                 "description" to "Pointer into the current item of the closest repeat",
                 "\$ref" to ref(DEF_POINTER),
             ),
-            "transforms" to mapOf(
-                "description" to "Transforms applied to the array the pointer leads to, in this order",
-                "type" to "array",
-                "items" to mapOf("\$ref" to ref(DEF_TRANSFORM)),
+            "\$data" to mapOf(
+                "description" to "Pointer into the datasets of the view: its first token is the name of a dataset, as in /byDay/0/key",
+                "\$ref" to ref(DEF_POINTER),
             ),
-            "format" to mapOf(
-                "description" to "Formatter applied to the value, after the transforms",
-                "\$ref" to ref(DEF_FORMATTER),
-            ),
-        ),
-        "oneOf" to listOf(
-            mapOf("required" to listOf("\$path")),
-            mapOf("required" to listOf("\$item")),
-        ),
+            "\$var" to variableName(),
+        ) + transformsAndFormat(),
+        "oneOf" to listOf("\$path", "\$item", "\$data", "\$var").map { mapOf("required" to listOf(it)) },
         "additionalProperties" to false,
+    )
+
+    private fun variableName() = mapOf(
+        "description" to "Name of a variable of the definition: its value, as set where the widget is placed",
+        "type" to "string",
+        "pattern" to NAME_PATTERN,
+    )
+
+    private fun transformsAndFormat() = mapOf(
+        "transforms" to mapOf(
+            "description" to "Transforms applied to the array the pointer leads to, in this order",
+            "type" to "array",
+            "items" to mapOf("\$ref" to ref(DEF_TRANSFORM)),
+        ),
+        "format" to mapOf(
+            "description" to "Formatter applied to the value, after the transforms",
+            "\$ref" to ref(DEF_FORMATTER),
+        ),
+    )
+
+    private fun dataset() = mapOf(
+        "description" to "A dataset: what the result of the query, or a dataset above it, gives through some transforms. It never reads the current item.",
+        "type" to "object",
+        "properties" to mapOf(
+            "\$path" to mapOf(
+                "description" to "Pointer into the result of the query (its `data`)",
+                "\$ref" to ref(DEF_POINTER),
+            ),
+            "\$data" to mapOf(
+                "description" to "Pointer into the datasets declared above this one",
+                "\$ref" to ref(DEF_POINTER),
+            ),
+        ) + transformsAndFormat(),
+        "oneOf" to listOf("\$path", "\$data").map { mapOf("required" to listOf(it)) },
+        "additionalProperties" to false,
+    )
+
+    private fun condition() = mapOf(
+        "description" to "A condition on each item: the value at by, compared with value by op. exists and missing take no value.",
+        "type" to "object",
+        "properties" to conditionProperties(),
+        "required" to listOf("by", "op"),
+        "additionalProperties" to false,
+    )
+
+    internal fun conditionProperties(): Map<String, Any> = mapOf(
+        "by" to pointerProperty("Pointer, in each item, to the value to compare"),
+        "op" to mapOf(
+            "description" to "eq, ne, lt, le, gt, ge compare; in: the value is one of a list; contains: a text contains the value; exists, missing: there is a value, or none",
+            "enum" to CONDITION_OPERATORS,
+        ),
+        "value" to mapOf(
+            "description" to "What the value is compared with: a literal, a list of literals for in, or a variable as {\"\$var\": \"name\"}",
+            "anyOf" to listOf(
+                mapOf("type" to listOf("string", "number", "boolean")),
+                mapOf("type" to "array", "items" to mapOf("type" to listOf("string", "number", "boolean"))),
+                mapOf(
+                    "type" to "object",
+                    "properties" to mapOf("\$var" to variableName()),
+                    "required" to listOf("\$var"),
+                    "additionalProperties" to false,
+                ),
+            ),
+        ),
     )
 
     private fun literalOrBinding(description: String, vararg types: String) = mapOf(
@@ -265,7 +383,7 @@ enum class ViewFormatter(
     val key: String,
     val description: String,
     internal val properties: Map<String, Any> = emptyMap(),
-    internal val required: List<String> = emptyList(),
+    val required: List<String> = emptyList(),
 ) {
 
     DATE(
@@ -306,18 +424,63 @@ enum class ViewFormatter(
             ),
         ),
     ),
+
+    LOOKUP(
+        key = "lookup",
+        description = "Replaces a value by the one its text is the key of, in values: a label, or a tone. Without a match, the default, or the value itself.",
+        properties = mapOf(
+            "values" to mapOf(
+                "description" to "What each value becomes, by the value as a text, as in {\"FAILED\": \"error\"}",
+                "type" to "object",
+                "additionalProperties" to mapOf("type" to "string"),
+            ),
+            "default" to mapOf(
+                "description" to "What a value without a match becomes; the value itself when not set",
+                "type" to "string",
+            ),
+        ),
+        required = listOf("values"),
+    ),
+
+    THRESHOLD(
+        key = "threshold",
+        description = "Gives a tone to a number: the tone of the step with the highest from which is not above it. Below every step, or for anything but a number, the default.",
+        properties = mapOf(
+            "steps" to mapOf(
+                "description" to "Steps, in any order: from this number on, this tone",
+                "type" to "array",
+                "minItems" to 1,
+                "items" to mapOf(
+                    "type" to "object",
+                    "properties" to mapOf(
+                        "from" to mapOf("description" to "Lowest number of the step", "type" to "number"),
+                        "tone" to mapOf("description" to "Tone of the step", "enum" to ViewSchema.TONES),
+                    ),
+                    "required" to listOf("from", "tone"),
+                    "additionalProperties" to false,
+                ),
+            ),
+            "default" to mapOf(
+                "description" to "Tone below every step; no tone when not set",
+                "enum" to ViewSchema.TONES,
+            ),
+        ),
+        required = listOf("steps"),
+    ),
 }
 
 /**
  * The transforms a binding may carry: a fixed list.
  *
  * @property key `type` of the transform in a binding
+ * @property reducer What the transform reduces the array to, `null` when it gives an array
  */
 enum class ViewTransform(
     val key: String,
     val description: String,
     internal val properties: Map<String, Any> = emptyMap(),
-    internal val required: List<String> = emptyList(),
+    val required: List<String> = emptyList(),
+    val reducer: ViewTransformReducer? = null,
 ) {
 
     SORT(
@@ -345,9 +508,102 @@ enum class ViewTransform(
         required = listOf("count"),
     ),
 
+    FILTER(
+        key = "filter",
+        description = "Keeps the items matching a condition. Several filters in a row: the items matching all of them.",
+        properties = ViewSchema.conditionProperties(),
+        required = listOf("by", "op"),
+    ),
+
+    DERIVE(
+        key = "derive",
+        description = "Adds a field to each item - or to the one object a first, a last or an aggregate gave - computed from two operands by a fixed operation. Not an expression: an operand is a pointer in the item, or a literal number.",
+        properties = mapOf(
+            "name" to mapOf(
+                "description" to "Name of the field to add",
+                "type" to "string",
+                "minLength" to 1,
+            ),
+            "op" to mapOf(
+                "description" to "ratio: a / b; percent: a / b x 100; difference: a - b; between: the seconds from the timestamp a to the timestamp b. No value when an operand has none, or b is 0 for ratio and percent.",
+                "enum" to listOf("ratio", "percent", "difference", "between"),
+            ),
+            "of" to mapOf(
+                "description" to "The two operands a and b: each a pointer in the item, or a literal number",
+                "type" to "array",
+                "minItems" to 2,
+                "maxItems" to 2,
+                "items" to mapOf(
+                    "anyOf" to listOf(
+                        mapOf("\$ref" to ViewSchema.ref(ViewSchema.DEF_POINTER)),
+                        mapOf("type" to "number"),
+                    ),
+                ),
+            ),
+        ),
+        required = listOf("name", "op", "of"),
+    ),
+
+    FLATTEN(
+        key = "flatten",
+        description = "Joins the arrays found in each item into one array",
+        properties = mapOf(
+            "by" to ViewSchema.pointerProperty("Pointer, in each item, to its array"),
+        ),
+        required = listOf("by"),
+    ),
+
+    PLUCK(
+        key = "pluck",
+        description = "Replaces each item by one of its values",
+        properties = mapOf(
+            "by" to ViewSchema.pointerProperty("Pointer, in each item, to the value to keep"),
+        ),
+        required = listOf("by"),
+    ),
+
+    DISTINCT(
+        key = "distinct",
+        description = "Keeps the first item for each value",
+        properties = mapOf(
+            "by" to ViewSchema.pointerProperty("Pointer, in each item, to the value to compare; the whole item by default"),
+        ),
+    ),
+
+    REVERSE(
+        key = "reverse",
+        description = "Reverses the order of the items",
+    ),
+
+    GROUP_BY(
+        key = "group-by",
+        description = "Groups the items of the array: the result is an array of {\"key\": <value>, \"items\": [...]}, in the order the values are met, with a field for each aggregation",
+        properties = mapOf(
+            "by" to ViewSchema.pointerProperty("Pointer, in each item, to the value to group by"),
+            "aggregate" to aggregate("Aggregations of the items of each group"),
+        ),
+        required = listOf("by"),
+    ),
+
+    BUCKET(
+        key = "bucket",
+        description = "Groups the items by period of a timestamp: an array of {\"key\": <start of the period>, \"items\": [...]}, sorted by date, with the empty periods between the first and the last, and a field for each aggregation. The start of a period is an ISO date in the time zone of the reader; a week starts on Monday.",
+        properties = mapOf(
+            "by" to ViewSchema.pointerProperty("Pointer, in each item, to an ISO 8601 timestamp"),
+            "unit" to mapOf(
+                "description" to "Length of a period",
+                "enum" to listOf("day", "week", "month"),
+            ),
+            "aggregate" to aggregate("Aggregations of the items of each period"),
+        ),
+        required = listOf("by", "unit"),
+    ),
+
     COUNT(
         key = "count",
         description = "Reduces the array to the number of its items. No transform follows it.",
+        properties = whereProperty(),
+        reducer = ViewTransformReducer.NUMBER,
     ),
 
     SUM(
@@ -355,18 +611,95 @@ enum class ViewTransform(
         description = "Reduces the array to the sum of its items. No transform follows it.",
         properties = mapOf(
             "by" to ViewSchema.pointerProperty("Pointer, in each item, to the number to add; the item itself by default"),
-        ),
+        ) + whereProperty(),
+        reducer = ViewTransformReducer.NUMBER,
     ),
 
-    GROUP_BY(
-        key = "group-by",
-        description = "Groups the items of the array: the result is an array of {\"key\": <value>, \"items\": [...]}, in the order the values are met",
+    MIN(
+        key = "min",
+        description = "Reduces the array to its lowest number, items without a number being skipped. No transform follows it.",
+        properties = byAndWhere(),
+        reducer = ViewTransformReducer.NUMBER,
+    ),
+
+    MAX(
+        key = "max",
+        description = "Reduces the array to its highest number, items without a number being skipped. No transform follows it.",
+        properties = byAndWhere(),
+        reducer = ViewTransformReducer.NUMBER,
+    ),
+
+    AVG(
+        key = "avg",
+        description = "Reduces the array to the average of its numbers, items without a number being skipped; no value for none. No transform follows it.",
+        properties = byAndWhere(),
+        reducer = ViewTransformReducer.NUMBER,
+    ),
+
+    FIRST(
+        key = "first",
+        description = "Reduces the array to its first item. Only a derive follows it.",
+        reducer = ViewTransformReducer.OBJECT,
+    ),
+
+    LAST(
+        key = "last",
+        description = "Reduces the array to its last item. Only a derive follows it.",
+        reducer = ViewTransformReducer.OBJECT,
+    ),
+
+    AGGREGATE(
+        key = "aggregate",
+        description = "Reduces the array to one object, with a field for each aggregation, as in {\"total\": 412, \"passed\": 360}. Only a derive follows it.",
         properties = mapOf(
-            "by" to ViewSchema.pointerProperty("Pointer, in each item, to the value to group by"),
+            "aggregate" to aggregate("The aggregations, by the name of their field"),
         ),
-        required = listOf("by"),
+        required = listOf("aggregate"),
+        reducer = ViewTransformReducer.OBJECT,
     ),
 }
+
+/**
+ * What a [reducing transform][ViewTransform.reducer] leaves.
+ */
+enum class ViewTransformReducer {
+    /** A number: nothing follows it but a format */
+    NUMBER,
+
+    /** One object: only a `derive` follows it */
+    OBJECT,
+}
+
+/**
+ * The aggregations of an `aggregate`: a fixed list.
+ */
+enum class ViewAggregation(
+    val key: String,
+    val description: String,
+    internal val properties: Map<String, Any>,
+) {
+    COUNT("count", "Number of the items", whereProperty()),
+    SUM("sum", "Sum of the numbers of the items", byAndWhere()),
+    MIN("min", "Lowest number of the items", byAndWhere()),
+    MAX("max", "Highest number of the items", byAndWhere()),
+    AVG("avg", "Average of the numbers of the items; no value for none", byAndWhere()),
+}
+
+private fun whereProperty(): Map<String, Any> = mapOf(
+    "where" to mapOf(
+        "description" to "Only the items matching this condition are counted",
+        "\$ref" to ViewSchema.ref(ViewSchema.DEF_CONDITION),
+    ),
+)
+
+private fun byAndWhere(): Map<String, Any> = mapOf(
+    "by" to ViewSchema.pointerProperty("Pointer, in each item, to the number; the item itself by default"),
+) + whereProperty()
+
+private fun aggregate(description: String): Map<String, Any> = mapOf(
+    "description" to description,
+    "\$ref" to ViewSchema.ref(ViewSchema.DEF_AGGREGATE),
+)
 
 class BlockKeyAlreadyDefinedException(key: String) : IllegalStateException(
     "Several blocks are registered with the key $key."

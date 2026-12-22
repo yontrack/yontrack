@@ -1,0 +1,1255 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yontrack.com/refs/schemas/test/widget-view",
+  "title": "Widget view",
+  "description": "Test",
+  "type": "object",
+  "properties": {
+    "version": {
+      "description": "Version",
+      "const": 1
+    },
+    "datasets": {
+      "description": "Named datasets",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/dataset"
+      }
+    },
+    "padding": {
+      "description": "Padding",
+      "type": "boolean"
+    },
+    "blocks": {
+      "description": "Blocks",
+      "$ref": "#/$defs/blocks"
+    }
+  },
+  "required": [
+    "version",
+    "blocks"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "pointer": {
+      "description": "A JSON Pointer",
+      "type": "string",
+      "pattern": "^(/([^/~]|~[01])*)*$"
+    },
+    "binding": {
+      "description": "A binding",
+      "type": "object",
+      "properties": {
+        "$path": {
+          "description": "Pointer into the result of the query",
+          "$ref": "#/$defs/pointer"
+        },
+        "$item": {
+          "description": "Pointer into the current item",
+          "$ref": "#/$defs/pointer"
+        },
+        "$data": {
+          "description": "Pointer into the datasets",
+          "$ref": "#/$defs/pointer"
+        },
+        "$var": {
+          "description": "Name of a variable of the definition",
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+        },
+        "transforms": {
+          "description": "Transforms applied in this order",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/transform"
+          }
+        },
+        "format": {
+          "description": "Formatter applied after the transforms",
+          "$ref": "#/$defs/formatter"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "$path"
+          ]
+        },
+        {
+          "required": [
+            "$item"
+          ]
+        },
+        {
+          "required": [
+            "$data"
+          ]
+        },
+        {
+          "required": [
+            "$var"
+          ]
+        }
+      ],
+      "additionalProperties": false
+    },
+    "formatter": {
+      "description": "One formatter",
+      "oneOf": [
+        {
+          "description": "Displays an ISO 8601 timestamp as a date",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "date"
+            },
+            "style": {
+              "description": "Style",
+              "enum": [
+                "date",
+                "time",
+                "datetime",
+                "relative"
+              ]
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Displays a number as a duration",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "duration"
+            },
+            "unit": {
+              "description": "Unit",
+              "enum": [
+                "milliseconds",
+                "seconds",
+                "minutes",
+                "hours",
+                "days"
+              ]
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Displays a number with the separators of the locale",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "number"
+            },
+            "decimals": {
+              "description": "Number of decimals",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20
+            },
+            "unit": {
+              "description": "Text displayed after the number",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Replaces a value by the one its text is the key of",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "lookup"
+            },
+            "values": {
+              "description": "What each value becomes",
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "default": {
+              "description": "Default",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "values"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Gives a tone to a number",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "threshold"
+            },
+            "steps": {
+              "description": "Steps",
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "description": "Lowest number of the step",
+                    "type": "number"
+                  },
+                  "tone": {
+                    "description": "Tone of the step",
+                    "enum": [
+                      "success",
+                      "warning",
+                      "error",
+                      "info",
+                      "neutral"
+                    ]
+                  }
+                },
+                "required": [
+                  "from",
+                  "tone"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "default": {
+              "description": "Tone below every step",
+              "enum": [
+                "success",
+                "warning",
+                "error",
+                "info",
+                "neutral"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "steps"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "transform": {
+      "description": "One transform",
+      "oneOf": [
+        {
+          "description": "Sorts the items of the array",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "sort"
+            },
+            "by": {
+              "description": "Pointer to sort by",
+              "$ref": "#/$defs/pointer"
+            },
+            "order": {
+              "description": "Ascending by default",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Keeps the first items of the array",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "limit"
+            },
+            "count": {
+              "description": "Number of items to keep",
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "type",
+            "count"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Keeps the items matching a condition",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "filter"
+            },
+            "by": {
+              "description": "Pointer, in each item, to the value to compare",
+              "$ref": "#/$defs/pointer"
+            },
+            "op": {
+              "description": "Operator",
+              "enum": [
+                "eq",
+                "ne",
+                "lt",
+                "le",
+                "gt",
+                "ge",
+                "in",
+                "contains",
+                "exists",
+                "missing"
+              ]
+            },
+            "value": {
+              "description": "What the value is compared with",
+              "anyOf": [
+                {
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean"
+                    ]
+                  }
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "$var": {
+                      "description": "Name of a variable of the definition",
+                      "type": "string",
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                    }
+                  },
+                  "required": [
+                    "$var"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "by",
+            "op"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Adds a field to each item",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "derive"
+            },
+            "name": {
+              "description": "Name of the field to add",
+              "type": "string",
+              "minLength": 1
+            },
+            "op": {
+              "description": "Operation",
+              "enum": [
+                "ratio",
+                "percent",
+                "difference",
+                "between"
+              ]
+            },
+            "of": {
+              "description": "The two operands",
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/pointer"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              }
+            }
+          },
+          "required": [
+            "type",
+            "name",
+            "op",
+            "of"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Joins the arrays found in each item",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "flatten"
+            },
+            "by": {
+              "description": "Pointer to its array",
+              "$ref": "#/$defs/pointer"
+            }
+          },
+          "required": [
+            "type",
+            "by"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Replaces each item by one of its values",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "pluck"
+            },
+            "by": {
+              "description": "Pointer to the value to keep",
+              "$ref": "#/$defs/pointer"
+            }
+          },
+          "required": [
+            "type",
+            "by"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Keeps the first item for each value",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "distinct"
+            },
+            "by": {
+              "description": "Pointer to the value to compare",
+              "$ref": "#/$defs/pointer"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Reverses the order of the items",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "reverse"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Groups the items of the array",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "group-by"
+            },
+            "by": {
+              "description": "Pointer to group by",
+              "$ref": "#/$defs/pointer"
+            },
+            "aggregate": {
+              "description": "Aggregations of each group",
+              "$ref": "#/$defs/aggregate"
+            }
+          },
+          "required": [
+            "type",
+            "by"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Groups the items by period of a timestamp",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "bucket"
+            },
+            "by": {
+              "description": "Pointer to a timestamp",
+              "$ref": "#/$defs/pointer"
+            },
+            "unit": {
+              "description": "Length of a period",
+              "enum": [
+                "day",
+                "week",
+                "month"
+              ]
+            },
+            "aggregate": {
+              "description": "Aggregations of each period",
+              "$ref": "#/$defs/aggregate"
+            }
+          },
+          "required": [
+            "type",
+            "by",
+            "unit"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Reduces the array to the number of its items",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "count"
+            },
+            "where": {
+              "description": "Only the items matching this condition are counted",
+              "$ref": "#/$defs/condition"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Reduces the array to the sum of its items",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "sum"
+            },
+            "by": {
+              "description": "Pointer to the number",
+              "$ref": "#/$defs/pointer"
+            },
+            "where": {
+              "description": "Only the items matching this condition are counted",
+              "$ref": "#/$defs/condition"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Lowest number",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "min"
+            },
+            "by": {
+              "description": "Pointer, in each item, to the number; the item itself by default",
+              "$ref": "#/$defs/pointer"
+            },
+            "where": {
+              "description": "Only the items matching this condition are counted",
+              "$ref": "#/$defs/condition"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Highest number",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "max"
+            },
+            "by": {
+              "description": "Pointer, in each item, to the number; the item itself by default",
+              "$ref": "#/$defs/pointer"
+            },
+            "where": {
+              "description": "Only the items matching this condition are counted",
+              "$ref": "#/$defs/condition"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Average",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "avg"
+            },
+            "by": {
+              "description": "Pointer, in each item, to the number; the item itself by default",
+              "$ref": "#/$defs/pointer"
+            },
+            "where": {
+              "description": "Only the items matching this condition are counted",
+              "$ref": "#/$defs/condition"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Reduces the array to its first item",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "first"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Reduces the array to its last item",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "last"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Reduces the array to one object",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "aggregate"
+            },
+            "aggregate": {
+              "description": "The aggregations",
+              "$ref": "#/$defs/aggregate"
+            }
+          },
+          "required": [
+            "type",
+            "aggregate"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "condition": {
+      "description": "A condition",
+      "type": "object",
+      "properties": {
+        "by": {
+          "description": "Pointer, in each item, to the value to compare",
+          "$ref": "#/$defs/pointer"
+        },
+        "op": {
+          "description": "Operator",
+          "enum": [
+            "eq",
+            "ne",
+            "lt",
+            "le",
+            "gt",
+            "ge",
+            "in",
+            "contains",
+            "exists",
+            "missing"
+          ]
+        },
+        "value": {
+          "description": "What the value is compared with",
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              }
+            },
+            {
+              "type": "object",
+              "properties": {
+                "$var": {
+                  "description": "Name of a variable of the definition",
+                  "type": "string",
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                }
+              },
+              "required": [
+                "$var"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "by",
+        "op"
+      ],
+      "additionalProperties": false
+    },
+    "aggregation": {
+      "description": "One aggregation",
+      "oneOf": [
+        {
+          "description": "Number of the items",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "count"
+            },
+            "where": {
+              "description": "Only the items matching this condition are counted",
+              "$ref": "#/$defs/condition"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Sum",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "sum"
+            },
+            "by": {
+              "description": "Pointer, in each item, to the number; the item itself by default",
+              "$ref": "#/$defs/pointer"
+            },
+            "where": {
+              "description": "Only the items matching this condition are counted",
+              "$ref": "#/$defs/condition"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Lowest",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "min"
+            },
+            "by": {
+              "description": "Pointer, in each item, to the number; the item itself by default",
+              "$ref": "#/$defs/pointer"
+            },
+            "where": {
+              "description": "Only the items matching this condition are counted",
+              "$ref": "#/$defs/condition"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Highest",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "max"
+            },
+            "by": {
+              "description": "Pointer, in each item, to the number; the item itself by default",
+              "$ref": "#/$defs/pointer"
+            },
+            "where": {
+              "description": "Only the items matching this condition are counted",
+              "$ref": "#/$defs/condition"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Average",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "avg"
+            },
+            "by": {
+              "description": "Pointer, in each item, to the number; the item itself by default",
+              "$ref": "#/$defs/pointer"
+            },
+            "where": {
+              "description": "Only the items matching this condition are counted",
+              "$ref": "#/$defs/condition"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "aggregate": {
+      "description": "Named aggregations",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "not": {
+          "enum": [
+            "key",
+            "items"
+          ]
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/aggregation"
+      }
+    },
+    "dataset": {
+      "description": "A dataset",
+      "type": "object",
+      "properties": {
+        "$path": {
+          "description": "Pointer into the result",
+          "$ref": "#/$defs/pointer"
+        },
+        "$data": {
+          "description": "Pointer into the datasets above",
+          "$ref": "#/$defs/pointer"
+        },
+        "transforms": {
+          "description": "Transforms applied in this order",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/transform"
+          }
+        },
+        "format": {
+          "description": "Formatter applied after the transforms",
+          "$ref": "#/$defs/formatter"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "$path"
+          ]
+        },
+        {
+          "required": [
+            "$data"
+          ]
+        }
+      ],
+      "additionalProperties": false
+    },
+    "tone": {
+      "description": "A tone",
+      "anyOf": [
+        {
+          "enum": [
+            "success",
+            "warning",
+            "error",
+            "info",
+            "neutral"
+          ]
+        },
+        {
+          "$ref": "#/$defs/binding"
+        }
+      ]
+    },
+    "text": {
+      "description": "A text",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "$ref": "#/$defs/binding"
+        }
+      ]
+    },
+    "number": {
+      "description": "A number",
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "$ref": "#/$defs/binding"
+        }
+      ]
+    },
+    "boolean": {
+      "description": "A boolean",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "$ref": "#/$defs/binding"
+        }
+      ]
+    },
+    "value": {
+      "description": "A value",
+      "anyOf": [
+        {
+          "type": [
+            "string",
+            "number",
+            "boolean"
+          ]
+        },
+        {
+          "$ref": "#/$defs/binding"
+        }
+      ]
+    },
+    "array": {
+      "description": "An array",
+      "$ref": "#/$defs/binding"
+    },
+    "blocks": {
+      "description": "An ordered list of blocks",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/block"
+      }
+    },
+    "block": {
+      "description": "One block",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "Key of the block",
+          "enum": [
+            "List",
+            "Stat",
+            "Table",
+            "Text"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "List"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/block:List"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "Stat"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/block:Stat"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "Table"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/block:Table"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "Text"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/block:Text"
+          }
+        }
+      ]
+    },
+    "block:List": {
+      "title": "List",
+      "description": "A list with one line per item of an array.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "List"
+        },
+        "options": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "description": "Items of the list",
+              "$ref": "#/$defs/array"
+            },
+            "content": {
+              "description": "Blocks shown in each line",
+              "$ref": "#/$defs/blocks"
+            },
+            "tone": {
+              "description": "Tone of each line",
+              "$ref": "#/$defs/tone"
+            }
+          },
+          "required": [
+            "items",
+            "content"
+          ],
+          "additionalProperties": false
+        },
+        "repeat": {
+          "description": "Repeat",
+          "$ref": "#/$defs/array"
+        }
+      },
+      "required": [
+        "type",
+        "options"
+      ],
+      "additionalProperties": false
+    },
+    "block:Stat": {
+      "title": "Stat",
+      "description": "One value shown large.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "Stat"
+        },
+        "options": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "description": "Title above the value",
+              "$ref": "#/$defs/text"
+            },
+            "value": {
+              "description": "Value to show",
+              "$ref": "#/$defs/value"
+            },
+            "unit": {
+              "description": "Unit",
+              "$ref": "#/$defs/text"
+            },
+            "tone": {
+              "description": "Tone of the value",
+              "$ref": "#/$defs/tone"
+            },
+            "link": {
+              "description": "Link",
+              "$ref": "#/$defs/text"
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        "repeat": {
+          "description": "Repeat",
+          "$ref": "#/$defs/array"
+        }
+      },
+      "required": [
+        "type",
+        "options"
+      ],
+      "additionalProperties": false
+    },
+    "block:Table": {
+      "title": "Table",
+      "description": "A table with one row per item of an array.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "Table"
+        },
+        "options": {
+          "type": "object",
+          "properties": {
+            "rows": {
+              "description": "Rows of the table",
+              "$ref": "#/$defs/array"
+            },
+            "columns": {
+              "description": "Columns of the table, in their order",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "description": "Title of the column",
+                    "$ref": "#/$defs/text"
+                  },
+                  "cell": {
+                    "description": "What a cell shows",
+                    "$ref": "#/$defs/block"
+                  },
+                  "tone": {
+                    "description": "Tone of the cells",
+                    "$ref": "#/$defs/tone"
+                  }
+                },
+                "required": [
+                  "title",
+                  "cell"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "rows",
+            "columns"
+          ],
+          "additionalProperties": false
+        },
+        "repeat": {
+          "description": "Repeat",
+          "$ref": "#/$defs/array"
+        }
+      },
+      "required": [
+        "type",
+        "options"
+      ],
+      "additionalProperties": false
+    },
+    "block:Text": {
+      "title": "Text",
+      "description": "Plain text.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "Text"
+        },
+        "options": {
+          "type": "object",
+          "properties": {
+            "content": {
+              "description": "Text to show",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/value"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/value"
+                  }
+                }
+              ]
+            },
+            "tone": {
+              "description": "Tone of the text",
+              "$ref": "#/$defs/tone"
+            }
+          },
+          "required": [
+            "content"
+          ],
+          "additionalProperties": false
+        },
+        "repeat": {
+          "description": "Repeat",
+          "$ref": "#/$defs/array"
+        }
+      },
+      "required": [
+        "type",
+        "options"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

@@ -54,6 +54,7 @@ class DemoWidgetDefinitionsSeedTest {
                 DemoContent.PROMOTED_BUILDS_DEFINITION,
                 DemoContent.OPEN_FINDINGS_DEFINITION,
                 DemoContent.BRANCH_BUILDS_DEFINITION,
+                DemoContent.VALIDATION_TREND_DEFINITION,
             ),
             dashboard.widgetDefinitions.map { it.name }.toSet(),
         )
@@ -86,6 +87,20 @@ class DemoWidgetDefinitionsSeedTest {
 
         val builds = definition(DemoContent.BRANCH_BUILDS_DEFINITION).view.blockTypes()
         assertEquals(setOf("Stat", "Text"), builds)
+
+        val trend = definition(DemoContent.VALIDATION_TREND_DEFINITION).view.blockTypes()
+        assertEquals(setOf("Stat", "ChartBar", "Table", "EntityLink", "Text"), trend)
+    }
+
+    @Test
+    fun `the validation trend post-processes its result in its view`() {
+        // #2286: what the view computes, rather than a field of the API made for it
+        val view = definition(DemoContent.VALIDATION_TREND_DEFINITION).view
+        assertEquals(listOf("runs", "summary", "byDay", "failures"), view.path("datasets").propertyNames().toList())
+        val text = view.toString()
+        listOf("\"flatten\"", "\"aggregate\"", "\"where\"", "\"derive\"", "\"bucket\"", "\"filter\"", "\"threshold\"", "\"lookup\"").forEach {
+            assertTrue(it in text, "The view uses $it")
+        }
     }
 
     @Test

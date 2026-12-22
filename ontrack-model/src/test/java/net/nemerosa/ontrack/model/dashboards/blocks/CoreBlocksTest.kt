@@ -66,7 +66,7 @@ class CoreBlocksTest {
             """{"type": "Stat", "options": {"title": "Projects", "value": {"PATH": "/projects", "transforms": [{"type": "count"}]}, "unit": "projects", "link": "/projects"}}""",
             """{"type": "Stat", "repeat": {"PATH": "/projects"}, "options": {"title": {"ITEM": "/name"}, "value": {"ITEM": "/stars"}, "unit": {"ITEM": "/unit"}, "link": {"ITEM": "/url"}}}""",
         )
-        assertEquals(setOf("title", "value", "unit", "link"), StatBlock().options.names)
+        assertEquals(setOf("title", "value", "unit", "tone", "link"), StatBlock().options.names)
         // The value is required
         assertInvalid("""{"type": "Stat", "options": {"title": "Projects"}}""", at = "/blocks/0/options")
         assertInvalid("""{"type": "Stat"}""", at = "/blocks/0")
@@ -84,7 +84,7 @@ class CoreBlocksTest {
             """{"type": "Text", "options": {"content": ["Last build: ", {"PATH": "/build/name"}, " (", 12, ")", true]}}""",
             """{"type": "Text", "options": {"content": []}}""",
         )
-        assertEquals(setOf("content"), TextBlock().options.names)
+        assertEquals(setOf("content", "tone"), TextBlock().options.names)
         assertInvalid("""{"type": "Text", "options": {}}""", at = "/blocks/0/options")
         assertInvalid("""{"type": "Text"}""", at = "/blocks/0")
         // A part is a literal or a binding, never a block nor a list
@@ -112,7 +112,7 @@ class CoreBlocksTest {
                 {"type": "List", "options": {"items": {"ITEM": "/branches"}, "content": [{"type": "Stat", "options": {"value": {"ITEM": "/name"}}}]}}
             ]}}""",
         )
-        assertEquals(setOf("items", "content"), ListBlock().options.names)
+        assertEquals(setOf("items", "content", "tone"), ListBlock().options.names)
         // Both are required
         assertInvalid(
             """{"type": "List", "options": {"items": {"PATH": "/projects"}}}""",

@@ -560,9 +560,17 @@ and a block is an element of the view of one.
 
 **Binding**:
 How an option of a block takes its value from the result of the query: a path
-into that result, optionally repeated over an array and passed through formatters
-and transforms taken from a fixed, named list. A binding is not an expression,
-and nothing a user writes in one is evaluated.
+into that result, into a dataset of the view or into the current item, or the
+value of a variable, optionally repeated over an array and passed through
+formatters and transforms taken from a fixed, named list. A binding is not an
+expression, and nothing a user writes in one is evaluated.
+
+**Dataset**:
+A named value of a view, computed once from the result of the query, or from a
+dataset declared above it, through transforms, and read by the bindings of any of
+its blocks. It is how one computation serves several blocks.
+_Avoid_: variable, cache, query. A *variable* is an input of the query, and a
+dataset is computed from its output.
 _Avoid_: expression, mapping, formula, template variable. A *variable* is an
 input of the query, declared by the widget definition and valued on the
 dashboard, whereas a binding reads the query's output.

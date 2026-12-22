@@ -17,6 +17,10 @@ class TableBlock : AbstractBlock(
         objects("columns", "Columns of the table, in their order", required = true) {
             text("title", "Title of the column. A binding is read outside the rows.", required = true)
             block("cell", "What a cell of the column shows, the row being its current item", required = true)
+            tone(
+                "tone",
+                "Tone of the cells of the column. A binding is read in each row, where \$item reads the item of the row."
+            )
         }
     },
 )

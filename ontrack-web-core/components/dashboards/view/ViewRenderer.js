@@ -1,12 +1,16 @@
 import {Alert} from "antd";
 import PaddedContent from "@components/common/PaddedContent";
+import {useMemo} from "react";
 import {ViewData} from "@components/dashboards/view/ViewScope";
+import {computeDatasets} from "@components/dashboards/view/bindings";
 import {ViewBlocks} from "@components/dashboards/view/ViewBlocks";
 
 /**
  * Version of the shape of a view: `ViewSchema.VERSION` on the backend.
  */
 export const VIEW_VERSION = 1
+
+const EMPTY = {}
 
 /**
  * Padding around the blocks of a view, in pixels, unless the view says `"padding": false`.
@@ -27,11 +31,19 @@ export const VIEW_PADDING = 16
  * It never fails on what it is given: a path which leads nowhere displays nothing, an unknown
  * block displays a placeholder, and a block which fails displays an error in its own place.
  *
- * @param view The view: `{version: 1, padding: true, blocks: [...]}`, `padding` being optional
+ * @param view The view: `{version: 1, padding: true, datasets: {...}, blocks: [...]}`, `padding` and
+ * `datasets` being optional
  * @param data The result of the query: the `data` of the GraphQL response
+ * @param variables Values of the variables of the definition, by name: what `$var` reads
  */
-export default function ViewRenderer({view, data}) {
-    if (view === null || typeof view !== 'object') return null
+export default function ViewRenderer({view, data, variables}) {
+    const isView = view !== null && typeof view === 'object'
+    // Computed once per result, in their order
+    const datasets = useMemo(
+        () => isView ? computeDatasets(view.datasets, data, variables ?? {}) : {},
+        [isView, view, data, variables]
+    )
+    if (!isView) return null
     if (view.version !== VIEW_VERSION) {
         return (
             <PaddedContent padding={VIEW_PADDING}>
@@ -47,7 +59,7 @@ export default function ViewRenderer({view, data}) {
     return (
         // Only an explicit `false` removes the padding: anything else is the default
         <div data-testid="view" style={{padding: view.padding === false ? 0 : VIEW_PADDING}}>
-            <ViewData data={data}>
+            <ViewData data={data} datasets={datasets} variables={variables ?? EMPTY}>
                 <ViewBlocks blocks={view.blocks}/>
             </ViewData>
         </div>

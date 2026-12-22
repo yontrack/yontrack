@@ -5,9 +5,8 @@ import JsonDisplay from "@components/common/JsonDisplay";
 import ViewRenderer from "@components/dashboards/view/ViewRenderer";
 import WidgetVariableInput from "@components/dashboards/configurable/WidgetVariableInput";
 import ConfigurableWidgetNotice from "@components/dashboards/configurable/ConfigurableWidgetNotice";
-import useWidgetDefinitionResult from "@components/dashboards/configurable/useWidgetDefinitionResult";
 import {entityParts, storedValue} from "@components/dashboards/configurable/configurableWidget";
-import {previewVariables, sampleValues} from "@components/dashboards/designer/widgetDesignerModel";
+import usePreviewRun from "@components/dashboards/designer/usePreviewRun";
 
 /**
  * The preview of the designer: the widget as it will appear on a dashboard, for sample values of
@@ -23,17 +22,15 @@ import {previewVariables, sampleValues} from "@components/dashboards/designer/wi
  * @param view View, as an object
  * @param idPrefix Prefix of the IDs and test IDs of the preview: another one for each preview of a
  * page, a proposal of the assistant having its own beside the one of the designer
+ * @param run What the preview runs (`usePreviewRun`), when its owner holds it - the designer does,
+ * for the Blocks tab. Without it, the preview runs `query` with `variables` itself.
  */
-export default function WidgetDesignerPreview({name, query, variables, view, idPrefix = "widget-designer-preview"}) {
+export default function WidgetDesignerPreview({name, query, variables, view, idPrefix = "widget-designer-preview", run}) {
 
-    // What the author entered, by name of variable: a value which no longer fits is dropped
-    const [entered, setEntered] = useState({})
     const [raw, setRaw] = useState(false)
 
-    const declared = previewVariables(variables)
-    const values = sampleValues(declared, entered)
-
-    const result = useWidgetDefinitionResult({query, variables: declared}, values)
+    const ownRun = usePreviewRun(run ? null : {query, variables})
+    const {declared, entered, setEntered, values, result} = run ?? ownRun
 
     return (
         <Space orientation="vertical" style={{width: '100%'}} data-testid={idPrefix}>
@@ -116,7 +113,7 @@ export default function WidgetDesignerPreview({name, query, variables, view, idP
                 {
                     (result.status === 'ok' || result.status === 'loading') &&
                     <LoadingContainer loading={result.status === 'loading'}>
-                        <ViewRenderer view={view} data={result.data}/>
+                        <ViewRenderer view={view} data={result.data} variables={values}/>
                     </LoadingContainer>
                 }
             </Card>

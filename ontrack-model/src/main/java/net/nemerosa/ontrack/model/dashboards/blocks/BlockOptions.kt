@@ -93,6 +93,13 @@ class BlockOptionsBuilder internal constructor() {
         ref(name, ViewSchema.DEF_VALUE, description, required)
 
     /**
+     * A tone: a literal one of [ViewSchema.TONES], or a binding - with a `threshold` or a `lookup`
+     * formatter, typically. Never a free colour.
+     */
+    fun tone(name: String, description: String, required: Boolean = false) =
+        ref(name, ViewSchema.DEF_TONE, description, required)
+
+    /**
      * An array taken from the result of the query: always a binding, never a literal.
      */
     fun array(name: String, description: String, required: Boolean = false) =

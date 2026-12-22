@@ -3,6 +3,7 @@ import {fireEvent, render, screen, waitFor, within} from "@testing-library/react
 import '@testing-library/jest-dom';
 import WidgetDesigner from "@components/dashboards/designer/WidgetDesigner";
 import {UserContext} from "@components/providers/UserProvider";
+import viewSchema from "./viewSchema.json";
 
 jest.mock("next-auth/react", () => ({
     signOut: jest.fn(),
@@ -82,6 +83,7 @@ const draft = (fields = {}) => ({
 })
 
 const OPERATIONS = [
+    "widgetViewSchema",
     "saveWidgetDefinitionDraft",
     "widgetDefinitionValidation",
     "publishWidgetDefinition",
@@ -106,12 +108,14 @@ const mockGraphQL = (answers = {}) => {
             problems: null,
         }),
         shareWidgetDefinition: () => ({errors: null}),
+        widgetViewSchema: () => viewSchema,
         preview: () => ({projects: [{id: 1}, {id: 2}, {id: 3}]}),
         ...answers,
     }
     global.fetch = jest.fn(async (url, {body}) => {
         const request = JSON.parse(body)
-        const operation = OPERATIONS.find(name => request.query.includes(`${name}(`)) ?? "preview"
+        // The schema of the views is a field without arguments
+        const operation = OPERATIONS.find(name => request.query.includes(`${name}(`) || request.query.includes(`${name}\n`)) ?? "preview"
         sent.push({operation, variables: request.variables, query: request.query})
         const answer = all[operation](request.variables)
         if (answer.error) {
@@ -252,6 +256,37 @@ describe("WidgetDesigner", () => {
         expect(screen.getByTestId("widget-designer-publish")).toBeDisabled()
     })
 
+    it("has the Blocks tab before the View tab", () => {
+        mockGraphQL()
+        renderDesigner()
+        expect(screen.getAllByRole("tab").map(it => it.textContent)).toEqual(["Query", "Variables", "Blocks", "View"])
+    })
+
+    it("edits the view in the Blocks tab, rewriting the JSON of the View tab, and saves it", async () => {
+        const sent = mockGraphQL()
+        renderDesigner()
+
+        fireEvent.click(screen.getByRole("tab", {name: "Blocks"}))
+        // The form comes from the schema of the views
+        fireEvent.click(await screen.findByTestId("widget-designer-outline-node-blocks.0"))
+        // ... and shows what a binding resolves to in the result of the preview
+        await waitFor(() => expect(screen.getByTestId("widget-designer-option-value-binding-resolved")).toHaveTextContent("3"))
+
+        fireEvent.change(screen.getByTestId("widget-designer-option-title-literal"), {target: {value: "All the projects"}})
+
+        const expected = view("All the projects")
+        expect(screen.getByTestId("ace-widget-designer-view")).toHaveValue(JSON.stringify(expected, null, 2))
+        await waitFor(() => expect(lastOf(sent, "saveWidgetDefinitionDraft")?.variables?.view).toEqual(expected))
+    })
+
+    it("makes the Blocks tab read-only while the View tab is not JSON", async () => {
+        mockGraphQL()
+        renderDesigner()
+        fireEvent.change(screen.getByTestId("ace-widget-designer-view"), {target: {value: '{"version": 1,'}})
+        fireEvent.click(screen.getByRole("tab", {name: "Blocks"}))
+        expect(await screen.findByTestId("widget-designer-blocks-invalid")).toBeInTheDocument()
+    })
+
     it("keeps the last view which was JSON while the author writes one which is not", async () => {
         const sent = mockGraphQL()
         renderDesigner()
@@ -278,7 +313,7 @@ describe("WidgetDesigner", () => {
         await waitFor(() => expect(onPublished).toHaveBeenCalledWith(
             {id: "d-1", name: "Projects", scope: "PRIVATE", state: "PUBLISHED"}
         ))
-        const operations = sent.map(it => it.operation).filter(it => it !== "preview" && it !== "widgetDefinitionValidation")
+        const operations = sent.map(it => it.operation).filter(it => it !== "preview" && it !== "widgetDefinitionValidation" && it !== "widgetViewSchema")
         expect(operations).toEqual(["saveWidgetDefinitionDraft", "publishWidgetDefinition"])
         expect(lastOf(sent, "saveWidgetDefinitionDraft").variables.name).toEqual("All projects")
         expect(lastOf(sent, "publishWidgetDefinition").variables).toEqual({id: "d-1"})

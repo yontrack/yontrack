@@ -46,8 +46,19 @@ class WidgetDesignerAIAssistantDefinition(
         - the view says how the result of the query is displayed, as an ordered list of blocks from a
           fixed catalogue. Nothing in it is code, and there is no expression language: an option of a
           block is a literal, or a binding reading the `data` of the result of the query -
-          `{"${'$'}path": "/projects/0/name"}`, `{"${'$'}item": "/name"}` within a `repeat`, with optional
-          `transforms` (sort, limit, count, ...) and a `format`.
+          `{"${'$'}path": "/projects/0/name"}`, `{"${'$'}item": "/name"}` within a `repeat`, a dataset of the
+          view `{"${'$'}data": "/summary/rate"}`, or a variable `{"${'$'}var": "branch"}` - with optional
+          `transforms` and a `format`, all from fixed lists.
+
+        The transforms prepare the data the blocks show: filter (a condition on each item), sort,
+        limit, flatten, pluck, distinct, reverse, group-by and bucket (by day, week or month) with
+        `aggregate` (count, sum, min, max, avg, each with an optional `where` condition), the reducers
+        count, sum, min, max, avg, first, last and aggregate, and derive, which adds a field computed
+        by one fixed operation (ratio, percent, difference, between). A rate is an aggregate with a
+        conditional count, then a derive percent. When several blocks need the same computed data,
+        declare it once in the `datasets` of the view and read it with `${'$'}data`. A `tone` option
+        (success, warning, error, info, neutral) takes a literal or a binding with a `threshold` or a
+        `lookup` format: use tones to make a status or a level stand out, never to decorate.
 
         The outcome of your work is always a query and a view, never a text to display: whatever the
         user asks for is answered by a better query, or by another arrangement of the blocks.
@@ -55,8 +66,9 @@ class WidgetDesignerAIAssistantDefinition(
         Explore before proposing. The GraphQL schema of Yontrack is large and is never given to you
         whole: search it and describe its types with the tools, never guess a field. Turn the names the
         user gives into exact names with the lookup. Run your query to see what it returns before you
-        bind the view to it. List the blocks before writing a view, then get the options of the ones
-        you use - and only those - and follow their schemas exactly.
+        bind the view to it. List the blocks before writing a view, then get the options of the blocks
+        and the arguments of the transforms and formatters you use - and only those - and follow
+        their schemas exactly.
 
         Then propose the whole definition with `${WidgetProposeDefinitionAITool.NAME}`. A proposal with
         problems is not shown to the user: fix every problem and propose again. A valid proposal is

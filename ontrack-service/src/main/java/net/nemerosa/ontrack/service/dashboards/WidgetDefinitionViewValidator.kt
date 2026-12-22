@@ -7,9 +7,11 @@ import net.nemerosa.ontrack.model.dashboards.WidgetDefinitionContent
 import net.nemerosa.ontrack.model.dashboards.WidgetDefinitionProblem
 import net.nemerosa.ontrack.model.dashboards.WidgetDefinitionProblemCode
 import net.nemerosa.ontrack.model.dashboards.WidgetDefinitionValidator
+import net.nemerosa.ontrack.model.dashboards.blocks.ViewFormatter
 import net.nemerosa.ontrack.model.dashboards.blocks.ViewSchema
 import net.nemerosa.ontrack.model.dashboards.blocks.ViewSchemaService
 import net.nemerosa.ontrack.model.dashboards.blocks.ViewTransform
+import net.nemerosa.ontrack.model.dashboards.blocks.ViewTransformReducer
 import org.springframework.stereotype.Component
 import tools.jackson.databind.JsonNode
 
@@ -18,8 +20,12 @@ import tools.jackson.databind.JsonNode
  * covers the options of each block, the shape of the bindings and the JSON Pointers - and names
  * only blocks this instance knows.
  *
- * One rule of the views is not in the schema and is checked here: nothing follows a transform
- * which reduces the array to a number.
+ * Some rules of the views are not in the schema and are checked here:
+ *
+ * * nothing follows a transform which reduces the array to a number, and only a `derive` follows
+ *   one which reduces it to one object;
+ * * a `$data` reads a dataset the view declares - from a dataset, one declared above it;
+ * * a `$var` reads a variable the definition declares.
  *
  * Whether `$item` has a current item to read is **not** checked: a block displaying an array sets
  * the current item for the blocks it holds, which only its description says.
@@ -45,7 +51,12 @@ class WidgetDefinitionViewValidator(
             .getSchema(viewSchemaService.getViewSchema())
             .validate(view)
             .map { SchemaError(it) }
-        return (relevant(errors).map { it.toProblem() } + transformOrder(view, WidgetDefinitionProblem.VIEW))
+        val datasets = view.path("datasets").takeIf { it.isObject }?.propertyNames()?.toList() ?: emptyList()
+        val variables = content.variables.map { it.name }.toSet()
+        return (relevant(errors).map { it.toProblem() } +
+                transformOrder(view, WidgetDefinitionProblem.VIEW) +
+                references(view, WidgetDefinitionProblem.VIEW, References(datasets, datasets, variables)))
+            // A schema may say the same thing twice, but never hides a different problem
             .distinct()
     }
 
@@ -66,14 +77,18 @@ class WidgetDefinitionViewValidator(
                 ?.let { Alternative(path = it.groupValues[1], location = error.location.removeSuffix("/type")) }
         }.toSet()
         val kept = errors.filter { error ->
-            val literalForBinding = error.keyword == "type" &&
-                    error.evaluationPath.endsWith("/anyOf/0/type") &&
-                    error.node?.isObject == true
+            val literalForBinding = (
+                    (error.keyword == "type" && error.evaluationPath.endsWith("/anyOf/0/type")) ||
+                            (error.keyword == "enum" && error.evaluationPath.endsWith("/anyOf/0/enum"))
+                    ) && error.node?.isObject == true
             val bindingForLiteral = BINDING_KEYWORD.matches(error.evaluationPath) &&
                     error.node?.isObject != true
             // What an alternative requires is said by the summary of the choice
             val required = error.keyword == "required" && ALTERNATIVE_REQUIRED.matches(error.evaluationPath)
-            !literalForBinding && !bindingForLiteral && !required && otherTypes.none { it.holds(error) }
+            // A dataset reading the current item: the summary of the dataset says it
+            val datasetItem = error.keyword == "additionalProperties" && error.inDef(ViewSchema.DEF_DATASET) &&
+                    error.node?.has("\$item") == true
+            !literalForBinding && !bindingForLiteral && !required && !datasetItem && otherTypes.none { it.holds(error) }
         }
         // The summary of a choice says nothing more than the errors of its alternative
         return kept.filter { error ->
@@ -86,22 +101,36 @@ class WidgetDefinitionViewValidator(
     }
 
     /**
-     * Problems of the transforms which follow a `count` or a `sum`, anywhere in the view.
+     * Problems of the transforms which follow a reducing one, anywhere in the view: after a
+     * reduction to a number, nothing; after a reduction to one object, only a `derive`.
      */
     private fun transformOrder(node: JsonNode, location: String): List<WidgetDefinitionProblem> {
         val problems = mutableListOf<WidgetDefinitionProblem>()
         if (node.isObject) {
             val transforms = node.get("transforms")
-            if (transforms != null && transforms.isArray && (node.has("\$path") || node.has("\$item"))) {
+            if (transforms != null && transforms.isArray && BINDING_KEYS.any { node.has(it) }) {
                 val types: List<String> = transforms.values().map { it.path("type").asString("") }
-                val reducer = types.indexOfFirst { it in REDUCERS }
-                if (reducer >= 0 && reducer < types.size - 1) {
-                    problems += WidgetDefinitionProblem(
-                        location = "$location/transforms/${reducer + 1}",
-                        code = WidgetDefinitionProblemCode.VIEW_TRANSFORM_ORDER,
-                        message = "The \"${types[reducer]}\" transform reduces the array to a number: " +
-                                "no transform can follow it, only a format.",
-                    )
+                val reducerIndex = types.indexOfFirst { REDUCERS.containsKey(it) }
+                if (reducerIndex >= 0) {
+                    val reducer = REDUCERS.getValue(types[reducerIndex])
+                    val offending = types.withIndex().drop(reducerIndex + 1).firstOrNull { (_, type) ->
+                        reducer == ViewTransformReducer.NUMBER || type != ViewTransform.DERIVE.key
+                    }
+                    if (offending != null) {
+                        problems += WidgetDefinitionProblem(
+                            location = "$location/transforms/${offending.index}",
+                            code = WidgetDefinitionProblemCode.VIEW_TRANSFORM_ORDER,
+                            message = when (reducer) {
+                                ViewTransformReducer.NUMBER ->
+                                    "The \"${types[reducerIndex]}\" transform reduces the array to a number: " +
+                                            "no transform can follow it, only a format."
+
+                                ViewTransformReducer.OBJECT ->
+                                    "The \"${types[reducerIndex]}\" transform reduces the array to one object: " +
+                                            "only a derive can follow it, and a format."
+                            },
+                        )
+                    }
                 }
             }
             node.properties().forEach { (name, child) ->
@@ -110,6 +139,76 @@ class WidgetDefinitionViewValidator(
         } else if (node.isArray) {
             node.values().forEachIndexed { index, child ->
                 problems += transformOrder(child, "$location/$index")
+            }
+        }
+        return problems
+    }
+
+    /**
+     * What a `$data` and a `$var` may read, where they are.
+     *
+     * @property datasets Names of all the datasets of the view
+     * @property readable Names of the datasets readable here
+     * @property variables Names of the variables of the definition
+     */
+    private data class References(
+        val datasets: List<String>,
+        val readable: List<String>,
+        val variables: Set<String>,
+    )
+
+    /**
+     * Problems of the `$data` and `$var` anywhere in the view.
+     */
+    private fun references(node: JsonNode, location: String, references: References): List<WidgetDefinitionProblem> {
+        val problems = mutableListOf<WidgetDefinitionProblem>()
+        if (node.isObject) {
+            val data = node.get("\$data")
+            if (data != null && data.isString) {
+                val name = data.stringValue().removePrefix("/").substringBefore("/")
+                    .replace("~1", "/").replace("~0", "~")
+                if (!data.stringValue().startsWith("/") || name !in references.readable) {
+                    problems += WidgetDefinitionProblem(
+                        location = location,
+                        code = WidgetDefinitionProblemCode.VIEW_DATA_REFERENCE,
+                        message = when {
+                            !data.stringValue().startsWith("/") ->
+                                "\$data must start with the name of a dataset, as in /runs."
+
+                            name in references.datasets ->
+                                "A dataset reads only the datasets declared above it, not \"$name\"."
+
+                            else -> "The view declares no dataset named \"$name\"."
+                        },
+                    )
+                }
+            }
+            val variable = node.get("\$var")
+            if (variable != null && variable.isString && variable.stringValue() !in references.variables) {
+                problems += WidgetDefinitionProblem(
+                    location = location,
+                    code = WidgetDefinitionProblemCode.VIEW_VARIABLE_REFERENCE,
+                    message = "The definition declares no variable named \"${variable.stringValue()}\".",
+                )
+            }
+            val isRoot = location == WidgetDefinitionProblem.VIEW
+            node.properties().forEach { (name, child) ->
+                if (isRoot && name == "datasets" && child.isObject) {
+                    // A dataset reads only the datasets declared above it
+                    child.properties().forEachIndexed { index, (dataset, value) ->
+                        problems += references(
+                            value,
+                            "$location/datasets/${escape(dataset)}",
+                            references.copy(readable = references.datasets.take(index)),
+                        )
+                    }
+                } else {
+                    problems += references(child, "$location/${escape(name)}", references)
+                }
+            }
+        } else if (node.isArray) {
+            node.values().forEachIndexed { index, child ->
+                problems += references(child, "$location/$index", references)
             }
         }
         return problems
@@ -153,15 +252,33 @@ class WidgetDefinitionViewValidator(
                 )
 
                 keyword == "oneOf" && def(ViewSchema.DEF_BINDING) -> invalid(
-                    at, "A binding has exactly one of \$path and \$item."
+                    at, "A binding has exactly one of \$path, \$item, \$data and \$var."
+                )
+
+                keyword == "oneOf" && def(ViewSchema.DEF_DATASET) -> invalid(
+                    at, "A dataset has exactly one of \$path and \$data, and never reads \$item."
                 )
 
                 keyword == "oneOf" && (def(ViewSchema.DEF_FORMATTER) || def(ViewSchema.DEF_TRANSFORM)) -> {
-                    val what = if (def(ViewSchema.DEF_FORMATTER)) "formatter" else "transform"
+                    val formatter = def(ViewSchema.DEF_FORMATTER)
+                    val what = if (formatter) "formatter" else "transform"
                     val type = node?.path("type")
+                    val key = type?.takeIf { it.isString }?.stringValue()
+                    // A known type: what is wrong is its arguments
+                    val required = when {
+                        key == null -> null
+                        formatter -> ViewFormatter.entries.find { it.key == key }?.required
+                        else -> ViewTransform.entries.find { it.key == key }?.required
+                    }
+                    val missing = required?.filter { node?.has(it) != true }
                     invalid(
                         at,
-                        if (type != null && !type.isMissingNode) "Unknown type of $what: $type." else "A $what needs a type."
+                        when {
+                            !missing.isNullOrEmpty() -> "The \"$key\" $what needs: ${missing.joinToString(", ")}."
+                            required != null -> "The arguments of the \"$key\" $what are not valid."
+                            type != null && !type.isMissingNode -> "Unknown type of $what: $type."
+                            else -> "A $what needs a type."
+                        }
                     )
                 }
 
@@ -173,7 +290,9 @@ class WidgetDefinitionViewValidator(
             }
         }
 
-        private fun def(name: String) = schemaLocation.contains("/\$defs/$name/")
+        private fun def(name: String) = inDef(name)
+
+        fun inDef(name: String) = schemaLocation.contains("/\$defs/$name/")
 
         private fun invalid(at: String, message: String) = WidgetDefinitionProblem(
             location = at,
@@ -211,9 +330,15 @@ class WidgetDefinitionViewValidator(
         private const val BLOCK_TYPE = "/properties/type/enum"
 
         /**
-         * Transforms which reduce an array to a number
+         * Transforms which reduce an array, and to what
          */
-        private val REDUCERS = setOf(ViewTransform.COUNT.key, ViewTransform.SUM.key)
+        private val REDUCERS: Map<String, ViewTransformReducer> =
+            ViewTransform.entries.mapNotNull { transform -> transform.reducer?.let { transform.key to it } }.toMap()
+
+        /**
+         * What makes an object a binding, or a dataset
+         */
+        private val BINDING_KEYS = listOf("\$path", "\$item", "\$data", "\$var")
     }
 
 }

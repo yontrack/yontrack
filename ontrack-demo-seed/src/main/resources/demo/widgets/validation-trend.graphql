@@ -1,0 +1,29 @@
+query ValidationTrend($project: String!, $branch: String!) {
+  branches(project: $project, name: $branch) {
+    id
+    name
+    validationStamps {
+      id
+      name
+      validationRunsPaginated(size: 50) {
+        pageItems {
+          id
+          creation {
+            time
+          }
+          lastStatus {
+            statusID {
+              id
+              name
+            }
+          }
+          validationStamp {
+            id
+            name
+            image
+          }
+        }
+      }
+    }
+  }
+}

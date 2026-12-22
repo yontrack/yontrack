@@ -4,6 +4,8 @@ import net.nemerosa.ontrack.extension.ai.AIConfigProperties
 import net.nemerosa.ontrack.graphql.AbstractQLKTITSupport
 import net.nemerosa.ontrack.json.asJson
 import net.nemerosa.ontrack.model.dashboards.blocks.BlockService
+import net.nemerosa.ontrack.model.dashboards.blocks.ViewFormatter
+import net.nemerosa.ontrack.model.dashboards.blocks.ViewTransform
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import kotlin.test.assertTrue
@@ -42,6 +44,18 @@ class WidgetListBlocksAIToolIT : AbstractQLKTITSupport() {
         blocks.forEach { block ->
             val size = tool.execute(mapOf("types" to listOf(block.key)).asJson()).toString().length
             assertTrue(size <= budget, advice("The block `${block.key}`", size))
+        }
+    }
+
+    @Test
+    fun `Each transform and each formatter, with the definitions it needs, stays within its budget`() {
+        ViewTransform.entries.forEach { transform ->
+            val size = tool.execute(mapOf("transforms" to listOf(transform.key)).asJson()).toString().length
+            assertTrue(size <= budget, advice("The transform `${transform.key}`", size))
+        }
+        ViewFormatter.entries.forEach { formatter ->
+            val size = tool.execute(mapOf("formatters" to listOf(formatter.key)).asJson()).toString().length
+            assertTrue(size <= budget, advice("The formatter `${formatter.key}`", size))
         }
     }
 
