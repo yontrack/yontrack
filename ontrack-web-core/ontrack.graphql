@@ -475,6 +475,8 @@ type AutoPromotionBuildConditions {
   include: String!
   "State of each required promotion level for the build, in branch order"
   promotionLevels: [AutoPromotionPromotionLevelCondition!]!
+  "State of the promotion for the build when the build does not have it - null when the build has it"
+  state: NotGrantedPromotionState
   "State of each required validation stamp for the build, in branch order"
   validationStamps: [AutoPromotionValidationStampCondition!]!
 }
@@ -503,6 +505,8 @@ type AutoPromotionPromotionLevelCondition {
 
 "State of a validation stamp required by an auto promotion, for a build"
 type AutoPromotionValidationStampCondition {
+  "Does the latest run not count as passed for the auto promotion? False when the validation never ran."
+  failed: Boolean
   "Latest run of the validation stamp for the build - null when it never ran"
   lastRun: ValidationRun
   "Does the latest run count as passed for the auto promotion?"
@@ -1043,6 +1047,8 @@ type Build implements Authorizable & ProjectEntity {
   name: String
   "Next build"
   nextBuild: Build
+  "Auto-promoted levels of this build's branch which this build does not have, in branch order, with their current state - empty when the branch does not show their medals (see `Branch.notGrantedMedals`)"
+  notGrantedPromotions: [NotGrantedPromotion!]!
   "Previous build"
   previousBuild: Build
   "Information about the promotions of this build"
@@ -6026,6 +6032,14 @@ type NameValue {
   value: String!
 }
 
+"Auto-promoted level which a build does not have, with its state"
+type NotGrantedPromotion {
+  "Promotion level the build does not have"
+  promotionLevel: PromotionLevel!
+  "State of the promotion for the build"
+  state: NotGrantedPromotionState!
+}
+
 "Notification channel"
 type NotificationChannel {
   "enabled field"
@@ -10601,6 +10615,12 @@ enum MessageType {
   INFO
   SUCCESS
   WARNING
+}
+
+"State of an auto-promoted level which a build does not have, the first of these values which applies: FAILED when the latest run of a required validation does not pass, MISSING otherwise."
+enum NotGrantedPromotionState {
+  FAILED
+  MISSING
 }
 
 "Type of result for a notification"

@@ -19,5 +19,9 @@ class GQLTypeAutoPromotionValidationStampCondition : GQLType {
             .field(AutoPromotionValidationStampCondition::validationStamp)
             .field(AutoPromotionValidationStampCondition::lastRun)
             .booleanField(AutoPromotionValidationStampCondition::passed)
+            .booleanField(
+                AutoPromotionValidationStampCondition::failed,
+                "Does the latest run not count as passed for the auto promotion? False when the validation never ran."
+            )
             .build()
 }

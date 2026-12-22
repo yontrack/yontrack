@@ -88,4 +88,23 @@ describe('promotionMedals', () => {
         }))).toEqual([10, 30, 40])
     })
 
+    it('gives a level not granted the state the build has for it', () => {
+        const medals = promotionMedals({
+            notGrantedMedals: true,
+            promotionLevels: [silver, platinum],
+            promotionRuns: [],
+            notGrantedPromotions: [{promotionLevel: {id: 2}, state: 'FAILED'}, {promotionLevel: {id: 4}, state: 'MISSING'}],
+        })
+        expect(medals.map(medal => medal.state)).toEqual(['FAILED', 'MISSING'])
+    })
+
+    it('takes a level not granted as missing while its state is not known', () => {
+        const medals = promotionMedals({
+            notGrantedMedals: true,
+            promotionLevels: [silver],
+            promotionRuns: [],
+        })
+        expect(medals.map(medal => medal.state)).toEqual(['MISSING'])
+    })
+
 })

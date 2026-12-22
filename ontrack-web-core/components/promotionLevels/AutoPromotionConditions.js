@@ -110,7 +110,7 @@ function PromotionLevelRow({promotionLevel}) {
 }
 
 function ValidationStampCondition({condition}) {
-    const {validationStamp, lastRun} = condition
+    const {validationStamp, lastRun, failed} = condition
     const stamp = <ValidationStamp
         validationStamp={validationStamp}
         displayLink={false}
@@ -123,6 +123,13 @@ function ValidationStampCondition({condition}) {
                     <Space size={8}>
                         {stamp}
                         <ValidationRunStatus status={lastRun.lastStatus} tooltip={false}/>
+                        {
+                            // The latest run does not pass for the auto promotion (#2280)
+                            failed &&
+                            <Tag color="error" data-testid={`auto-promotion-vs-failed-${validationStamp.name}`}>
+                                Failed
+                            </Tag>
+                        }
                     </Space>
                 </Link> :
                 <Space size={8}>
@@ -164,9 +171,11 @@ const patternsFields = `
 
 const buildConditionsFields = `
     ${patternsFields}
+    state
     validationStamps {
         validationStamp { ${entityFields} }
         passed
+        failed
         lastRun {
             id
             lastStatus {

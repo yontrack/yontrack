@@ -8,17 +8,26 @@ import {
 } from "@components/promotionLevels/NotGrantedPromotionLevel";
 import {useBuildAutoPromotionConditions} from "@components/promotionLevels/AutoPromotionConditions";
 import {useLoadedPopover} from "@components/common/useLoadedPopover";
+import {
+    DEFAULT_NOT_GRANTED_STATE,
+    notGrantedPromotionState
+} from "@components/promotionLevels/notGrantedPromotionStates";
 
 /**
  * Medal of a promotion level which a build does not have yet, in the branch builds view: the place to
  * hover, or to focus, to see what the build still needs to reach this level.
  *
- * The dashed outline is what marks the state, and the greying is what makes it visible at a glance.
+ * Missing, the dashed outline is what marks the state, and the greying is what makes it visible at a
+ * glance. Failed (a required validation did not pass, #2280), the medal is in a red ring with a ✕
+ * badge, the badge carrying the meaning without the colour.
  *
  * @param build Build
  * @param promotionLevel Promotion level the build does not have
+ * @param state State of the promotion for the build (`NotGrantedPromotionState`), missing when not known
  */
-export default function NotGrantedPromotionStep({build, promotionLevel}) {
+export default function NotGrantedPromotionStep({build, promotionLevel, state = DEFAULT_NOT_GRANTED_STATE}) {
+    const display = notGrantedPromotionState(state) ?? notGrantedPromotionState(DEFAULT_NOT_GRANTED_STATE)
+    const failed = state === 'FAILED'
     // The popover opens with its content, not before (#2190)
     const popover = useLoadedPopover()
     const autoPromotion = useBuildAutoPromotionConditions(build.id, promotionLevel.id, {condition: popover.requested})
@@ -26,7 +35,13 @@ export default function NotGrantedPromotionStep({build, promotionLevel}) {
         <Popover
             {...popover.props(autoPromotion.loaded)}
             trigger={['hover', 'focus']}
-            title={<NotGrantedPromotionLevelTitle promotionLevel={promotionLevel}/>}
+            // Once loaded, the state of the conditions the popover lists, which can be more recent
+            title={
+                <NotGrantedPromotionLevelTitle
+                    promotionLevel={promotionLevel}
+                    state={autoPromotion.conditions?.state ?? state}
+                />
+            }
             content={
                 <NotGrantedPromotionLevelContent
                     promotionLevel={promotionLevel}
@@ -37,13 +52,21 @@ export default function NotGrantedPromotionStep({build, promotionLevel}) {
         >
             <Link
                 href={promotionLevelUri(promotionLevel)}
-                className="ot-promotion-not-granted"
-                aria-label={`${promotionLevel.name}, not granted`}
+                className={['ot-promotion-not-granted', display.className].filter(Boolean).join(' ')}
+                aria-label={`${promotionLevel.name}: ${display.label.toLowerCase()}`}
                 data-testid={`branch-promotion-level-trigger-${build.id}-${promotionLevel.id}`}
             >
                 <span className="ot-promotion-not-granted-medal">
                     <PromotionLevelImage promotionLevel={promotionLevel}/>
                 </span>
+                {
+                    failed &&
+                    <span
+                        className="ot-promotion-failed-badge"
+                        aria-hidden="true"
+                        data-testid={`branch-promotion-level-failed-badge-${build.id}-${promotionLevel.id}`}
+                    >✕</span>
+                }
             </Link>
         </Popover>
     )

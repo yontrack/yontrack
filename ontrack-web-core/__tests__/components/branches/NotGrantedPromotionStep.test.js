@@ -1,0 +1,75 @@
+import "@testing-library/jest-dom"
+import {render, screen} from "@testing-library/react"
+
+// antd reads the responsive breakpoints; jsdom ships no `matchMedia`.
+Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: jest.fn().mockImplementation(query => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addListener: jest.fn(),
+        removeListener: jest.fn(),
+        addEventListener: jest.fn(),
+        removeEventListener: jest.fn(),
+        dispatchEvent: jest.fn(),
+    })),
+})
+
+/**
+ * The medal of a promotion not granted in the branch builds view, failed or missing (#2280).
+ */
+
+jest.mock("../../../components/services/GraphQL", () => ({
+    useQuery: (query, {initialData = null} = {}) => ({data: initialData, loading: false, error: null, finished: false}),
+    callGraphQL: jest.fn(),
+}))
+
+import NotGrantedPromotionStep from "@components/branches/NotGrantedPromotionStep"
+import {NotGrantedPromotionLevelTitle} from "@components/promotionLevels/NotGrantedPromotionLevel"
+
+const build = {id: '10', name: '1.0.0'}
+const silver = {id: '2', name: 'SILVER', image: false}
+
+describe('the medal of a promotion not granted', () => {
+
+    it('is drawn missing, and says so to assistive technologies', () => {
+        render(<NotGrantedPromotionStep build={build} promotionLevel={silver} state="MISSING"/>)
+        const trigger = screen.getByTestId('branch-promotion-level-trigger-10-2')
+        expect(trigger).toHaveAttribute('aria-label', 'SILVER: missing')
+        expect(trigger).toHaveClass('ot-promotion-not-granted')
+        expect(trigger).not.toHaveClass('ot-promotion-failed')
+        expect(screen.queryByTestId('branch-promotion-level-failed-badge-10-2')).toBeNull()
+    })
+
+    it('is drawn failed, with a badge which does not rely on colour alone', () => {
+        render(<NotGrantedPromotionStep build={build} promotionLevel={silver} state="FAILED"/>)
+        const trigger = screen.getByTestId('branch-promotion-level-trigger-10-2')
+        expect(trigger).toHaveAttribute('aria-label', 'SILVER: failed')
+        expect(trigger).toHaveClass('ot-promotion-failed')
+        expect(screen.getByTestId('branch-promotion-level-failed-badge-10-2')).toHaveTextContent('✕')
+    })
+
+    it('is drawn missing while its state is not known', () => {
+        render(<NotGrantedPromotionStep build={build} promotionLevel={silver}/>)
+        expect(screen.getByTestId('branch-promotion-level-trigger-10-2')).toHaveAttribute('aria-label', 'SILVER: missing')
+    })
+})
+
+describe('the title of the popover of a promotion not granted', () => {
+
+    it('shows the failed state', () => {
+        render(<NotGrantedPromotionLevelTitle promotionLevel={silver} state="FAILED"/>)
+        expect(screen.getByTestId('promotion-level-not-granted-state-2')).toHaveTextContent('Failed')
+    })
+
+    it('shows the missing state', () => {
+        render(<NotGrantedPromotionLevelTitle promotionLevel={silver} state="MISSING"/>)
+        expect(screen.getByTestId('promotion-level-not-granted-state-2')).toHaveTextContent('Missing')
+    })
+
+    it('says "Not granted" when the state is not known', () => {
+        render(<NotGrantedPromotionLevelTitle promotionLevel={silver}/>)
+        expect(screen.getByTestId('promotion-level-not-granted-state-2')).toHaveTextContent('Not granted')
+    })
+})

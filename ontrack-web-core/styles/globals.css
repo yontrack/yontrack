@@ -55,6 +55,8 @@
     /* Borders */
     --ot-border: rgb(128, 128, 128);
     --ot-border-not-granted: rgb(128, 128, 128);
+    --ot-border-failed: #CF1322;
+    --ot-fg-on-failed: #FFF;
     --ot-border-subtle: lightgray;
     --ot-border-strong: black;
     --ot-border-well: darkgrey;
@@ -138,6 +140,8 @@
     /* Borders */
     --ot-border: #434343;
     --ot-border-not-granted: #8c8c8c;
+    --ot-border-failed: #E84749;
+    --ot-fg-on-failed: #141414;
     --ot-border-subtle: #303030;
     --ot-border-strong: #595959;
     --ot-border-well: #424242;
@@ -546,6 +550,38 @@ button.ot-validation-stamp-filter-edition {
 
 .ot-promotion-not-granted-medal img {
     opacity: 0.4;
+}
+
+/**
+ * A promotion not granted because a required validation failed (#2280): the faded medal in a red ring
+ * instead of the dashed outline, and a ✕ badge at its top right corner, so that the state does not rely
+ * on the colour alone.
+ */
+.ot-promotion-failed {
+    position: relative;
+    /* On the link, not on the medal, whose greying would grey the ring too; a shadow, not an outline,
+       which stays free for the keyboard focus */
+    box-shadow: 0 0 0 2px var(--ot-border-failed);
+}
+
+.ot-promotion-failed .ot-promotion-not-granted-medal {
+    outline: none;
+}
+
+.ot-promotion-failed-badge {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--ot-border-failed);
+    color: var(--ot-fg-on-failed);
+    font-size: 8px;
+    font-weight: bold;
+    line-height: 12px;
+    text-align: center;
+    pointer-events: none;
 }
 
 /**

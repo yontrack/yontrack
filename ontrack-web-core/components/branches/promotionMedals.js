@@ -1,3 +1,5 @@
+import {DEFAULT_NOT_GRANTED_STATE} from "@components/promotionLevels/notGrantedPromotionStates";
+
 /**
  * The medals of a build in the branch builds view, in the branch's order of promotion levels, so that
  * a medal stays in place when its level gets granted.
@@ -9,12 +11,16 @@
  * @param promotionLevels Promotion levels of the branch, in the branch's order
  * @param promotionRuns Promotion runs of the build
  * @param notGrantedMedals Whether the branch shows the levels not granted (`Branch.notGrantedMedals`)
- * @return Medals, each one having a `key`, its `position` and either a `run` or a `promotionLevel` not granted
+ * @param notGrantedPromotions State of each level not granted (`Build.notGrantedPromotions`, #2280): a
+ * level whose state is not known (yet) is missing
+ * @return Medals, each one having a `key`, its `position` and either a `run` or a `promotionLevel` not
+ * granted, with its `state` (`FAILED` or `MISSING`)
  */
-export const promotionMedals = ({promotionLevels, promotionRuns, notGrantedMedals}) => {
+export const promotionMedals = ({promotionLevels, promotionRuns, notGrantedMedals, notGrantedPromotions}) => {
     const positions = new Map(promotionLevels.map((promotionLevel, index) => [promotionLevel.id, index]))
     const positionOf = id => positions.get(id) ?? promotionLevels.length
     const granted = new Set(promotionRuns.map(run => run.promotionLevel.id))
+    const states = new Map((notGrantedPromotions ?? []).map(it => [String(it.promotionLevel.id), it.state]))
     return [
         ...promotionRuns.map(run => ({
             key: `run-${run.id}`,
@@ -27,6 +33,7 @@ export const promotionMedals = ({promotionLevels, promotionRuns, notGrantedMedal
                 key: `level-${promotionLevel.id}`,
                 position: positionOf(promotionLevel.id),
                 promotionLevel,
+                state: states.get(String(promotionLevel.id)) ?? DEFAULT_NOT_GRANTED_STATE,
             })),
     ].sort((a, b) => a.position - b.position)
 }

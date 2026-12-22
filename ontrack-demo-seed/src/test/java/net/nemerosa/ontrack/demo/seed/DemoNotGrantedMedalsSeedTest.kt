@@ -43,4 +43,28 @@ class DemoNotGrantedMedalsSeedTest {
             )
         }
     }
+
+    /**
+     * #2280 - the server computes the state of a level not granted: FAILED when the latest run of a
+     * validation it requires does not pass. This only checks that the dataset gives it a reason to: a
+     * failed validation among the ones SILVER requires (its stamps and its include pattern - it has no
+     * exclude), each build declaring one run per stamp.
+     */
+    @Test
+    fun `the builds not satisfying SILVER fail a validation it requires`() {
+        val main = DemoContent.dataset(emptyList()).projects
+            .single { it.name == DemoContent.SERVICE }
+            .branches.single { it.name == DemoContent.MAIN }
+        val auto = main.promotionLevels.single { it.name == DemoContent.SILVER }.autoPromotion!!
+        val pattern = Regex(auto.include)
+        fun requiredBySilver(stamp: String) = stamp in auto.validationStamps || pattern.matches(stamp)
+
+        listOf("103", "106").forEach { name ->
+            val build = main.builds.single { it.name == name }
+            assertTrue(
+                build.validations.any { requiredBySilver(it.validationStamp) && it.status == ValidationStatus.FAILED },
+                "Build $name has SILVER failed",
+            )
+        }
+    }
 }

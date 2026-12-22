@@ -1,0 +1,19 @@
+/**
+ * States of a promotion level which a build does not have (`NotGrantedPromotionState`, #2280), as the
+ * medal and the popover title show them. The server decides which state applies, by precedence.
+ */
+const states = {
+    FAILED: {label: 'Failed', color: 'error', className: 'ot-promotion-failed'},
+    MISSING: {label: 'Missing'},
+}
+
+/**
+ * State taken while the server has not said: missing.
+ */
+export const DEFAULT_NOT_GRANTED_STATE = 'MISSING'
+
+/**
+ * Display of a state - `label`, and the `color` of its chip and `className` of its medal when it has
+ * some - or null for a state which is not known.
+ */
+export const notGrantedPromotionState = state => states[state] ?? null

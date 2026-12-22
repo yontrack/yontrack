@@ -12,6 +12,8 @@ import path from "node:path";
  * On the build: BUILD passed, UNIT.TESTS failed, INTEGRATION.TESTS never ran, SECURITY.SCAN
  * (not required) passed, BRONZE granted - and SILVER granted by hand, unless `grantSilver` is false.
  *
+ * Not granted, SILVER is therefore failed (#2280): UNIT.TESTS, which it requires, failed.
+ *
  * GOLD has no auto promotion, and is never granted.
  *
  * The not-granted medals of the branch builds view are enabled on the branch, unless `notGrantedMedals`
@@ -51,6 +53,8 @@ const checkBuildConditions = async (popover, {buildRun}) => {
     await expect(conditions.getByTestId('auto-promotion-vs-link-BUILD'))
         .toHaveAttribute('href', `/validationRun/${buildRun.id}`)
     await expect(conditions.getByTestId('auto-promotion-vs-UNIT.TESTS')).toContainText('Failed')
+    await expect(conditions.getByTestId('auto-promotion-vs-failed-UNIT.TESTS')).toHaveText('Failed')
+    await expect(conditions.getByTestId('auto-promotion-vs-failed-BUILD')).toHaveCount(0)
     // Never ran
     await expect(conditions.getByTestId('auto-promotion-vs-INTEGRATION.TESTS')).toContainText('Not run')
     // Not required
@@ -94,7 +98,7 @@ test('the popover of a promotion not granted on the build page shows the auto pr
     await promotionsSection.hoverPromotionLevel(silver)
     const popover = page.getByTestId(`build-promotion-level-popover-${silver.id}`)
     await expect(popover).toBeVisible()
-    await expect(page.locator('.ant-popover-title').filter({hasText: 'SILVER'})).toContainText('Not granted')
+    await expect(page.locator('.ant-popover-title').filter({hasText: 'SILVER'})).toContainText('Failed')
     await checkBuildConditions(popover, {buildRun})
 })
 
@@ -134,7 +138,7 @@ test('the not-granted medal of the branch builds view shows the conditions, whic
     expect(conditionsRequests).toHaveLength(0)
 
     const popover = await branchPage.hoverNotGrantedMedal(build, silver)
-    await expect(page.getByTestId(`promotion-level-not-granted-title-${silver.id}`)).toContainText('Not granted')
+    await expect(page.getByTestId(`promotion-level-not-granted-title-${silver.id}`)).toContainText('Failed')
     await checkBuildConditions(popover, {buildRun})
     expect(conditionsRequests).toHaveLength(1)
 })
@@ -153,7 +157,7 @@ test('the not-granted medal of the branch builds view opens its popover on keybo
     await page.keyboard.press('Tab')
     await expect(medal).toBeFocused()
 
-    await expect(page.getByTestId(`promotion-level-not-granted-title-${silver.id}`)).toContainText('Not granted')
+    await expect(page.getByTestId(`promotion-level-not-granted-title-${silver.id}`)).toContainText('Failed')
     await checkBuildConditions(branchPage.notGrantedPopover(build, silver), {buildRun})
 })
 
@@ -167,7 +171,31 @@ test('the not-granted medal of the branch builds view links to the promotion lev
     const medal = branchPage.notGrantedMedal(build, silver)
     await expect(medal).toHaveAttribute('href', `/promotionLevel/${silver.id}`)
     await expect(medal).toHaveRole('link')
-    await expect(medal).toHaveAccessibleName('SILVER, not granted')
+    await expect(medal).toHaveAccessibleName('SILVER: failed')
+})
+
+test('the not-granted medal of the branch builds view tells a failed promotion from a missing one', async ({page, ontrack}) => {
+    const {branch, build: failedBuild, silver} = await setup(ontrack, {grantSilver: false})
+    // Nothing failed on this one: SILVER is missing
+    const missingBuild = await branch.createBuild()
+
+    await login(page, ontrack)
+    const branchPage = new BranchPage(page, branch)
+    await branchPage.goTo()
+
+    const failed = branchPage.notGrantedMedal(failedBuild, silver)
+    await expect(failed).toHaveAccessibleName('SILVER: failed')
+    await expect(failed).toHaveClass(/ot-promotion-failed/)
+    await expect(page.getByTestId(`branch-promotion-level-failed-badge-${failedBuild.id}-${silver.id}`)).toHaveText('✕')
+
+    const missing = branchPage.notGrantedMedal(missingBuild, silver)
+    await expect(missing).toHaveAccessibleName('SILVER: missing')
+    await expect(missing).not.toHaveClass(/ot-promotion-failed/)
+    await expect(missing.locator('.ot-promotion-not-granted-medal')).toHaveCSS('outline-style', 'dashed')
+    await expect(page.getByTestId(`branch-promotion-level-failed-badge-${missingBuild.id}-${silver.id}`)).toHaveCount(0)
+
+    await branchPage.hoverNotGrantedMedal(missingBuild, silver)
+    await expect(page.getByTestId(`promotion-level-not-granted-state-${silver.id}`)).toHaveText('Missing')
 })
 
 test('the not-granted medal of the branch builds view is greyed, and faded only when it is an image', async ({page, ontrack}) => {
@@ -274,7 +302,7 @@ test("the medals of the branch builds view follow the branch's order", async ({p
         .or(branchPage.notGrantedMedal(build, silver))
     await expect(medals).toHaveCount(3)
     await expect(medals.nth(0)).toHaveClass(`promotion-run-pl-${bronze.id}`)
-    await expect(medals.nth(1)).toHaveAccessibleName('SILVER, not granted')
+    await expect(medals.nth(1)).toHaveAccessibleName('SILVER: failed')
     await expect(medals.nth(2)).toHaveClass(`promotion-run-pl-${gold.id}`)
 })
 

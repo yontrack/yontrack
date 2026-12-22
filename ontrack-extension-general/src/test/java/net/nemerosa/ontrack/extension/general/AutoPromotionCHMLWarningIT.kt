@@ -176,6 +176,47 @@ class AutoPromotionCHMLWarningIT : AbstractDSLTestSupport() {
         }
     }
 
+    @Test
+    fun `A tolerated WARNING run does not make a promotion not granted failed (#2280)`() {
+        project {
+            branch {
+                val vs = chmlStamp(warningPassesAutoPromotion = true)
+                val notRun = validationStamp("NOT.RUN")
+                val pl = promotionLevel("PL")
+                setProperty(
+                    pl, AutoPromotionPropertyType::class.java,
+                    AutoPromotionProperty(listOf(vs, notRun), "", "", emptyList())
+                )
+                build {
+                    chmlWarning(vs)
+                    val conditions = autoPromotionConditionsService.getBuildConditions(this, pl)
+                    assertNotNull(conditions) {
+                        assertFalse(it.validationStamps.first().failed)
+                        assertEquals(NotGrantedPromotionState.MISSING, it.state)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `A WARNING run which is not tolerated makes a promotion not granted failed (#2280)`() {
+        project {
+            branch {
+                val vs = chmlStamp(warningPassesAutoPromotion = false)
+                val pl = promotionLevel("PL")
+                autoPromotion(pl, vs)
+                build {
+                    chmlWarning(vs)
+                    val conditions = autoPromotionConditionsService.getBuildConditions(this, pl)
+                    assertNotNull(conditions) {
+                        assertEquals(NotGrantedPromotionState.FAILED, it.state)
+                    }
+                }
+            }
+        }
+    }
+
     private fun Branch.chmlStamp(warningPassesAutoPromotion: Boolean) = validationStamp(
         validationDataTypeConfig = chmlValidationDataType.config(
             CHMLValidationDataTypeConfig(

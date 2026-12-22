@@ -67,10 +67,12 @@ class AutoPromotionConditionsGraphQLIT : AbstractQLKTITSupport() {
                     include
                     exclude
                     autoRevoke
+                    state
                     validationStamps {
                         validationStamp { name }
                         lastRun { id }
                         passed
+                        failed
                     }
                     promotionLevels {
                         promotionLevel { name }
@@ -304,6 +306,7 @@ class AutoPromotionConditionsGraphQLIT : AbstractQLKTITSupport() {
                     )
 
                     val conditions = buildConditions(this, silver)
+                    assertEquals("FAILED", conditions.path("state").asString())
                     assertEquals(".*TESTS", conditions.path("include").asText())
                     assertEquals("", conditions.path("exclude").asText())
                     assertEquals(true, conditions.path("autoRevoke").asBoolean())
@@ -319,11 +322,14 @@ class AutoPromotionConditionsGraphQLIT : AbstractQLKTITSupport() {
                     conditions.stamp("UNIT.TESTS").let {
                         assertEquals(failedRun.id(), it.path("lastRun").path("id").asInt())
                         assertEquals(false, it.path("passed").asBoolean())
+                        assertEquals(true, it.path("failed").asBoolean())
                     }
                     conditions.stamp("INTEGRATION.TESTS").let {
                         assertEquals(passedRun.id(), it.path("lastRun").path("id").asInt())
                         assertEquals(true, it.path("passed").asBoolean())
+                        assertEquals(false, it.path("failed").asBoolean())
                     }
+                    assertEquals(false, conditions.stamp("BUILD").path("failed").asBoolean())
 
                     assertEquals(
                         listOf("BRONZE", "IRON"),
@@ -331,6 +337,96 @@ class AutoPromotionConditionsGraphQLIT : AbstractQLKTITSupport() {
                     )
                     assertEquals(bronzeRun.id(), conditions.level("BRONZE").path("promotionRun").path("id").asInt())
                     assertTrue(conditions.level("IRON").path("promotionRun").isNull, "Not granted")
+                }
+            }
+        }
+    }
+
+    private fun state(build: Build, pl: PromotionLevel): String? =
+        buildConditions(build, pl).path("state").takeUnless { it.isNull }?.asString()
+
+    @Test
+    fun `A promotion not granted is missing while a required validation has not run`() {
+        project {
+            branch {
+                val unit = validationStamp("UNIT.TESTS")
+                validationStamp("INTEGRATION.TESTS")
+                val silver = promotionLevel("SILVER")
+                silver.autoPromote(AutoPromotionProperty(emptyList(), ".*TESTS", "", emptyList()))
+                build {
+                    validate(unit)
+                    assertEquals("MISSING", state(this, silver))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `A promotion not granted is failed only on the last run of a required validation`() {
+        project {
+            branch {
+                val unit = validationStamp("UNIT.TESTS")
+                validationStamp("INTEGRATION.TESTS")
+                val silver = promotionLevel("SILVER")
+                silver.autoPromote(AutoPromotionProperty(emptyList(), ".*TESTS", "", emptyList()))
+                build {
+                    validate(unit, ValidationRunStatusID.STATUS_FAILED)
+                    assertEquals("FAILED", state(this, silver))
+                    validate(unit)
+                    assertEquals("MISSING", state(this, silver), "Fixed by its last run")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `A validation the promotion does not require does not make it failed`() {
+        project {
+            branch {
+                validationStamp("UNIT.TESTS")
+                val slow = validationStamp("SLOW.TESTS")
+                val silver = promotionLevel("SILVER")
+                silver.autoPromote(AutoPromotionProperty(emptyList(), ".*TESTS", "SLOW.*", emptyList()))
+                build {
+                    validate(slow, ValidationRunStatusID.STATUS_FAILED)
+                    assertEquals("MISSING", state(this, silver))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `A required promotion which failed only makes the promotion missing`() {
+        project {
+            branch {
+                val unit = validationStamp("UNIT.TESTS")
+                val bronze = promotionLevel("BRONZE")
+                val silver = promotionLevel("SILVER")
+                bronze.autoPromote(AutoPromotionProperty(listOf(unit), "", "", emptyList()))
+                silver.autoPromote(AutoPromotionProperty(emptyList(), "", "", listOf(bronze)))
+                build {
+                    validate(unit, ValidationRunStatusID.STATUS_FAILED)
+                    assertEquals("FAILED", state(this, bronze))
+                    assertEquals("MISSING", state(this, silver), "No cascade")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `A granted promotion has no state`() {
+        project {
+            branch {
+                val unit = validationStamp("UNIT.TESTS")
+                val silver = promotionLevel("SILVER")
+                silver.autoPromote(AutoPromotionProperty(listOf(unit), "", "", emptyList()))
+                build {
+                    validate(unit)
+                    assertTrue(
+                        structureService.getLastPromotionRunForBuildAndPromotionLevel(this, silver).isPresent,
+                        "SILVER is granted"
+                    )
+                    assertEquals(null, state(this, silver))
                 }
             }
         }

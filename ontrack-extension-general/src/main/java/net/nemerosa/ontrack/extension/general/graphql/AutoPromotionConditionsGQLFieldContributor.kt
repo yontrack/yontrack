@@ -2,8 +2,10 @@ package net.nemerosa.ontrack.extension.general.graphql
 
 import graphql.schema.GraphQLFieldDefinition
 import net.nemerosa.ontrack.extension.general.AutoPromotionConditionsService
+import net.nemerosa.ontrack.extension.general.NotGrantedMedalsService
 import net.nemerosa.ontrack.graphql.schema.GQLProjectEntityFieldContributor
 import net.nemerosa.ontrack.graphql.support.intArgument
+import net.nemerosa.ontrack.graphql.support.listType
 import net.nemerosa.ontrack.model.structure.Build
 import net.nemerosa.ontrack.model.structure.ID
 import net.nemerosa.ontrack.model.structure.ProjectEntity
@@ -16,7 +18,8 @@ import org.springframework.stereotype.Component
 /**
  * Contributes the `autoPromotionConditions` field to promotion levels (the conditions alone), to
  * promotion runs (the conditions and their state for the run's build) and to builds (the conditions
- * of a given promotion level and their state for the build, granted or not).
+ * of a given promotion level and their state for the build, granted or not), and `notGrantedPromotions`
+ * to builds (the state of each auto-promoted level the build does not have, #2280).
  */
 @Component
 class AutoPromotionConditionsGQLFieldContributor(
@@ -24,6 +27,8 @@ class AutoPromotionConditionsGQLFieldContributor(
     private val structureService: StructureService,
     private val gqlTypeAutoPromotionConditions: GQLTypeAutoPromotionConditions,
     private val gqlTypeAutoPromotionBuildConditions: GQLTypeAutoPromotionBuildConditions,
+    private val gqlTypeNotGrantedPromotion: GQLTypeNotGrantedPromotion,
+    private val notGrantedMedalsService: NotGrantedMedalsService,
 ) : GQLProjectEntityFieldContributor {
 
     override fun getFields(
@@ -81,7 +86,24 @@ class AutoPromotionConditionsGQLFieldContributor(
                         structureService.getPromotionLevel(ID.of(promotionLevelId)),
                     )
                 }
-                .build()
+                .build(),
+            GraphQLFieldDefinition.newFieldDefinition()
+                .name(FIELD_NOT_GRANTED_PROMOTIONS)
+                .description(
+                    "Auto-promoted levels of this build's branch which this build does not have, in branch " +
+                            "order, with their current state - empty when the branch does not show their medals " +
+                            "(see `Branch.notGrantedMedals`)"
+                )
+                .type(listType(gqlTypeNotGrantedPromotion.typeRef))
+                .dataFetcher { env ->
+                    val build: Build = env.getSource()!!
+                    if (notGrantedMedalsService.isEnabled(build.branch)) {
+                        autoPromotionConditionsService.getNotGrantedPromotions(build)
+                    } else {
+                        emptyList()
+                    }
+                }
+                .build(),
         )
 
         else -> null
@@ -90,5 +112,6 @@ class AutoPromotionConditionsGQLFieldContributor(
     companion object {
         private const val FIELD = "autoPromotionConditions"
         private const val ARG_PROMOTION_LEVEL_ID = "promotionLevelId"
+        private const val FIELD_NOT_GRANTED_PROMOTIONS = "notGrantedPromotions"
     }
 }

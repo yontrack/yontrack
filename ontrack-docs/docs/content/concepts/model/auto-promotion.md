@@ -65,15 +65,24 @@ A promotion level with an auto promotion carries a ⚡ next to its name. Hoverin
 
 Hovering a promotion of a build, in the branch builds view or on the build page, shows the same conditions under **Auto promotion conditions**, with their state for that build:
 
-* the status of the last run of each required validation, linking to that run, or **Not run**
+* the status of the last run of each required validation, linking to that run, or **Not run**, marked **Failed** when that run does not count as passed
 * each required promotion, linking to its last run on the build, or **Not granted**
 * a summary line, for example `2/3 validations passed · 1/1 promotion granted`
 
 A `WARNING` run accepted by its CHML validation stamp counts as passed in the summary line, but its row still shows the `WARNING` status, so that the tolerance stays visible.
 
-On the build page, hovering a promotion the build does **not** have yet shows the same conditions, with their state for that build, under the promotion's name marked **Not granted** — the place to look when wondering why a build is not promoted. A promotion level without auto promotion shows its description only.
+On the build page, hovering a promotion the build does **not** have yet shows the same conditions, with their state for that build, under the promotion's name marked with its state, **Failed** or **Missing** (see below) — the place to look when wondering why a build is not promoted. A promotion level without auto promotion shows its description only.
 
-The branch builds view can show them too, for the promotion levels with an auto promotion: a build gets a greyed medal in a dashed outline for each of those it does **not** have yet, in the branch's order of promotion levels. Hovering this medal, or focusing it with the keyboard, shows the same conditions with their state for that build, and the medal links to the promotion level.
+The branch builds view can show them too, for the promotion levels with an auto promotion: a build gets a medal for each of those it does **not** have yet, in the branch's order of promotion levels. Hovering this medal, or focusing it with the keyboard, shows the same conditions with their state for that build, and the medal links to the promotion level.
+
+The medal shows the state of the promotion for the build, which is computed whenever it is shown, never stored:
+
+| State       | When                                                                                                 | Medal                                    |
+|-------------|------------------------------------------------------------------------------------------------------|------------------------------------------|
+| **Failed**  | The last run of at least one required validation does not count as passed                           | Faded, in a red ring, with a ✕ badge     |
+| **Missing** | Anything else: a required validation has not run yet, or a required promotion is not granted         | Greyed, in a dashed outline              |
+
+The rule is the one of the auto promotion itself: only the last run of a validation counts, so a failure fixed by a later run is not a failure, and a `WARNING` run accepted by its CHML validation stamp counts as passed. Validations the promotion does not require are ignored. A required promotion which is not granted only ever makes the promotion **Missing**, even when it is itself **Failed**: a failure does not cascade. When several states apply, the first in the order of the table wins.
 
 These medals are **off by default**. The first of these levels carrying a value decides, whichever way it answers, so a branch can turn them on in a project which has them off, and the reverse:
 
@@ -87,7 +96,7 @@ Deleting the property returns to inheriting from the next level. The build page 
 
 These are the _current_ conditions and statuses. The auto promotion property is not versioned, so they explain why the build is — or is not — promoted today, not what triggered a promotion in the past. They are shown for manually granted promotions too.
 
-The GraphQL API exposes them as the `autoPromotionConditions` field of `PromotionLevel` and of `PromotionRun`, and as the `autoPromotionConditions(promotionLevelId)` field of `Build`, for any promotion level of the build's branch, granted or not.
+The GraphQL API exposes them as the `autoPromotionConditions` field of `PromotionLevel` and of `PromotionRun`, and as the `autoPromotionConditions(promotionLevelId)` field of `Build`, for any promotion level of the build's branch, granted or not. For a build, its `state` is the `NotGrantedPromotionState` of the promotion (`FAILED` or `MISSING`, null when the build has it), and each required validation says whether it `failed`. The `notGrantedPromotions` field of `Build` lists the auto-promoted levels the build does not have, with their state — empty when the branch does not show their medals.
 
 The [readiness](index.md#readiness) of a build puts these conditions together with the promotion checks, into the list of what the build still lacks to reach the promotion level.
 

@@ -313,9 +313,15 @@ export default function BranchBuilds({
                                         promotionLevels,
                                         promotionRuns: build.promotionRuns,
                                         notGrantedMedals,
-                                    }).map(({key, run, promotionLevel}) => run ?
+                                        notGrantedPromotions: build.notGrantedPromotions,
+                                    }).map(({key, run, promotionLevel, state}) => run ?
                                         <PromotionRunStep key={key} run={run}/> :
-                                        <NotGrantedPromotionStep key={key} build={build} promotionLevel={promotionLevel}/>
+                                        <NotGrantedPromotionStep
+                                            key={key}
+                                            build={build}
+                                            promotionLevel={promotionLevel}
+                                            state={state}
+                                        />
                                     )
                                 }
                             </Space>

@@ -36,6 +36,10 @@ data class AutoPromotionBuildConditions(
     val exclude: String,
     @APIDescription("Is the promotion revoked when one of its prerequisites is no longer valid?")
     val autoRevoke: Boolean,
+    @APIDescription(
+        "State of the promotion for the build when the build does not have it - null when the build has it"
+    )
+    val state: NotGrantedPromotionState?,
     @APIDescription("State of each required validation stamp for the build, in branch order")
     val validationStamps: List<AutoPromotionValidationStampCondition>,
     @APIDescription("State of each required promotion level for the build, in branch order")
@@ -50,7 +54,13 @@ data class AutoPromotionValidationStampCondition(
     val lastRun: ValidationRun?,
     @APIDescription("Does the latest run count as passed for the auto promotion?")
     val passed: Boolean,
-)
+) {
+    /**
+     * The latest run does not count as passed for the auto promotion. A validation which never ran
+     * has not failed: it is missing.
+     */
+    val failed: Boolean get() = lastRun != null && !passed
+}
 
 @APIDescription("State of a promotion level required by an auto promotion, for a build")
 data class AutoPromotionPromotionLevelCondition(

@@ -2,11 +2,18 @@ import {Space, Tag} from "antd";
 import AnnotatedDescription from "@components/common/AnnotatedDescription";
 import PromotionLevel from "@components/promotionLevels/PromotionLevel";
 import {BuildAutoPromotionConditions} from "@components/promotionLevels/AutoPromotionConditions";
+import {notGrantedPromotionState} from "@components/promotionLevels/notGrantedPromotionStates";
 
 /**
- * Title of the popover of a promotion level which a build does not have.
+ * Title of the popover of a promotion level which a build does not have, with the state of the
+ * promotion for the build - "Not granted" while it is not known.
+ *
+ * @param promotionLevel Promotion level
+ * @param state State of the promotion for the build (`NotGrantedPromotionState`), if known
  */
-export function NotGrantedPromotionLevelTitle({promotionLevel}) {
+export function NotGrantedPromotionLevelTitle({promotionLevel, state}) {
+    // A level without auto promotion has no state
+    const chip = notGrantedPromotionState(state) ?? {label: 'Not granted'}
     return (
         <Space data-testid={`promotion-level-not-granted-title-${promotionLevel.id}`}>
             <PromotionLevel
@@ -14,7 +21,9 @@ export function NotGrantedPromotionLevelTitle({promotionLevel}) {
                 displayText={true}
                 displayTooltip={false}
             />
-            <Tag>Not granted</Tag>
+            <Tag color={chip.color} data-testid={`promotion-level-not-granted-state-${promotionLevel.id}`}>
+                {chip.label}
+            </Tag>
         </Space>
     )
 }

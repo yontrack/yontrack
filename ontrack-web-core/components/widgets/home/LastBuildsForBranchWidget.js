@@ -100,6 +100,8 @@ export default function LastBuildsForBranchWidget({
                 branchId: Number(branchId),
                 offset: 0,
                 size: count,
+                // This widget draws no medal for a level not granted
+                withNotGrantedPromotions: false,
             },
             deps: [branchId, count, reloadCount],
             condition: !!branchId,

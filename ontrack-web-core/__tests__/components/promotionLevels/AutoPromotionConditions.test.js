@@ -27,7 +27,7 @@ const buildConditions = {
     autoRevoke: false,
     validationStamps: [
         {validationStamp: vs(1, 'BUILD'), passed: true, lastRun: {id: '10', lastStatus: status('PASSED', 'Passed')}},
-        {validationStamp: vs(2, 'UNIT.TESTS'), passed: false, lastRun: {id: '11', lastStatus: status('FAILED', 'Failed')}},
+        {validationStamp: vs(2, 'UNIT.TESTS'), passed: false, failed: true, lastRun: {id: '11', lastStatus: status('FAILED', 'Failed')}},
         {validationStamp: vs(3, 'INTEGRATION.TESTS'), passed: false, lastRun: null},
     ],
     promotionLevels: [
@@ -79,7 +79,7 @@ describe('the auto promotion conditions, with a build', () => {
         const conditions = {
             ...buildConditions,
             validationStamps: [
-                {validationStamp: vs(2, 'UNIT.TESTS'), passed: false, lastRun: {id: '11', lastStatus: status('FAILED', 'Failed')}},
+                {validationStamp: vs(2, 'UNIT.TESTS'), passed: false, failed: true, lastRun: {id: '11', lastStatus: status('FAILED', 'Failed')}},
             ],
             promotionLevels: [
                 {promotionLevel: pl(1, 'BRONZE'), promotionRun: {id: '20'}},
@@ -94,6 +94,13 @@ describe('the auto promotion conditions, with a build', () => {
         render(<AutoPromotionConditions conditions={buildConditions} withBuild={true}/>)
         expect(screen.getByTestId('auto-promotion-vs-link-UNIT.TESTS')).toHaveAttribute('href', '/validationRun/11')
         expect(screen.getByTestId('auto-promotion-vs-UNIT.TESTS')).toHaveTextContent('Failed')
+    })
+
+    it('says "Failed" for a stamp whose latest run does not pass, and only for it', () => {
+        render(<AutoPromotionConditions conditions={buildConditions} withBuild={true}/>)
+        expect(screen.getByTestId('auto-promotion-vs-failed-UNIT.TESTS')).toHaveTextContent('Failed')
+        expect(screen.queryByTestId('auto-promotion-vs-failed-BUILD')).toBeNull()
+        expect(screen.queryByTestId('auto-promotion-vs-failed-INTEGRATION.TESTS')).toBeNull()
     })
 
     it('says "Not run" for a stamp which never ran, without a link', () => {

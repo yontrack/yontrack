@@ -73,7 +73,12 @@ function NotGrantedPopover({build, promotionLevel, children}) {
     return (
         <Popover
             {...popover.props(autoPromotion.loaded)}
-            title={<NotGrantedPromotionLevelTitle promotionLevel={promotionLevel}/>}
+            title={
+                <NotGrantedPromotionLevelTitle
+                    promotionLevel={promotionLevel}
+                    state={autoPromotion.conditions?.state}
+                />
+            }
             content={
                 <NotGrantedPromotionLevelContent
                     promotionLevel={promotionLevel}

@@ -11,6 +11,7 @@ export const gqlBuilds = gql`
         $size: Int!,
         $filterType: String,
         $filterData: String,
+        $withNotGrantedPromotions: Boolean = true,
     ) {
         branches(id: $branchId) {
             buildsPaginated(
@@ -39,6 +40,13 @@ export const gqlBuilds = gql`
                     ${gqlAssistedChangeFields}
                     decorations {
                         ...decorationContent
+                    }
+                    # Empty when the branch does not show the medals of the levels not granted
+                    notGrantedPromotions @include(if: $withNotGrantedPromotions) {
+                        promotionLevel {
+                            id
+                        }
+                        state
                     }
                     promotionRuns(lastPerLevel: true) {
                         id

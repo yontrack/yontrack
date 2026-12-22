@@ -28,40 +28,82 @@ class AutoPromotionConditionsServiceImpl(
         if (promotionLevel.branch.id != build.branch.id) {
             throw AutoPromotionConditionsBranchMismatchException(build, promotionLevel)
         }
-        return effectivePropertyOf(promotionLevel)?.let { (property, effective) ->
-            AutoPromotionBuildConditions(
-                include = property.include,
-                exclude = property.exclude,
-                autoRevoke = property.autoRevoke,
-                validationStamps = effective.validationStamps.map { vs ->
-                    AutoPromotionValidationStampCondition(
-                        validationStamp = vs,
-                        lastRun = structureService.getValidationRunsForBuildAndValidationStamp(
-                            build = build,
-                            validationStamp = vs,
-                            offset = 0,
-                            count = 1,
-                        ).firstOrNull(),
-                        // Same rule as the auto promotion itself
-                        passed = validationRunService.isValidationRunPassedForAutoPromotion(build, vs),
-                    )
-                },
-                promotionLevels = effective.promotionLevels.map { pl ->
-                    AutoPromotionPromotionLevelCondition(
-                        promotionLevel = pl,
-                        promotionRun = structureService.getLastPromotionRunForBuildAndPromotionLevel(build, pl)
-                            .orElse(null),
-                    )
-                },
-            )
+        return effectivePropertyOf(promotionLevel)?.let { effectiveProperty ->
+            val granted = structureService.getLastPromotionRunForBuildAndPromotionLevel(build, promotionLevel).isPresent
+            buildConditions(build, effectiveProperty, granted)
         }
     }
+
+    override fun getNotGrantedPromotions(build: Build): List<NotGrantedPromotion> {
+        val branchId = build.branch.id
+        // Read once for all the levels of the branch
+        val branchValidationStamps = structureService.getValidationStampListForBranch(branchId)
+        val branchPromotionLevels = structureService.getPromotionLevelListForBranch(branchId)
+        val granted = structureService.getLastPromotionRunsForBuild(build, branchPromotionLevels).map { it.promotionLevel.id }.toSet()
+        return branchPromotionLevels
+            .filter { it.id !in granted }
+            .mapNotNull { promotionLevel ->
+                effectivePropertyOf(promotionLevel, branchValidationStamps, branchPromotionLevels)
+                    ?.let { (_, effective) ->
+                        // Only the validations decide the state: the required promotions are not read
+                        NotGrantedPromotion(
+                            promotionLevel = promotionLevel,
+                            state = NotGrantedPromotionState.of(validationStampConditions(build, effective)),
+                        )
+                    }
+            }
+    }
+
+    private fun buildConditions(
+        build: Build,
+        effectiveProperty: EffectiveProperty,
+        granted: Boolean,
+    ): AutoPromotionBuildConditions {
+        val (property, effective) = effectiveProperty
+        val validationStamps = validationStampConditions(build, effective)
+        return AutoPromotionBuildConditions(
+            include = property.include,
+            exclude = property.exclude,
+            autoRevoke = property.autoRevoke,
+            state = if (granted) null else NotGrantedPromotionState.of(validationStamps),
+            validationStamps = validationStamps,
+            promotionLevels = effective.promotionLevels.map { pl ->
+                AutoPromotionPromotionLevelCondition(
+                    promotionLevel = pl,
+                    promotionRun = structureService.getLastPromotionRunForBuildAndPromotionLevel(build, pl)
+                        .orElse(null),
+                )
+            },
+        )
+    }
+
+    private fun validationStampConditions(
+        build: Build,
+        effective: AutoPromotionEffectivePrerequisites,
+    ): List<AutoPromotionValidationStampCondition> =
+        effective.validationStamps.map { vs ->
+            AutoPromotionValidationStampCondition(
+                validationStamp = vs,
+                lastRun = structureService.getValidationRunsForBuildAndValidationStamp(
+                    build = build,
+                    validationStamp = vs,
+                    offset = 0,
+                    count = 1,
+                ).firstOrNull(),
+                // Same rule as the auto promotion itself
+                passed = validationRunService.isValidationRunPassedForAutoPromotion(build, vs),
+            )
+        }
 
     /**
      * Auto promotion property of the promotion level, with what it requires on its branch - `null`
      * when the promotion level has no auto promotion.
      */
-    private fun effectivePropertyOf(promotionLevel: PromotionLevel): EffectiveProperty? {
+    private fun effectivePropertyOf(
+        promotionLevel: PromotionLevel,
+        branchValidationStamps: List<ValidationStamp>? = null,
+        branchPromotionLevels: List<PromotionLevel>? = null,
+    ): EffectiveProperty? {
         val property = propertyService.getPropertyValue(promotionLevel, AutoPromotionPropertyType::class.java)
         if (property == null || property.isEmpty()) return null
         val branchId = promotionLevel.branch.id
@@ -69,8 +111,10 @@ class AutoPromotionConditionsServiceImpl(
             property = property,
             effective = AutoPromotionEffectivePrerequisites.of(
                 property = property,
-                branchValidationStamps = structureService.getValidationStampListForBranch(branchId),
-                branchPromotionLevels = structureService.getPromotionLevelListForBranch(branchId),
+                branchValidationStamps = branchValidationStamps
+                    ?: structureService.getValidationStampListForBranch(branchId),
+                branchPromotionLevels = branchPromotionLevels
+                    ?: structureService.getPromotionLevelListForBranch(branchId),
             ),
         )
     }

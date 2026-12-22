@@ -31,4 +31,10 @@ interface AutoPromotionConditionsService {
      * build's branch
      */
     fun getBuildConditions(build: Build, promotionLevel: PromotionLevel): AutoPromotionBuildConditions?
+
+    /**
+     * Auto-promoted levels of the build's branch which the build does not have, in branch order, with
+     * their state (#2280). A level without auto promotion is not listed.
+     */
+    fun getNotGrantedPromotions(build: Build): List<NotGrantedPromotion>
 }
