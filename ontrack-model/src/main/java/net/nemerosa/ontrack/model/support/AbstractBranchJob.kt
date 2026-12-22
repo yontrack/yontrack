@@ -9,9 +9,9 @@ abstract class AbstractBranchJob protected constructor(
     private val branch: Branch,
 ) : Job {
 
-    override fun isDisabled(): Boolean = branch.isDisabled || branch.project.isDisabled
+    override val isDisabled: Boolean get() = branch.isDisabled || branch.project.isDisabled
 
-    override fun isValid(): Boolean =
+    override val isValid: Boolean get() =
         structureService.findBranchByName(branch.project.name, branch.name).isPresent
 
 }
