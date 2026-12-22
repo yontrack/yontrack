@@ -16,6 +16,8 @@ import io.fabric8.mockwebserver.Context
 import io.fabric8.mockwebserver.MockWebServer
 import io.fabric8.mockwebserver.ServerRequest
 import io.fabric8.mockwebserver.ServerResponse
+import io.fabric8.mockwebserver.http.MockResponse
+import io.fabric8.mockwebserver.http.RecordedRequest
 import net.nemerosa.ontrack.extension.av.retry.AutoVersioningRetryableException
 import net.nemerosa.ontrack.extension.kubernetes.KubernetesConfigProperties
 import org.junit.jupiter.api.AfterEach
@@ -25,6 +27,7 @@ import org.junit.jupiter.api.Timeout
 import java.time.Duration
 import java.util.*
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -45,10 +48,24 @@ class KubernetesJobRunnerImplTest {
     private lateinit var client: KubernetesClient
     private lateinit var properties: KubernetesConfigProperties
 
+    /** How long the server waits before it deletes a Job: a slow API, as a real one can be. */
+    @Volatile
+    private var jobDeletionDelay: Duration = Duration.ZERO
+
+    /** Set once the server has deleted a Job and is about to answer. */
+    private val jobDeleted = AtomicBoolean(false)
+
     @BeforeEach
     fun before() {
         val responses = mutableMapOf<ServerRequest, Queue<ServerResponse>>()
-        server = KubernetesMockServer(Context(), MockWebServer(), responses, KubernetesMixedDispatcher(responses), false)
+        val dispatcher = object : KubernetesMixedDispatcher(responses) {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val jobDeletion = request.method == "DELETE" && request.path?.contains("/jobs/") == true
+                if (jobDeletion) Thread.sleep(jobDeletionDelay.toMillis())
+                return super.dispatch(request).also { if (jobDeletion) jobDeleted.set(true) }
+            }
+        }
+        server = KubernetesMockServer(Context(), MockWebServer(), responses, dispatcher, false)
         server.init()
         // Own client: default namespace, and no retry, so that an error of the API is seen as is
         val config = Config.empty()
@@ -374,17 +391,22 @@ class KubernetesJobRunnerImplTest {
     @Test
     fun `Interruption while polling deletes the Job and restores the interrupt flag`() {
         val order = uuid()
-        var interrupted = false
+        // A slow deletion: the runner must wait for its answer, although its thread is interrupted
+        jobDeletionDelay = Duration.ofMillis(500)
+        val interrupted = AtomicBoolean(false)
+        val deletedWhenRunEnded = AtomicBoolean(false)
         val thread = Thread {
             try {
                 runner().run(manifests(order)) { _, _ -> Thread.currentThread().interrupt() }
             } catch (_: KubernetesPostProcessingFailureException) {
-                interrupted = Thread.currentThread().isInterrupted
+                deletedWhenRunEnded.set(jobDeleted.get())
+                interrupted.set(Thread.currentThread().isInterrupted)
             }
         }
         thread.start()
         thread.join(10_000)
-        assertTrue(interrupted, "Interrupt flag restored")
+        assertTrue(interrupted.get(), "Interrupt flag restored")
+        assertTrue(deletedWhenRunEnded.get(), "The Job is deleted before the run ends")
         assertNull(client.batch().v1().jobs().inNamespace(CLIENT_NAMESPACE).withName(jobName(order)).get())
     }
 

@@ -342,13 +342,24 @@ class KubernetesJobRunnerImpl internal constructor(
             ""
         }
 
+    /**
+     * Deletes the Job, waiting for the API to answer even when the thread is interrupted - which
+     * is when it matters most. The client gives up at once on an interrupted thread, leaving the
+     * request in flight, maybe never sent: so the interrupt flag is cleared for the call, and
+     * restored after it.
+     */
     private fun deleteJobQuietly(namespace: String, jobName: String) {
+        val interrupted = Thread.interrupted()
         try {
             client.batch().v1().jobs().inNamespace(namespace).withName(jobName)
                 .withPropagationPolicy(DeletionPropagation.BACKGROUND)
                 .delete()
         } catch (e: Exception) {
             logger.warn("[kubernetes] Could not delete the Job {}/{}: {}", namespace, jobName, e.message)
+        } finally {
+            if (interrupted) {
+                Thread.currentThread().interrupt()
+            }
         }
     }
 
