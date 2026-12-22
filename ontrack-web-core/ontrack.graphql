@@ -1036,6 +1036,11 @@ type Build implements Authorizable & ProjectEntity {
   jenkinsBuildProperty: Property
   "State of this build in every slot of its project, in environment order"
   journey: [BuildSlotJourney!]!
+  "The last build before this one, on its branch and in build order, which matches a build filter. The `count` of the filter is ignored, and a `since*` criterion makes it not applicable. An empty filter gives the previous build."
+  lastBuildBefore(
+    "Build filter, applied on the branch of this build"
+    filter: StandardBuildFilter!
+  ): BuildBefore!
   "List of links."
   linkProperty: Property
   "Associates an arbitrary message (and its type) to an entity. Will be displayed as a decorator in the UI."
@@ -1191,6 +1196,16 @@ type BuildAutoVersioning {
   lastEligibleBuild: Build
   "Last auto versioning entry for this dependency."
   status: AutoVersioningAuditEntry
+}
+
+"The last build before a given one, on its branch and in build order, which matches a build filter."
+type BuildBefore {
+  "Matching build, null when none matches or when the filter cannot apply"
+  build: Build
+  "Number of builds from the matching build to the given one: 1 for the previous build. Null when there is no matching build."
+  distance: Int
+  "Why the filter cannot apply on the branch, null when it can"
+  error: String
 }
 
 "Form to create a new build filter."
@@ -6687,15 +6702,8 @@ type Query {
     "Restricts the list to the agents of this owner, given by email"
     owner: String
   ): [Account!]!
-  "Whether the AI assistant is available to the current user - enabled by the deployer, allowed by the licence, and the user holds the AssistantUse function - and which models are listed."
+  "Whether the AI assistant is available to the current user - enabled by the deployer allowed by the licence, and the user holds the AssistantUse function - and which models are listed."
   aiAssistant: AIAssistantAvailability!
-  "Gets an assistant session of the current user, null when it does not exist or belongs to somebody else - administrators included. Refused when the assistant is not available to the current user."
-  aiAssistantSession(id: String!): AIAssistantSession
-  "Assistant sessions of the current user, the most recently active first. Refused when the assistant is not available to the current user."
-  aiAssistantSessions(
-    "Only the sessions about this"
-    context: AIAssistantSessionContextInput
-  ): [AIAssistantSession!]!
   "Daily token budget of the current user: what was used today and what remains. Refused when the assistant is not available to the current user."
   aiAssistantDailyBudget: AIAssistantDailyBudget!
   "Whether a session of the current user about this was deleted after a time without activity, having had at least one message, with no session started about it since. Refused when the assistant is not available to the current user."
@@ -6703,6 +6711,13 @@ type Query {
     "What the session was about"
     context: AIAssistantSessionContextInput!
   ): Boolean!
+  "Gets an assistant session of the current user, null when it does not exist or belongs to somebody else - administrators included. Refused when the assistant is not available to the current user."
+  aiAssistantSession(id: String!): AIAssistantSession
+  "Assistant sessions of the current user, the most recently active first. Refused when the assistant is not available to the current user."
+  aiAssistantSessions(
+    "Only the sessions about this"
+    context: AIAssistantSessionContextInput
+  ): [AIAssistantSession!]!
   "Public keys of the instance, with which the endorsements of the entries of its trails are verified - empty while no key exists"
   auditTrailKeys: [AuditTrailKey!]!
   "Status of the audit trail: licence, evidence storage and instance key - requires the global settings"
@@ -10187,40 +10202,6 @@ type WidgetLayout {
   y: Int!
 }
 
-"Cap on the use of the assistant, set by the configuration"
-enum AIAssistantCap {
-  "Daily token budget of the user"
-  DAILY_BUDGET
-  "Maximum number of tokens in a turn"
-  TOKENS_PER_TURN
-  "Maximum number of tool calls in a turn"
-  TOOL_CALLS_PER_TURN
-  "Maximum number of turns of a session"
-  TURNS_PER_SESSION
-}
-
-"Whether a turn of an assistant session is being processed"
-enum AIAssistantSessionState {
-  "No turn being processed: the session waits for a message"
-  IDLE
-  "A turn is being processed, or waiting to be"
-  RUNNING
-}
-
-"Kind of a step of an assistant session"
-enum AIAssistantSessionStepKind {
-  "A cap was reached: the turn is over, the text says which cap, in words for the user"
-  CAP_REACHED
-  "The turn failed: it is over"
-  ERROR
-  "Reply of the model to one call: a text, tool calls, or both"
-  MODEL_REPLY
-  "Results of the tools called by the previous model reply"
-  TOOL_RESULTS
-  "Message of the user, the first step of a turn"
-  USER_MESSAGE
-}
-
 "Workflow"
 type Workflow {
   "Display name for the workflow"
@@ -10330,6 +10311,40 @@ type WorkflowValidation {
   error: Boolean
   "errors field"
   errors: [String!]!
+}
+
+"Cap on the use of the assistant, set by the configuration"
+enum AIAssistantCap {
+  "Daily token budget of the user"
+  DAILY_BUDGET
+  "Maximum number of tokens in a turn"
+  TOKENS_PER_TURN
+  "Maximum number of tool calls in a turn"
+  TOOL_CALLS_PER_TURN
+  "Maximum number of turns of a session"
+  TURNS_PER_SESSION
+}
+
+"Whether a turn of an assistant session is being processed"
+enum AIAssistantSessionState {
+  "No turn being processed: the session waits for a message"
+  IDLE
+  "A turn is being processed, or waiting to be"
+  RUNNING
+}
+
+"Kind of a step of an assistant session"
+enum AIAssistantSessionStepKind {
+  "A cap was reached: the turn is over, the text says which cap, in words for the user"
+  CAP_REACHED
+  "The turn failed: it is over"
+  ERROR
+  "Reply of the model to one call: a text, tool calls, or both"
+  MODEL_REPLY
+  "Results of the tools called by the previous model reply"
+  TOOL_RESULTS
+  "Message of the user, the first step of a turn"
+  USER_MESSAGE
 }
 
 "Kind of an account: a person, or a registered agent"
@@ -10894,6 +10909,12 @@ scalar JSON
 "Local Date Time"
 scalar LocalDateTime
 
+"Long signed integer"
+scalar Long
+
+"UUID"
+scalar UUID
+
 "What an assistant session is about"
 input AIAssistantSessionContextInput {
   "ID of what the session is about, within the type, at most 200 characters"
@@ -10901,12 +10922,6 @@ input AIAssistantSessionContextInput {
   "Type of what the session is about, at most 100 characters"
   type: String!
 }
-
-"Long signed integer"
-scalar Long
-
-"UUID"
-scalar UUID
 
 "Input type for the addSlotWorkflow mutation."
 input AddSlotWorkflowInput {
@@ -13307,13 +13322,6 @@ input SelectDashboardInput {
   uuid: String!
 }
 
-input SendAIAssistantMessageInput {
-  "ID of a session of the current user"
-  sessionId: String!
-  "Message of the user"
-  text: String!
-}
-
 "SemanticChangeLogTemplatingServiceConfig"
 input SemanticChangeLogTemplatingServiceConfig {
   "Loop over all qualifiers for the last level of `dependencies`, including the default one. Qualifiers at `dependencies` take precedence."
@@ -13332,6 +13340,13 @@ input SemanticChangeLogTemplatingServiceConfig {
   issues: Boolean
   "List of type=title sections"
   sections: [String!]
+}
+
+input SendAIAssistantMessageInput {
+  "ID of a session of the current user"
+  sessionId: String!
+  "Message of the user"
+  text: String!
 }
 
 "Input type for the setAutoVersioningConfigByName mutation."

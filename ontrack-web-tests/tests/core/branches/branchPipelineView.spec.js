@@ -204,6 +204,30 @@ test('range selection still reaches the change log from the pipeline view', asyn
     await changeLogPage.checkBuildTo(to)
 })
 
+test('with one build selected, the change log starts from a reference build', async ({page, ontrack}) => {
+    // from, two builds, to - the last one promoted to GOLD being the second
+    const {from, to, builds} = await provisionChangeLog(ontrack)
+    const branch = from.branch
+    const gold = await branch.createPromotionLevel("GOLD")
+    const silver = await branch.createPromotionLevel("SILVER")
+    await builds[1].promote(gold)
+
+    await login(page, ontrack)
+    const pipelinePage = new BranchPipelinePage(page, branch)
+    await pipelinePage.goTo()
+
+    await pipelinePage.selectRangeBuild(to)
+    await pipelinePage.openChangesSince()
+
+    await pipelinePage.checkChangesSinceEntry('previous', {build: builds[2], distance: 1})
+    await pipelinePage.checkChangesSinceEntry(`promotion-${gold.id}`, {build: builds[1], distance: 2})
+    await pipelinePage.checkChangesSinceEntry(`promotion-${silver.id}`, {reason: 'none before this build'})
+
+    const changeLogPage = await pipelinePage.goToChangesSince(`promotion-${gold.id}`)
+    await expect(page).toHaveURL(new RegExp(`/extension/scm/changelog\\?from=${builds[1].id}&to=${to.id}`))
+    await changeLogPage.checkBuildTo(to)
+})
+
 test('the view menu offers the pipeline view, and the choice is remembered', async ({page, ontrack}) => {
     const {branch, recent} = await branchWithAPipeline(ontrack)
 

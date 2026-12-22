@@ -25,6 +25,28 @@ In the UI, a changelog can be generated from the branch page:
 
 ![Branch changelog](changelog-branch.png)
 
+#### Changes since a reference build
+
+With **one** build selected, the _Change log_ button becomes _Changes since_, a menu of the builds the
+change log of the selected build can start from:
+
+* the **previous build**;
+* the **last build of each promotion level** of the branch - _Last GOLD_, _Last SILVER_...;
+* the **saved build filters** of the branch, under _Filters_, and _New filter…_ for a filter typed for the
+  occasion, used once and not saved.
+
+Each entry is resolved before you pick it: the most recent build **before the selected one**, on the
+same branch, which matches it, with its date and how many builds back it is. An entry with no such build
+says _none before this build_. A saved filter using a _since_ criterion cannot be used here, since its
+result depends on the head of the branch rather than on the selected build; its _count_ is ignored.
+
+There is no built-in notion of a release: a filter says what one is. For example, a filter named
+_Releases_ with _With display name_ set to `^\d+\.\d+\.\d+$` keeps the builds whose release label is a
+plain `X.Y.Z`, skipping the `-rc.N` candidates - the display name of a build is its release label when it
+has one. Saved and shared on the branch, it shows under _Filters_ for everyone.
+
+The same reference build is available through GraphQL as `Build.lastBuildBefore(filter)`.
+
 The changelog page displays several sections.
 
 * details about the changelog boundaries:

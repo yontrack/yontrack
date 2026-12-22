@@ -285,6 +285,18 @@ data class BranchSpec(
     val promotionLevels: List<PromotionLevelSpec> = emptyList(),
     val validationStamps: List<ValidationStampSpec> = emptyList(),
     val builds: List<BuildSpec> = emptyList(),
+    val buildFilters: List<BuildFilterSpec> = emptyList(),
+)
+
+/**
+ * A standard build filter saved on a branch and shared with all users - what the branch page offers
+ * in its build filter menu and in the "Changes since" menu of a selected build (#2281).
+ *
+ * @property data Criteria of the filter, as the fields of a standard build filter
+ */
+data class BuildFilterSpec(
+    val name: String,
+    val data: Map<String, Any?>,
 )
 
 /**

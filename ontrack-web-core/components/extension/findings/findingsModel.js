@@ -6,6 +6,11 @@
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import {UNKNOWN_BUILD} from "@components/extension/findings/finding/PeriodBuild";
+import {
+    singleBuildCriteria,
+    STANDARD_BUILD_FILTER_TYPE,
+    usesSinceCriterion,
+} from "@components/framework/build-filter/singleBuildFilter";
 
 dayjs.extend(utc);
 
@@ -418,55 +423,16 @@ function boundaryWaitUntil(boundary, onFixingBuild, nextPeriod, end, time) {
 }
 
 /** Type of the build filters which can set a boundary. */
-export const STANDARD_BUILD_FILTER_TYPE = 'net.nemerosa.ontrack.service.StandardBuildFilterProvider'
+export {STANDARD_BUILD_FILTER_TYPE}
 
 /** The short name of a boundary filter which is not about one promotion level. */
 const MATCHING_BUILD = 'a matching build'
-
-/** The criteria whose result moves with the head of the branch: they cannot set a boundary. */
-const SINCE_CRITERIA = [
-    'sincePromotionLevel',
-    'sinceValidationStamp',
-    'sinceValidationStampStatus',
-    'sinceProperty',
-    'sincePropertyValue',
-]
-
-const BOUNDARY_DATE_CRITERIA = ['afterDate', 'beforeDate']
-
-/** The criteria testing a single build, the only ones which can set a boundary. */
-const BOUNDARY_FILTER_CRITERIA = [
-    'withPromotionLevel',
-    'withValidationStamp',
-    'withValidationStampStatus',
-    'withProperty',
-    'withPropertyValue',
-    'linkedFrom',
-    'linkedFromPromotion',
-    'linkedTo',
-    'linkedToPromotion',
-    'withDisplayName',
-    ...BOUNDARY_DATE_CRITERIA,
-    'assisted',
-    'actor',
-]
-
-const usesSinceCriterion = (data) => SINCE_CRITERIA.some(field => !!data?.[field])
 
 /**
  * The usable criteria of the data of a build filter, always in the same order: no `count`, no `since*`,
  * no name, nothing empty, and the dates as days.
  */
-export function boundaryFilterCriteria(data) {
-    const criteria = {}
-    BOUNDARY_FILTER_CRITERIA.forEach(field => {
-        const value = data?.[field]
-        if (value !== undefined && value !== null && value !== '') {
-            criteria[field] = BOUNDARY_DATE_CRITERIA.includes(field) ? dayjs(value).format('YYYY-MM-DD') : value
-        }
-    })
-    return criteria
-}
+export const boundaryFilterCriteria = singleBuildCriteria
 
 /**
  * A boundary filter, `{name, data}`, from a value coming from outside (a permalink, the local storage).

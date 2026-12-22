@@ -1,13 +1,12 @@
-import {Button, Popover, Space, Spin, Typography} from "antd";
-import {useRouter} from "next/router";
+import {Popover, Space, Spin} from "antd";
 import BuildFilterDropdown from "@components/branches/filters/builds/BuildFilterDropdown";
 import ValidationStampFilterDropdown from "@components/branches/filters/validationStamps/ValidationStampFilterDropdown";
-import {scmChangeLogUri} from "@components/common/Links";
+import BranchChangeLogButton from "@components/branches/changelog/BranchChangeLogButton";
 import {AutoRefreshButton} from "@components/common/AutoRefresh";
 
 /**
  * The controls which act on the whole view: which builds it shows, which validations it shows, the
- * change log between two of the builds it shows, and how often it refreshes itself.
+ * change log between two of the builds it shows (or since a reference build of one of them), and how often it refreshes itself.
  *
  * THE CHANGE LOG BUTTON IS HERE ON PURPOSE. Range selection is one of the branch page's most
  * valuable features and the pipeline view is meant to become the default way to read a branch; a
@@ -36,15 +35,6 @@ export default function PipelineToolbar({
                                             loading,
                                         }) {
 
-    const router = useRouter()
-
-    const onChangeLog = () => {
-        if (scmChangeLogEnabled && rangeSelection.isComplete()) {
-            const [from, to] = rangeSelection.selection
-            router.push(scmChangeLogUri(from, to))
-        }
-    }
-
     return (
         <Space wrap data-testid="pipeline-toolbar">
             <BuildFilterDropdown
@@ -55,22 +45,7 @@ export default function PipelineToolbar({
             />
             {
                 scmChangeLogEnabled &&
-                <Popover
-                    title="Change log between two builds"
-                    content={
-                        (!rangeSelection || !rangeSelection.isComplete()) &&
-                        <Typography.Text disabled>
-                            Select two builds in order to get their change log
-                        </Typography.Text>
-                    }
-                >
-                    <Button
-                        disabled={!rangeSelection || !rangeSelection.isComplete()}
-                        onClick={onChangeLog}
-                    >
-                        <Typography.Text>Change log</Typography.Text>
-                    </Button>
-                </Popover>
+                <BranchChangeLogButton branch={branch} rangeSelection={rangeSelection}/>
             }
             <ValidationStampFilterDropdown branch={branch}/>
             {/* Shared by the content views of the branch, so it stays on across a view switch */}

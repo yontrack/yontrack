@@ -6,6 +6,7 @@ import net.nemerosa.ontrack.kdsl.connector.graphql.schema.type.AuditTrailStorage
 import net.nemerosa.ontrack.kdsl.connector.support.DefaultConnector
 import net.nemerosa.ontrack.kdsl.spec.ValidationRun
 import net.nemerosa.ontrack.kdsl.spec.changeStatus
+import net.nemerosa.ontrack.kdsl.spec.shareBuildFilter
 import net.nemerosa.ontrack.kdsl.spec.configurations.configurations
 import net.nemerosa.ontrack.kdsl.spec.delete
 import net.nemerosa.ontrack.kdsl.spec.extension.audittrail.EvidenceFile
@@ -758,6 +759,10 @@ private class KdslDemoBranch(
     }
 
     override fun markAsFavourite() = branch.favourite()
+
+    override fun shareBuildFilter(filter: BuildFilterSpec) {
+        branch.shareBuildFilter(filter.name, filter.data)
+    }
 
     override fun registerCommit(commit: CommitSpec): String {
         val repository = requireNotNull(project.scm) {

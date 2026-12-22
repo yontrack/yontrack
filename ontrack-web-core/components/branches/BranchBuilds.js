@@ -3,7 +3,6 @@ import {Button, Col, Popover, Row, Space, Spin, Typography} from "antd";
 import Table from "@components/common/table/Table";
 import {FaCheckSquare, FaEyeSlash, FaSearch, FaSquare} from "react-icons/fa";
 import RangeSelector from "@components/common/RangeSelector";
-import {useRouter} from "next/router";
 import BuildFilterDropdown from "@components/branches/filters/builds/BuildFilterDropdown";
 import ValidationStampFilterDropdown from "@components/branches/filters/validationStamps/ValidationStampFilterDropdown";
 import ValidationStampHeader from "@components/branches/ValidationStampHeader";
@@ -13,7 +12,8 @@ import {flushSync} from "react-dom";
 import ValidationGroups from "@components/validationRuns/ValidationGroups";
 import {ValidationStampFilterContext} from "@components/branches/filters/validationStamps/ValidationStampFilterContext";
 import {gql} from "graphql-request";
-import {buildUri, scmChangeLogUri} from "@components/common/Links";
+import {buildUri} from "@components/common/Links";
+import BranchChangeLogButton from "@components/branches/changelog/BranchChangeLogButton";
 import EntityNotificationsBadge from "@components/extension/notifications/EntityNotificationsBadge";
 import PromotionRunStep from "@components/promotionRuns/PromotionRunStep";
 import NotGrantedPromotionStep from "@components/branches/NotGrantedPromotionStep";
@@ -56,7 +56,6 @@ export default function BranchBuilds({
                                          onPermalinkBuildFilter,
                                      }) {
 
-    const router = useRouter()
     const vsfContext = useContext(ValidationStampFilterContext)
 
     const {data: scmChangeLogEnabled} = useQuery(
@@ -75,13 +74,6 @@ export default function BranchBuilds({
             dataFn: data => data.branch.scmBranchInfo?.changeLogs,
         }
     )
-
-    const onChangeLog = () => {
-        if (scmChangeLogEnabled && rangeSelection.isComplete()) {
-            const [from, to] = rangeSelection.selection
-            router.push(scmChangeLogUri(from, to))
-        }
-    }
 
     // The toolbar is the title of the first column, spanning the three leading ones. A sticky
     // header is a table of its own, whose columns take their widths from the body (#1932), and
@@ -234,24 +226,7 @@ export default function BranchBuilds({
                                 {/* Change log */}
                                 {
                                     scmChangeLogEnabled &&
-                                    <Popover
-                                        title="Change log between two builds"
-                                        content={
-                                            (!rangeSelection || !rangeSelection.isComplete()) &&
-                                            <Typography.Text disabled>
-                                                Select two builds in order to get their change log
-                                            </Typography.Text>
-                                        }
-                                    >
-                                        <Button
-                                            disabled={!rangeSelection || !rangeSelection.isComplete()}
-                                            onClick={onChangeLog}
-                                        >
-                                            <Space>
-                                                <Typography.Text>Change log</Typography.Text>
-                                            </Space>
-                                        </Button>
-                                    </Popover>
+                                    <BranchChangeLogButton branch={branch} rangeSelection={rangeSelection}/>
                                 }
                                 {/* VS filter */}
                                 <ValidationStampFilterDropdown

@@ -349,6 +349,11 @@ interface DemoBranch {
     fun configureScmBranch(scmBranch: String)
 
     /**
+     * Saves a standard build filter on this branch, shared with all users.
+     */
+    fun shareBuildFilter(filter: BuildFilterSpec)
+
+    /**
      * Marks this branch as a favourite of the account the seed runs as, as
      * [DemoProject.markAsFavourite] does for a project.
      */

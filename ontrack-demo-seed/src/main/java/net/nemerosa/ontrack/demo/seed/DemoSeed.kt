@@ -512,6 +512,7 @@ class DemoSeed(
         val branch = project.createBranch(spec.name, spec.description)
         spec.scmBranch?.let { branch.configureScmBranch(it) }
         if (spec.favourite) branch.markAsFavourite()
+        spec.buildFilters.forEach { branch.shareBuildFilter(it) }
         spec.promotionLevels.forEach { branch.createPromotionLevel(it.name, it.description, it.workflow) }
         spec.validationStamps.forEach { branch.createValidationStamp(it.name, it.description, it.findings, it.tests, it.chml, it.onPromotion, it.dataType) }
         spec.validationStamps.filter { it.nonAgentEvidence }.forEach { branch.restrictEvidenceToNonAgents(it.name) }

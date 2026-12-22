@@ -67,6 +67,34 @@ interface CoreBuildFilterRepository {
         propertyTypeAccessor: (String) -> PropertyType<*>,
     ): Build?
 
+    /**
+     * The last build of a branch, in build order, strictly before a given build, which matches the
+     * criteria of a filter testing a single build.
+     *
+     * As for [firstMatchingBuild], the `count` of the filter is ignored and its `since*` fields are
+     * left out.
+     *
+     * @param beforeBuildId Exclusive upper bound
+     * @return The build, `null` when none matches before the bound
+     * @throws CoreBuildFilterInvalidException When the filter is not valid
+     */
+    fun lastMatchingBuildBefore(
+        branch: Branch,
+        data: StandardBuildFilterData,
+        beforeBuildId: Int,
+        displayNameProperty: BuildDisplayNameProperty?,
+        propertyTypeAccessor: (String) -> PropertyType<*>,
+    ): Build?
+
+    /**
+     * Number of builds of a branch after a build, up to and including another one: 1 for the build
+     * right after.
+     *
+     * @param afterBuildId Exclusive lower bound
+     * @param untilBuildId Inclusive upper bound
+     */
+    fun countBuildsAfter(branch: Branch, afterBuildId: Int, untilBuildId: Int): Int
+
     fun nameFilter(
         branch: Branch,
         fromBuild: String?,

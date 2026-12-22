@@ -1,0 +1,11 @@
+query BuildLastBuildBefore($id: Int!, $filter: StandardBuildFilter!) {
+    build(id: $id) {
+        lastBuildBefore(filter: $filter) {
+            build {
+                name
+            }
+            distance
+            error
+        }
+    }
+}

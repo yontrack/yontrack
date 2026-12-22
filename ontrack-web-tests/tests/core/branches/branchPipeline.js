@@ -285,6 +285,40 @@ class BranchPipelinePage {
         }
     }
 
+    get changesSinceButton() {
+        return this.page.getByTestId('branch-change-log-since')
+    }
+
+    changesSinceEntry(key) {
+        return this.page.getByTestId(`changes-since-${key}`)
+    }
+
+    async openChangesSince() {
+        await this.changesSinceButton.click()
+        await expect(this.changesSinceEntry('previous')).toBeVisible()
+    }
+
+    /**
+     * Checks an entry of the "Changes since" dropdown: the build it resolves to and how far back it
+     * is, or the reason it has none.
+     */
+    async checkChangesSinceEntry(key, {build, distance, reason}) {
+        const entry = this.changesSinceEntry(key)
+        if (build) {
+            await expect(entry).toContainText(build.name)
+            await expect(entry).toContainText(`${distance} build${distance > 1 ? 's' : ''} back`)
+        } else {
+            await expect(entry).toContainText(reason)
+        }
+    }
+
+    async goToChangesSince(key) {
+        await this.changesSinceEntry(key).click()
+        const changeLogPage = new SCMChangeLogPage(this.page)
+        await changeLogPage.checkDisplayed()
+        return changeLogPage
+    }
+
     async goToChangeLog() {
         await this.changeLogButton.click()
         const changeLogPage = new SCMChangeLogPage(this.page)

@@ -1,0 +1,15 @@
+mutation ShareBuildFilter(
+    $branchId: Int!,
+    $name: String!,
+    $type: String!,
+    $data: JSON!,
+) {
+    shareBuildFilter(input: {
+        branchId: $branchId,
+        name: $name,
+        type: $type,
+        data: $data,
+    }) {
+        ...PayloadUserErrors
+    }
+}

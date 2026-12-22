@@ -370,6 +370,7 @@ class InMemoryDemoTarget(
                 add("  branch ${branch.name} \"${branch.description}\"")
                 if (branch.favourite) add("    favourite")
                 branch.scmBranch?.let { add("    scm branch $it") }
+                branch.buildFilters.forEach { (name, data) -> add("    build filter $name $data") }
                 branch.promotionLevels.forEach { promotionLevel ->
                     add("    promotion level $promotionLevel")
                     branch.autoPromotions[promotionLevel]?.let { add("      auto promotion $it") }
@@ -646,6 +647,8 @@ class InMemoryDemoTarget(
         val onPromotionStamps = mutableMapOf<String, OnPromotionSpec>()
         val builds = mutableListOf<InMemoryBuild>()
         var scmBranch: String? = null
+        /** The build filters shared on the branch, by name. */
+        val buildFilters = mutableMapOf<String, Map<String, Any?>>()
         val autoPromotions = mutableMapOf<String, AutoPromotionSpec>()
         val promotionDependencies = mutableMapOf<String, List<String>>()
         val previousPromotionRequired = mutableSetOf<String>()
@@ -666,6 +669,10 @@ class InMemoryDemoTarget(
 
         override fun markAsFavourite() {
             favourite = true
+        }
+
+        override fun shareBuildFilter(filter: BuildFilterSpec) {
+            buildFilters[filter.name] = filter.data
         }
 
         override fun configureScmBranch(scmBranch: String) {

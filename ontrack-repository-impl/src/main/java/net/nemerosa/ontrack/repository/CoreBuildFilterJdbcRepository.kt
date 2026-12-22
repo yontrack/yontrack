@@ -295,13 +295,7 @@ class CoreBuildFilterJdbcRepository(
         val params = mutableMapOf<String, Any?>()
         val base = buildStandardFilterQuery(
             branch,
-            data.copy(
-                sincePromotionLevel = null,
-                sinceValidationStamp = null,
-                sinceValidationStampStatus = null,
-                sinceProperty = null,
-                sincePropertyValue = null,
-            ),
+            data.withoutSinceCriteria(),
             params,
             displayNameProperty,
             propertyTypeAccessor,
@@ -334,6 +328,47 @@ class CoreBuildFilterJdbcRepository(
             loadBuilds(sql, params).firstOrNull()
         }
     }
+
+    /**
+     * In a nested transaction, for the same reason as [firstMatchingBuild].
+     */
+    @Transactional(propagation = Propagation.NESTED)
+    override fun lastMatchingBuildBefore(
+        branch: Branch,
+        data: StandardBuildFilterData,
+        beforeBuildId: Int,
+        displayNameProperty: BuildDisplayNameProperty?,
+        propertyTypeAccessor: (String) -> PropertyType<*>,
+    ): Build? {
+        val params = mutableMapOf<String, Any?>()
+        val base = buildStandardFilterQuery(
+            branch,
+            data.withoutSinceCriteria(),
+            params,
+            displayNameProperty,
+            propertyTypeAccessor,
+        )
+        params["beforeBuildId"] = beforeBuildId
+        val sql = "SELECT DISTINCT(B.ID) $base AND B.ID < :beforeBuildId ORDER BY B.ID DESC LIMIT 1"
+        return catchingInvalidRegex {
+            loadBuilds(sql, params).firstOrNull()
+        }
+    }
+
+    override fun countBuildsAfter(branch: Branch, afterBuildId: Int, untilBuildId: Int): Int =
+        namedParameterJdbcTemplate!!.queryForObject(
+            "SELECT COUNT(ID) FROM BUILDS WHERE BRANCHID = :branch AND ID > :after AND ID <= :until",
+            mapOf("branch" to branch.id(), "after" to afterBuildId, "until" to untilBuildId),
+            Int::class.java
+        ) ?: 0
+
+    private fun StandardBuildFilterData.withoutSinceCriteria() = copy(
+        sincePromotionLevel = null,
+        sinceValidationStamp = null,
+        sinceValidationStampStatus = null,
+        sinceProperty = null,
+        sincePropertyValue = null,
+    )
 
     /**
      * The fat join query defines the following columns:

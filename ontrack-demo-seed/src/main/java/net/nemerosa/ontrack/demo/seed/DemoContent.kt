@@ -1019,6 +1019,15 @@ object DemoContent {
     )
 
     /**
+     * A release is a build whose display name - its release label - is a plain `X.Y.Z`, without a
+     * `-rc.N` suffix.
+     */
+    private val releasesFilter get() = BuildFilterSpec(
+        name = "Releases",
+        data = mapOf("count" to 10, "withDisplayName" to """^\d+\.\d+\.\d+$"""),
+    )
+
+    /**
      * The main demo project: a branch that reads like a real one, with a maintenance
      * branch beside it and a history of promotions to chart.
      */
@@ -1054,6 +1063,10 @@ object DemoContent {
                 // The dependency scan on this branch only: the maintenance branch has none, and a branch
                 // which never scanned exposes nothing, so the project is resolved as a whole (#1982)
                 validationStamps = fullValidationStamps + dependencyScan + soakTest,
+                // What "Changes since" offers next to the previous build and the promotions of a
+                // selected build: from 107, the releases go back to 1.4.4, skipping the 1.4.6-rc.1
+                // which the previous build is (#2281)
+                buildFilters = listOf(releasesFilter),
                 builds = listOf(
                     BuildSpec(
                         name = "101",
@@ -1155,7 +1168,8 @@ object DemoContent {
                     ),
                     BuildSpec(
                         name = "106",
-                        release = "1.4.5",
+                        // A release candidate, which the "Releases" filter skips (#2281)
+                        release = "1.4.6-rc.1",
                         description = "Owner export as CSV.",
                         creation = DaysAgo(1),
                         validations = listOf(

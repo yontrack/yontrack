@@ -77,6 +77,8 @@ type AIAssistantAvailability {
   defaultModel: String
   "Maximum length, in characters, of a message of the user - null when the assistant is not available. A longer message is refused."
   maxMessageLength: Int
+  "Maximum number of turns of a session - null when the assistant is not available. A client warns before it is reached."
+  maxTurnsPerSession: Int
   "Models the user may choose from - empty when the assistant is not available. A user chooses only when there are several."
   models: [String!]!
 }
@@ -121,6 +123,8 @@ type AIAssistantSession {
   ): [AIAssistantSessionStep!]!
   "Total of the tokens of the calls to the model"
   totalTokens: Int!
+  "Number of turns of the session - the messages sent, the one refused by the cap on the turns included. 0 when there is none."
+  turns: Int!
 }
 
 "What an assistant session is about: a type, owned by the feature which started the session, and an ID within that type"
@@ -1028,6 +1032,11 @@ type Build implements Authorizable & ProjectEntity {
   jenkinsBuildProperty: Property
   "State of this build in every slot of its project, in environment order"
   journey: [BuildSlotJourney!]!
+  "The last build before this one, on its branch and in build order, which matches a build filter. The `count` of the filter is ignored, and a `since*` criterion makes it not applicable. An empty filter gives the previous build."
+  lastBuildBefore(
+    "Build filter, applied on the branch of this build"
+    filter: StandardBuildFilter!
+  ): BuildBefore!
   "List of links."
   linkProperty: Property
   "Associates an arbitrary message (and its type) to an entity. Will be displayed as a decorator in the UI."
@@ -1181,6 +1190,16 @@ type BuildAutoVersioning {
   lastEligibleBuild: Build
   "Last auto versioning entry for this dependency."
   status: AutoVersioningAuditEntry
+}
+
+"The last build before a given one, on its branch and in build order, which matches a build filter."
+type BuildBefore {
+  "Matching build, null when none matches or when the filter cannot apply"
+  build: Build
+  "Number of builds from the matching build to the given one: 1 for the previous build. Null when there is no matching build."
+  distance: Int
+  "Why the filter cannot apply on the branch, null when it can"
+  error: String
 }
 
 "Form to create a new build filter."
@@ -2975,13 +2994,13 @@ type Finding {
   ): FindingObservationPaginated
   "Project the finding belongs to"
   project: Project!
-  "Time the finding was resolved in its project, if it is. Null when the finding is exposed only on disabled branches."
+  "Time the finding was resolved in its project, if it is. Null when the finding is exposed only on branches which do not count: outside the branch model, or disabled."
   resolvedAt: LocalDateTime
   "Where and when the finding resolved in its project: the latest end of a period of its exposures on the branches which count, with its branch, its stamp, its run and its build. Null unless the finding is resolved in its project."
   resolvedIn: FindingSighting
   "Name of the scanner which reported the finding"
   scanner: String!
-  "State of the finding in its project, rolled up from its exposure on the branches which count: the branches matched by the branch model of the project (all of them when it has none), the disabled branches left out. Evaluated when it is read, so that an acceptance past its expiry stops counting. Null when the finding is exposed only on disabled branches."
+  "State of the finding in its project, rolled up from its exposure on the branches which count: the branches matched by the branch model of the project (all of them when it has none), the disabled branches left out. Evaluated when it is read, so that an acceptance past its expiry stops counting. Null when the finding is exposed only on branches which do not count: outside the branch model, or disabled."
   state: FindingState
   "Short description of the finding"
   title: String!
@@ -6242,7 +6261,7 @@ type Project implements Authorizable & ProjectEntity {
   disabled: Boolean!
   "Is this project a favourite of the current user?"
   favourite: Boolean
-  "Security findings of the project, by default the most severe first, then the most recently seen. The findings exposed only on disabled branches are left out, unless the filter asks for one of these branches. Empty for a user who is not granted the view of the findings of the project."
+  "Security findings of the project, by default the most severe first, then the most recently seen. The findings exposed only on branches which do not count — outside the branch model, or disabled — are left out, unless the filter asks for one of these branches. Empty for a user who is not granted the view of the findings of the project."
   findings(
     "Filter on the findings"
     filter: FindingFilter,
@@ -6669,8 +6688,15 @@ type Query {
     "Restricts the list to the agents of this owner, given by email"
     owner: String
   ): [Account!]!
-  "Whether the AI assistant is available to the current user - enabled by the deployer, allowed by the licence, and the user holds the AssistantUse function - and which models are listed."
+  "Whether the AI assistant is available to the current user - enabled by the deployer allowed by the licence, and the user holds the AssistantUse function - and which models are listed."
   aiAssistant: AIAssistantAvailability!
+  "Daily token budget of the current user: what was used today and what remains. Refused when the assistant is not available to the current user."
+  aiAssistantDailyBudget: AIAssistantDailyBudget!
+  "Whether a session of the current user about this was deleted after a time without activity, having had at least one message, with no session started about it since. Refused when the assistant is not available to the current user."
+  aiAssistantExpiredSession(
+    "What the session was about"
+    context: AIAssistantSessionContextInput!
+  ): Boolean!
   "Gets an assistant session of the current user, null when it does not exist or belongs to somebody else - administrators included. Refused when the assistant is not available to the current user."
   aiAssistantSession(id: String!): AIAssistantSession
   "Assistant sessions of the current user, the most recently active first. Refused when the assistant is not available to the current user."
@@ -6678,8 +6704,6 @@ type Query {
     "Only the sessions about this"
     context: AIAssistantSessionContextInput
   ): [AIAssistantSession!]!
-  "Daily token budget of the current user: what was used today and what remains. Refused when the assistant is not available to the current user."
-  aiAssistantDailyBudget: AIAssistantDailyBudget!
   "Public keys of the instance, with which the endorsements of the entries of its trails are verified - empty while no key exists"
   auditTrailKeys: [AuditTrailKey!]!
   "Status of the audit trail: licence, evidence storage and instance key - requires the global settings"
@@ -6855,7 +6879,7 @@ type Query {
     "ID of the finding"
     id: Int!
   ): Finding
-  "Security findings having the given external ID (a CVE, a rule ID) across all the projects, by project name. Only the projects whose findings the user is granted the view of are searched. The findings exposed only on disabled branches are left out."
+  "Security findings having the given external ID (a CVE, a rule ID) across all the projects, by project name. Only the projects whose findings the user is granted the view of are searched. The findings exposed only on branches which do not count — outside the branch model, or disabled — are left out."
   findings(
     "External ID of the findings"
     externalId: String!
@@ -7219,7 +7243,7 @@ type Query {
   ): SearchResults!
   "List of types of search results"
   searchResultTypes: [SearchResultType!]!
-  "Security findings of all the projects whose external ID contains the given text, ignoring case, one per external ID, open, accepted or resolved, ranked by the number of projects in which they are open, then by severity, the highest first, then by external ID. A blank text finds nothing. Only the projects whose findings the user is granted the view of are searched. The findings exposed only on disabled branches are left out."
+  "Security findings of all the projects whose external ID contains the given text, ignoring case, one per external ID, open, accepted or resolved, ranked by the number of projects in which they are open, then by severity, the highest first, then by external ID. A blank text finds nothing. Only the projects whose findings the user is granted the view of are searched. The findings exposed only on branches which do not count — outside the branch model, or disabled — are left out."
   searchedFindings(
     "Maximum number of findings to return, at most 100"
     size: Int = 20,
@@ -10164,40 +10188,6 @@ type WidgetLayout {
   y: Int!
 }
 
-"Cap on the use of the assistant, set by the configuration"
-enum AIAssistantCap {
-  "Daily token budget of the user"
-  DAILY_BUDGET
-  "Maximum number of tokens in a turn"
-  TOKENS_PER_TURN
-  "Maximum number of tool calls in a turn"
-  TOOL_CALLS_PER_TURN
-  "Maximum number of turns of a session"
-  TURNS_PER_SESSION
-}
-
-"Whether a turn of an assistant session is being processed"
-enum AIAssistantSessionState {
-  "No turn being processed: the session waits for a message"
-  IDLE
-  "A turn is being processed, or waiting to be"
-  RUNNING
-}
-
-"Kind of a step of an assistant session"
-enum AIAssistantSessionStepKind {
-  "A cap was reached: the turn is over, the text says which cap, in words for the user"
-  CAP_REACHED
-  "The turn failed: it is over"
-  ERROR
-  "Reply of the model to one call: a text, tool calls, or both"
-  MODEL_REPLY
-  "Results of the tools called by the previous model reply"
-  TOOL_RESULTS
-  "Message of the user, the first step of a turn"
-  USER_MESSAGE
-}
-
 "Workflow"
 type Workflow {
   "Display name for the workflow"
@@ -10307,6 +10297,40 @@ type WorkflowValidation {
   error: Boolean
   "errors field"
   errors: [String!]!
+}
+
+"Cap on the use of the assistant, set by the configuration"
+enum AIAssistantCap {
+  "Daily token budget of the user"
+  DAILY_BUDGET
+  "Maximum number of tokens in a turn"
+  TOKENS_PER_TURN
+  "Maximum number of tool calls in a turn"
+  TOOL_CALLS_PER_TURN
+  "Maximum number of turns of a session"
+  TURNS_PER_SESSION
+}
+
+"Whether a turn of an assistant session is being processed"
+enum AIAssistantSessionState {
+  "No turn being processed: the session waits for a message"
+  IDLE
+  "A turn is being processed, or waiting to be"
+  RUNNING
+}
+
+"Kind of a step of an assistant session"
+enum AIAssistantSessionStepKind {
+  "A cap was reached: the turn is over, the text says which cap, in words for the user"
+  CAP_REACHED
+  "The turn failed: it is over"
+  ERROR
+  "Reply of the model to one call: a text, tool calls, or both"
+  MODEL_REPLY
+  "Results of the tools called by the previous model reply"
+  TOOL_RESULTS
+  "Message of the user, the first step of a turn"
+  USER_MESSAGE
 }
 
 "Kind of an account: a person, or a registered agent"
@@ -10865,6 +10889,12 @@ scalar JSON
 "Local Date Time"
 scalar LocalDateTime
 
+"Long signed integer"
+scalar Long
+
+"UUID"
+scalar UUID
+
 "What an assistant session is about"
 input AIAssistantSessionContextInput {
   "ID of what the session is about, within the type, at most 200 characters"
@@ -10872,12 +10902,6 @@ input AIAssistantSessionContextInput {
   "Type of what the session is about, at most 100 characters"
   type: String!
 }
-
-"Long signed integer"
-scalar Long
-
-"UUID"
-scalar UUID
 
 "Input type for the addSlotWorkflow mutation."
 input AddSlotWorkflowInput {
@@ -13278,13 +13302,6 @@ input SelectDashboardInput {
   uuid: String!
 }
 
-input SendAIAssistantMessageInput {
-  "ID of a session of the current user"
-  sessionId: String!
-  "Message of the user"
-  text: String!
-}
-
 "SemanticChangeLogTemplatingServiceConfig"
 input SemanticChangeLogTemplatingServiceConfig {
   "Loop over all qualifiers for the last level of `dependencies`, including the default one. Qualifiers at `dependencies` take precedence."
@@ -13303,6 +13320,13 @@ input SemanticChangeLogTemplatingServiceConfig {
   issues: Boolean
   "List of type=title sections"
   sections: [String!]
+}
+
+input SendAIAssistantMessageInput {
+  "ID of a session of the current user"
+  sessionId: String!
+  "Message of the user"
+  text: String!
 }
 
 "Input type for the setAutoVersioningConfigByName mutation."
