@@ -173,6 +173,11 @@ jobs:
           # computes as `.0`.
           fetch-depth: 0
 
+      # The integration shards list their modules by hand: a module with `*IT` tests left out
+      # of all of them is never tested, silently (#2271). Fails the run here, in seconds.
+      - name: Check the integration shards
+        run: scripts/ci-integration-shards.sh
+
       # The nemerosa/ontrack-build image carried a global git identity, and the tests rely on
       # it: GitRepo.commit() runs `git commit` in a freshly `git init`ed repo, which fails
       # outright on a runner with no user.name/user.email. init.defaultBranch matches what the
@@ -883,7 +888,9 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      # Keep INTEGRATION_SHARDS at the top of this file equal to the number of legs below.
+      # Keep INTEGRATION_SHARDS at the top of this file equal to the number of legs below, and
+      # every module with `*IT` tests in exactly one leg: scripts/ci-integration-shards.sh, run by
+      # `setup`, fails the run otherwise.
       matrix:
         include:
           - shard: 1
@@ -903,6 +910,7 @@ jobs:
               ontrack-extension-casc
               ontrack-ui
               ontrack-repository-impl
+              ontrack-extension-kubernetes
           - shard: 3
             modules: >-
               ontrack-extension-general

@@ -116,3 +116,13 @@ itself. `main` now runs in three shards; nothing else changed, since
 The same reading made it four. The three shards reached 7.8 to 9.6 minutes once
 the 6.0 features landed, and with the Jest suite moved off the job they wait for,
 they were what was left of the critical path besides the build itself.
+
+### Update: the module list is checked
+
+"Hard to add without noticing" turned out to be optimistic: `ontrack-extension-kubernetes`
+shipped with two `*IT` classes in none of the `integration` legs, and they never ran on CI
+(#2271). The legs stay a hand-written list — it is still what lets them be balanced on measured
+durations — but the list is no longer trusted: `scripts/ci-integration-shards.sh`, run by the
+`setup` job, fails the run when a module holding an `*IT` source is in no leg, is in two, or when
+`INTEGRATION_SHARDS` disagrees with the number of legs. The rule is back, as a check over the
+discovered set rather than as the partition itself.
