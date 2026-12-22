@@ -108,9 +108,12 @@ class ACCHAJobStatus : AbstractACCHATestSupport() {
         stopAndWait(id)
         assertEquals("TRIGGERED", ontrackA.jobs.runNow(id), "The slow job is triggered")
         var runningOn: String? = null
+        // Quartz shows the fire before the run records its start: the progress of the run says
+        // its start, and its count of runs, are recorded (#2259)
         waitUntil(timeout = 30_000L, interval = 500L, task = "The slow job runs") {
-            runningOn = status(ontrackB).runningOn
-            runningOn != null
+            val status = status(ontrackB)
+            runningOn = status.runningOn
+            runningOn != null && status.progress == "Probe job $SLOW: running until stopped"
         }
         val on = runningOn ?: fail("Not running")
         assertTrue(on in setOf(A, B), "Running on one of the two backends: $on")

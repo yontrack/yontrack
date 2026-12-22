@@ -1,10 +1,10 @@
 package net.nemerosa.ontrack.kdsl.acceptance.tests.ha
 
 import net.nemerosa.ontrack.kdsl.acceptance.tests.ACCProperties
+import net.nemerosa.ontrack.kdsl.acceptance.tests.support.waitUntil
 import net.nemerosa.ontrack.kdsl.spec.Project
 import org.junit.jupiter.api.Test
 import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 /**
  * A project whose remote no longer exists is disabled once its indexation has failed more than
@@ -40,8 +40,12 @@ class ACCHAGitNoRemote : AbstractACCHAGitTestSupport() {
             withBackendDown(A) {
                 runIndexation(project, remote, through = ontrackB)
                 assertFalse(isDisabled(ACCProperties.HA.B.url, project), "Project still enabled after 3 failures")
-                runIndexation(project, remote, through = ontrackB)
-                assertTrue(isDisabled(ACCProperties.HA.B.url, project), "Project disabled after 4 failures")
+                // Disabling the project removes its indexation job, at once or later: the end of the
+                // run is the project disabled, not the job (#2259)
+                launchIndexation(project, through = ontrackB)
+                waitUntil(timeout = 60_000L, interval = 500L, task = "Project disabled after 4 failures") {
+                    isDisabled(ACCProperties.HA.B.url, project)
+                }
             }
         }
     }

@@ -83,10 +83,18 @@ abstract class AbstractACCHAGitTestSupport : AbstractACCHATestSupport() {
      */
     protected fun runIndexation(project: Project, remote: Remote, through: Ontrack = ontrack) {
         val runs = indexationJob(remote, through).runCount
+        launchIndexation(project, through)
+        waitForIndexationRun(remote, runs, through)
+    }
+
+    /**
+     * Launches the indexation of the project now, through a backend, without waiting for its end:
+     * for a run whose end removes the indexation job, as one disabling the project (#2259).
+     */
+    protected fun launchIndexation(project: Project, through: Ontrack = ontrack) {
         waitUntil(timeout = 30_000L, interval = 500L, task = "The indexation is launched") {
             projectSync(through, project, reset = false)
         }
-        waitForIndexationRun(remote, runs, through)
     }
 
     /**
