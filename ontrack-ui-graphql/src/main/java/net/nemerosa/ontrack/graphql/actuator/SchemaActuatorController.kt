@@ -13,7 +13,9 @@ class SchemaActuatorController(
     private val graphQlSource: GraphQlSource,
 ) {
 
-    @ReadOperation(produces = ["application/graphql-schema", "text/plain"])
+    // UTF-8 explicitly: without a charset, the schema is written in ISO-8859-1, and every character outside
+    // it - the `—` of some descriptions - becomes `?`
+    @ReadOperation(produces = ["application/graphql-schema;charset=UTF-8", "text/plain;charset=UTF-8"])
     fun schemaDsl(): String {
         val schema = graphQlSource.schema()
         val printer = SchemaPrinter(
