@@ -61,7 +61,7 @@ class GQLValidationStampScheduleFieldContributor(
             .field(
                 GraphQLFieldDefinition.newFieldDefinition()
                     .name("runsOn")
-                    .description("Which build each scheduled run validates: SAME_BUILD or LATEST_BUILD (#2284)")
+                    .description("Which build each scheduled run validates: SAME_BUILD (the build under test) or LATEST_BUILD (the latest build of the branch) (#2284)")
                     .type(GraphQLNonNull(GraphQLString))
                     .dataFetcher { env -> env.getSource<ValidationScheduleData>()!!.property.effectiveRunsOn().name }
                     .build()
@@ -69,7 +69,7 @@ class GQLValidationStampScheduleFieldContributor(
             .field(
                 GraphQLFieldDefinition.newFieldDefinition()
                     .name("triggerUrl")
-                    .description("Link to the job running the validation, to trigger it by hand (#2284)")
+                    .description("Optional link to the CI job running the validation, to start a run by hand (#2284)")
                     .type(GraphQLString)
                     .dataFetcher { env -> env.getSource<ValidationScheduleData>()!!.property.triggerUrl }
                     .build()
@@ -77,7 +77,7 @@ class GQLValidationStampScheduleFieldContributor(
             .field(
                 GraphQLFieldDefinition.newFieldDefinition()
                     .name("triggerText")
-                    .description("How to trigger the validation by hand, such as a command (#2284)")
+                    .description("Optional command to start a run by hand (#2284)")
                     .type(GraphQLString)
                     .dataFetcher { env -> env.getSource<ValidationScheduleData>()!!.property.triggerText }
                     .build()

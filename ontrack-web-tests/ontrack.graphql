@@ -9938,13 +9938,13 @@ type ValidationSchedule {
     "ID of the build"
     buildId: Int!
   ): LocalDateTime
-  "Which build each scheduled run validates: SAME_BUILD or LATEST_BUILD (#2284)"
+  "Which build each scheduled run validates: SAME_BUILD (the build under test) or LATEST_BUILD (the latest build of the branch) (#2284)"
   runsOn: String!
   "Time zone in which the cron is evaluated"
   timeZone: String!
-  "How to trigger the validation by hand, such as a command (#2284)"
+  "Optional command to start a run by hand (#2284)"
   triggerText: String
-  "Link to the job running the validation, to trigger it by hand (#2284)"
+  "Optional link to the CI job running the validation, to start a run by hand (#2284)"
   triggerUrl: String
 }
 
