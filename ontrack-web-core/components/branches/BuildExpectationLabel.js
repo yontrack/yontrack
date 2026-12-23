@@ -7,9 +7,9 @@ import {
 } from "@components/branches/validationExpectations";
 
 /**
- * Label of a build's row in the branch builds view (#2283): "In flight · 23 min" or "Stuck · 2 h 10 min",
- * timed from the creation of the build, and on hover the validations still pending and why each one is
- * expected. Nothing when the build is not waiting for any validation.
+ * Label of a build's row in the branch builds view (#2283, #2291): "Running · 12 min", "Waiting · 3 min" or
+ * "Stuck · 2 h 10 min", timed as the validations of its state are - from their start, or from the creation of
+ * the build - and on hover the validations still pending and why each one is expected. Nothing when the build is not waiting for any validation.
  *
  * @param build Build, with its `validations` and `validationExpectations`
  */

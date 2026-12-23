@@ -1,0 +1,22 @@
+mutation StartValidationRunById(
+    $buildId: Int!,
+    $validationStamp: String!,
+    $url: String,
+    $dateTime: LocalDateTime,
+) {
+    startValidationRunById(input: {
+        buildId: $buildId,
+        validationStamp: $validationStamp,
+        url: $url,
+        dateTime: $dateTime,
+    }) {
+        validationRunStart {
+            validationStamp {
+                name
+            }
+            startedAt
+            url
+        }
+        ...PayloadUserErrors
+    }
+}

@@ -53,6 +53,7 @@ const buildInstance = (branch, data) => {
     build.promote = async (promotionLevel, config) => createPromotionRun(build, promotionLevel, config)
     build.promoteWithFieldValues = async (promotionLevel, fieldValues) => createPromotionRunWithFieldValues(build, promotionLevel, fieldValues)
     build.validate = async (validationStamp, config) => createValidationRun(build, validationStamp, config)
+    build.startValidation = async (validationStamp, url) => startValidation(build, validationStamp, url)
     build.updateCreationTime = async (time) => updateBuildCreationTime(build, time)
     build.linkTo = async (other, qualifier = "") => createBuildLink(build, other, qualifier)
 
@@ -81,4 +82,28 @@ const updateBuildCreationTime = async (build, time) => {
         {id: Number(build.id), time: time.toISOString().replace('Z', '')}
     )
     return build
+}
+
+/**
+ * Reports a validation of a build as started by its pipeline (#2291).
+ */
+const startValidation = async (build, validationStamp, url) => {
+    await graphQLCallMutation(
+        build.ontrack.connection,
+        'startValidationRunById',
+        gql`
+            mutation StartValidation($buildId: Int!, $validationStamp: String!, $url: String) {
+                startValidationRunById(input: {buildId: $buildId, validationStamp: $validationStamp, url: $url}) {
+                    errors {
+                        message
+                    }
+                }
+            }
+        `,
+        {
+            buildId: Number(build.id),
+            validationStamp: validationStamp.name,
+            url,
+        }
+    )
 }

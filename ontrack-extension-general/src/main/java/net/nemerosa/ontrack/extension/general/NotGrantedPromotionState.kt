@@ -62,7 +62,11 @@ enum class NotGrantedPromotionState {
                 validationStamps.any { it.expectation == ValidationExpectationState.SUPERSEDED } -> SUPERSEDED
                 validationStamps.any { it.expectation == ValidationExpectationState.STUCK } -> BLOCKED
                 validationStamps.any { it.expectation == ValidationExpectationState.SCHEDULED } -> SCHEDULED
-                validationStamps.any { it.expectation == ValidationExpectationState.IN_FLIGHT } -> PENDING
+                // A re-run (#2291) leaves the promotion to the last run
+                validationStamps.any {
+                    it.expectation == ValidationExpectationState.WAITING ||
+                            (it.expectation == ValidationExpectationState.RUNNING && it.lastRun == null)
+                } -> PENDING
                 else -> MISSING
             }
     }

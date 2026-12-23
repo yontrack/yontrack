@@ -671,6 +671,21 @@ data class BuildSpec(
     val token: String? = null,
     val tampering: TamperingSpec? = null,
     val agent: AgentSessionSpec? = null,
+    val starts: List<ValidationStartSpec> = emptyList(),
+)
+
+/**
+ * A validation of a build reported as started by its pipeline (#2291), after the runs of the build: a
+ * start without any run of its stamp on the build is running, a start after its run is a re-run.
+ *
+ * @property validationStamp Stamp being started
+ * @property ago How long before the reset it started - after the runs of the build
+ * @property url Link to the pipeline run
+ */
+data class ValidationStartSpec(
+    val validationStamp: String,
+    val ago: java.time.Duration,
+    val url: String? = null,
 )
 
 /**

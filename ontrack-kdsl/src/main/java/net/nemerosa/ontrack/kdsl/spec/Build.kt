@@ -136,6 +136,39 @@ class Build(
         ?: throw GraphQLMissingDataException("Did not get back the created validation run")
 
     /**
+     * Reports a validation of this build as started by its pipeline, before its result (#2291). The latest
+     * start of a validation replaces the previous one.
+     *
+     * @param validationStamp Name of the validation stamp
+     * @param url Link to the pipeline run
+     * @param dateTime When the validation started, defaults to the moment of the call when null
+     * @return Start of the validation
+     */
+    fun startValidation(
+        validationStamp: String,
+        url: String? = null,
+        dateTime: LocalDateTime? = null,
+    ): ValidationRunStart = graphqlConnector.mutate(
+        StartValidationRunByIdMutation(
+            buildId = id.toInt(),
+            validationStamp = validationStamp,
+            url = Optional.presentIfNotNull(url),
+            dateTime = Optional.presentIfNotNull(dateTime),
+        )
+    ) {
+        it?.startValidationRunById?.payloadUserErrors?.convert()
+    }
+        ?.checkData { it.startValidationRunById?.validationRunStart }
+        ?.let {
+            ValidationRunStart(
+                validationStamp = it.validationStamp.name ?: validationStamp,
+                startedAt = it.startedAt,
+                url = it.url,
+            )
+        }
+        ?: throw GraphQLMissingDataException("Did not get back the start of the validation")
+
+    /**
      * Gets the list of validation runs for this build and a given validation stamp name (can be a regular expression).
      *
      * @param validationStamp Validation stamp name (can be a regular expression).

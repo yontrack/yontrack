@@ -55,8 +55,8 @@ const checkBuildConditions = async (popover, {buildRun}) => {
     await expect(conditions.getByTestId('auto-promotion-vs-UNIT.TESTS')).toContainText('Failed')
     await expect(conditions.getByTestId('auto-promotion-vs-failed-UNIT.TESTS')).toHaveText('Failed')
     await expect(conditions.getByTestId('auto-promotion-vs-failed-BUILD')).toHaveCount(0)
-    // Never ran, required and on the latest build: in flight (#2283)
-    await expect(conditions.getByTestId('auto-promotion-vs-INTEGRATION.TESTS')).toContainText('In flight')
+    // Never ran, required and on the latest build: waiting (#2283, #2291)
+    await expect(conditions.getByTestId('auto-promotion-vs-INTEGRATION.TESTS')).toContainText('Waiting')
     // Not required
     await expect(conditions.getByTestId('auto-promotion-vs-SECURITY.SCAN')).toHaveCount(0)
     // Granted
@@ -258,7 +258,7 @@ test('the medals and the validations of the branch builds view are aligned, gran
         'validation failed': page.locator('[data-status="FAILED"]').first(),
         'validation not run': page.locator('[data-status="NONE"]').first(),
         // INTEGRATION.TESTS, required by SILVER (#2283)
-        'validation in flight': page.locator('.ot-validation-expectation').first(),
+        'validation waiting': page.locator('.ot-validation-expectation').first(),
     }
     const centers = {}
     for (const [name, medal] of Object.entries(medals)) {

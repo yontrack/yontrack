@@ -103,9 +103,16 @@ object DemoContent {
 
     /**
      * A feature branch of [SERVICE] whose latest build is waiting for [INTEGRATION_TESTS], which never
-     * reported: the validation is stuck and SILVER, which requires it, blocked (#2283).
+     * reported: the validation is stuck and SILVER, which requires it, blocked (#2283). Its pipelines report
+     * when they start a validation (#2291): the security scan of the latest build is running, and the one of
+     * the build before, which failed, is being re-run.
      */
     const val STUCK_BRANCH = "feature-visit-reminders"
+
+    /**
+     * Link to the pipeline run given with the starts of [STUCK_BRANCH] (#2291).
+     */
+    const val STARTED_SCAN_URL = "https://ci.example.com/petclinic/feature-visit-reminders/scan"
 
     /**
      * A feature branch of [SERVICE] whose performance tests, [NIGHTLY_PERF], only run in the nightly job, on
@@ -1369,7 +1376,7 @@ object DemoContent {
                 name = STUCK_BRANCH,
                 description = "Reminders of the next visit, by e-mail. Its integration environment is down.",
                 promotionLevels = listOf(bronze, silverAuto),
-                validationStamps = listOf(buildStamp, unitTests, integrationTests),
+                validationStamps = listOf(buildStamp, unitTests, integrationTests, securityScan),
                 builds = (1..6).map { n ->
                     BuildSpec(
                         name = "$n",
@@ -1380,7 +1387,18 @@ object DemoContent {
                             ValidationSpec(BUILD, PASSED),
                             ValidationSpec(UNIT_TESTS, PASSED),
                             ValidationSpec(INTEGRATION_TESTS, PASSED),
-                        ),
+                        ) + if (n == 6) {
+                            // #2291 - the scan failed on a timeout of the registry, and is being re-run:
+                            // the cell keeps the failure, with a running marker. Not required by SILVER.
+                            listOf(ValidationSpec(SECURITY_SCAN, FAILED, "Timeout while pulling the image."))
+                        } else {
+                            emptyList()
+                        },
+                        starts = if (n == 6) {
+                            listOf(ValidationStartSpec(SECURITY_SCAN, Duration.ofMinutes(5), STARTED_SCAN_URL))
+                        } else {
+                            emptyList()
+                        },
                     )
                 } + BuildSpec(
                     name = "7",
@@ -1391,6 +1409,9 @@ object DemoContent {
                         ValidationSpec(BUILD, PASSED),
                         ValidationSpec(UNIT_TESTS, PASSED),
                     ),
+                    // #2291 - its security scan is running: one earlier build only ran it, too few to
+                    // learn a limit from, so that it stays running whenever the demo is looked at
+                    starts = listOf(ValidationStartSpec(SECURITY_SCAN, Duration.ofMinutes(10), STARTED_SCAN_URL)),
                 ),
             ),
         ),

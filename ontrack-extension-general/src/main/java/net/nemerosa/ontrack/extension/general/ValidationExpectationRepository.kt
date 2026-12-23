@@ -22,4 +22,13 @@ interface ValidationExpectationRepository {
      * @return Times of the runs per validation stamp ID, then per build ID
      */
     fun getRunTimes(branchId: Int, fromBuildId: Int): Map<Int, Map<Int, ValidationRunTimes>>
+
+    /**
+     * For the starts of the validations of the builds of a branch (#2291), from a given build on, the creation
+     * of the first run of the stamp on the build after the start - in one query for all the stamps.
+     *
+     * @return Creation of the first run after the start, per validation stamp ID, then per build ID - starts
+     * without any run after them are not indexed
+     */
+    fun getRunTimesAfterStarts(branchId: Int, fromBuildId: Int): Map<Int, Map<Int, java.time.LocalDateTime>>
 }

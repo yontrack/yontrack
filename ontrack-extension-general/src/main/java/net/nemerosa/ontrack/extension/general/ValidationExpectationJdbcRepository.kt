@@ -4,6 +4,7 @@ import net.nemerosa.ontrack.common.Time
 import net.nemerosa.ontrack.repository.support.AbstractJdbcRepository
 import org.springframework.jdbc.core.RowCallbackHandler
 import org.springframework.stereotype.Repository
+import java.time.LocalDateTime
 import javax.sql.DataSource
 
 @Repository
@@ -49,6 +50,35 @@ class ValidationExpectationJdbcRepository(
                         first = Time.fromStorage(rs.getString("FIRST_RUN"))!!,
                         last = Time.fromStorage(rs.getString("LAST_RUN"))!!,
                     )
+            },
+        )
+        return index
+    }
+
+    override fun getRunTimesAfterStarts(branchId: Int, fromBuildId: Int): Map<Int, Map<Int, LocalDateTime>> {
+        val index = mutableMapOf<Int, MutableMap<Int, LocalDateTime>>()
+        // Times are stored in a sortable format
+        @Suppress("SqlResolve")
+        namedParameterJdbcTemplate.query(
+            """
+                SELECT S.VALIDATION_STAMP_ID, S.BUILD_ID, MIN(F.CREATED) AS REPORTED
+                FROM VALIDATION_RUN_STARTS S
+                INNER JOIN BUILDS B ON B.ID = S.BUILD_ID
+                INNER JOIN VALIDATION_RUNS VR ON VR.BUILDID = S.BUILD_ID AND VR.VALIDATIONSTAMPID = S.VALIDATION_STAMP_ID
+                INNER JOIN LATERAL (
+                    SELECT MIN(VRS.CREATION) AS CREATED
+                    FROM VALIDATION_RUN_STATUSES VRS
+                    WHERE VRS.VALIDATIONRUNID = VR.ID
+                ) F ON TRUE
+                WHERE B.BRANCHID = :branchId
+                AND B.ID >= :fromBuildId
+                AND F.CREATED >= S.CREATION
+                GROUP BY S.VALIDATION_STAMP_ID, S.BUILD_ID
+            """.trimIndent(),
+            params("branchId", branchId).addValue("fromBuildId", fromBuildId),
+            RowCallbackHandler { rs ->
+                index.getOrPut(rs.getInt("VALIDATION_STAMP_ID")) { mutableMapOf() }[rs.getInt("BUILD_ID")] =
+                    Time.fromStorage(rs.getString("REPORTED"))!!
             },
         )
         return index

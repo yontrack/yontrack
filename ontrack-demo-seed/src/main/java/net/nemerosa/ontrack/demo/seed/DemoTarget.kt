@@ -553,6 +553,11 @@ interface DemoBuild {
     fun validateWithTests(run: TestRunSpec, at: LocalDateTime)
 
     /**
+     * Reports a validation of this build as started by its pipeline, at [at] (#2291).
+     */
+    fun startValidation(validationStamp: String, at: LocalDateTime, url: String?)
+
+    /**
      * Records that this build uses [build], under a [qualifier] when it uses several builds of the
      * same project.
      */

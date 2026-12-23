@@ -600,8 +600,9 @@ button.ot-validation-stamp-filter-edition {
 
 /**
  * A validation a build is expected to get and which has not reported (#2283), the size of a compact
- * status icon. In flight: a static dashed blue circle - no animation, a running validation cannot be told
- * from a waiting one. Stuck: an amber ring with an hourglass, which carries the meaning without the colour.
+ * status icon. Running, reported as started by its pipeline (#2291): a blue ring with a turning arc. Waiting:
+ * a static dashed blue circle. Stuck: an amber ring with an hourglass, which carries the meaning without the
+ * colour.
  */
 .ot-validation-expectation {
     display: inline-flex;
@@ -614,8 +615,59 @@ button.ot-validation-stamp-filter-edition {
     vertical-align: middle;
 }
 
-.ot-validation-expectation-in-flight {
+/* Waiting: expected, not started and not reported (#2283) */
+.ot-validation-expectation-waiting {
     border: 2px dashed var(--ot-border-in-flight);
+}
+
+/*
+ * Running: reported as started by its pipeline (#2291). A faint solid ring, with an arc of it turning;
+ * the arc stands still when the user prefers reduced motion (WCAG 2.3.3), the solid ring still telling
+ * running from the dashed circle of waiting.
+ */
+.ot-validation-expectation-running {
+    position: relative;
+    border: 2px solid color-mix(in srgb, var(--ot-border-in-flight) 35%, transparent);
+}
+
+.ot-validation-expectation-running::after {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    border-top-color: var(--ot-border-in-flight);
+    border-right-color: var(--ot-border-in-flight);
+    animation: ot-validation-expectation-turn 1.2s linear infinite;
+}
+
+@keyframes ot-validation-expectation-turn {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ot-validation-expectation-running::after {
+        animation: none;
+    }
+}
+
+/* Running marker on the status of a validation being re-run (#2291) */
+.ot-validation-expectation-running-badge {
+    position: absolute;
+    bottom: -6px;
+    right: -8px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--ot-border-in-flight);
+    color: #ffffff;
+    font-size: 7px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
 }
 
 .ot-validation-expectation-stuck {

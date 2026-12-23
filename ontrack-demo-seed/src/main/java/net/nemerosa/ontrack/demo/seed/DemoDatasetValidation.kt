@@ -410,6 +410,12 @@ fun DemoDataset.validate() {
                                 "is promoted to $promotionLevel, which the branch does not declare."
                     }
                 }
+                build.starts.forEach { start ->
+                    if (start.validationStamp !in validationStamps) {
+                        problems += "Build ${build.name} of ${project.name}/${branch.name} " +
+                                "starts ${start.validationStamp}, which the branch does not declare."
+                    }
+                }
                 build.validations.forEach { validation ->
                     if (validation.validationStamp !in validationStamps) {
                         problems += "Build ${build.name} of ${project.name}/${branch.name} " +

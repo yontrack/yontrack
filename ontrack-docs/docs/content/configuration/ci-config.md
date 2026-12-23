@@ -420,7 +420,7 @@ The `schedule` alias sets the
 of a validation which runs on the **build under test**, like a soak test every 15 minutes on the build deployed on
 the canary. On the branch page, its cell then counts the earlier warnings and failures, and its hover card shows the
 run history and the next expected run. After two missed scheduled runs, it is
-[stuck](../concepts/branch-views/index.md#in-flight-and-stuck-validations). Yontrack does not pick the build: the job
+[stuck](../concepts/branch-views/index.md#running-waiting-and-stuck-validations). Yontrack does not pick the build: the job
 posts each run to the build it tests, and when the runs move to a newer build - a new build promoted to the canary,
 say - Yontrack follows them and stops watching the old one.
 

@@ -10,8 +10,11 @@ import kotlin.math.ceil
  */
 @APIDescription("State of a validation which a build is expected to get and which has not reported")
 enum class ValidationExpectationState {
-    @APIDescription("Expected and not reported yet, within the limit learned from the history of the stamp")
-    IN_FLIGHT,
+    @APIDescription("Reported as started by its pipeline and not reported yet, within its limit - also a re-run, started after the last run of the stamp on the build (#2291)")
+    RUNNING,
+
+    @APIDescription("Expected, not started and not reported yet, within the limit learned from the history of the stamp")
+    WAITING,
 
     @APIDescription("Expected and not reported beyond its limit: the one learned from the history of the stamp, the missed runs of a continuous stamp, or a scheduled run which has not reported (see the stuck reason)")
     STUCK,
@@ -37,6 +40,32 @@ enum class ValidationExpectationStuckReason {
     @APIDescription("A stamp which only runs on a schedule, on the latest build of the branch, whose scheduled run has not reported (#2284)")
     SCHEDULED_RUN_MISSED,
 }
+
+/**
+ * Which rule gave the limit of a validation (#2291).
+ */
+@APIDescription("Which rule gave the limit of an expected validation")
+enum class ValidationExpectationLimitFrom {
+    @APIDescription("Learned from the time between the starts and the runs of the stamp, timed from the start (#2291)")
+    START,
+
+    @APIDescription("Learned from the time between the creation of the builds and the runs of the stamp, timed from the creation of the build (#2283)")
+    BUILD,
+}
+
+/**
+ * Start of a validation, reported by its pipeline (#2291).
+ *
+ * @property startedAt When it started
+ * @property url Link to the pipeline run, if any
+ * @property reportedAt Creation of the first run of the stamp on the build after the start, `null` when it has
+ * none yet - or when not read, the first run then counting when it is after the start
+ */
+data class ValidationStartTime(
+    val startedAt: LocalDateTime,
+    val url: String? = null,
+    val reportedAt: LocalDateTime? = null,
+)
 
 /**
  * A build of the history of a branch.
@@ -83,14 +112,15 @@ data class ExpectedStamp(
 }
 
 /**
- * A validation a build is expected to get, and which has not reported (in flight or stuck).
+ * A validation a build is expected to get, and which has not reported (running, waiting or stuck).
  *
  * @property validationStampId ID of the validation stamp
- * @property state In flight, stuck, scheduled or superseded
+ * @property state Running, waiting, stuck, scheduled or superseded
  * @property requiredBy Names of the auto-promoted levels requiring the stamp - empty when only the history expects it
  * @property historyRuns Number of the preceding builds of the history having a run of the stamp
  * @property historyBuilds Number of the preceding builds of the history (at most [ValidationExpectations.HISTORY_SIZE])
- * @property elapsedMinutes Minutes since the build's creation
+ * @property elapsedMinutes Minutes since the build's creation - since the start when [limitFrom] is
+ * [ValidationExpectationLimitFrom.START] or for a [rerun]
  * @property limitMinutes Limit learned from the history, in minutes - `null` when not enough builds. For a
  * stamp scheduled on the latest build, the limit after its [scheduledRun]
  * @property limitBuilds Number of builds the limit (or the typical duration) is learned from
@@ -108,6 +138,10 @@ data class ExpectedStamp(
  * @property supersededByBuildName Name of [supersededByBuildId]
  * @property lastRunBuildId For a stamp scheduled on the latest build and waiting on the latest build, the latest
  * build having a run of it
+ * @property startedAt When the pipeline reported the validation as started, `null` when it did not (#2291)
+ * @property startUrl Link to the pipeline run given with the start
+ * @property rerun A start after the last run of the stamp on the build: the cell keeps the last run
+ * @property limitFrom Which rule gave [limitMinutes] - `null` for a stamp scheduled on the latest build
  */
 data class ValidationExpectation(
     val validationStampId: Int,
@@ -127,6 +161,10 @@ data class ValidationExpectation(
     val supersededByBuildId: Int? = null,
     val supersededByBuildName: String? = null,
     val lastRunBuildId: Int? = null,
+    val startedAt: LocalDateTime? = null,
+    val startUrl: String? = null,
+    val rerun: Boolean = false,
+    val limitFrom: ValidationExpectationLimitFrom? = null,
 )
 
 /**
@@ -187,6 +225,7 @@ object ValidationExpectations {
      * @param builds Latest builds of the branch, in any order (at most [TRACKED_BUILDS] are used)
      * @param runs Times of the runs, per validation stamp ID, then per build ID
      * @param stamps Validation stamps of the branch
+     * @param starts Starts reported by the pipelines (#2291), per validation stamp ID, then per build ID
      * @return Expected validations per build ID - builds without any are not indexed
      */
     fun compute(
@@ -194,12 +233,16 @@ object ValidationExpectations {
         builds: List<ValidationHistoryBuild>,
         runs: Map<Int, Map<Int, ValidationRunTimes>>,
         stamps: List<ExpectedStamp>,
+        starts: Map<Int, Map<Int, ValidationStartTime>> = emptyMap(),
     ): Map<Int, List<ValidationExpectation>> {
         val newestFirst = builds.sortedByDescending { it.id }.take(TRACKED_BUILDS)
         val creations = newestFirst.associate { it.id to it.creation }
         // Limits per stamp, learned once
         val limits = stamps.associate { stamp ->
             stamp.id to learnLimit(runs[stamp.id] ?: emptyMap(), creations)
+        }
+        val startLimits = stamps.associate { stamp ->
+            stamp.id to learnStartLimit(runs[stamp.id] ?: emptyMap(), starts[stamp.id] ?: emptyMap(), creations)
         }
         // Typical durations of the stamps scheduled on the latest build, learned once
         val durations = stamps.filter { it.scheduledOnLatestBuild }.associate { stamp ->
@@ -218,7 +261,16 @@ object ValidationExpectations {
                 else if (newer.any { it.id in stampRuns }) {
                     null
                 } else {
-                    expectation(now, build, stamp, stampRuns, preceding, limits.getValue(stamp.id))
+                    expectation(
+                        now = now,
+                        build = build,
+                        stamp = stamp,
+                        stampRuns = stampRuns,
+                        start = starts[stamp.id]?.get(build.id),
+                        preceding = preceding,
+                        limit = limits.getValue(stamp.id),
+                        startLimit = startLimits.getValue(stamp.id),
+                    )
                 }
             }
             if (expectations.isNotEmpty()) {
@@ -233,11 +285,34 @@ object ValidationExpectations {
         build: ValidationHistoryBuild,
         stamp: ExpectedStamp,
         stampRuns: Map<Int, ValidationRunTimes>,
+        start: ValidationStartTime?,
         preceding: List<ValidationHistoryBuild>,
         limit: LearnedLimit,
+        startLimit: LearnedLimit,
     ): ValidationExpectation? {
         val historyRuns = preceding.count { it.id in stampRuns }
-        val elapsedMinutes = Duration.between(build.creation, now).toMinutes().coerceAtLeast(0)
+        val run = stampRuns[build.id]
+        // A start counts only when the stamp has not reported since
+        val activeStart = start?.takeIf { run == null || it.startedAt.isAfter(run.last) }
+        val rerun = run != null && activeStart != null
+        // With enough started builds, the limit and the clock come from the start - else from the creation of
+        // the build, but a re-run, long after the creation of its build, keeps its clock from its start
+        val limitFrom = if (activeStart != null && startLimit.minutes != null) {
+            ValidationExpectationLimitFrom.START
+        } else {
+            ValidationExpectationLimitFrom.BUILD
+        }
+        val actualLimit = when {
+            limitFrom == ValidationExpectationLimitFrom.START -> startLimit
+            rerun -> LearnedLimit(minutes = null, builds = startLimit.builds)
+            else -> limit
+        }
+        val clockFrom = if (activeStart != null && (limitFrom == ValidationExpectationLimitFrom.START || rerun)) {
+            activeStart.startedAt
+        } else {
+            build.creation
+        }
+        val elapsedMinutes = Duration.between(clockFrom, now).toMinutes().coerceAtLeast(0)
         fun expectation(state: ValidationExpectationState, missed: Int? = null, next: LocalDateTime? = null) =
             ValidationExpectation(
                 validationStampId = stamp.id,
@@ -246,32 +321,41 @@ object ValidationExpectations {
                 historyRuns = historyRuns,
                 historyBuilds = preceding.size,
                 elapsedMinutes = elapsedMinutes,
-                limitMinutes = limit.minutes,
-                limitBuilds = limit.builds,
+                limitMinutes = actualLimit.minutes,
+                limitBuilds = actualLimit.builds,
                 missedScheduledRuns = missed,
                 nextExpectedRun = next,
+                startedAt = activeStart?.startedAt,
+                startUrl = activeStart?.url,
+                rerun = rerun,
+                limitFrom = limitFrom,
             )
 
-        val run = stampRuns[build.id]
-        return if (run != null) {
-            // Reported: only a continuous stamp can still be stuck
-            val schedule = stamp.schedule ?: return null
+        val schedule = stamp.schedule
+        if (run != null && schedule != null) {
+            // Reported continuous stamp: stuck by its missed runs only, running when re-started
             val missed = missedScheduledRuns(schedule, run.last, now)
-            if (missed >= MISSED_SCHEDULED_RUNS) {
+            return if (missed >= MISSED_SCHEDULED_RUNS) {
                 expectation(ValidationExpectationState.STUCK, missed, schedule.nextAfter(run.last))
                     .copy(stuckReason = ValidationExpectationStuckReason.MISSED_SCHEDULED_RUNS)
+            } else if (rerun) {
+                expectation(ValidationExpectationState.RUNNING)
             } else {
                 null
             }
-        } else {
-            val expectedByHistory = preceding.isNotEmpty() && historyRuns >= HISTORY_RATIO * preceding.size
-            when {
-                stamp.requiredBy.isEmpty() && !expectedByHistory -> null
-                limit.minutes != null && elapsedMinutes > limit.minutes ->
-                    expectation(ValidationExpectationState.STUCK).copy(stuckReason = ValidationExpectationStuckReason.LIMIT)
+        }
+        if (run != null && !rerun) {
+            // Reported
+            return null
+        }
+        val expectedByHistory = preceding.isNotEmpty() && historyRuns >= HISTORY_RATIO * preceding.size
+        return when {
+            activeStart == null && stamp.requiredBy.isEmpty() && !expectedByHistory -> null
+            actualLimit.minutes != null && elapsedMinutes > actualLimit.minutes ->
+                expectation(ValidationExpectationState.STUCK).copy(stuckReason = ValidationExpectationStuckReason.LIMIT)
 
-                else -> expectation(ValidationExpectationState.IN_FLIGHT)
-            }
+            activeStart != null -> expectation(ValidationExpectationState.RUNNING)
+            else -> expectation(ValidationExpectationState.WAITING)
         }
     }
 
@@ -413,6 +497,35 @@ object ValidationExpectations {
             .map { (buildId, times) ->
                 Duration.between(creations.getValue(buildId), times.first).toSeconds().coerceAtLeast(0)
             }
+        return limitOf(durations)
+    }
+
+    /**
+     * Limit learned from the latest builds having a start and a run of the stamp after it (#2291): 1.5 × the
+     * p95 of the time between the start and the first run after it, at least 15 min.
+     */
+    private fun learnStartLimit(
+        stampRuns: Map<Int, ValidationRunTimes>,
+        stampStarts: Map<Int, ValidationStartTime>,
+        creations: Map<Int, LocalDateTime>,
+    ): LearnedLimit {
+        val durations = stampStarts.entries
+            .filter { it.key in creations }
+            .sortedByDescending { it.key }
+            .mapNotNull { (buildId, start) ->
+                val reported = start.reportedAt
+                    ?: stampRuns[buildId]?.first?.takeIf { !it.isBefore(start.startedAt) }
+                reported?.let { Duration.between(start.startedAt, it).toSeconds() }
+            }
+            .take(HISTORY_SIZE)
+        return limitOf(durations)
+    }
+
+    /**
+     * 1.5 × the p95 of the durations (in seconds), at least 15 min - no limit with fewer than
+     * [LIMIT_MIN_BUILDS] durations.
+     */
+    private fun limitOf(durations: List<Long>): LearnedLimit {
         if (durations.size < LIMIT_MIN_BUILDS) {
             return LearnedLimit(minutes = null, builds = durations.size)
         }

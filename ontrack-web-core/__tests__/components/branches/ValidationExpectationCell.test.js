@@ -67,7 +67,7 @@ const validationStamp = {id: 10, name: 'security-scan', image: false, descriptio
 
 const expectation = {
     validationStampId: 10,
-    state: 'IN_FLIGHT',
+    state: 'WAITING',
     requiredBy: ['SILVER'],
     historyRuns: 6,
     historyBuilds: 7,
@@ -107,10 +107,10 @@ afterEach(() => {
 
 describe('an expected validation which has not reported', () => {
 
-    it('is drawn in flight, without an hourglass', () => {
+    it('is drawn waiting, without an hourglass', () => {
         renderCell(buildWith([expectation]))
-        const cell = screen.getByRole('img', {name: 'security-scan: in flight'})
-        expect(cell).toHaveAttribute('data-testid', 'validation-expectation-in_flight-1-10')
+        const cell = screen.getByRole('img', {name: 'security-scan: waiting'})
+        expect(cell).toHaveAttribute('data-testid', 'validation-expectation-waiting-1-10')
         expect(screen.queryByTestId('validation-expectation-hourglass-1-10')).not.toBeInTheDocument()
     })
 
@@ -133,14 +133,84 @@ describe('an expected validation which has not reported', () => {
 
     it('says when no limit is learned yet', () => {
         renderCell(buildWith([{...expectation, limitMinutes: null, limitBuilds: 2}]))
-        fireEvent.mouseEnter(screen.getByRole('img', {name: 'security-scan: in flight'}))
+        fireEvent.mouseEnter(screen.getByRole('img', {name: 'security-scan: waiting'}))
         elapse()
         expect(screen.getByTestId('validation-run-cell-card-state')).toHaveTextContent('No limit yet (fewer than 5 builds)')
     })
 
     it('is drawn as a plain cell when not expected', () => {
         renderCell(buildWith([]))
-        expect(screen.queryByRole('img', {name: /in flight|stuck/})).not.toBeInTheDocument()
+        expect(screen.queryByRole('img', {name: /waiting|running|stuck/})).not.toBeInTheDocument()
+    })
+})
+
+describe('a validation reported as started by its pipeline (#2291)', () => {
+
+    const running = {
+        ...expectation,
+        state: 'RUNNING',
+        requiredBy: [],
+        historyRuns: 0,
+        historyBuilds: 0,
+        elapsedMinutes: 12,
+        limitMinutes: 30,
+        limitBuilds: 8,
+        limitFrom: 'START',
+        startedAt: '2026-12-22T11:48:00',
+        startUrl: 'https://ci.example.com/run/1',
+        rerun: false,
+    }
+
+    it('is drawn running, and says since when, its limit and where the pipeline run is', () => {
+        renderCell(buildWith([running]))
+        const cell = screen.getByRole('img', {name: 'security-scan: running'})
+        expect(cell).toHaveAttribute('data-testid', 'validation-expectation-running-1-10')
+        expect(cell).toHaveClass('ot-validation-expectation-running')
+        fireEvent.mouseEnter(cell)
+        elapse()
+        const state = screen.getByTestId('validation-run-cell-card-state')
+        expect(state).toHaveTextContent('Running')
+        expect(state).toHaveTextContent('Started by its pipeline')
+        expect(state).toHaveTextContent('Running for 12 min, since its start')
+        expect(state).toHaveTextContent('Limit 30 min, learned from 8 started builds')
+        expect(screen.getByRole('link', {name: 'Open the pipeline run'})).toHaveAttribute('href', 'https://ci.example.com/run/1')
+    })
+
+    it('times a running validation from the creation of the build when the limit comes from there', () => {
+        renderCell(buildWith([{...running, limitFrom: 'BUILD', limitMinutes: null, limitBuilds: 2, elapsedMinutes: 40, startUrl: null}]))
+        fireEvent.mouseEnter(screen.getByRole('img', {name: 'security-scan: running'}))
+        elapse()
+        const state = screen.getByTestId('validation-run-cell-card-state')
+        expect(state).toHaveTextContent('Running for 40 min, since the creation of the build')
+        expect(screen.queryByRole('link', {name: 'Open the pipeline run'})).not.toBeInTheDocument()
+    })
+
+    it('says a started validation which is stuck has had no result, rather than running', () => {
+        renderCell(buildWith([{...running, state: 'STUCK', stuckReason: 'LIMIT', elapsedMinutes: 45}]))
+        fireEvent.mouseEnter(screen.getByRole('img', {name: 'security-scan: stuck'}))
+        elapse()
+        const state = screen.getByTestId('validation-run-cell-card-state')
+        expect(state).toHaveTextContent('No result for 45 min, since its start')
+        expect(state).not.toHaveTextContent('Running for')
+    })
+
+    it('keeps the status of a re-run, with a running marker, and says it is re-running', () => {
+        const run = {
+            id: 42,
+            runInfo: null,
+            lastStatus: {
+                creation: {time: '2026-12-22T10:00:00Z', user: 'admin'},
+                description: null,
+                statusID: {id: 'FAILED', name: 'Failed'},
+            },
+        }
+        renderCell(buildWith([{...running, rerun: true}], [run]))
+        const trigger = screen.getByRole('button', {name: 'security-scan — Failed, re-running'})
+        expect(screen.getByTestId('validation-expectation-running-badge-1-10')).toBeInTheDocument()
+        fireEvent.mouseEnter(trigger)
+        elapse()
+        const state = screen.getByTestId('validation-run-cell-card-state')
+        expect(state).toHaveTextContent('Re-running since')
     })
 })
 

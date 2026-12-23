@@ -12,10 +12,13 @@ class NotGrantedPromotionStateTest {
 
     private fun notRun() = AutoPromotionValidationStampCondition(mockk<ValidationStamp>(), lastRun = null, passed = false)
     private fun failed() = AutoPromotionValidationStampCondition(mockk<ValidationStamp>(), mockk<ValidationRun>(), passed = false)
-    private fun inFlight() = AutoPromotionValidationStampCondition(mockk<ValidationStamp>(), lastRun = null, passed = false, expectation = ValidationExpectationState.IN_FLIGHT)
+    private fun inFlight() = AutoPromotionValidationStampCondition(mockk<ValidationStamp>(), lastRun = null, passed = false, expectation = ValidationExpectationState.WAITING)
     private fun stuck() = AutoPromotionValidationStampCondition(mockk<ValidationStamp>(), lastRun = null, passed = false, expectation = ValidationExpectationState.STUCK)
     private fun scheduled() = AutoPromotionValidationStampCondition(mockk<ValidationStamp>(), lastRun = null, passed = false, expectation = ValidationExpectationState.SCHEDULED)
     private fun superseded() = AutoPromotionValidationStampCondition(mockk<ValidationStamp>(), lastRun = null, passed = false, expectation = ValidationExpectationState.SUPERSEDED)
+    private fun running() = AutoPromotionValidationStampCondition(mockk<ValidationStamp>(), lastRun = null, passed = false, expectation = ValidationExpectationState.RUNNING)
+    private fun rerunningPassed() = AutoPromotionValidationStampCondition(mockk<ValidationStamp>(), mockk<ValidationRun>(), passed = true, expectation = ValidationExpectationState.RUNNING)
+    private fun rerunningFailed() = AutoPromotionValidationStampCondition(mockk<ValidationStamp>(), mockk<ValidationRun>(), passed = false, expectation = ValidationExpectationState.RUNNING)
     private fun passed() = AutoPromotionValidationStampCondition(mockk<ValidationStamp>(), mockk<ValidationRun>(), passed = true)
 
     @Test
@@ -111,5 +114,16 @@ class NotGrantedPromotionStateTest {
     @Test
     fun `Failed wins over superseded`() {
         assertEquals(NotGrantedPromotionState.FAILED, NotGrantedPromotionState.of(listOf(superseded(), failed())))
+    }
+
+    @Test
+    fun `A running validation without any run makes the promotion pending`() {
+        assertEquals(NotGrantedPromotionState.PENDING, NotGrantedPromotionState.of(listOf(running(), notRun())))
+    }
+
+    @Test
+    fun `A re-run leaves the promotion to the last run`() {
+        assertEquals(NotGrantedPromotionState.MISSING, NotGrantedPromotionState.of(listOf(rerunningPassed(), notRun())))
+        assertEquals(NotGrantedPromotionState.FAILED, NotGrantedPromotionState.of(listOf(rerunningFailed(), notRun())))
     }
 }

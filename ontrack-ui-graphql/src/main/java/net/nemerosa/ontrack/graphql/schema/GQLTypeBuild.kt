@@ -38,6 +38,8 @@ class GQLTypeBuild(
     private val validationStampService: ValidationStampService,
     private val projectLabelManagementService: ProjectLabelManagementService,
     private val eventQueryService: EventQueryService,
+    private val validationRunStartService: ValidationRunStartService,
+    private val validationRunStart: GQLTypeValidationRunStart,
     creation: GQLTypeCreation,
     projectEntityFieldContributors: List<GQLProjectEntityFieldContributor>,
     freeTextAnnotatorContributors: List<FreeTextAnnotatorContributor>,
@@ -348,6 +350,16 @@ class GQLTypeBuild(
                     .description("Run info associated with this build")
                     .type(runInfo.typeRef)
                     .runInfoFetcher<Build> { entity -> runInfoService.getRunInfo(entity) }
+            }
+            // Starts of validations (#2291)
+            .field {
+                it.name("validationStarts")
+                    .description("Starts of the validations of this build, reported by their pipelines - one per validation stamp, the latest, kept once its run reports")
+                    .type(listType(validationRunStart.typeRef))
+                    .dataFetcher { env ->
+                        val build: Build = env.getSource()!!
+                        validationRunStartService.getValidationRunStarts(build)
+                    }
             }
             // Previous build
             .field {

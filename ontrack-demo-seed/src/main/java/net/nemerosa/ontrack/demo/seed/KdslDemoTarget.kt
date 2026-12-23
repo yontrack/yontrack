@@ -1042,6 +1042,10 @@ private class KdslDemoBuild(val build: Build, private val admin: Ontrack) : Demo
         )
     }
 
+    override fun startValidation(validationStamp: String, at: LocalDateTime, url: String?) {
+        build.startValidation(validationStamp, url = url, dateTime = at)
+    }
+
     /**
      * Polls the property, as the account the seed runs as: the server writes it in the background
      * once the commit property is set, `UNKNOWN` for the first build of a branch.

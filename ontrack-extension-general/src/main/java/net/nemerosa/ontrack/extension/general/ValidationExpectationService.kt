@@ -5,12 +5,12 @@ import net.nemerosa.ontrack.model.structure.Build
 
 /**
  * Validations which the builds of a branch are expected to get, and which have not reported (#2283):
- * in flight or stuck. Computed when asked for, never stored.
+ * running, waiting or stuck. Computed when asked for, never stored.
  */
 interface ValidationExpectationService {
 
     /**
-     * Expected validations of the tracked builds of a branch, in two queries for the whole branch.
+     * Expected validations of the tracked builds of a branch, in three queries for the whole branch.
      */
     fun getBranchExpectations(branch: Branch): BranchValidationExpectations
 }
@@ -29,8 +29,9 @@ data class BranchValidationExpectations(
     fun forBuild(build: Build): List<ValidationExpectation> = byBuild[build.id()] ?: emptyList()
 
     /**
-     * State of the validation of a stamp for a build, `null` when it is not expected.
+     * State of the validation of a stamp for a build, as the promotions read it: `null` when it is not
+     * expected, or when it is a re-run (#2291) - the promotions follow the last run.
      */
     fun stateOf(build: Build, validationStampId: Int): ValidationExpectationState? =
-        forBuild(build).firstOrNull { it.validationStampId == validationStampId }?.state
+        forBuild(build).firstOrNull { it.validationStampId == validationStampId && !it.rerun }?.state
 }

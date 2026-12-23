@@ -11,7 +11,10 @@ import ValidationRunHistoryDialog, {
 import {earlierCounts, earlierCountsText} from "@components/branches/validationRunHistory";
 import {BUCKET_COLORS} from "@components/branches/ValidationRunCellHistory";
 import {EXPECTATION_DISPLAY, expectationOf} from "@components/branches/validationExpectations";
-import ValidationExpectationIcon, {ValidationExpectationStuckBadge} from "@components/branches/ValidationExpectationIcon";
+import ValidationExpectationIcon, {
+    ValidationExpectationRunningBadge,
+    ValidationExpectationStuckBadge
+} from "@components/branches/ValidationExpectationIcon";
 import ValidationExpectationCellCard from "@components/branches/ValidationExpectationCellCard";
 
 /**
@@ -64,7 +67,8 @@ export default function ValidationRunCell({build, validationStamp, onChange}) {
     const label = run ?
         `${validationStamp.name} \u2014 ${run.lastStatus.statusID.name}` +
         `${earlierText ? `, ${earlierText}` : ''}` +
-        `${expectation?.state === 'STUCK' ? ', stuck' : ''}` :
+        `${expectation?.state === 'STUCK' ? ', stuck' : ''}` +
+        `${expectation?.state === 'RUNNING' ? ', re-running' : ''}` :
         undefined
 
     const historyDialog = useValidationRunHistoryDialog()
@@ -167,6 +171,13 @@ export default function ValidationRunCell({build, validationStamp, onChange}) {
                                 color={BUCKET_COLORS.failed}
                                 corner="right"
                                 testId={`validation-run-cell-badge-failed-${build.id}-${validationStamp.id}`}
+                            />
+                        }
+                        {
+                            // A re-run (#2291): the status of the last run, with a running marker
+                            expectation?.state === 'RUNNING' &&
+                            <ValidationExpectationRunningBadge
+                                testId={`validation-expectation-running-badge-${build.id}-${validationStamp.id}`}
                             />
                         }
                         {

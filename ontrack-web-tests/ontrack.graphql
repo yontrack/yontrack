@@ -931,7 +931,7 @@ type BranchFindingsSummary {
   acceptedCount: Int!
   "Whether a finding has ever been exposed on this branch, resolved or not. A scan which reports nothing leaves no exposure."
   hasExposures: Boolean!
-  "Findings open on this branch ? exposed there for one of its validation stamps at least ? by maximum severity, every severity present, the most severe first"
+  "Findings open on this branch — exposed there for one of its validation stamps at least — by maximum severity, every severity present, the most severe first"
   open: [FindingSeverityCount!]!
   "Number of findings open on this branch"
   openCount: Int!
@@ -1162,6 +1162,8 @@ type Build implements Authorizable & ProjectEntity {
     "Validation stamp to filter upon"
     validationStamp: String
   ): ValidationRunPaginated
+  "Starts of the validations of this build, reported by their pipelines - one per validation stamp, the latest, kept once its run reports"
+  validationStarts: [ValidationRunStart!]!
   "Validations per validation stamp"
   validations(
     "Offset for the page"
@@ -3044,7 +3046,7 @@ type FindingAcceptedSpan {
   to: LocalDateTime
 }
 
-"How long a security finding has been exposed on a set of branches: its longest ongoing period on one branch for one stamp, and the length of its last exposure episode ? the union of its periods, which merge when they overlap or touch."
+"How long a security finding has been exposed on a set of branches: its longest ongoing period on one branch for one stamp, and the length of its last exposure episode — the union of its periods, which merge when they overlap or touch."
 type FindingExposedFor {
   "Whether the exposure of the longest ongoing period is accepted"
   accepted: Boolean!
@@ -3234,7 +3236,7 @@ type FindingsBranchSummary {
   branch: Branch!
   "Whether this branch counts for the state of the findings of the project: matched by the branch model of the project"
   counting: Boolean!
-  "Findings open on this branch ? exposed there for one of its validation stamps at least ? by maximum severity, every severity present, the most severe first"
+  "Findings open on this branch — exposed there for one of its validation stamps at least — by maximum severity, every severity present, the most severe first"
   open: [FindingSeverityCount!]!
   "Number of findings open on this branch"
   openCount: Int!
@@ -5101,7 +5103,7 @@ type Mutation {
     "Input for the mutation"
     input: MapGroupInput
   ): MapGroupPayload
-  "Deletes a mock SCM repository and everything it holds. The mock SCM keeps its repositories on the bean, where they outlive the entities pointing at them, and derives a commit id from the position of the commit on its branch ? so anything registering the same commits twice starts here."
+  "Deletes a mock SCM repository and everything it holds. The mock SCM keeps its repositories on the bean, where they outlive the entities pointing at them, and derives a commit id from the position of the commit on its branch — so anything registering the same commits twice starts here."
   mockScmDeleteRepository(
     "Input for the mutation"
     input: MockScmDeleteRepositoryInput
@@ -5824,6 +5826,16 @@ type Mutation {
     "Input for the mutation"
     input: StartSlotPipelineDeploymentInput
   ): StartSlotPipelineDeploymentPayload
+  "Reports a validation of a build, identified by its name, as started by its pipeline. The latest start of a validation replaces the previous one."
+  startValidationRun(
+    "Input for the mutation"
+    input: StartValidationRunInput
+  ): StartValidationRunPayload
+  "Reports a validation of a build, identified by its ID, as started by its pipeline. The latest start of a validation replaces the previous one."
+  startValidationRunById(
+    "Input for the mutation"
+    input: StartValidationRunByIdInput
+  ): StartValidationRunByIdPayload
   "Stops a job, on whichever replica it runs"
   stopJob(id: Int!): JobActionResult!
   "Stopping a running workflow. Does not do anything if already stopped."
@@ -9281,6 +9293,22 @@ type StartSlotPipelinePayload implements Payload {
   pipeline: SlotPipeline
 }
 
+"Output type for the startValidationRunById mutation."
+type StartValidationRunByIdPayload implements Payload {
+  "List of errors"
+  errors: [UserError]
+  "Start of the validation"
+  validationRunStart: ValidationRunStart
+}
+
+"Output type for the startValidationRun mutation."
+type StartValidationRunPayload implements Payload {
+  "List of errors"
+  errors: [UserError]
+  "Start of the validation"
+  validationRunStart: ValidationRunStart
+}
+
 "StepIngestionConfigValidation"
 type StepIngestionConfigValidation {
   "Description for the validation stamp"
@@ -9768,9 +9796,9 @@ type ValidationDataTypeDescriptor {
   id: String
 }
 
-"Validation which a build is expected to get and which has not reported (in flight, stuck, scheduled or superseded)"
+"Validation which a build is expected to get and which has not reported (running, waiting, stuck, scheduled or superseded)"
 type ValidationExpectation {
-  "Minutes since the creation of the build"
+  "Minutes since the creation of the build - since the start of the validation when limitFrom is START, or for a re-run"
   elapsedMinutes: Int
   "Number of the preceding builds looked at (at most 20)"
   historyBuilds: Int
@@ -9780,7 +9808,9 @@ type ValidationExpectation {
   lastRun: ValidationRun
   "Number of builds the limit is learned from"
   limitBuilds: Int
-  "Limit after which the validation is stuck, in minutes, learned from the history of the stamp - null when fewer than 5 builds have a run of it"
+  "Which rule gave the limit: learned from the starts (START) or from the creation of the builds (BUILD) - null for a validation which only runs on a schedule, on the latest build"
+  limitFrom: ValidationExpectationLimitFrom
+  "Limit after which the validation is stuck, in minutes, learned from the history of the stamp (limitFrom says how) - null when fewer than 5 builds have a run of it"
   limitMinutes: Int
   "For a validation stamp with a schedule which already ran on the build, the number of scheduled runs missed since its last run - null otherwise"
   missedScheduledRuns: Int
@@ -9790,9 +9820,15 @@ type ValidationExpectation {
   nextRun: LocalDateTime
   "Names of the auto-promoted levels requiring the validation stamp - empty when only the history expects it"
   requiredBy: [String!]!
+  "A re-run: a start after the last run of the validation stamp on the build, whose result the cell keeps"
+  rerun: Boolean
   "For a validation stamp which only runs on a schedule, on the latest build of the branch: the scheduled run the build waits for, the first fire time of the schedule after the creation of the build"
   scheduledRun: LocalDateTime
-  "In flight, stuck, scheduled or superseded"
+  "Link to the pipeline run, given with the start"
+  startUrl: String
+  "When the pipeline reported the validation as started - null when it did not, or when the stamp reported since"
+  startedAt: LocalDateTime
+  "Running, waiting, stuck, scheduled or superseded"
   state: ValidationExpectationState!
   "Why the validation is stuck - null when it is not"
   stuckReason: ValidationExpectationStuckReason
@@ -9887,6 +9923,20 @@ type ValidationRunPaginated {
   pageInfo: PageInfo
   "Items in the current page"
   pageItems: [ValidationRun!]!
+}
+
+"Start of a validation of a build, reported by its pipeline before its result"
+type ValidationRunStart {
+  "ID of the build"
+  buildId: Int
+  "When the validation started, and who reported it"
+  creation: Signature!
+  "When the validation started"
+  startedAt: LocalDateTime!
+  "Link to the pipeline run, if any"
+  url: String
+  "Validation stamp which is started"
+  validationStamp: ValidationStamp!
 }
 
 type ValidationRunStatus implements Authorizable {
@@ -10848,12 +10898,19 @@ enum TrailVerificationProblemType {
   UNKNOWN_KEY
 }
 
+"Which rule gave the limit of an expected validation"
+enum ValidationExpectationLimitFrom {
+  BUILD
+  START
+}
+
 "State of a validation which a build is expected to get and which has not reported"
 enum ValidationExpectationState {
-  IN_FLIGHT
+  RUNNING
   SCHEDULED
   STUCK
   SUPERSEDED
+  WAITING
 }
 
 "Why a validation is stuck"
@@ -11833,9 +11890,9 @@ input DeleteBuildGitLabPipelineRunPropertyInput {
 input DeleteBuildLinksInput {
   "ID of the build from which links must be deleted"
   fromBuild: Int!
-  "Name of the target project ? if null, links to all projects are deleted"
+  "Name of the target project — if null, links to all projects are deleted"
   project: String
-  "Qualifier to match ? if null, links with any qualifier are deleted"
+  "Qualifier to match — if null, links with any qualifier are deleted"
   qualifier: String
 }
 
@@ -14857,6 +14914,34 @@ input StartSlotPipelineInput {
   skipWorkflows: Boolean
   "slotId field"
   slotId: String!
+}
+
+"Input type for the startValidationRunById mutation."
+input StartValidationRunByIdInput {
+  "Build ID"
+  buildId: Int!
+  "When the validation started - now by default"
+  dateTime: LocalDateTime
+  "Link to the pipeline run"
+  url: String
+  "Validation stamp name"
+  validationStamp: String!
+}
+
+"Input type for the startValidationRun mutation."
+input StartValidationRunInput {
+  "Branch name"
+  branch: String!
+  "Build name"
+  build: String!
+  "When the validation started - now by default"
+  dateTime: LocalDateTime
+  "Project name"
+  project: String!
+  "Link to the pipeline run"
+  url: String
+  "Validation stamp name"
+  validationStamp: String!
 }
 
 "Input type for the stopWorkflow mutation."

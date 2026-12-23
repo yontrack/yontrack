@@ -6,7 +6,7 @@ import {
     rowExpectationSummary,
 } from "@components/branches/validationExpectations";
 
-const inFlight = {validationStampId: 10, state: 'IN_FLIGHT', elapsedMinutes: 23, requiredBy: ['SILVER'], historyRuns: 0, historyBuilds: 0}
+const inFlight = {validationStampId: 10, state: 'WAITING', elapsedMinutes: 23, requiredBy: ['SILVER'], historyRuns: 0, historyBuilds: 0}
 const stuck = {validationStampId: 11, state: 'STUCK', elapsedMinutes: 130, requiredBy: [], historyRuns: 18, historyBuilds: 20}
 
 describe('validationExpectations', () => {
@@ -32,15 +32,15 @@ describe('validationExpectations', () => {
         expect(rowExpectationSummary({})).toBeNull()
     })
 
-    test('the row label is in flight when nothing is stuck', () => {
+    test('the row label is waiting when nothing is stuck nor running', () => {
         expect(rowExpectationSummary({validationExpectations: [inFlight]})).toEqual({
-            state: 'IN_FLIGHT',
-            label: 'In flight · 23 min',
+            state: 'WAITING',
+            label: 'Waiting · 23 min',
             expectations: [inFlight],
         })
     })
 
-    test('stuck wins over in flight in the row label, timed from the creation of the build', () => {
+    test('stuck wins over waiting in the row label, timed from the creation of the build', () => {
         const summary = rowExpectationSummary({validationExpectations: [inFlight, {...stuck, elapsedMinutes: 23}]})
         expect(summary.state).toBe('STUCK')
         expect(summary.label).toBe('Stuck · 23 min')
@@ -58,8 +58,8 @@ describe('validationExpectations', () => {
         const superseded = {...scheduled, state: 'SUPERSEDED'}
         expect(rowExpectationSummary({validationExpectations: [scheduled, superseded]})).toBeNull()
         expect(rowExpectationSummary({validationExpectations: [scheduled, inFlight]})).toEqual({
-            state: 'IN_FLIGHT',
-            label: 'In flight · 23 min',
+            state: 'WAITING',
+            label: 'Waiting · 23 min',
             expectations: [inFlight],
         })
     })
@@ -69,5 +69,22 @@ describe('validationExpectations', () => {
         expect(isScheduledOnLatestBuild({validationSchedule: {runsOn: 'SAME_BUILD'}})).toBe(false)
         expect(isScheduledOnLatestBuild({validationSchedule: null})).toBe(false)
         expect(isScheduledOnLatestBuild({})).toBe(false)
+    })
+
+    test('running wins over waiting in the row label, and stuck over both (#2291)', () => {
+        const running = {...inFlight, validationStampId: 12, state: 'RUNNING', elapsedMinutes: 12}
+        expect(rowExpectationSummary({validationExpectations: [inFlight, running]})).toEqual({
+            state: 'RUNNING',
+            label: 'Running · 12 min',
+            expectations: [inFlight, running],
+        })
+        expect(rowExpectationSummary({validationExpectations: [running, stuck]}).state).toBe('STUCK')
+    })
+
+    test('a validation started by its pipeline says so (#2291)', () => {
+        expect(expectationReasonText({...inFlight, requiredBy: [], startedAt: '2026-12-22T11:48:00'}))
+            .toBe('Started by its pipeline')
+        expect(expectationReasonText({...inFlight, startedAt: '2026-12-22T11:48:00'}))
+            .toBe('Required by SILVER · started by its pipeline')
     })
 })

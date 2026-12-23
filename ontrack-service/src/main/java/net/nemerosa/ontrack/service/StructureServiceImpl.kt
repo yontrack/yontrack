@@ -43,6 +43,7 @@ class StructureServiceImpl(
     private val validationRunStatusService: ValidationRunStatusService,
     private val validationDataTypeService: ValidationDataTypeService,
     private val structureRepository: StructureRepository,
+    private val validationRunStartRepository: ValidationRunStartRepository,
     private val projectRepository: ProjectRepository,
     private val branchRepository: BranchRepository,
     private val buildLinkRepository: BuildLinkRepository,
@@ -1373,6 +1374,15 @@ class StructureServiceImpl(
         }
         // Posted before the deletion, so that listeners can still read the run
         eventPostService.post(eventFactory.deleteValidationRun(validationRun))
+        // The start which led to the run goes with it (#2291), else it would show the validation running
+        // again; a start after the run - a re-run on its way - stays
+        validationRun.validationRunStatuses.minOfOrNull { it.signature.time }?.let { created ->
+            validationRunStartRepository.deleteValidationRunStartNotAfter(
+                buildId = validationRun.build.id(),
+                validationStampId = validationRun.validationStamp.id(),
+                time = created,
+            )
+        }
         return structureRepository.deleteValidationRun(validationRun.id)
     }
 

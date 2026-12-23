@@ -1,0 +1,11 @@
+query BuildValidationExpectations($buildId: Int!) {
+    build(id: $buildId) {
+        validationExpectations {
+            validationStampId
+            state
+            startedAt
+            startUrl
+            rerun
+        }
+    }
+}

@@ -707,6 +707,10 @@ class DemoSeed(
                 )
             }
             if (!promotionsFirst) promote()
+            // Starts reported by the pipelines (#2291), after the runs: shortly before the reset
+            buildSpec.starts.forEach { start ->
+                build.startValidation(start.validationStamp, now.minus(start.ago), start.url)
+            }
             // Repeated runs (#2278): after the ladder, the series ending shortly before the reset
             buildSpec.repeatedRuns.forEach { repeated ->
                 val count = repeated.statuses.size.toLong()

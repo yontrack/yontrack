@@ -58,30 +58,43 @@ It is the view to use when the build list itself is the subject - looking for a 
 comparing validation results across many builds, or selecting two builds for a
 [change log](../../integrations/changelogs/changelogs.md).
 
-### In-flight and stuck validations
+### Running, waiting and stuck validations
 
 A build is often still waiting for some of its validations. The Builds view says so: a validation which
-the build is **expected** to get, and which has not reported, is **in flight** - a dashed blue circle - and
-**stuck** - an amber ring with an hourglass - once it is late beyond what its history allows. The row of
-such a build carries a label, _In flight · 23 min_ or _Stuck · 2 h 10 min_, timed from the creation of
-the build, and hovering it lists the validations still pending and why each one is expected. The hover
-card of the cell says the same, with how long the build has been waiting and the limit.
+the build is **expected** to get, and which has not reported, is
 
-Nothing tells Yontrack that a validation has started, so all of this is **inferred**, and computed when the
-page asks for it - never stored, and never alerted on:
+* **running** - a blue ring with a turning arc, still when the browser asks for reduced motion - when its
+  pipeline [reported it as started](#reporting-a-validation-as-started);
+* **waiting** - a dashed blue circle - otherwise;
+* **stuck** - an amber ring with an hourglass - once it is late beyond what its history allows.
 
-* a validation is **expected** when it is required by an [auto promotion](../model/auto-promotion.md) of
-  the branch, or when it ran on at least 80 % of the last 20 builds before this one;
+The row of such a build carries a label, _Running · 12 min_, _Waiting · 3 min_ or _Stuck · 2 h 10 min_ -
+stuck winning over running, and running over waiting - and hovering it lists the validations still pending
+and why each one is expected. The hover card of the cell says the same, with how long the validation has
+been running or waiting, the limit, and a link to the pipeline run when the start gave one.
+
+All of this is computed when the page asks for it - never stored, and never alerted on:
+
+* a validation is **expected** when its pipeline reported it as started, when it is required by an
+  [auto promotion](../model/auto-promotion.md) of the branch, or when it ran on at least 80 % of the last
+  20 builds before this one;
 * it stops being expected as soon as a **newer build** of the branch has a run of it, whatever its
   status: the pipeline has moved on. A newer build without such a run does not change anything - its
   own tests may still be running;
-* it is **stuck** when the time since the creation of the build exceeds a **limit learned** from the last
-  20 builds having a run of it: 1.5 × the 95th percentile of the time between the creation of a build
-  and its first run, and at least 15 minutes. With fewer than 5 such builds, there is no limit yet: the
-  validation can be in flight, never stuck;
+* it is **stuck** when it exceeds a **limit learned** from its history: 1.5 × the 95th percentile of the
+  durations, and at least 15 minutes. For a started validation, the durations are those between the
+  starts and the runs, over the last 20 builds having both, and the time is counted from the start. Without
+  5 such builds, or for a validation which was not started, the durations are those between the creation
+  of the builds and their first run, over the last 20 builds having a run of it, and the time is counted
+  from the creation of the build. With fewer than 5 such builds, there is no limit yet: the validation can
+  be running or waiting, never stuck;
 * a validation with a [schedule](../../configuration/ci-config.md#validations) which already ran on the
   build is stuck after **2 missed scheduled runs** - two fire times of its cron passed since its last run;
 * only the latest 40 builds of a branch are looked at.
+
+A validation started again after its run - a **re-run** of a failed job, say - keeps the status of its last
+run, with a small running marker, and its hover card says since when it is re-running. Its promotions are
+unchanged: they follow the last run.
 
 A scheduled validation on the build under test - a soak test on the canary, say - follows its runs: when they move
 to a newer build, the older build stops being expected - and can no longer be stuck.
@@ -92,10 +105,48 @@ A promotion which requires such a validation shows it too - **Pending** or **Blo
 [Seeing the conditions](../model/auto-promotion.md#seeing-the-conditions).
 
 The GraphQL API exposes this as the `validationExpectations` field of `Build`: for each validation stamp,
-its `state` (`IN_FLIGHT` or `STUCK`), the promotions requiring it (`requiredBy`), how often it ran before
-(`historyRuns` of `historyBuilds`), the minutes since the creation of the build (`elapsedMinutes`), the
-learned limit (`limitMinutes`, null without enough history, from `limitBuilds` builds) and, for a scheduled
+its `state` (`RUNNING`, `WAITING` or `STUCK`), the promotions requiring it (`requiredBy`), how often it ran
+before (`historyRuns` of `historyBuilds`), its start (`startedAt` and `startUrl`, null when it was not
+started) and whether it is a `rerun`, the minutes it has been running or waiting (`elapsedMinutes`), the
+learned limit (`limitMinutes`, null without enough history, from `limitBuilds` builds, learned from the
+starts or from the creation of the builds as `limitFrom` says: `START` or `BUILD`) and, for a scheduled
 validation, the `missedScheduledRuns`.
+
+### Reporting a validation as started
+
+A validation run only exists once it reports its result. To tell Yontrack that a validation has started -
+and so that the Builds view shows it running, and times it from its start - a pipeline calls the
+`startValidationRun` GraphQL mutation (the build by its project, branch and name) or `startValidationRunById`
+(the build by its ID) when the validation begins:
+
+```graphql
+mutation {
+  startValidationRun(input: {
+    project: "petclinic",
+    branch: "main",
+    build: "42",
+    validationStamp: "INTEGRATION.TESTS",
+    url: "https://ci.example.com/petclinic/main/42"
+  }) {
+    validationRunStart { startedAt }
+    errors { message }
+  }
+}
+```
+
+* the validation stamp is found, or created, as for a validation run, and the same authorization is needed;
+* the `url` - optional - is the link to the pipeline run, shown in the hover card of the cell;
+* `dateTime` - optional - sets when the validation started, now by default. A start is a re-run only when it
+  is after the last run of the stamp on the build: leave `dateTime` out unless the clock of the pipeline is
+  that of Yontrack;
+* the `url` must be an `http` or `https` URL, of at most 500 characters;
+* there is one start per build and validation stamp: a new one - a retry, a re-run - replaces it. It is
+  kept once the run reports, as the history the limit is learned from, and goes with its build;
+* the KDSL has `build.startValidation(validationStamp, url)`, and `Build.validationStarts` lists the starts
+  of a build.
+
+There is no signal for a cancelled validation: a pipeline which cancels it reports a validation run with the
+`INTERRUPTED` status. Otherwise, the stuck rule above, or a run on a newer build, releases it.
 
 ### Validations which only run on a schedule
 
@@ -117,7 +168,7 @@ says so (`runsOn: LATEST_BUILD`), and the Builds view then reads them differentl
   names the newer build which got the run. Before the validation has any run, older builds are left alone;
 * a run, whenever it reports, shows its result instead.
 
-Such a validation is never [in flight](#in-flight-and-stuck-validations), and does not count in the row label:
+Such a validation is never [running or waiting](#running-waiting-and-stuck-validations), and does not count in the row label:
 the rules of promotions and history do not apply to it. A promotion requiring it is **Scheduled** or
 **Superseded**, see [Seeing the conditions](../model/auto-promotion.md#seeing-the-conditions).
 

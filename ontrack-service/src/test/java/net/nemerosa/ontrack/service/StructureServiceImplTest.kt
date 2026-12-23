@@ -62,6 +62,7 @@ class StructureServiceImplTest {
             mockk(relaxed = true),
             mockk(relaxed = true),
             mockk(relaxed = true),
+            mockk(relaxed = true),
             StaticListableBeanFactory().getBeanProvider(CascadeDeletionListener::class.java),
             StaticListableBeanFactory().getBeanProvider(PromotionLevelAgentAdmission::class.java),
             StaticListableBeanFactory().getBeanProvider(AgentEvidenceCheck::class.java),

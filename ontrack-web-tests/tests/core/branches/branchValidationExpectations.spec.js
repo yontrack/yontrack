@@ -5,12 +5,12 @@ const {BranchPage} = require("./branch");
 const {test} = require("../../fixtures/connection");
 
 /**
- * Validations a build is expected to get and which have not reported (#2283): in flight and stuck
+ * Validations a build is expected to get and which have not reported (#2283): waiting and stuck
  * cells, the row label, the State section of the hover card, and the promotions they hold back.
  *
  * TESTS, required by SILVER, ran on six builds right after their creation: its limit is the floor of
  * 15 min. A seventh build, backdated by two hours, has no run: stuck, SILVER blocked. An eighth, just
- * created, has none either: in flight, SILVER pending.
+ * created, has none either: waiting, SILVER pending.
  */
 const setup = async (ontrack) => {
     const project = await ontrack.createProject()
@@ -29,7 +29,7 @@ const setup = async (ontrack) => {
     return {branch, tests, silver, stuckBuild, inFlightBuild}
 }
 
-test('in-flight and stuck validations, their row labels and the promotions they hold back', async ({page, ontrack}) => {
+test('waiting and stuck validations, their row labels and the promotions they hold back', async ({page, ontrack}) => {
     const {branch, tests, silver, stuckBuild, inFlightBuild} = await setup(ontrack)
     await login(page, ontrack)
     const branchPage = new BranchPage(page, branch)
@@ -39,12 +39,12 @@ test('in-flight and stuck validations, their row labels and the promotions they 
     await expect(page.getByRole('img', {name: 'TESTS: stuck'})).toBeVisible()
     await expect(page.getByTestId(`validation-expectation-stuck-${stuckBuild.id}-${tests.id}`)).toBeVisible()
     await expect(page.getByTestId(`validation-expectation-hourglass-${stuckBuild.id}-${tests.id}`)).toBeVisible()
-    await expect(page.getByTestId(`validation-expectation-in_flight-${inFlightBuild.id}-${tests.id}`))
-        .toHaveAccessibleName('TESTS: in flight')
+    await expect(page.getByTestId(`validation-expectation-waiting-${inFlightBuild.id}-${tests.id}`))
+        .toHaveAccessibleName('TESTS: waiting')
 
     // Row labels
     await expect(page.getByTestId(`build-expectation-label-${stuckBuild.id}`)).toHaveText(/^Stuck · 2 h/)
-    await expect(page.getByTestId(`build-expectation-label-${inFlightBuild.id}`)).toHaveText(/^In flight · \d+ min$/)
+    await expect(page.getByTestId(`build-expectation-label-${inFlightBuild.id}`)).toHaveText(/^Waiting · \d+ min$/)
 
     // State section of the hover card
     const cell = page.getByTestId(`validation-expectation-stuck-${stuckBuild.id}-${tests.id}`)
@@ -67,4 +67,36 @@ test('in-flight and stuck validations, their row labels and the promotions they 
     await branchPage.hoverNotGrantedMedal(stuckBuild, silver)
     await expect(page.getByTestId(`promotion-level-not-granted-state-${silver.id}`)).toHaveText('Blocked')
     await expect(page.getByTestId('auto-promotion-vs-stuck-TESTS')).toHaveText('Stuck')
+})
+
+test('validations reported as started by their pipelines are running, and a re-run keeps its status (#2291)', async ({page, ontrack}) => {
+    const {branch, tests, silver, stuckBuild, inFlightBuild} = await setup(ontrack)
+    // Started, not reported: running
+    await inFlightBuild.startValidation(tests, 'https://ci.example.com/run/8')
+    // A re-run of the last validation of a build which has it
+    const lint = await branch.createValidationStamp('LINT')
+    await stuckBuild.validate(lint, {status: 'FAILED'})
+    await stuckBuild.startValidation(lint)
+    await login(page, ontrack)
+    const branchPage = new BranchPage(page, branch)
+    await branchPage.goTo()
+
+    // Running cell, row label and promotion
+    const cell = page.getByTestId(`validation-expectation-running-${inFlightBuild.id}-${tests.id}`)
+    await expect(cell).toHaveAccessibleName('TESTS: running')
+    await expect(page.getByTestId(`build-expectation-label-${inFlightBuild.id}`)).toHaveText(/^Running · \d+ min$/)
+    await expect(branchPage.notGrantedMedal(inFlightBuild, silver)).toHaveAccessibleName('SILVER: pending')
+
+    // Hover card: started, and the link to the pipeline run
+    const card = page.getByTestId(`validation-expectation-card-${inFlightBuild.id}-${tests.id}`)
+    await expect(async () => {
+        await page.mouse.move(0, 0)
+        await cell.hover()
+        await expect(card).toBeVisible({timeout: 1000})
+    }).toPass()
+    await expect(card.getByTestId('validation-run-cell-card-state')).toContainText('started by its pipeline')
+    await expect(card.getByRole('link', {name: 'Open the pipeline run'})).toHaveAttribute('href', 'https://ci.example.com/run/8')
+
+    // Re-run: the status of the last run, with a running marker
+    await expect(page.getByTestId(`validation-expectation-running-badge-${stuckBuild.id}-${lint.id}`)).toBeVisible()
 })

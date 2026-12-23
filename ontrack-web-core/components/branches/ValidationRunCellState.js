@@ -46,18 +46,46 @@ export function StateSection({expectation, validationStamp}) {
                                 </Typography.Text>
                             }
                         </> :
-                        <>
-                            <Typography.Text>Waiting for {minutesText(expectation.elapsedMinutes)}, since the creation of the build</Typography.Text>
-                            <Typography.Text type="secondary">
-                                {
-                                    expectation.limitMinutes !== null && expectation.limitMinutes !== undefined ?
-                                        `Limit ${minutesText(expectation.limitMinutes)}, learned from ${expectation.limitBuilds} builds` :
-                                        `No limit yet (fewer than ${LIMIT_MIN_BUILDS} builds)`
-                                }
-                            </Typography.Text>
-                        </>
+                        <ElapsedState expectation={expectation}/>
             }
         </Space>
+    )
+}
+
+/**
+ * How long a validation has been running or waiting, and its limit - timed from its start when its pipeline
+ * reported one and the limit is learned from the starts, or for a re-run (#2291).
+ */
+function ElapsedState({expectation}) {
+    const started = !!expectation.startedAt
+    const fromStart = started && (expectation.limitFrom === 'START' || expectation.rerun)
+    // A started validation which is stuck is no longer said to be running: it has had no result for that long
+    const verb = !started ? 'Waiting' : expectation.state === 'STUCK' ? 'No result' : 'Running'
+    return (
+        <>
+            {
+                started &&
+                <Typography.Text data-testid="validation-run-cell-card-state-started">
+                    <TimestampText prefix={expectation.rerun ? 'Re-running since' : 'Started at'} value={expectation.startedAt}/>
+                </Typography.Text>
+            }
+            <Typography.Text>
+                {verb} for {minutesText(expectation.elapsedMinutes)}, since {fromStart ? 'its start' : 'the creation of the build'}
+            </Typography.Text>
+            <Typography.Text type="secondary">
+                {
+                    expectation.limitMinutes !== null && expectation.limitMinutes !== undefined ?
+                        `Limit ${minutesText(expectation.limitMinutes)}, learned from ${expectation.limitBuilds} ${expectation.limitFrom === 'START' ? 'started ' : ''}builds` :
+                        `No limit yet (fewer than ${LIMIT_MIN_BUILDS} builds)`
+                }
+            </Typography.Text>
+            {
+                expectation.startUrl &&
+                <Typography.Link href={expectation.startUrl} target="_blank" rel="noreferrer">
+                    Open the pipeline run
+                </Typography.Link>
+            }
+        </>
     )
 }
 

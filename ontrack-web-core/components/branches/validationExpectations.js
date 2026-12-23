@@ -1,7 +1,7 @@
 /**
- * The validations a build is expected to get and which have not reported (#2283): in flight, or stuck
- * beyond the limit learned from their history. The server decides; this only reads what it says
- * (`Build.validationExpectations`).
+ * The validations a build is expected to get and which have not reported (#2283): running when their
+ * pipeline reported them as started (#2291), waiting otherwise, or stuck beyond the limit learned from their
+ * history. The server decides; this only reads what it says (`Build.validationExpectations`).
  */
 
 /**
@@ -9,7 +9,8 @@
  * write them: their `label`, and the `color` of their tag.
  */
 export const EXPECTATION_DISPLAY = {
-    IN_FLIGHT: {label: 'In flight', color: 'processing'},
+    RUNNING: {label: 'Running', color: 'processing'},
+    WAITING: {label: 'Waiting', color: 'blue'},
     STUCK: {label: 'Stuck', color: 'warning'},
     // Validations which only run on a schedule, on the latest build of the branch (#2284)
     SCHEDULED: {label: 'Scheduled', color: 'geekblue'},
@@ -17,10 +18,10 @@ export const EXPECTATION_DISPLAY = {
 }
 
 /**
- * States which the row label of a build counts: a validation waiting for its schedule, or superseded, is
- * neither in flight nor stuck (#2284).
+ * States which the row label of a build counts, the one which wins first: a validation waiting for its
+ * schedule, or superseded, is neither running, waiting nor stuck (#2284).
  */
-const ROW_STATES = ['IN_FLIGHT', 'STUCK']
+const ROW_STATES = ['STUCK', 'RUNNING', 'WAITING']
 
 /**
  * Whether a validation stamp only runs on a schedule, on the latest build of the branch (#2284).
@@ -57,8 +58,8 @@ export const minutesText = minutes => {
 }
 
 /**
- * The label of a build's row: "In flight · 23 min" or "Stuck · 2 h 10 min", timed from the creation of the
- * build, stuck winning over in flight.
+ * The label of a build's row: "Running · 12 min", "Waiting · 3 min" or "Stuck · 2 h 10 min", stuck winning
+ * over running, and running over waiting - timed as the validations of the winning state are.
  *
  * @param build Build, with its `validationExpectations` when loaded
  * @return `state`, `label` and the `expectations`, or null when nothing is expected
@@ -66,8 +67,8 @@ export const minutesText = minutes => {
 export const rowExpectationSummary = build => {
     const expectations = (build.validationExpectations ?? []).filter(it => ROW_STATES.includes(it.state))
     if (expectations.length === 0) return null
-    const state = expectations.some(it => it.state === 'STUCK') ? 'STUCK' : 'IN_FLIGHT'
-    const elapsed = Math.max(...expectations.map(it => it.elapsedMinutes))
+    const state = ROW_STATES.find(s => expectations.some(it => it.state === s))
+    const elapsed = Math.max(...expectations.filter(it => it.state === state).map(it => it.elapsedMinutes))
     return {
         state,
         label: `${EXPECTATION_DISPLAY[state].label} · ${minutesText(elapsed)}`,
@@ -76,7 +77,8 @@ export const rowExpectationSummary = build => {
 }
 
 /**
- * Why a validation is expected: the promotions requiring it, and how often it ran on the preceding builds.
+ * Why a validation is expected: the promotions requiring it, how often it ran on the preceding builds, and
+ * whether its pipeline reported it as started (#2291).
  */
 export const expectationReasonText = expectation => {
     const parts = []
@@ -85,6 +87,9 @@ export const expectationReasonText = expectation => {
     }
     if (expectation.historyBuilds > 0 && expectation.historyRuns > 0) {
         parts.push(`ran on ${expectation.historyRuns} of the last ${expectation.historyBuilds} builds`)
+    }
+    if (expectation.startedAt) {
+        parts.push('started by its pipeline')
     }
     const text = parts.join(' · ')
     return text.charAt(0).toUpperCase() + text.slice(1)
@@ -109,6 +114,10 @@ export const gqlValidationExpectationFields = `
     nextRun
     typicalDurationMinutes
     supersededByBuildName
+    startedAt
+    startUrl
+    rerun
+    limitFrom
     lastRun {
         id
         creation {

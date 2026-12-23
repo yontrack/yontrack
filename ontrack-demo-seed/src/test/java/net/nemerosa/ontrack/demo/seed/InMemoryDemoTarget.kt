@@ -948,6 +948,11 @@ class InMemoryDemoTarget(
         var commitId: String? = null
         val promotions = mutableListOf<Pair<String, LocalDateTime>>()
         val validations = mutableListOf<InMemoryValidation>()
+
+        /**
+         * Starts reported by the pipelines (#2291): stamp, time and link, in the order they came
+         */
+        val starts = mutableListOf<Triple<String, LocalDateTime, String?>>()
         val scans = mutableListOf<InMemoryScan>()
         val testRuns = mutableListOf<InMemoryTestRun>()
         val links = mutableListOf<InMemoryBuild>()
@@ -1141,6 +1146,13 @@ class InMemoryDemoTarget(
             val validator = if (byPerson) SEED_ACTOR else actor
             entry("validation.run", "validationStamp" to validationStamp, "status" to status, actor = validator)
             return InMemoryValidation(this, validationStamp, status, at, validator, data).also { validations += it }
+        }
+
+        override fun startValidation(validationStamp: String, at: LocalDateTime, url: String?) {
+            require(validationStamp in branch.validationStamps) {
+                "No validation stamp $validationStamp on ${branch.project.name}/${branch.name}"
+            }
+            starts += Triple(validationStamp, at, url)
         }
 
         override fun validateWithTests(run: TestRunSpec, at: LocalDateTime) {

@@ -17,7 +17,7 @@ Object.defineProperty(window, 'matchMedia', {
 })
 
 /**
- * The label of a build's row in the branch builds view (#2283): in flight or stuck, and what is pending.
+ * The label of a build's row in the branch builds view (#2283, #2291): running, waiting or stuck, and what is pending.
  */
 
 // History (#2278) and run data (#2279) loaded by the hover card, set by the tests which need them
@@ -36,7 +36,7 @@ const build = (expectations) => ({
     validationExpectations: expectations,
 })
 
-const inFlight = {validationStampId: 10, state: 'IN_FLIGHT', elapsedMinutes: 23, requiredBy: ['SILVER'], historyRuns: 0, historyBuilds: 0}
+const inFlight = {validationStampId: 10, state: 'WAITING', elapsedMinutes: 23, requiredBy: ['SILVER'], historyRuns: 0, historyBuilds: 0}
 const stuck = {validationStampId: 11, state: 'STUCK', elapsedMinutes: 130, requiredBy: [], historyRuns: 18, historyBuilds: 20}
 
 beforeEach(() => {
@@ -54,9 +54,9 @@ describe('the row label of a build with expected validations', () => {
         expect(screen.queryByTestId('build-expectation-label-1')).not.toBeInTheDocument()
     })
 
-    it('says in flight, timed from the creation of the build', () => {
+    it('says waiting, timed from the creation of the build', () => {
         render(<BuildExpectationLabel build={build([inFlight])}/>)
-        expect(screen.getByTestId('build-expectation-label-1')).toHaveTextContent('In flight · 23 min')
+        expect(screen.getByTestId('build-expectation-label-1')).toHaveTextContent('Waiting · 23 min')
     })
 
     it('says stuck when one is, and lists what is pending and why on hover', () => {
@@ -69,7 +69,7 @@ describe('the row label of a build with expected validations', () => {
         })
         const list = screen.getByTestId('build-expectation-list-1')
         expect(list).toHaveTextContent('unit-tests')
-        expect(list).toHaveTextContent('In flight')
+        expect(list).toHaveTextContent('Waiting')
         expect(list).toHaveTextContent('Required by SILVER')
         expect(list).toHaveTextContent('e2e-tests')
         expect(list).toHaveTextContent('Stuck')

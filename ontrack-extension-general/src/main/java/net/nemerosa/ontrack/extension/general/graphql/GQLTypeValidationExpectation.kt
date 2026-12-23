@@ -24,13 +24,13 @@ class GQLTypeValidationExpectation(
     override fun createType(cache: GQLTypeCache): GraphQLObjectType =
         GraphQLObjectType.newObject()
             .name(typeName)
-            .description("Validation which a build is expected to get and which has not reported (in flight, stuck, scheduled or superseded)")
+            .description("Validation which a build is expected to get and which has not reported (running, waiting, stuck, scheduled or superseded)")
             .field {
                 it.name(ValidationExpectation::validationStampId.name)
                     .description("ID of the validation stamp")
                     .type(GraphQLInt.toNotNull())
             }
-            .enumField(ValidationExpectation::state, "In flight, stuck, scheduled or superseded")
+            .enumField(ValidationExpectation::state, "Running, waiting, stuck, scheduled or superseded")
             .stringListField(
                 ValidationExpectation::requiredBy,
                 "Names of the auto-promoted levels requiring the validation stamp - empty when only the history expects it",
@@ -40,11 +40,14 @@ class GQLTypeValidationExpectation(
                 "Number of the preceding builds (at most $HISTORY_SIZE) having a run of the validation stamp",
             )
             .intField(ValidationExpectation::historyBuilds, "Number of the preceding builds looked at (at most $HISTORY_SIZE)")
-            .longField(ValidationExpectation::elapsedMinutes, "Minutes since the creation of the build")
+            .longField(
+                ValidationExpectation::elapsedMinutes,
+                "Minutes since the creation of the build - since the start of the validation when limitFrom is START, or for a re-run",
+            )
             .longField(
                 ValidationExpectation::limitMinutes,
-                "Limit after which the validation is stuck, in minutes, learned from the history of the stamp - " +
-                        "null when fewer than $LIMIT_MIN_BUILDS builds have a run of it",
+                "Limit after which the validation is stuck, in minutes, learned from the history of the stamp " +
+                        "(limitFrom says how) - null when fewer than $LIMIT_MIN_BUILDS builds have a run of it",
             )
             .intField(ValidationExpectation::limitBuilds, "Number of builds the limit is learned from")
             .intField(
@@ -110,6 +113,24 @@ class GQLTypeValidationExpectation(
                         }
                     }
             }
+            // Starts reported by the pipelines (#2291)
+            .dateField(
+                ValidationExpectation::startedAt.name,
+                "When the pipeline reported the validation as started - null when it did not, or when the stamp reported since",
+            )
+            .field {
+                it.name(ValidationExpectation::startUrl.name)
+                    .description("Link to the pipeline run, given with the start")
+                    .type(graphql.Scalars.GraphQLString)
+            }
+            .booleanField(
+                ValidationExpectation::rerun,
+                "A re-run: a start after the last run of the validation stamp on the build, whose result the cell keeps",
+            )
+            .enumField(
+                ValidationExpectation::limitFrom,
+                "Which rule gave the limit: learned from the starts (START) or from the creation of the builds (BUILD) - null for a validation which only runs on a schedule, on the latest build",
+            )
             .build()
 
     private fun GraphQLObjectType.Builder.dateField(name: String, description: String): GraphQLObjectType.Builder =
