@@ -5,6 +5,13 @@
 import "./auth.css"
 import {themeInitScript} from "@components/theme/themeInitScript"
 
+/**
+ * Rendered per request, so that its scripts carry the nonce `proxy.js` puts in the
+ * Content-Security-Policy (#2297). A prerendered page would carry none, and the browser would
+ * refuse its inline scripts.
+ */
+export const dynamic = 'force-dynamic'
+
 export default function RootLayout({children}) {
     return (
         <>

@@ -11,10 +11,12 @@
  *   that at **build** time and writes the result into the routes manifest, so
  *   it covers every route - pages, `/mobile`, `/api/*`, static assets - but
  *   cannot read anything from the environment of a running container.
- * - `frameAncestorsOverride()` is applied by `proxy.js` at **run** time,
- *   from `YONTRACK_UI_FRAME_ANCESTORS`, for the customers who embed Yontrack
- *   pages in another site. A header set by the proxy replaces the one of
- *   the same name coming from the config.
+ * - `proxy.js` sends the full `Content-Security-Policy` of every page at
+ *   **run** time (#2297): the theme script's hash, a nonce per request, and
+ *   `frame-ancestors` from `YONTRACK_UI_FRAME_ANCESTORS`
+ *   (`frameAncestorsOverride()`), for the customers who embed Yontrack pages
+ *   in another site. A header set by the proxy replaces the one of the same
+ *   name coming from the config.
  *
  * No `Strict-Transport-Security`: HSTS belongs to whatever terminates TLS in
  * front of Yontrack - it is the only component which knows whether the host is
@@ -48,33 +50,57 @@ const DENIED_FEATURES = [
 ]
 
 /**
- * The Content-Security-Policy the UI is *meant* to satisfy, sent as
- * report-only: violations show up in the browser console and nothing is
- * blocked. Enforcing it is a later decision, taken once the reports say it
- * breaks nothing.
+ * The Content-Security-Policy of the UI, enforced (#2297, after the report-only phase of #1770).
  *
- * - `'unsafe-inline'` in `style-src`: Ant Design injects its CSS-in-JS styles
- *   at run time.
- * - `'unsafe-inline'` in `script-src`: Next's own bootstrap scripts and the
- *   theme script painted before the first render are inline. Nonces would need
- *   every page to be rendered per request.
- * - `'unsafe-eval'` in development only: the Next dev runtime evaluates its
- *   modules.
+ * - `script-src` has no `'unsafe-inline'`. Next writes inline scripts into every page - the
+ *   Turbopack bootstrap of the Pages Router, the RSC payload of the App Router roots (`/mobile`,
+ *   the sign-in page) - which differ per page, so `proxy.js` sends a nonce with every page, and
+ *   the pages are rendered per request to put it on those scripts (`App.getInitialProps` and
+ *   `Document.getInitialProps` for the Pages Router, `dynamic` in the App Router root layouts).
+ *   The theme script painted before the first render (`themeInitScript`) is allowed by its hash
+ *   as well, which does not depend on who renders it. One page stays prerendered: Next's own
+ *   404 (`/_not-found`), whose message shows but whose scripts are refused.
+ * - `'unsafe-inline'` stays in `style-src`, deliberately. Ant Design injects its CSS-in-JS
+ *   `<style>` elements from the browser, so does the Ace editor, and React writes `style`
+ *   attributes everywhere: a nonce would need every one of them to carry it. Accepted in
+ *   `security/dast/suppressions.yaml`: style injection without script execution.
+ * - development (`next dev`) keeps `'unsafe-inline'` and `'unsafe-eval'` in `script-src`, and no
+ *   hash or nonce, which would turn `'unsafe-inline'` off: the dev runtime evaluates its modules
+ *   and inlines its own scripts.
  * - `https:` images: issue trackers' status icons are served by the trackers.
  * - `blob:` workers: the graph layout and the editors run in workers.
- * - no `frame-ancestors`: browsers ignore it in a report-only policy; framing
- *   is enforced by its own header.
- * - no `form-action`: sign-in posts to the UI, which redirects to an identity
- *   provider of any origin, and browsers apply `form-action` to that redirect.
+ * - `form-action 'self'` plus the identity provider: next-auth's own sign-in page (the default,
+ *   unless `YONTRACK_UI_AUTH_SIGNIN_CUSTOM`) posts a form to the UI, which redirects to the
+ *   provider, and browsers apply `form-action` to that redirect. The provider is known at run
+ *   time only, so `proxy.js` adds its origin, on the pages and on `/api/auth/*`.
+ * - `frame-ancestors`: who may frame the UI, `'self'` unless `YONTRACK_UI_FRAME_ANCESTORS` says
+ *   otherwise (see `frameAncestorsOverride`).
  *
  * @param {object} [options]
  * @param {boolean} [options.development] Whether the UI runs with `next dev`.
+ * @param {string} [options.frameAncestors] Source list of `frame-ancestors`.
+ * @param {string[]} [options.scriptHashes] `sha256-...` hashes of allowed inline scripts.
+ * @param {string|null} [options.nonce] Nonce of the response, for the scripts Next writes.
+ * @param {string[]} [options.formActions] Origins forms may post to, besides the UI.
  * @returns {string}
  */
-function contentSecurityPolicyReportOnly({development = false} = {}) {
+function contentSecurityPolicy({
+                                   development = false,
+                                   frameAncestors = DEFAULT_FRAME_ANCESTORS,
+                                   scriptHashes = [],
+                                   nonce = null,
+                                   formActions = [],
+                               } = {}) {
+    const scriptSources = development
+        ? ["'self'", "'unsafe-inline'", "'unsafe-eval'"]
+        : [
+            "'self'",
+            ...scriptHashes.map(hash => `'${hash}'`),
+            ...(nonce ? [`'nonce-${nonce}'`] : []),
+        ]
     const directives = [
         ["default-src", "'self'"],
-        ["script-src", "'self'", "'unsafe-inline'", ...(development ? ["'unsafe-eval'"] : [])],
+        ["script-src", ...scriptSources],
         ["style-src", "'self'", "'unsafe-inline'"],
         ["img-src", "'self'", "data:", "blob:", "https:"],
         ["font-src", "'self'", "data:"],
@@ -83,8 +109,48 @@ function contentSecurityPolicyReportOnly({development = false} = {}) {
         ["frame-src", "'self'"],
         ["object-src", "'none'"],
         ["base-uri", "'self'"],
+        ["form-action", "'self'", ...formActions],
+        ["frame-ancestors", frameAncestors],
     ]
     return directives.map(directive => directive.join(' ')).join('; ')
+}
+
+/**
+ * The CSP source of an inline script: the base64 SHA-256 of its exact text.
+ *
+ * @param {string} script
+ * @returns {string} `sha256-...`, without quotes
+ */
+function scriptHash(script) {
+    return `sha256-${require('crypto').createHash('sha256').update(script, 'utf8').digest('base64')}`
+}
+
+/**
+ * The origin of a URL, as a CSP source - for the identity provider's issuer.
+ *
+ * @param {string|null|undefined} url
+ * @returns {string|null} `null` when there is no URL, or no valid one
+ */
+function originOf(url) {
+    if (typeof url !== 'string' || url.trim().length === 0) return null
+    try {
+        const origin = new URL(url.trim()).origin
+        return origin === 'null' ? null : origin
+    } catch {
+        return null
+    }
+}
+
+/**
+ * The nonce of a Content-Security-Policy - the one `proxy.js` puts on the request it forwards,
+ * for the server rendering to hand to the scripts it writes.
+ *
+ * @param {string|string[]|null|undefined} policy
+ * @returns {string|undefined}
+ */
+function nonceOf(policy) {
+    const value = Array.isArray(policy) ? policy[0] : policy
+    return value?.match(/'nonce-([A-Za-z0-9+/=_-]+)'/)?.[1]
 }
 
 /**
@@ -99,12 +165,13 @@ function securityHeaders({development = false} = {}) {
         {key: 'X-Content-Type-Options', value: 'nosniff'},
         {key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin'},
         {key: 'Permissions-Policy', value: DENIED_FEATURES.map(feature => `${feature}=()`).join(', ')},
-        // Both: frame-ancestors for every current browser, X-Frame-Options for
-        // the ones which predate it. A browser which knows frame-ancestors
-        // ignores X-Frame-Options, which is what lets the override below work.
-        {key: 'Content-Security-Policy', value: `frame-ancestors ${DEFAULT_FRAME_ANCESTORS}`},
+        // The policy without the theme script's hash, which this CommonJS file cannot import:
+        // every page gets its full policy from `proxy.js`, which replaces this one. What is left
+        // with it - API answers, static assets - runs no inline script.
+        {key: 'Content-Security-Policy', value: contentSecurityPolicy({development})},
+        // For the browsers which predate frame-ancestors. A browser which knows frame-ancestors
+        // ignores X-Frame-Options, which is what lets the override work.
         {key: 'X-Frame-Options', value: 'SAMEORIGIN'},
-        {key: 'Content-Security-Policy-Report-Only', value: contentSecurityPolicyReportOnly({development})},
     ]
 }
 
@@ -149,12 +216,12 @@ const NOT_A_SOURCE_LIST = /[;,\r\n]/
 let refusalLogged = false
 
 /**
- * The framing header replacing the default one, from the raw value of
+ * The `frame-ancestors` source list replacing the default one, from the raw value of
  * `YONTRACK_UI_FRAME_ANCESTORS` - a CSP source list such as
  * `'self' https://portal.example.com`.
  *
  * @param {string|null|undefined} raw
- * @returns {{key: string, value: string}|null} `null` to keep the default -
+ * @returns {string|null} `null` to keep the default -
  *   when the variable is unset or blank, or when it holds more than a source
  *   list, which is refused rather than passed through.
  */
@@ -169,13 +236,16 @@ function frameAncestorsOverride(raw) {
         }
         return null
     }
-    return {key: 'Content-Security-Policy', value: `frame-ancestors ${sources}`}
+    return sources
 }
 
 module.exports = {
     FRAME_ANCESTORS_ENV,
     DEFAULT_FRAME_ANCESTORS,
-    contentSecurityPolicyReportOnly,
+    contentSecurityPolicy,
+    scriptHash,
+    nonceOf,
+    originOf,
     frameAncestorsOverride,
     securityHeaderRules,
     securityHeaders,

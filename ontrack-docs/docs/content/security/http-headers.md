@@ -10,19 +10,29 @@ The API keeps the default headers of Spring Security (`X-Content-Type-Options`,
 | `X-Content-Type-Options`              | `nosniff`                                                              |
 | `Referrer-Policy`                     | `strict-origin-when-cross-origin`                                      |
 | `Permissions-Policy`                  | denies the camera, the microphone, geolocation, payment, USB and the other browser features the UI does not use |
-| `Content-Security-Policy`             | `frame-ancestors 'self'` — see [Embedding Yontrack pages](#embedding-yontrack-pages) |
+| `Content-Security-Policy`             | an enforced content security policy — see below                        |
 | `X-Frame-Options`                     | `SAMEORIGIN`                                                           |
-| `Content-Security-Policy-Report-Only` | a full content security policy, reported but not enforced — see below  |
 
 ## Content security policy
 
-The complete policy is sent as **report-only**: a browser reports what the policy would block in
-its developer console, and blocks nothing. It allows inline styles, which the UI's component
-library injects at run time, and images from any HTTPS origin, which is where issue trackers serve
-their icons.
+The policy is **enforced**: the browser refuses what it does not allow.
 
-If you see `[Report Only]` messages in the browser console while using Yontrack, they are worth
-reporting as an issue: they are what decides whether the policy can be enforced in a later version.
+* **Scripts** come from the UI itself only. No inline script runs unless it carries the nonce
+  of its response, which changes on every request, or is the UI's own theme script, allowed
+  by its hash. `eval` is refused.
+* **Styles** may be inline: the UI's component library injects them at run time.
+* **Images** may come from any HTTPS origin, which is where issue trackers serve their icons.
+* **Forms** may post to the UI and to the identity provider. Yontrack reads where the provider
+  sends the browser from its OpenID discovery document (`NEXTAUTH_ISSUER`, or
+  `NEXTAUTH_ISSUER_INTERNAL` when set), so sign-in works even when the UI reaches the provider
+  by a different URL than the browser does.
+* **Framing** is limited to Yontrack itself, unless configured otherwise — see
+  [Embedding Yontrack pages](#embedding-yontrack-pages).
+
+Plugins, objects and a `<base>` element pointing elsewhere are refused.
+
+If the browser console shows a message about the Content Security Policy while you use Yontrack,
+report it as an issue: something the UI needs has been blocked.
 
 ## Embedding Yontrack pages
 
@@ -41,8 +51,9 @@ YONTRACK_UI_FRAME_ANCESTORS: "'self' https://portal.example.com"
 * a value holding a `;`, a `,` or a line break is refused and the default is kept — a warning is logged once.
 
 The variable is read when a page is served, so changing it needs a restart of the UI container
-but no new image. It applies to the pages; the UI's `/api/*` routes and static files keep
-`'self'`, since framing them displays nothing.
+but no new image. It replaces the `frame-ancestors` directive of the pages' policy and leaves the
+rest of the policy as it is. The UI's `/api/*` routes and static files keep `'self'`, since
+framing them displays nothing.
 
 `X-Frame-Options: SAMEORIGIN` is still sent: every current browser ignores it when
 `frame-ancestors` is present, and the few that do not know `frame-ancestors` keep refusing

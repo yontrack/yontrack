@@ -14,27 +14,58 @@
 import {NextResponse} from "next/server"
 import {decideMobileRedirect} from "@components/mobile/mobileRedirect"
 import {DESKTOP_UI_COOKIE_NAME, DESKTOP_UI_COOKIE_VALUE} from "@components/mobile/desktopUiCookie"
-import {frameAncestorsOverride} from "@components/security/securityHeaders"
+import {contentSecurityPolicy, frameAncestorsOverride, scriptHash} from "@components/security/securityHeaders"
+import {themeInitScript} from "@components/theme/themeInitScript"
+import {identityProviderOrigins} from "@components/security/identityProviderOrigins"
+
+/** The theme script painted before the first render, the one inline script the UI writes. */
+const THEME_SCRIPT_HASH = scriptHash(themeInitScript)
+
+/** Where the browser is sent to sign in, read from the provider's discovery and cached. */
+const signInOrigins = identityProviderOrigins()
 
 /**
- * Who may frame this page, when the instance says so.
+ * The Content-Security-Policy of a page, for this request (#2297).
  *
- * The default framing header comes from `headers()` in `next.config.js`, which
- * is fixed when the image is built. `YONTRACK_UI_FRAME_ANCESTORS` is read here
- * instead because the proxy runs with the environment of the running
- * container, and a header it sets replaces the config's one of the same name.
- * Pages only, like everything else in this file: framing a JSON answer or a
- * script means nothing (#1770).
+ * Here and not only in `headers()` of `next.config.js`, which is fixed when the image is
+ * built, for three things known at run time only:
+ *
+ * - the nonce of the response, which the server rendering puts on the inline scripts Next writes
+ *   into every page, reading it from the policy of the *request* (`pages/_document.js` for the
+ *   Pages Router, Next itself for the App Router);
+ * - who may frame the page, from `YONTRACK_UI_FRAME_ANCESTORS` - the proxy runs with the
+ *   environment of the running container (#1770);
+ * - the origins of the identity provider, which next-auth's sign-in page posts a form towards,
+ *   through a redirect (see `identityProviderOrigins`);
+ * - the hash of the theme script, which the CommonJS config cannot import.
+ *
+ * A header set here replaces the config's one of the same name. On the pages, and on
+ * next-auth's own pages under `/api/auth`: a policy on a JSON answer or a script
+ * means nothing.
+ *
+ * @returns {Promise<string>}
  */
-const withFraming = (response) => {
-    const framing = frameAncestorsOverride(process.env.YONTRACK_UI_FRAME_ANCESTORS)
-    if (framing) {
-        response.headers.set(framing.key, framing.value)
-    }
-    return response
+export async function pageContentSecurityPolicy() {
+    const development = process.env.NODE_ENV === 'development'
+    return contentSecurityPolicy({
+        development,
+        frameAncestors: frameAncestorsOverride(process.env.YONTRACK_UI_FRAME_ANCESTORS) ?? undefined,
+        scriptHashes: [THEME_SCRIPT_HASH],
+        nonce: development ? null : btoa(crypto.randomUUID()),
+        formActions: await signInOrigins(),
+    })
 }
 
-export function proxy(request) {
+export async function proxy(request) {
+
+    const policy = await pageContentSecurityPolicy()
+
+    // next-auth's own pages: the policy only, none of the redirects below
+    if (request.nextUrl.pathname.startsWith('/api/')) {
+        const response = NextResponse.next()
+        response.headers.set('Content-Security-Policy', policy)
+        return response
+    }
 
     const decision = decideMobileRedirect({
         pathname: request.nextUrl.pathname,
@@ -43,7 +74,14 @@ export function proxy(request) {
         desktopOptOut: request.cookies.get(DESKTOP_UI_COOKIE_NAME)?.value === DESKTOP_UI_COOKIE_VALUE,
     })
 
-    if (!decision) return withFraming(NextResponse.next())
+    if (!decision) {
+        // On the request too: that is where Next reads the nonce from
+        const requestHeaders = new Headers(request.headers)
+        requestHeaders.set('Content-Security-Policy', policy)
+        const response = NextResponse.next({request: {headers: requestHeaders}})
+        response.headers.set('Content-Security-Policy', policy)
+        return response
+    }
 
     const url = request.nextUrl.clone()
     url.pathname = decision.pathname
@@ -57,7 +95,8 @@ export function proxy(request) {
     // path legitimately answers differently per device and per cookie.
     response.headers.set('Cache-Control', 'no-store')
     response.headers.set('Vary', 'User-Agent, Cookie')
-    return withFraming(response)
+    response.headers.set('Content-Security-Policy', policy)
+    return response
 }
 
 export const config = {
@@ -77,5 +116,12 @@ export const config = {
      * it. `mobileRoutes.js` makes the same distinction in `LOOKS_LIKE_A_FILE`,
      * and the two have to agree.
      */
-    matcher: ['/((?!api|_next/static|_next/image|.*\\.[A-Za-z0-9]+$).*)'],
+    matcher: [
+        '/((?!api|_next/static|_next/image|.*\\.[A-Za-z0-9]+$).*)',
+        // next-auth's own pages, for their Content-Security-Policy - the pages only: its JSON
+        // end points (session, providers, csrf...) are answered without the proxy, as before
+        '/api/auth/signin',
+        '/api/auth/signout',
+        '/api/auth/error',
+    ],
 }

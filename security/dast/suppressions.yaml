@@ -71,3 +71,16 @@ suppressions:
       category argument with equality; no SQL is built from it. ZAP inferred the injection from
       differing responses, with no evidence, on one run only.
     expired_at: "2027-06-30"
+
+  # #2297. The UI's policy keeps 'unsafe-inline' in style-src: Ant Design and the Ace editor inject
+  # their <style> elements from the browser, and React writes style attributes everywhere - a nonce
+  # would need every one of them to carry it. script-src has no 'unsafe-inline'. Scoped to this one ZAP alert: the other CSP alerts of rule 10055 still count.
+  - id: ui-csp-style-unsafe-inline
+    scanner: "zap"
+    rule: "10055"
+    name: "CSP: style-src unsafe-inline"
+    statement: >-
+      Accepted. Inline styles are what Ant Design, the Ace editor and React render the UI with, and
+      they do not carry a nonce. With no inline script allowed, an injected style can restyle a
+      page but run nothing; the policy keeps script-src, form-action and frame-ancestors strict.
+    expired_at: "2027-12-31"

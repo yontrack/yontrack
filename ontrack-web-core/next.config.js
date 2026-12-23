@@ -6,6 +6,11 @@ const nextConfig = {
     // basePath: '/ui',
     output: 'standalone',
     /*
+     * No `X-Powered-By: Next.js` (#2297): it tells a scanner which framework
+     * to try, for nothing in return.
+     */
+    poweredByHeader: false,
+    /*
      * `next dev` would otherwise write an `AGENTS.md` and a `CLAUDE.md` into
      * this module on every start (#1787). Agent guidance for the repository is
      * the root `CLAUDE.md`, kept by hand.
@@ -53,9 +58,9 @@ const nextConfig = {
     },
     /*
      * Security headers on every route - pages, `/mobile`, `/api/*` and static
-     * assets alike (#1770). Evaluated at build time: the one value a running
-     * container can change, who may frame the pages, is applied by
-     * `proxy.js`. The evidence downloads keep the Content-Security-Policy
+     * assets alike (#1770). Evaluated at build time: the Content-Security-Policy
+     * of the pages, which needs a nonce per request and who may frame them, is
+     * replaced by `proxy.js`. The evidence downloads keep the Content-Security-Policy
      * of the backend instead of the UI's one. See
      * `components/security/securityHeaders.js`.
      */

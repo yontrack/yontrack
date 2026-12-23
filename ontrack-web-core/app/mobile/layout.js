@@ -17,6 +17,13 @@ import {themeInitScript} from "@components/theme/themeInitScript"
 import MobileProviders from "./MobileProviders"
 import MobileLayout from "@components/mobile/layout/MobileLayout"
 
+/**
+ * Rendered per request, so that its scripts carry the nonce `proxy.js` puts in the
+ * Content-Security-Policy (#2297). A prerendered page would carry none, and the browser would
+ * refuse its inline scripts.
+ */
+export const dynamic = 'force-dynamic'
+
 export default function MobileRootLayout({children}) {
     return (
         <>

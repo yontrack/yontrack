@@ -23,6 +23,7 @@ import AuthProvider from "@components/providers/AuthProvider";
 import LoadingAggregator from "@components/providers/LoadingAggregator";
 import ThemeProvider from "@components/providers/ThemeProvider";
 import ThemePreferenceSync from "@components/theme/ThemePreferenceSync";
+import NextApp from "next/app";
 
 export default function App({Component, pageProps}) {
 
@@ -60,3 +61,11 @@ export default function App({Component, pageProps}) {
         </>
     )
 }
+
+/**
+ * Renders every page per request rather than prerendering it (#2297), so that the scripts Next
+ * writes into a page carry the nonce of the Content-Security-Policy - see
+ * `Document.getInitialProps` in `_document.js`. A custom `getInitialProps` here is what turns
+ * Next's automatic static optimization off; it adds nothing to the page's props.
+ */
+App.getInitialProps = async (appContext) => NextApp.getInitialProps(appContext)

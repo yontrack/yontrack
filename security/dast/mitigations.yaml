@@ -40,6 +40,27 @@ mitigations:
       is HTTPS-only.
 
   # -----------------------------------------------------------------------------------------
+  # Content-Security-Policy of the UI — the report-only policy of #1770, enforced by #2297.
+  # -----------------------------------------------------------------------------------------
+  - id: ui-content-security-policy
+    scanner: "zap"
+    rule: "10055"
+    title: "Content-Security-Policy of the UI too weak"
+    issue: "https://github.com/yontrack/yontrack/issues/2297"
+    change: >-
+      Done by #2297: `contentSecurityPolicy()` in
+      `ontrack-web-core/components/security/securityHeaders.js` is enforced, sent by `proxy.js` on
+      every page with the hash of the theme script and a nonce per request (every page renders per
+      request for it: `getInitialProps` in `_app.js` and `_document.js`, `dynamic` in the App Router
+      root layouts), and by `headers()` in
+      `next.config.js` on the other routes. `script-src` has no `'unsafe-inline'`, `form-action` and
+      `frame-ancestors` are defined. `style-src 'unsafe-inline'` stays, accepted in
+      suppressions.yaml: Ant Design and the Ace editor inject their styles from the browser. If this
+      fires again, check that the deployed image carries that build, then read the evidence of the
+      finding for the directive it names: a Wildcard Directive may be `img-src https:`, kept for the
+      issue trackers' status icons.
+
+  # -----------------------------------------------------------------------------------------
   # Permissive CORS — reported by the first run, fixed by #1771.
   # -----------------------------------------------------------------------------------------
   - id: permissive-cors
