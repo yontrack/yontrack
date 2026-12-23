@@ -206,6 +206,8 @@ jib {
         }
     }
     container {
+        // Explicit: the Kotlin `Application` companion holding `main` makes inference ambiguous (#2187)
+        mainClass = "net.nemerosa.ontrack.boot.Application"
         // Mitigation of CVE-2026-114938 (#2158): remove once the base image is on JDK 25.0.5.1 or later
         jvmFlags = listOf("-XX:-UseBASE64Intrinsics")
         ports = listOf("8080", "8800")
