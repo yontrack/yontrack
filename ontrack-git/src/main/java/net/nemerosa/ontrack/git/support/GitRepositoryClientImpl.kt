@@ -33,6 +33,7 @@ import org.eclipse.jgit.transport.CredentialsProvider
 import org.eclipse.jgit.transport.RemoteRefUpdate
 import org.eclipse.jgit.treewalk.AbstractTreeIterator
 import org.eclipse.jgit.treewalk.CanonicalTreeParser
+import org.eclipse.jgit.treewalk.TreeWalk
 import org.slf4j.LoggerFactory
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -708,11 +709,38 @@ class GitRepositoryClientImpl(
 
     }
 
+    /**
+     * Reads the file with JGit rather than with `git show`, so that the path, which may come from a
+     * user, never reaches a command line (#2298).
+     *
+     * @return Content of the file, or `null` when the branch does not exist, when the path is not a
+     * plain relative path or when it is not a file of the branch
+     */
     override fun download(branch: String, path: String): String? {
         ensureFresh()
-        // Git show
-        return GitClientSupport.showPath(repositoryDir, getBranchRef(branch), path)
+        if (!isPlainPath(path)) return null
+        try {
+            val gitRepository = git.repository
+            val commitId = gitRepository.resolve(getBranchRef(branch)) ?: return null
+            val tree = gitRepository.parseCommit(commitId).tree
+            return TreeWalk.forPath(gitRepository, path, tree)?.use { treeWalk ->
+                if (treeWalk.getFileMode(0).objectType == Constants.OBJ_BLOB) {
+                    Utils.toString(gitRepository.open(treeWalk.getObjectId(0), Constants.OBJ_BLOB).bytes)
+                } else {
+                    null
+                }
+            }
+        } catch (e: IOException) {
+            throw GitRepositoryIOException(repository.remote, e)
+        }
     }
+
+    /**
+     * A plain path is relative to the root of the repository, without any empty, `.` or `..`
+     * segment.
+     */
+    private fun isPlainPath(path: String): Boolean =
+        path.isNotEmpty() && path.split('/').none { it.isEmpty() || it == "." || it == ".." }
 
     private fun formatDiffEntry(formatter: DiffFormatter, entry: DiffEntry) {
         try {

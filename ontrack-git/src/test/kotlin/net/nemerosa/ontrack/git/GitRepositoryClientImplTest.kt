@@ -6,7 +6,9 @@ import org.junit.jupiter.api.Test
 import java.util.function.Consumer
 import java.util.stream.Collectors
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 class GitRepositoryClientImplTest {
 
@@ -720,6 +722,65 @@ class GitRepositoryClientImplTest {
         tag("v2.2")
 
         log()
+    }
+
+    @Test
+    fun `Downloading a file from a branch`() {
+        GitRepo.prepare {
+            gitInit()
+            file("dir/file.txt", "Main content")
+            commit(1)
+            git("checkout", "-b", "release/1.0")
+            file("dir/file.txt", "Release content")
+            commit(2)
+            git("checkout", "main")
+        } withClone { client, _, _ ->
+            client.sync(Consumer { println(it) })
+            assertEquals("Main content", client.download("main", "dir/file.txt"))
+            assertEquals("Release content", client.download("release/1.0", "dir/file.txt"))
+        }
+    }
+
+    @Test
+    fun `Downloading a missing file, a directory or from a missing branch returns null`() {
+        GitRepo.prepare {
+            gitInit()
+            file("dir/file.txt", "Main content")
+            commit(1)
+        } withClone { client, _, _ ->
+            client.sync(Consumer { println(it) })
+            assertNull(client.download("main", "dir/missing.txt"))
+            assertNull(client.download("main", "dir"))
+            assertNull(client.download("missing", "dir/file.txt"))
+        }
+    }
+
+    @Test
+    fun `Downloading a path which is not a plain path returns null`() {
+        GitRepo.prepare {
+            gitInit()
+            file("dir/file.txt", "Main content")
+            commit(1)
+        } withClone { client, _, _ ->
+            client.sync(Consumer { println(it) })
+            assertNull(client.download("main", "../dir/file.txt"))
+            assertNull(client.download("main", "--output=/tmp/x"))
+            assertNull(client.download("main", ""))
+        }
+    }
+
+    @Test
+    fun `Tags containing a commit which is not an object ID are rejected`() {
+        GitRepo.prepare {
+            gitInit()
+            commit(1)
+            tag("v1")
+        } withClone { client, _, _ ->
+            client.sync(Consumer { println(it) })
+            assertFailsWith<IllegalArgumentException> {
+                client.getTagsWhichContainCommit("--points-at=HEAD")
+            }
+        }
     }
 
 }

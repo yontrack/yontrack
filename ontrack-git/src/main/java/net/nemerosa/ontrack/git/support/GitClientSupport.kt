@@ -1,8 +1,6 @@
 package net.nemerosa.ontrack.git.support
 
-import net.nemerosa.ontrack.common.ProcessExitException
 import net.nemerosa.ontrack.common.Utils
-import net.nemerosa.ontrack.common.Utils.run
 import java.io.File
 
 /**
@@ -23,37 +21,15 @@ object GitClientSupport {
      * **Note**: the returned list of tags is *not* ordered.
      *
      * @param wd       Repository directory
-     * @param commitId Commit to search
+     * @param commitId Commit to search, as a full or abbreviated object ID
      * @return List of tag names
      */
     fun tagContains(wd: File, commitId: String): List<String> {
-        return Utils.asList(run(wd, "git", "tag", "--contains", commitId))
+        // Only an object ID reaches the command line, never an option (#2298)
+        require(OBJECT_ID.matches(commitId)) { "Not a commit ID: $commitId" }
+        return Utils.asList(Utils.run(wd, "git", "tag", "--contains", commitId))
     }
 
-    /**
-     * Output of a file
-     * Same as:
-     * <pre>
-     * git show $branch:$path
-    </pre> *
-     *
-     * @param wd       Repository directory
-     * @param commitId Commit-ish to search
-     * @param path     Path to download
-     * @return Content of the file as text or `null` if not found
-     */
-    fun showPath(wd: File, commitId: String, path: String): String? {
-        return try {
-            // Reads the file as bytes
-            Utils.run(wd, "git", "show", String.format("%s:%s", commitId, path))
-        } catch (ex: ProcessExitException) {
-            if (ex.exit == 128) {
-                null
-            } else {
-                throw ex
-            }
-        }
-
-    }
+    private val OBJECT_ID = Regex("[0-9a-fA-F]{4,64}")
 
 }
