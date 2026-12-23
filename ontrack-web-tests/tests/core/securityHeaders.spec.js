@@ -35,7 +35,14 @@ const expectSecurityHeaders = (headers) => {
     const csp = parseCsp(headers['content-security-policy'])
     expect(csp['default-src']).toEqual(["'self'"])
     expect(csp['frame-ancestors']).toBeDefined()
-    expect(csp['form-action']).toEqual(["'self'"])
+    // The UI, then the identity provider's origins - the issuer's, and the authorization
+    // endpoint's when it differs (`http://keycloak:8080` and `http://localhost:<port>` on the
+    // acceptance stack): an origin each, never a wildcard
+    const [first, ...providers] = csp['form-action']
+    expect(first).toEqual("'self'")
+    for (const origin of providers) {
+        expect(origin).toMatch(/^https?:\/\/[^/*\s]+$/)
+    }
     expect(csp['script-src']).not.toContain("'unsafe-inline'")
     expect(csp['script-src']).not.toContain("'unsafe-eval'")
     expect(headers['content-security-policy-report-only']).toBeUndefined()
