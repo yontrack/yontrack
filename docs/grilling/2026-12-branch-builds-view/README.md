@@ -3,7 +3,7 @@
 Proposals for the branch builds view (the build matrix of the branch page: promotions and validation stamps per
 build), from a review of the page. Initiative `initiative: branch-builds-view`. Each issue started as the proposal as it
 stood; its grilling session rewrote it into a spec, which overrides its mockup where they differ. The *Status* column
-says where each one is (as of 2026-12-22): **done** (merged), **specified** (grilled, ready for an agent) or **to
+says where each one is (as of 2026-12-23): **done** (merged), **specified** (grilled, ready for an agent) or **to
 grill**.
 
 ## Proposals and mockups
@@ -22,8 +22,8 @@ states are listed at the top of each file.
 | 4  | #2280 | done      | Failed vs missing promotions                                 | [`04-failed-vs-missing-promotions.html`](04-failed-vs-missing-promotions.html) |
 | 5  | #2281 | done      | Change log of one build since a reference build              | [`05-change-log-single-build.html`](05-change-log-single-build.html)           |
 | 6  | #2282 | done      | Select a build by clicking its row                           | [`06-row-click-selection.html`](06-row-click-selection.html)                   |
-| 7  | #2283 | specified | In-flight, stuck and superseded validations                  | [`07-in-flight-stuck-superseded.html`](07-in-flight-stuck-superseded.html)     |
-| 8  | #2284 | specified | Validations that only run on a schedule, such as nightly     | [`08-nightly-only-validations.html`](08-nightly-only-validations.html)         |
+| 7  | #2283 | done      | In-flight, stuck and superseded validations                  | [`07-in-flight-stuck-superseded.html`](07-in-flight-stuck-superseded.html)     |
+| 8  | #2284 | done      | Validations that only run on a schedule, such as nightly     | [`08-nightly-only-validations.html`](08-nightly-only-validations.html)         |
 
 There is no proposal 2: the run history card was first proposed apart, then merged into proposal 1, and the other
 numbers were kept.
@@ -44,8 +44,9 @@ numbers were kept.
   the generic **scheduled** (`runsOn = LATEST_BUILD` on #2278's validation schedule property), and #2284 extends
   #2283's service, so it is blocked by #2283 (#2283's grilling had it independent). Its own "late" state, for a
   scheduled run that never reports, is `STUCK` with a reason of its own.
-- **Follow-ups of #2283**, to grill: #2291 (a "started" signal from pipelines), #2292 (an explicit timeout on a stamp)
-  and #2293 (a "validation stuck" event and notification, which a missed scheduled run of #2284 would reuse).
+- **Follow-ups of #2283**: #2291 (a "started" signal from pipelines) is done — its in-flight state became `RUNNING`
+  (started) and `WAITING` (not started). To grill: #2292 (an explicit timeout on a stamp) and #2293 (a "validation
+  stuck" event and notification, which a missed scheduled run of #2284 would reuse).
 - **Follow-up of #2284**, to grill: #2294 (a visible superseded state for #2283's other expected validations).
 - **#2281 and #2282.** The change log of one build starts from a selected build; clicking the row makes selecting it
   easier. Independent otherwise.
