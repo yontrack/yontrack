@@ -9768,7 +9768,7 @@ type ValidationDataTypeDescriptor {
   id: String
 }
 
-"Validation which a build is expected to get and which has not reported (in flight or stuck)"
+"Validation which a build is expected to get and which has not reported (in flight, stuck, scheduled or superseded)"
 type ValidationExpectation {
   "Minutes since the creation of the build"
   elapsedMinutes: Int
@@ -9776,14 +9776,14 @@ type ValidationExpectation {
   historyBuilds: Int
   "Number of the preceding builds (at most 20) having a run of the validation stamp"
   historyRuns: Int
+  "For a validation stamp which only runs on a schedule, on the latest build of the branch, and which the latest build waits for: its last run on the branch - null otherwise"
+  lastRun: ValidationRun
   "Number of builds the limit is learned from"
   limitBuilds: Int
   "Limit after which the validation is stuck, in minutes, learned from the history of the stamp - null when fewer than 5 builds have a run of it"
   limitMinutes: Int
   "For a validation stamp with a schedule which already ran on the build, the number of scheduled runs missed since its last run - null otherwise"
   missedScheduledRuns: Int
-  "For a validation stamp which only runs on a schedule, on the latest build of the branch, and which the latest build waits for: its last run on the branch - null otherwise"
-  lastRun: ValidationRun
   "For a validation stamp with a schedule which already ran on the build, the first fire time of its schedule after its last run - null otherwise"
   nextExpectedRun: LocalDateTime
   "For a validation stamp which only runs on a schedule, on the latest build of the branch: the next fire time of the schedule"
@@ -10009,7 +10009,7 @@ type ValidationStamp implements Authorizable & ProjectEntity {
   ): ValidationRunPaginated
   "Schedule of the runs of the validation stamp, null when it has none"
   validationSchedule: ValidationSchedule
-  "Cron schedule of the runs of a validation stamp, for validations running again and again, such as a soak test every 15 minutes."
+  "Cron schedule of the runs of a validation stamp: for validations running again and again on the same build, such as a soak test every 15 minutes, or only in a scheduled job on the latest build of the branch, such as a nightly one."
   validationScheduleProperty: Property
   "Workflows which have been launched by a notification on an event for this entity, most recent first. Resolved by scanning the 100 most recent workflow notification records for this entity, so the list may be truncated on entities which accumulate many of them, like a project or a branch."
   workflowInstances: [WorkflowInstance!]!
@@ -10680,7 +10680,7 @@ enum MessageType {
   WARNING
 }
 
-"State of an auto-promoted level which a build does not have, the first of these values which applies: FAILED when the latest run of a required validation does not pass, BLOCKED when a required validation is stuck, PENDING when a required validation is in flight, MISSING otherwise."
+"State of an auto-promoted level which a build does not have, the first of these values which applies: FAILED when the latest run of a required validation does not pass, SUPERSEDED when a required validation only runs on a schedule and its runs went to a newer build, BLOCKED when a required validation is stuck, SCHEDULED when a required validation waits for its scheduled run, PENDING when a required validation is in flight, MISSING otherwise."
 enum NotGrantedPromotionState {
   BLOCKED
   FAILED
