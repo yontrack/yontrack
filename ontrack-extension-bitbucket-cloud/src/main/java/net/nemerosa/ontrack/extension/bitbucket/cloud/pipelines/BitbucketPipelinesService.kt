@@ -34,6 +34,24 @@ interface BitbucketPipelinesService {
     ): BitbucketPipelineTrigger
 
     /**
+     * Gets the current status of a pipeline, in one call.
+     *
+     * `GET /2.0/repositories/{workspace}/{repository}/pipelines/{uuid}`
+     *
+     * This is what the `bitbucket-pipelines` notification channel polls in `SYNC` mode, finishing in the
+     * background rather than blocking (#2157).
+     *
+     * @param uuid UUID of the pipeline, as returned by [trigger]
+     * @return Current status of the pipeline
+     */
+    fun getStatus(
+        configuration: BitbucketCloudConfiguration,
+        workspace: String,
+        repository: String,
+        uuid: String,
+    ): BitbucketPipelineStatus
+
+    /**
      * Polls a pipeline until it completes or the timeout is reached. The first poll is immediate.
      *
      * `GET /2.0/repositories/{workspace}/{repository}/pipelines/{uuid}`

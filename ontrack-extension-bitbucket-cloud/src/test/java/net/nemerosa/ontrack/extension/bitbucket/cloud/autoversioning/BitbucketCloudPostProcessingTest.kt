@@ -76,6 +76,13 @@ class BitbucketCloudPostProcessingTest {
             return BitbucketPipelineTrigger(uuid = "{uuid}", buildNumber = 12, url = RUN_URL)
         }
 
+        override fun getStatus(
+            configuration: BitbucketCloudConfiguration,
+            workspace: String,
+            repository: String,
+            uuid: String,
+        ): BitbucketPipelineStatus = error("The post-processing waits for the pipeline, it does not poll it")
+
         override fun waitForCompletion(
             configuration: BitbucketCloudConfiguration,
             workspace: String,

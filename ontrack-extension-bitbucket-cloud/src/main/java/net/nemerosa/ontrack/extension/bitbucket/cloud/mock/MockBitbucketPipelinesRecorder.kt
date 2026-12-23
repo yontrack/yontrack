@@ -1,8 +1,10 @@
 package net.nemerosa.ontrack.extension.bitbucket.cloud.mock
 
 import net.nemerosa.ontrack.common.RunProfile
+import net.nemerosa.ontrack.common.Time
 import org.springframework.context.annotation.Profile
 import org.springframework.stereotype.Component
+import java.time.LocalDateTime
 import java.util.*
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -24,6 +26,7 @@ class MockBitbucketPipelinesRecorder {
         branch: String,
         pipeline: String?,
         variables: Map<String, String>,
+        triggeredAt: LocalDateTime = Time.now(),
     ): MockBitbucketPipelineRun {
         val run = MockBitbucketPipelineRun(
             uuid = "{${UUID.randomUUID()}}",
@@ -34,6 +37,7 @@ class MockBitbucketPipelinesRecorder {
             branch = branch,
             pipeline = pipeline,
             variables = variables,
+            triggeredAt = triggeredAt,
         )
         runs[run.uuid] = run
         return run
@@ -53,7 +57,7 @@ class MockBitbucketPipelinesRecorder {
  * Its outcome is driven by two variables:
  *
  * - [VAR_RESULT] - the final state, `SUCCESSFUL` by default
- * - [VAR_DURATION_SECONDS] - how long the pipeline takes, 0 by default
+ * - [VAR_DURATION_SECONDS] - how long the pipeline takes, 0 by default, counted from [triggeredAt]
  */
 data class MockBitbucketPipelineRun(
     val uuid: String,
@@ -64,6 +68,7 @@ data class MockBitbucketPipelineRun(
     val branch: String,
     val pipeline: String?,
     val variables: Map<String, String>,
+    val triggeredAt: LocalDateTime,
 ) {
     val result: String get() = variables[VAR_RESULT]?.takeIf { it.isNotBlank() } ?: "SUCCESSFUL"
 

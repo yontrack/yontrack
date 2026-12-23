@@ -10,7 +10,12 @@ import net.nemerosa.ontrack.extension.bitbucket.cloud.client.BitbucketCloudClien
 import net.nemerosa.ontrack.extension.bitbucket.cloud.configuration.BitbucketCloudConfiguration
 import net.nemerosa.ontrack.extension.notifications.channels.NotificationResult
 import net.nemerosa.ontrack.extension.notifications.channels.NotificationResultType
+import net.nemerosa.ontrack.extension.notifications.model.Notification
+import net.nemerosa.ontrack.extension.notifications.processing.NotificationProcessingService
+import net.nemerosa.ontrack.extension.notifications.recording.NotificationRecordingService
 import net.nemerosa.ontrack.it.AsAdminTest
+import net.nemerosa.ontrack.json.asJson
+import net.nemerosa.ontrack.json.parse
 import net.nemerosa.ontrack.model.events.EventFactory
 import org.springframework.beans.factory.annotation.Autowired
 import kotlin.test.assertEquals
@@ -31,6 +36,12 @@ class BitbucketPipelinesNotificationChannelRealIT : AbstractBitbucketCloudTestSu
 
     @Autowired
     private lateinit var eventFactory: EventFactory
+
+    @Autowired
+    private lateinit var notificationProcessingService: NotificationProcessingService
+
+    @Autowired
+    private lateinit var notificationRecordingService: NotificationRecordingService
 
     @Autowired
     private lateinit var bitbucketCloudClientFactory: BitbucketCloudClientFactory
@@ -90,26 +101,48 @@ class BitbucketPipelinesNotificationChannelRealIT : AbstractBitbucketCloudTestSu
         withDisabledConfigurationTest {
             bitbucketCloudConfigurationService.newConfiguration(config)
         }
+        val channelConfig = BitbucketPipelinesNotificationChannelConfig(
+            config = config.name,
+            workspace = env.workspace,
+            repository = env.repository,
+            branch = BitbucketCloudTestFixture.MAIN_BRANCH,
+            pipeline = pipeline,
+            variables = variables.map { (name, value) ->
+                BitbucketPipelinesNotificationChannelConfigVariable(name, value)
+            },
+            callMode = callMode,
+            timeoutSeconds = SYNC_TIMEOUT_SECONDS,
+        )
         var result: NotificationResult<BitbucketPipelinesNotificationChannelOutput>? = null
         project {
-            result = channel.publish(
-                recordId = "1",
-                config = BitbucketPipelinesNotificationChannelConfig(
-                    config = config.name,
-                    workspace = env.workspace,
-                    repository = env.repository,
-                    branch = BitbucketCloudTestFixture.MAIN_BRANCH,
-                    pipeline = pipeline,
-                    variables = variables.map { (name, value) ->
-                        BitbucketPipelinesNotificationChannelConfigVariable(name, value)
-                    },
-                    callMode = callMode,
-                    timeoutSeconds = SYNC_TIMEOUT_SECONDS,
-                ),
-                event = eventFactory.newProject(this),
-                context = emptyMap(),
-                template = null,
-            ) { it }
+            result = if (callMode == BitbucketPipelinesNotificationChannelConfigCallMode.ASYNC) {
+                channel.publish(
+                    recordId = "1",
+                    config = channelConfig,
+                    event = eventFactory.newProject(this),
+                    context = emptyMap(),
+                    template = null,
+                ) { it }
+            } else {
+                // SYNC finishes in the background (#2157), polled in place in the integration tests
+                val processed = notificationProcessingService.process(
+                    item = Notification(
+                        source = null,
+                        channel = channel.type,
+                        channelConfig = channelConfig.asJson(),
+                        event = eventFactory.newProject(this),
+                        template = null,
+                    ),
+                    context = emptyMap(),
+                ) { _, _ -> } ?: error("Not processed")
+                val record = notificationRecordingService.findRecordById(processed.recordId)
+                    ?: error("No record")
+                NotificationResult(
+                    type = record.result.type,
+                    message = record.result.message,
+                    output = record.result.output?.parse<BitbucketPipelinesNotificationChannelOutput>(),
+                )
+            }
         }
         return config to (result ?: error("No result"))
     }

@@ -152,6 +152,37 @@ class DefaultBitbucketPipelinesServiceTest {
     )
 
     @Test
+    fun `Getting the status of a pipeline in one call`() {
+        expectPoll("IN_PROGRESS")
+
+        val status = service.getStatus(configuration, "ws", "repo", "{p-1}")
+
+        server.verify()
+        assertEquals(
+            BitbucketPipelineStatus(
+                uuid = "{p-1}",
+                buildNumber = 42,
+                url = "https://bitbucket.org/ws/repo/pipelines/results/42",
+                state = "IN_PROGRESS",
+                completed = false,
+            ),
+            status
+        )
+        assertEquals(emptyList(), ticker.sleeps)
+    }
+
+    @Test
+    fun `Getting the status of a completed pipeline`() {
+        expectPoll("COMPLETED", "FAILED")
+
+        val status = service.getStatus(configuration, "ws", "repo", "{p-1}")
+
+        server.verify()
+        assertEquals("FAILED", status.state)
+        assertEquals(true, status.completed)
+    }
+
+    @Test
     fun `Waiting until the pipeline succeeds, reporting every poll`() {
         expectPoll("PENDING")
         expectPoll("IN_PROGRESS")

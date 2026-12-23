@@ -4,6 +4,7 @@ import io.mockk.mockk
 import net.nemerosa.ontrack.common.RunProfile
 import net.nemerosa.ontrack.extension.jenkins.JenkinsConfigurationService
 import net.nemerosa.ontrack.extension.jenkins.client.JenkinsClientFactory
+import net.nemerosa.ontrack.extension.notifications.polling.NotificationPollingClock
 import net.nemerosa.ontrack.model.events.EventTemplatingService
 import org.junit.jupiter.api.Test
 import org.springframework.boot.test.context.runner.ApplicationContextRunner
@@ -20,6 +21,7 @@ class MockJenkinsEnablementTest {
         .withBean(JenkinsConfigurationService::class.java, { mockk<JenkinsConfigurationService>() })
         .withBean(EventTemplatingService::class.java, { mockk<EventTemplatingService>() })
         .withUserConfiguration(
+            NotificationPollingClock::class.java,
             MockJenkinsClients::class.java,
             MockJenkinsClientFactory::class.java,
             MockJenkinsNotificationChannel::class.java,

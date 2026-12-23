@@ -4,11 +4,19 @@ import net.nemerosa.ontrack.common.api.APIDescription
 import net.nemerosa.ontrack.extension.notifications.channels.AbstractNotificationChannel
 import net.nemerosa.ontrack.extension.notifications.channels.NoTemplate
 import net.nemerosa.ontrack.extension.notifications.channels.NotificationResult
+import net.nemerosa.ontrack.extension.notifications.http.channel.HttpCallPolls.failureMessage
+import net.nemerosa.ontrack.extension.notifications.http.channel.HttpCallPolls.unexpectedStatusMessage
+import net.nemerosa.ontrack.extension.notifications.http.channel.HttpCallPolls.withResponse
 import net.nemerosa.ontrack.extension.notifications.http.config.HttpConfiguration
 import net.nemerosa.ontrack.extension.notifications.http.config.HttpConfigurationService
 import net.nemerosa.ontrack.extension.notifications.http.settings.HttpNotificationSettings
+import net.nemerosa.ontrack.extension.notifications.polling.NotificationPollingClock
+import net.nemerosa.ontrack.extension.notifications.polling.NotificationPollingState
+import net.nemerosa.ontrack.extension.notifications.polling.PollingNotificationChannel
+import net.nemerosa.ontrack.extension.notifications.recording.NotificationRecord
 import net.nemerosa.ontrack.extension.notifications.subscriptions.EventSubscriptionConfigException
 import net.nemerosa.ontrack.json.asJson
+import net.nemerosa.ontrack.json.parse
 import net.nemerosa.ontrack.json.patchEnum
 import net.nemerosa.ontrack.json.patchInt
 import net.nemerosa.ontrack.json.patchNullableString
@@ -21,8 +29,6 @@ import net.nemerosa.ontrack.model.events.EventTemplatingService
 import net.nemerosa.ontrack.model.events.PlainEventRenderer
 import net.nemerosa.ontrack.model.settings.CachedSettingsService
 import net.nemerosa.ontrack.model.utils.patchList
-import org.springframework.http.HttpHeaders
-import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Component
 import tools.jackson.databind.JsonNode
 import java.net.URI
@@ -34,9 +40,10 @@ import java.time.Duration
  * The call is always awaited: a 2xx is a success, anything else (a redirect included, since redirects
  * are not followed) or a transport error is an error.
  *
- * With a success condition, the call goes on waiting (decisions 13 to 20): the conditions are evaluated
- * on every response, the call is polled while neither holds, and the wait blocks inside [publish], as the
- * `SYNC` modes of the Jenkins, GitHub, GitLab and Bitbucket channels do.
+ * With a success condition, the call goes on waiting (decisions 13 to 19): the conditions are evaluated
+ * on every response, and the call is polled while neither holds. The wait runs in the background (#2157):
+ * [publish] sends the initial request once and returns an asynchronous result holding the polling state,
+ * then each [poll] sends one `GET` on the status URL.
  */
 @Component
 @APIDescription(
@@ -73,9 +80,10 @@ class HttpNotificationChannel(
     private val httpConfigurationService: HttpConfigurationService,
     private val eventTemplatingService: EventTemplatingService,
     private val cachedSettingsService: CachedSettingsService,
+    private val pollingClock: NotificationPollingClock,
 ) : AbstractNotificationChannel<HttpNotificationChannelConfig, HttpNotificationChannelOutput>(
     HttpNotificationChannelConfig::class
-) {
+), PollingNotificationChannel<HttpNotificationChannelConfig, HttpNotificationChannelOutput> {
 
     override val type: String = "http"
 
@@ -121,11 +129,6 @@ class HttpNotificationChannel(
     override fun toSearchCriteria(text: String): JsonNode =
         mapOf(HttpNotificationChannelConfig::config.name to text).asJson()
 
-    /**
-     * Time of the polling. Only the tests replace it, to poll without waiting.
-     */
-    internal var pollingClock: HttpCallPollingClock = HttpCallPollingClock.SYSTEM
-
     override fun publish(
         recordId: String,
         config: HttpNotificationChannelConfig,
@@ -164,21 +167,10 @@ class HttpNotificationChannel(
         )
 
         val settings = cachedSettingsService.getCachedSettings(HttpNotificationSettings::class.java)
-        val send = { method: HttpCallMethod, target: URI, body: JsonNode? ->
-            executeHttpCall(
-                configuration = configuration,
-                method = method,
-                uri = target,
-                headers = call.headers,
-                body = body,
-                requestTimeout = Duration.ofSeconds(settings.requestTimeoutSeconds.toLong()),
-                maxResponseBytes = settings.maxResponseBytes,
-            )
-        }
 
         // The initial request, sent once
         val response = try {
-            send(call.method, uri, call.body)
+            send(configuration, settings, call.method, uri, call.headers, call.body)
         } catch (any: Exception) {
             return NotificationResult.error(
                 message = "${call.method} $uri failed: ${any.message}",
@@ -246,130 +238,94 @@ class HttpNotificationChannel(
                 output = outputProgressCallback(output),
             )
         }
-        output = outputProgressCallback(output.copy(statusUrl = pollUri.toString()))
 
-        // Polling
-        val interval = Duration.ofSeconds(config.intervalSeconds.toLong())
-        val timeoutSeconds = config.effectiveTimeoutSeconds(settings)
-        val deadline = pollingClock.now().plusSeconds(timeoutSeconds.toLong())
-        var attempt = 1
-        var consecutiveErrors = 0
-        while (true) {
-            if (pollingClock.now().plus(interval).isAfter(deadline)) {
-                return NotificationResult.error(
-                    message = "${call.method} $uri: still pending, timed out after $timeoutSeconds s (polling GET $pollUri).",
-                    output = output,
+        // Polled in the background, the first poll after one interval
+        return NotificationResult.async(
+            outputProgressCallback(
+                output.copy(
+                    statusUrl = pollUri.toString(),
+                    pollHeaders = call.headers.map { (name, value) -> HttpNotificationChannelConfigHeader(name, value) },
+                    polling = NotificationPollingState.start(
+                        now = pollingClock.now(),
+                        intervalSeconds = config.intervalSeconds,
+                        timeoutSeconds = config.effectiveTimeoutSeconds(settings),
+                    ),
                 )
-            }
-            try {
-                pollingClock.sleep(interval)
-            } catch (_: InterruptedException) {
-                Thread.currentThread().interrupt()
-                return NotificationResult.error(
-                    message = "${call.method} $uri: interrupted while polling GET $pollUri.",
-                    output = output,
-                )
-            }
-            attempt++
-
-            val polled = try {
-                send(HttpCallMethod.GET, pollUri, null)
-            } catch (any: Exception) {
-                consecutiveErrors++
-                output = outputProgressCallback(
-                    output.copy(
-                        status = null,
-                        headers = emptyMap(),
-                        body = null,
-                        truncated = false,
-                        attempts = attempt,
-                        condition = null,
-                    )
-                )
-                if (consecutiveErrors > MAX_CONSECUTIVE_POLL_ERRORS) {
-                    return NotificationResult.error(
-                        message = "GET $pollUri failed $consecutiveErrors times in a row: ${any.message}",
-                        output = output,
-                    )
-                }
-                continue
-            }
-
-            output = output.withResponse(polled, configuration, attempts = attempt).copy(condition = null)
-            val polledStatus = polled.status
-            when {
-                polledStatus in 200..299 -> {
-                    consecutiveErrors = 0
-                    val outcome = try {
-                        conditions.evaluate(HttpCallCelContext.of(polled, configuration, attempt))
-                    } catch (ex: HttpCallCelEvaluationException) {
-                        return NotificationResult.error(
-                            message = "GET $pollUri: ${ex.message}",
-                            output = outputProgressCallback(output),
-                        )
-                    }
-                    output = outputProgressCallback(output.copy(condition = outcome))
-                    when (outcome) {
-                        HttpCallConditionOutcome.SUCCESS -> return NotificationResult.ok(output)
-                        HttpCallConditionOutcome.FAILURE -> return NotificationResult.error(
-                            message = failureMessage(HttpCallMethod.GET, pollUri, conditions),
-                            output = output,
-                        )
-
-                        HttpCallConditionOutcome.PENDING -> {}
-                    }
-                }
-
-                polledStatus >= 500 || polledStatus == HttpStatus.TOO_MANY_REQUESTS.value() -> {
-                    consecutiveErrors++
-                    output = outputProgressCallback(output)
-                    if (consecutiveErrors > MAX_CONSECUTIVE_POLL_ERRORS) {
-                        return NotificationResult.error(
-                            message = "GET $pollUri failed with ${statusText(polledStatus)} $consecutiveErrors times in a row.",
-                            output = output,
-                        )
-                    }
-                }
-
-                else -> return NotificationResult.error(
-                    message = unexpectedStatusMessage(HttpCallMethod.GET, pollUri, polled),
-                    output = outputProgressCallback(output),
-                )
-            }
-        }
+            )
+        )
     }
 
-    private fun HttpNotificationChannelOutput.withResponse(
-        response: HttpCallResponse,
+    /**
+     * One `GET` on the status URL of the call. The deadline and the scheduling of the next poll are
+     * handled by the caller.
+     */
+    override fun poll(record: NotificationRecord): NotificationResult<HttpNotificationChannelOutput> {
+        val output = record.result.output?.parse<HttpNotificationChannelOutput>()
+            ?: return NotificationResult.error("No output to poll from.")
+        val pollUri = output.statusUrl?.let { URI(it) }
+            ?: return NotificationResult.error("No status URL to poll.", output)
+
+        // The subscription is the one of the initial request, but its configuration may have changed since
+        val validated = validate(record.channelConfig)
+        val config = validated.config
+            ?: return NotificationResult.error(
+                "GET $pollUri cannot be polled: ${validated.message ?: "invalid configuration"}",
+                output,
+            )
+        val configuration = httpConfigurationService.findConfiguration(config.config)
+            ?: return NotificationResult.error("HTTP configuration cannot be found: ${config.config}", output)
+        val conditions = HttpCallConditions.compile(config)
+            ?: return NotificationResult.error(
+                "GET $pollUri cannot be polled: there is no success condition.",
+                output,
+            )
+
+        val settings = cachedSettingsService.getCachedSettings(HttpNotificationSettings::class.java)
+        val polled = try {
+            Result.success(
+                send(
+                    configuration = configuration,
+                    settings = settings,
+                    method = HttpCallMethod.GET,
+                    uri = pollUri,
+                    headers = output.pollHeaders.map { it.name to it.value },
+                    body = null,
+                )
+            )
+        } catch (any: Exception) {
+            Result.failure(any)
+        }
+
+        return HttpCallPolls.afterPoll(
+            output = output,
+            pollUri = pollUri,
+            polled = polled,
+            conditions = conditions,
+            configuration = configuration,
+        )
+    }
+
+    private fun send(
         configuration: HttpConfiguration,
-        attempts: Int,
-    ) = copy(
-        status = response.status,
-        headers = response.outputHeaders(configuration),
-        body = response.bodyAsJson(),
-        truncated = response.truncated,
-        attempts = attempts,
+        settings: HttpNotificationSettings,
+        method: HttpCallMethod,
+        uri: URI,
+        headers: List<Pair<String, String>>,
+        body: JsonNode?,
+    ) = executeHttpCall(
+        configuration = configuration,
+        method = method,
+        uri = uri,
+        headers = headers,
+        body = body,
+        requestTimeout = Duration.ofSeconds(settings.requestTimeoutSeconds.toLong()),
+        maxResponseBytes = settings.maxResponseBytes,
     )
-
-    private fun statusText(status: Int) =
-        listOfNotNull(status, HttpStatus.resolve(status)?.reasonPhrase).joinToString(" ")
-
-    private fun unexpectedStatusMessage(method: HttpCallMethod, uri: URI, response: HttpCallResponse): String {
-        val statusText = statusText(response.status)
-        return if (response.status in 300..399) {
-            "$method $uri was redirected ($statusText) to ${response.headers.getFirst(HttpHeaders.LOCATION)}, which is not followed."
-        } else {
-            "$method $uri failed with $statusText."
-        }
-    }
-
-    private fun failureMessage(method: HttpCallMethod, uri: URI, conditions: HttpCallConditions) =
-        "$method $uri: the failure condition `${conditions.failure?.expression}` holds."
 
     companion object {
         /**
          * Number of consecutive transport errors, 5xx or 429 tolerated while polling: one more is an error.
          */
-        const val MAX_CONSECUTIVE_POLL_ERRORS = 3
+        const val MAX_CONSECUTIVE_POLL_ERRORS = HttpCallPolls.MAX_CONSECUTIVE_POLL_ERRORS
     }
 }

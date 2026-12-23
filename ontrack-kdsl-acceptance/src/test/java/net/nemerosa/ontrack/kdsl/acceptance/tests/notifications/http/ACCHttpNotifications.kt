@@ -17,6 +17,7 @@ import net.nemerosa.ontrack.kdsl.spec.extension.notifications.http.http
 import net.nemerosa.ontrack.kdsl.spec.extension.notifications.notifications
 import net.nemerosa.ontrack.kdsl.spec.extension.workflows.WorkflowInstanceNodeStatus
 import net.nemerosa.ontrack.kdsl.spec.extension.workflows.WorkflowInstanceStatus
+import net.nemerosa.ontrack.kdsl.spec.extension.workflows.workflows
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -249,6 +250,92 @@ class ACCHttpNotifications : AbstractACCDSLWorkflowsTestSupport() {
                         ontrack.notifications.inMemory.group(group).firstOrNull()?.trim() ==
                                 "Deployment $id is SUCCEEDED"
                     }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `A workflow waits for an http call polled in the background`() {
+        val config = mockHttpConfiguration()
+        val yaml = """
+            name: Background deployment
+            nodes:
+                - id: deploy
+                  executorId: notification
+                  timeout: 90
+                  data:
+                    channel: http
+                    channelConfig:
+                        config: ${config.name}
+                        method: POST
+                        path: /deployments
+                        body:
+                            version: "${'$'}{build}"
+                            durationSeconds: 7
+                        successCondition: "$SUCCESS_CONDITION"
+                        failureCondition: "$FAILURE_CONDITION"
+                        statusUrl: "$STATUS_URL"
+                        intervalSeconds: 5
+                        timeoutSeconds: 60
+        """.trimIndent()
+
+        project {
+            branch {
+                val subName = uid("sub-")
+                val pl = promotion()
+                pl.subscribe(
+                    name = subName,
+                    channel = "workflow",
+                    channelConfig = mapOf(
+                        "workflow" to WorkflowTestSupport.yamlWorkflowToJson(yaml)
+                    ),
+                    keywords = null,
+                    events = listOf("new_promotion_run"),
+                )
+                build {
+                    promote(pl.name)
+
+                    waitUntil(
+                        task = "Getting the workflow instance id",
+                        timeout = 30_000L,
+                        interval = 500L,
+                    ) {
+                        getWorkflowInstanceId(subName).isNullOrBlank().not()
+                    }
+                    val instanceId = getWorkflowInstanceId(subName)
+                        ?: fail("Cannot get the workflow instance ID")
+
+                    // While the deployment runs, the http call waits in the background: its record is ASYNC
+                    waitUntil(
+                        task = "The http call waiting in the background",
+                        timeout = 30_000L,
+                        interval = 500L,
+                    ) {
+                        val recordId = ontrack.workflows.workflowInstance(instanceId)
+                            ?.getExecutionOutput("deploy")
+                            ?.path("recordId")
+                            ?.asText()
+                        !recordId.isNullOrBlank() &&
+                                ontrack.notifications.notificationRecords(channel = HttpNotificationChannelConfig.CHANNEL)
+                                    .any { it.id == recordId && it.result.type == "ASYNC" }
+                    }
+
+                    val instance = waitUntilWorkflowFinished(
+                        instanceId = instanceId,
+                        timeout = 90_000L,
+                    )
+                    assertEquals(WorkflowInstanceStatus.SUCCESS, instance.status)
+                    val nodeStatuses = instance.nodesExecutions.associate { it.id to it.status }
+                    assertEquals(WorkflowInstanceNodeStatus.SUCCESS, nodeStatuses["deploy"])
+
+                    val deployOutput = assertNotNull(instance.getExecutionOutput("deploy"), "Output of the http node")
+                    val result = deployOutput.path("result")
+                    assertEquals("SUCCEEDED", result.path("body").path("status").asText())
+                    assertTrue(
+                        result.path("attempts").asInt() >= 3,
+                        "The POST, then at least two polls: ${result.path("attempts").asInt()}"
+                    )
                 }
             }
         }

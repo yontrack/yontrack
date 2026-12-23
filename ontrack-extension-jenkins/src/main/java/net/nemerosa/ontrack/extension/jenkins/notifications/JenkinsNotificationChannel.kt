@@ -6,6 +6,7 @@ import net.nemerosa.ontrack.extension.jenkins.JenkinsConfigurationService
 import net.nemerosa.ontrack.extension.jenkins.client.JenkinsClient
 import net.nemerosa.ontrack.extension.jenkins.client.JenkinsClientFactory
 import net.nemerosa.ontrack.extension.notifications.channels.NoTemplate
+import net.nemerosa.ontrack.extension.notifications.polling.NotificationPollingClock
 import net.nemerosa.ontrack.model.docs.Documentation
 import net.nemerosa.ontrack.model.docs.DocumentationLink
 import net.nemerosa.ontrack.model.events.EventTemplatingService
@@ -21,9 +22,11 @@ class JenkinsNotificationChannel(
     jenkinsConfigurationService: JenkinsConfigurationService,
     private val jenkinsClientFactory: JenkinsClientFactory,
     eventTemplatingService: EventTemplatingService,
+    notificationPollingClock: NotificationPollingClock,
 ) : AbstractJenkinsNotificationChannel(
     jenkinsConfigurationService,
     eventTemplatingService,
+    notificationPollingClock,
 ) {
 
     override val type: String = "jenkins"

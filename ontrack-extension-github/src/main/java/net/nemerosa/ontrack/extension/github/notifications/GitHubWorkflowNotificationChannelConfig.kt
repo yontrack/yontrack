@@ -24,7 +24,7 @@ data class GitHubWorkflowNotificationChannelConfig(
     @APILabel("Inputs")
     @DocumentationList
     val inputs: List<GitHubWorkflowNotificationChannelConfigInput> = emptyList(),
-    @APIDescription("""How to call the Workflow. ASYNC (the default) means that the job is called in "fire and forget" mode. When set to SYNC, Yontrack will wait for the completion of the job to success, with a given timeout (not recommended).""")
+    @APIDescription("""How to call the Workflow. ASYNC (the default) means that the job is called in "fire and forget" mode. When set to SYNC, the notification ends when the workflow run completes, Yontrack polling it in the background every 10 seconds, with a given timeout.""")
     @APILabel("Call mode")
     val callMode: GitHubWorkflowNotificationChannelConfigCallMode = GitHubWorkflowNotificationChannelConfigCallMode.ASYNC,
     @APIDescription("Timeout in seconds")

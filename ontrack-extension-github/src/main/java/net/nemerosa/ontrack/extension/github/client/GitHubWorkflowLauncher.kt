@@ -60,35 +60,17 @@ internal class GitHubWorkflowLauncher(
         retries: Int,
         retriesDelaySeconds: Int,
     ): Long {
-        // Generating a unique ID to find the launched workflow back, if it's not returned
-        val id = if (sendId) idGenerator() else null
-        val body = mapOf(
-            "ref" to branch,
-            "inputs" to (if (id != null) inputs + ("id" to id) else inputs),
+        val dispatch = dispatch(
+            client = client,
+            repository = repository,
+            workflow = workflow,
+            branch = branch,
+            inputs = inputs,
+            sendId = sendId,
         )
-        val runId = try {
-            dispatch(
-                client = client,
-                repository = repository,
-                workflow = workflow,
-                body = body + (RETURN_RUN_DETAILS to true),
-            )
-        } catch (ex: HttpClientErrorException.UnprocessableEntity) {
-            // Nothing was dispatched: a GitHub not knowing the parameter gets the dispatch without it
-            if (ex.responseBodyAsString.contains(RETURN_RUN_DETAILS)) {
-                logger.info("Dispatch of $repository/$workflow does not accept $RETURN_RUN_DETAILS, dispatching again without it")
-                dispatch(client = client, repository = repository, workflow = workflow, body = body)
-            } else {
-                throw ex
-            }
-        }
-        if (runId != null) {
-            logger.info("Dispatch of $repository/$workflow returned its run $runId")
-            return runId
-        } else if (id == null) {
-            throw GitHubWorkflowRunNotReturnedException(repository, workflow)
-        }
-        logger.info("Dispatch of $repository/$workflow did not return its run, searching for it")
+        dispatch.runId?.let { return it }
+        // Without a returned run, the dispatch always has an ID
+        val id = dispatch.id ?: throw GitHubWorkflowRunNotReturnedException(repository, workflow)
         // Looking for the launched workflow run
         // Errors are retried by the lookup, but the last one says if waiting longer made any sense
         var lastError: Exception? = null
@@ -100,16 +82,8 @@ internal class GitHubWorkflowLauncher(
                     retryDelay = Duration.ofSeconds(retriesDelaySeconds.toLong()),
                 ) {
                     try {
-                        // Gets the list of runs
-                        val runs = getWorkflowRuns(client, repository, branch)
-                        // Checks the artifacts for each run
-                        runs.find { run ->
-                            hasWorkflowId(client, repository, run.id, id)
-                        }?.id.also {
+                        find(client, repository, workflow, branch, id).also {
                             lastError = null
-                            if (it == null) {
-                                logger.debug("Run of $repository/$workflow not found among ${runs.size} runs")
-                            }
                         }
                     } catch (ex: Exception) {
                         logger.info("Looking for the run of $repository/$workflow failed: ${ex.message ?: ex::class.java.name}")
@@ -128,7 +102,79 @@ internal class GitHubWorkflowLauncher(
         }
     }
 
-    private fun dispatch(
+    /**
+     * Dispatches the workflow, without looking for its run when GitHub does not return it.
+     *
+     * @return The run returned by GitHub, or else the unique `id` input to [find] it with
+     * @throws GitHubWorkflowDispatchException If starting the workflow still fails on transient errors after its retries
+     * @throws GitHubWorkflowRunNotReturnedException If [sendId] is `false` and GitHub does not return the run
+     */
+    fun dispatch(
+        client: RestClient,
+        repository: String,
+        workflow: String,
+        branch: String,
+        inputs: Map<String, String>,
+        sendId: Boolean,
+    ): GitHubWorkflowDispatch {
+        // Generating a unique ID to find the launched workflow back, if it's not returned
+        val id = if (sendId) idGenerator() else null
+        val body = mapOf(
+            "ref" to branch,
+            "inputs" to (if (id != null) inputs + ("id" to id) else inputs),
+        )
+        val runId = try {
+            post(
+                client = client,
+                repository = repository,
+                workflow = workflow,
+                body = body + (RETURN_RUN_DETAILS to true),
+            )
+        } catch (ex: HttpClientErrorException.UnprocessableEntity) {
+            // Nothing was dispatched: a GitHub not knowing the parameter gets the dispatch without it
+            if (ex.responseBodyAsString.contains(RETURN_RUN_DETAILS)) {
+                logger.info("Dispatch of $repository/$workflow does not accept $RETURN_RUN_DETAILS, dispatching again without it")
+                post(client = client, repository = repository, workflow = workflow, body = body)
+            } else {
+                throw ex
+            }
+        }
+        return if (runId != null) {
+            logger.info("Dispatch of $repository/$workflow returned its run $runId")
+            GitHubWorkflowDispatch(runId = runId, id = id)
+        } else if (id == null) {
+            throw GitHubWorkflowRunNotReturnedException(repository, workflow)
+        } else {
+            logger.info("Dispatch of $repository/$workflow did not return its run, searching for it")
+            GitHubWorkflowDispatch(runId = null, id = id)
+        }
+    }
+
+    /**
+     * Looks once for the run of a dispatched workflow, by its unique `id` input.
+     *
+     * @return ID of the run, or `null` when not found (yet)
+     */
+    fun find(
+        client: RestClient,
+        repository: String,
+        workflow: String,
+        branch: String,
+        id: String,
+    ): Long? {
+        // Gets the list of runs
+        val runs = getWorkflowRuns(client, repository, branch)
+        // Checks the artifacts for each run
+        return runs.find { run ->
+            hasWorkflowId(client, repository, run.id, id)
+        }?.id.also {
+            if (it == null) {
+                logger.debug("Run of $repository/$workflow not found among ${runs.size} runs")
+            }
+        }
+    }
+
+    private fun post(
         client: RestClient,
         repository: String,
         workflow: String,

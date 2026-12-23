@@ -10,7 +10,13 @@ import net.nemerosa.ontrack.extension.notifications.http.auth.HttpAuthentication
 import net.nemerosa.ontrack.extension.notifications.http.config.HttpConfiguration
 import net.nemerosa.ontrack.extension.notifications.http.config.HttpConfigurationService
 import net.nemerosa.ontrack.extension.notifications.http.settings.HttpNotificationSettings
+import net.nemerosa.ontrack.extension.notifications.model.Notification
+import net.nemerosa.ontrack.extension.notifications.polling.NotificationPollingClock
+import net.nemerosa.ontrack.extension.notifications.polling.NotificationPollingTime
+import net.nemerosa.ontrack.extension.notifications.processing.NotificationProcessingService
+import net.nemerosa.ontrack.extension.notifications.recording.NotificationRecord
 import net.nemerosa.ontrack.extension.notifications.recording.NotificationRecordFilter
+import net.nemerosa.ontrack.extension.notifications.recording.NotificationRecordResult
 import net.nemerosa.ontrack.extension.notifications.recording.NotificationRecordingService
 import net.nemerosa.ontrack.extension.notifications.subscriptions.subscribe
 import net.nemerosa.ontrack.json.asJson
@@ -29,8 +35,9 @@ import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import tools.jackson.databind.node.NullNode
 import java.time.Duration
-import java.time.Instant
+import java.time.LocalDateTime
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -57,6 +64,12 @@ class HttpNotificationChannelIT : AbstractNotificationTestSupport() {
     @Autowired
     private lateinit var notificationRecordingService: NotificationRecordingService
 
+    @Autowired
+    private lateinit var notificationProcessingService: NotificationProcessingService
+
+    @Autowired
+    private lateinit var notificationPollingClock: NotificationPollingClock
+
     private val servers = mutableListOf<HttpServer>()
 
     @AfterEach
@@ -67,26 +80,26 @@ class HttpNotificationChannelIT : AbstractNotificationTestSupport() {
     /**
      * Polling without waiting: each sleep moves the time forward at once.
      */
-    private class FakeClock : HttpCallPollingClock {
-        var now: Instant = Instant.parse("2026-11-17T10:00:00Z")
+    private class FakeTime : NotificationPollingTime {
+        var now: LocalDateTime = LocalDateTime.of(2026, 11, 17, 10, 0)
         val sleeps = mutableListOf<Duration>()
-        override fun now(): Instant = now
+        override fun now(): LocalDateTime = now
         override fun sleep(duration: Duration) {
             sleeps += duration
             now = now.plus(duration)
         }
     }
 
-    private val clock = FakeClock()
+    private val clock = FakeTime()
 
     @BeforeEach
     fun fakeClock() {
-        channel.pollingClock = clock
+        notificationPollingClock.time = clock
     }
 
     @AfterEach
     fun systemClock() {
-        channel.pollingClock = HttpCallPollingClock.SYSTEM
+        notificationPollingClock.time = NotificationPollingTime.SYSTEM
     }
 
     private class Received(
@@ -171,6 +184,72 @@ class HttpNotificationChannelIT : AbstractNotificationTestSupport() {
         }
         return result ?: error("No result")
     }
+
+    /**
+     * Outcome of a notification processed to its end, its wait included.
+     *
+     * @property published Result returned by the processing, before the wait
+     * @property record Result of the record, once the wait is over
+     * @property output Output of the record
+     * @property projectName Name of the project of the event
+     */
+    private class Processed(
+        val published: NotificationResult<*>?,
+        val record: NotificationRecordResult,
+        val output: HttpNotificationChannelOutput?,
+        val projectName: String,
+    ) {
+        val type get() = record.type
+        val message get() = record.message
+    }
+
+    /**
+     * Processes a notification through the processing service: in the tests, its background wait runs
+     * in place, polling at once with the fake time.
+     */
+    private fun process(config: HttpNotificationChannelConfig): Processed {
+        var processed: Processed? = null
+        project {
+            val result = assertNotNull(
+                notificationProcessingService.process(
+                    item = Notification(
+                        source = null,
+                        channel = "http",
+                        channelConfig = config.asJson(),
+                        event = eventFactory.newProject(this),
+                        template = null,
+                    ),
+                    context = emptyMap(),
+                ) { _, _ -> }
+            )
+            val record = assertNotNull(notificationRecordingService.findRecordById(result.recordId)).result
+            processed = Processed(
+                published = result.result,
+                record = record,
+                output = record.output?.parse<HttpNotificationChannelOutput>(),
+                projectName = name,
+            )
+        }
+        return processed ?: error("Not processed")
+    }
+
+    /**
+     * Record as the poller passes it to the channel.
+     */
+    private fun record(config: HttpNotificationChannelConfig, output: HttpNotificationChannelOutput?) =
+        NotificationRecord(
+            id = "1",
+            source = null,
+            timestamp = clock.now,
+            channel = "http",
+            channelConfig = config.asJson(),
+            event = NullNode.instance,
+            result = NotificationRecordResult(
+                type = NotificationResultType.ASYNC,
+                message = null,
+                output = output?.asJson(),
+            ),
+        )
 
     // Registration
 
@@ -641,43 +720,82 @@ class HttpNotificationChannelIT : AbstractNotificationTestSupport() {
     fun `A GET is polled on its own URL until it succeeds, recording its progress`() {
         val server = scripted(deployment("RUNNING"), deployment("RUNNING"), deployment("SUCCEEDED"))
         val configuration = configuration(url(server))
+        val config = HttpNotificationChannelConfig(
+            config = configuration.name,
+            path = "/deployments/d-1",
+            successCondition = succeeded,
+            failureCondition = failed,
+            intervalSeconds = 7,
+        )
+        val start = clock.now
+
+        // The initial request, and the wait handed over to the background
         val progress = mutableListOf<HttpNotificationChannelOutput>()
-        val result = publish(
+        val published = publish(config, progress = { progress += it })
+        assertEquals(NotificationResultType.ASYNC, published.type, published.message)
+        assertEquals(1, received.size, "Only the initial request is sent by the publication")
+        assertTrue(clock.sleeps.isEmpty(), "The publication does not wait")
+        val initial = assertNotNull(published.output)
+        assertEquals(1, initial.attempts)
+        assertEquals(HttpCallConditionOutcome.PENDING, initial.condition)
+        assertEquals("${url(server)}/deployments/d-1", initial.statusUrl)
+        assertEquals(initial, progress.last(), "The last output is pushed as progress")
+        val polling = assertNotNull(initial.polling)
+        assertEquals(7, polling.intervalSeconds)
+        assertEquals(300, polling.timeoutSeconds)
+        assertEquals(start.plusSeconds(7), polling.nextPollAt, "First poll after one interval")
+        assertEquals(start.plusSeconds(300), polling.deadline)
+
+        // One poll at a time
+        clock.sleep(Duration.ofSeconds(7))
+        val first = channel.poll(record(config, initial))
+        assertEquals(NotificationResultType.ASYNC, first.type, first.message)
+        assertEquals(2, received.size)
+        assertEquals(2, first.output?.attempts)
+        assertEquals(HttpCallConditionOutcome.PENDING, first.output?.condition)
+
+        clock.sleep(Duration.ofSeconds(7))
+        val second = channel.poll(record(config, first.output))
+        assertEquals(NotificationResultType.OK, second.type, second.message)
+
+        assertEquals(listOf("/api/deployments/d-1"), received.map { it.path }.distinct())
+        assertEquals(listOf("GET"), received.map { it.method }.distinct())
+        assertEquals(3, received.size)
+        val output = assertNotNull(second.output)
+        assertEquals(3, output.attempts)
+        assertEquals(HttpCallConditionOutcome.SUCCESS, output.condition)
+        assertEquals("${url(server)}/deployments/d-1", output.statusUrl)
+        assertEquals("SUCCEEDED", output.body?.path("status")?.asString())
+    }
+
+    @Test
+    fun `A GET is polled in the background until it succeeds, the record holding the outcome`() {
+        val server = scripted(deployment("RUNNING"), deployment("RUNNING"), deployment("SUCCEEDED"))
+        val configuration = configuration(url(server))
+        val result = process(
             HttpNotificationChannelConfig(
                 config = configuration.name,
                 path = "/deployments/d-1",
                 successCondition = succeeded,
                 failureCondition = failed,
                 intervalSeconds = 7,
-            ),
-            progress = { progress += it },
+            )
         )
+        assertEquals(NotificationResultType.ASYNC, result.published?.type, "The processing returns before the wait")
         assertEquals(NotificationResultType.OK, result.type, result.message)
-        assertEquals(listOf("/api/deployments/d-1"), received.map { it.path }.distinct())
-        assertEquals(listOf("GET"), received.map { it.method }.distinct())
         assertEquals(3, received.size)
         assertEquals(List(2) { Duration.ofSeconds(7) }, clock.sleeps)
         val output = assertNotNull(result.output)
         assertEquals(3, output.attempts)
         assertEquals(HttpCallConditionOutcome.SUCCESS, output.condition)
-        assertEquals("${url(server)}/deployments/d-1", output.statusUrl)
         assertEquals("SUCCEEDED", output.body?.path("status")?.asString())
-        // Progress pushed after each poll
-        val polls = progress.filter { it.condition != null }.map { it.attempts to it.condition }
-        assertEquals(
-            listOf(
-                2 to HttpCallConditionOutcome.PENDING,
-                3 to HttpCallConditionOutcome.SUCCESS,
-            ),
-            polls.filter { it.first > 1 }
-        )
     }
 
     @Test
     fun `Polling until the failure condition holds`() {
         val server = scripted(deployment("RUNNING"), deployment("RUNNING"), deployment("FAILED"))
         val configuration = configuration(url(server))
-        val result = publish(
+        val result = process(
             HttpNotificationChannelConfig(
                 config = configuration.name,
                 path = "/deployments/d-1",
@@ -698,7 +816,7 @@ class HttpNotificationChannelIT : AbstractNotificationTestSupport() {
     fun `Still pending at the timeout is an error`() {
         val server = scripted(deployment("RUNNING"))
         val configuration = configuration(url(server))
-        val result = publish(
+        val result = process(
             HttpNotificationChannelConfig(
                 config = configuration.name,
                 path = "/deployments/d-1",
@@ -708,14 +826,12 @@ class HttpNotificationChannelIT : AbstractNotificationTestSupport() {
             )
         )
         assertEquals(NotificationResultType.ERROR, result.type)
-        assertEquals(
-            "GET ${url(server)}/deployments/d-1: still pending, timed out after 20 s (polling GET ${url(server)}/deployments/d-1).",
-            result.message
-        )
-        // The initial request, and one poll every 5 s for 20 s
+        assertEquals("Still pending, timed out after 20 s.", result.message)
+        // The initial request, and one poll every 5 s up to the deadline of 20 s
         assertEquals(5, received.size)
         assertEquals(5, result.output?.attempts)
         assertEquals(HttpCallConditionOutcome.PENDING, result.output?.condition)
+        assertEquals("${url(server)}/deployments/d-1", result.output?.statusUrl)
     }
 
     @Test
@@ -725,7 +841,7 @@ class HttpNotificationChannelIT : AbstractNotificationTestSupport() {
         asAdmin {
             withCleanSettings<HttpNotificationSettings> {
                 settingsManagerService.saveSettings(HttpNotificationSettings(maxTimeoutSeconds = 10))
-                val result = publish(
+                val result = process(
                     HttpNotificationChannelConfig(
                         config = configuration.name,
                         path = "/deployments/d-1",
@@ -735,7 +851,9 @@ class HttpNotificationChannelIT : AbstractNotificationTestSupport() {
                     )
                 )
                 assertEquals(NotificationResultType.ERROR, result.type)
-                assertTrue(result.message!!.contains("timed out after 10 s"), result.message)
+                assertEquals("Still pending, timed out after 10 s.", result.message)
+                assertEquals(10, result.output?.polling?.timeoutSeconds)
+                // The initial request, and one poll every 5 s up to the deadline of 10 s
                 assertEquals(3, received.size)
             }
         }
@@ -754,11 +872,12 @@ class HttpNotificationChannelIT : AbstractNotificationTestSupport() {
             }
         }
         val configuration = configuration(url(server))
-        val result = publish(
+        val result = process(
             HttpNotificationChannelConfig(
                 config = configuration.name,
                 method = HttpCallMethod.POST,
                 path = "/deployments",
+                headers = listOf(HttpNotificationChannelConfigHeader("X-Project", "\${project}")),
                 body = mapOf("version" to "1.0").asJson(),
                 successCondition = succeeded,
                 failureCondition = failed,
@@ -771,6 +890,11 @@ class HttpNotificationChannelIT : AbstractNotificationTestSupport() {
             received.map { "${it.method} ${it.path}" }
         )
         assertEquals("", received.last().body, "No body sent on a poll")
+        assertEquals(
+            List(3) { result.projectName },
+            received.map { it.headers["x-project"] },
+            "The templated headers are sent with every poll"
+        )
         val output = assertNotNull(result.output)
         assertEquals(HttpCallMethod.POST, output.method)
         assertEquals("${url(server)}/deployments", output.url)
@@ -788,7 +912,7 @@ class HttpNotificationChannelIT : AbstractNotificationTestSupport() {
             }
         }
         val configuration = configuration(url(server))
-        val result = publish(
+        val result = process(
             HttpNotificationChannelConfig(
                 config = configuration.name,
                 method = HttpCallMethod.PUT,
@@ -894,7 +1018,7 @@ class HttpNotificationChannelIT : AbstractNotificationTestSupport() {
             deployment("SUCCEEDED"),
         )
         val configuration = configuration(url(server))
-        val result = publish(
+        val result = process(
             HttpNotificationChannelConfig(
                 config = configuration.name,
                 successCondition = succeeded,
@@ -908,7 +1032,7 @@ class HttpNotificationChannelIT : AbstractNotificationTestSupport() {
     fun `A 4th consecutive 5xx while polling is an error`() {
         val server = scripted(deployment("RUNNING"), failing(503))
         val configuration = configuration(url(server))
-        val result = publish(
+        val result = process(
             HttpNotificationChannelConfig(
                 config = configuration.name,
                 successCondition = succeeded,
@@ -929,7 +1053,7 @@ class HttpNotificationChannelIT : AbstractNotificationTestSupport() {
         val dropped: (HttpExchange) -> Unit = { exchange -> exchange.close() }
         val server = scripted(deployment("RUNNING"), dropped, dropped, dropped, deployment("SUCCEEDED"))
         val configuration = configuration(url(server))
-        val result = publish(
+        val result = process(
             HttpNotificationChannelConfig(
                 config = configuration.name,
                 successCondition = succeeded,
@@ -944,7 +1068,7 @@ class HttpNotificationChannelIT : AbstractNotificationTestSupport() {
         val dropped: (HttpExchange) -> Unit = { exchange -> exchange.close() }
         val server = scripted(deployment("RUNNING"), dropped)
         val configuration = configuration(url(server))
-        val result = publish(
+        val result = process(
             HttpNotificationChannelConfig(
                 config = configuration.name,
                 successCondition = succeeded,
@@ -964,7 +1088,7 @@ class HttpNotificationChannelIT : AbstractNotificationTestSupport() {
     fun `A 4xx while polling is an error at once`(status: Int) {
         val server = scripted(deployment("RUNNING"), failing(status))
         val configuration = configuration(url(server))
-        val result = publish(
+        val result = process(
             HttpNotificationChannelConfig(
                 config = configuration.name,
                 successCondition = succeeded,
@@ -979,7 +1103,7 @@ class HttpNotificationChannelIT : AbstractNotificationTestSupport() {
     fun `The attempt is available to the conditions`() {
         val server = scripted(deployment("RUNNING"))
         val configuration = configuration(url(server))
-        val result = publish(
+        val result = process(
             HttpNotificationChannelConfig(
                 config = configuration.name,
                 successCondition = "attempt == 3",

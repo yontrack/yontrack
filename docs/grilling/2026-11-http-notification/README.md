@@ -190,16 +190,21 @@ B1. **Scope**: one generic mechanism for `http` and the `SYNC` modes of Jenkins,
     and Bitbucket, all in #2157. The blocking path is removed, with no fallback. `SYNC` keeps its name and
     meaning: no API, CasC or UI change.
 B2. **Contract**: `publish()` sends the initial request once and returns `ASYNC`, with the wait state and
-    a deadline in its output. A new optional `NotificationChannel.poll(record)` performs one poll and
-    returns `ASYNC` or a terminal `OK` / `ERROR`. `getNotificationResult` keeps its read-time role.
+    a deadline in its output. A channel opts in by implementing `PollingNotificationChannel`, whose
+    `poll(record)` performs one poll and returns `ASYNC` or a terminal `OK` / `ERROR`.
+    `getNotificationResult` keeps its read-time role.
 B3. **Processor**: `notification.polling`, `ackMode = END`, routed by `recordId`, scale `pollingQueues`
     (default 5). The message carries `recordId` and `nextPollAt` only.
-B4. **Delay**: one delay queue, queue-level TTL 5 s, dead-lettered back to the poll exchange; an early
-    message is bounced back without polling. No plugin, no per-message TTL (head-of-line blocking).
+B4. **Delay**: delay queues with a queue-level TTL of 5, 30 and 300 s, one of each per poll queue,
+    dead-lettered back to their poll queue; a message not due goes to the longest delay fitting before
+    its poll, and an early one is bounced back without polling. No plugin, no per-message TTL
+    (head-of-line blocking). A message redelivered after its successor was posted is dropped.
 B5. **The record is the source of truth**: it stays `ASYNC` while waiting, with its output refreshed per
     poll; written through `NotificationRecordingService.updateResult`, a no-op on a missing or finished
     record (duplicates and redeliveries).
-B6. **Timeout and errors**: past the deadline, `ERROR` "timed out after N s"; decision 18 for poll errors.
+B6. **Timeout and errors**: past the deadline, `ERROR` "Still pending, timed out after N s."; decision 18
+    for the poll errors of `http`, each `SYNC` channel keeping its former handling (an error of the
+    remote tool leaves the wait pending, the deadline deciding).
 B7. **Read side**: `getActualizedResult` falls back to the stored record when the channel's
     `getNotificationResult` returns `null` (today it returns `null`, which would starve the workflow node).
     The workflow node pushes the refreshed output as progress when it changed.

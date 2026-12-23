@@ -11,7 +11,7 @@ enum class GitHubWorkflowNotificationChannelConfigCallMode {
     ASYNC,
 
     /**
-     * In this mode, Yontrack calls the workflow and waits for its completion.
+     * In this mode, Yontrack calls the workflow and waits for its completion, in the background (#2157).
      */
     SYNC,
 

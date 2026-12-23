@@ -6,6 +6,7 @@ import net.nemerosa.ontrack.common.Time
 import net.nemerosa.ontrack.extension.notifications.channels.NotificationChannel
 import net.nemerosa.ontrack.extension.notifications.channels.NotificationChannelRegistry
 import net.nemerosa.ontrack.extension.notifications.channels.NotificationResult
+import net.nemerosa.ontrack.extension.notifications.channels.NotificationResultType
 import net.nemerosa.ontrack.extension.notifications.metrics.NotificationsMetrics
 import net.nemerosa.ontrack.extension.notifications.metrics.incrementForProcessing
 import net.nemerosa.ontrack.extension.notifications.model.Notification
@@ -15,6 +16,10 @@ import net.nemerosa.ontrack.extension.notifications.recording.toNotificationReco
 import net.nemerosa.ontrack.json.asJson
 import net.nemerosa.ontrack.model.security.SecurityService
 import net.nemerosa.ontrack.model.tx.TransactionHelper
+import net.nemerosa.ontrack.extension.notifications.polling.NotificationPollingPayload
+import net.nemerosa.ontrack.extension.notifications.polling.NotificationPollingService
+import net.nemerosa.ontrack.extension.notifications.polling.NotificationPollingState
+import net.nemerosa.ontrack.extension.notifications.polling.PollingNotificationChannel
 import org.apache.commons.lang3.exception.ExceptionUtils
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
@@ -34,6 +39,7 @@ class DefaultNotificationProcessingService(
     private val meterRegistry: MeterRegistry,
     private val transactionHelper: TransactionHelper,
     private val securityService: SecurityService,
+    private val notificationPollingService: NotificationPollingService,
 ) : NotificationProcessingService {
 
     private val logger: Logger = LoggerFactory.getLogger(this.javaClass)
@@ -163,9 +169,39 @@ class DefaultNotificationProcessingService(
                 validatedConfig = config.asJson(),
                 result = result,
             )
+            // Finishing in the background (#2157)
+            schedulePolling(recordId, channel, result)
         }
 
         return result
+    }
+
+    /**
+     * When a [polling channel][PollingNotificationChannel] returns an asynchronous result with a polling
+     * state, its first poll is scheduled, once the record is saved.
+     */
+    private fun schedulePolling(
+        recordId: String,
+        channel: NotificationChannel<*, *>,
+        result: NotificationResult<*>,
+    ) {
+        if (result.type == NotificationResultType.ASYNC && channel is PollingNotificationChannel<*, *>) {
+            val state = NotificationPollingState.of(result.output?.asJson())
+            if (state != null) {
+                // The initial request is sent already: failing to schedule its wait must not turn the
+                // processing into an error. The record stays ASYNC, until the abandoned waits are ended.
+                try {
+                    notificationPollingService.schedule(
+                        NotificationPollingPayload(
+                            recordId = recordId,
+                            nextPollAt = state.nextPollAt,
+                        )
+                    )
+                } catch (any: Exception) {
+                    logger.error("Could not schedule the polling of the notification record $recordId", any)
+                }
+            }
+        }
     }
 
     /**

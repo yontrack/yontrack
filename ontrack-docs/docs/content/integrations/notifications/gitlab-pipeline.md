@@ -46,7 +46,9 @@ subscription listens to new promotions.
   successful as soon as GitLab accepts the pipeline.
 * `SYNC` - Yontrack triggers the pipeline and waits for its completion, for at most `timeoutSeconds`. The
   notification is successful only if the pipeline completes with the `success` status; a `failed`, `canceled`,
-  `skipped` or `manual` pipeline, or one still running at the timeout, gives an error.
+  `skipped` or `manual` pipeline, or one still running at the timeout, gives an error. The wait happens
+  [in the background](index.md#waiting-in-the-background): the pipeline is triggered once, and the
+  notification shows `ASYNC` until the pipeline completes.
 
 In both modes, the output of the notification contains the identifier of the pipeline, its number inside the
 project, the link to it and its last known status.

@@ -1,8 +1,6 @@
 package net.nemerosa.ontrack.extension.notifications.http.channel
 
 import net.nemerosa.ontrack.extension.notifications.http.settings.HttpNotificationSettings
-import java.time.Duration
-import java.time.Instant
 
 /**
  * Outcome of the conditions of a call on one response (decision 17).
@@ -106,23 +104,3 @@ class HttpCallConditions(
  */
 fun HttpNotificationChannelConfig.effectiveTimeoutSeconds(settings: HttpNotificationSettings): Int =
     timeoutSeconds.coerceAtMost(settings.maxTimeoutSeconds)
-
-/**
- * Time, as the polling of the `http` channel sees it: the tests replace it to poll without waiting.
- */
-interface HttpCallPollingClock {
-
-    fun now(): Instant
-
-    fun sleep(duration: Duration)
-
-    companion object {
-        /**
-         * Actual time.
-         */
-        val SYSTEM = object : HttpCallPollingClock {
-            override fun now(): Instant = Instant.now()
-            override fun sleep(duration: Duration) = Thread.sleep(duration.toMillis())
-        }
-    }
-}

@@ -929,6 +929,30 @@ class DefaultOntrackGitHubClient(
         )
     }
 
+    override fun dispatchWorkflowRun(
+        repository: String,
+        workflow: String,
+        branch: String,
+        inputs: Map<String, String>,
+        sendId: Boolean,
+    ): GitHubWorkflowDispatch = workflowLauncher.dispatch(
+        client = createGitHubRestClient(),
+        repository = repository,
+        workflow = workflow,
+        branch = branch,
+        inputs = inputs,
+        sendId = sendId,
+    )
+
+    override fun findWorkflowRun(repository: String, workflow: String, branch: String, id: String): Long? =
+        workflowLauncher.find(
+            client = createGitHubRestClient(),
+            repository = repository,
+            workflow = workflow,
+            branch = branch,
+            id = id,
+        )
+
     override fun getWorkflowRun(repository: String, runId: Long): WorkflowRun {
         val client = createGitHubRestClient()
         return client.get().uri("/repos/$repository/actions/runs/$runId").retrieve().body<WorkflowRun>()!!

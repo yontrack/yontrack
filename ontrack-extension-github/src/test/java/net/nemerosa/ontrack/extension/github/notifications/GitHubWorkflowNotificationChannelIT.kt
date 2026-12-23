@@ -5,6 +5,7 @@ import net.nemerosa.ontrack.extension.github.TestOnGitHub
 import net.nemerosa.ontrack.extension.github.client.OntrackGitHubClientFactory
 import net.nemerosa.ontrack.extension.github.githubTestConfigReal
 import net.nemerosa.ontrack.extension.github.githubTestEnv
+import net.nemerosa.ontrack.extension.notifications.channels.NotificationResultType
 import net.nemerosa.ontrack.extension.notifications.recording.NotificationRecordFilter
 import net.nemerosa.ontrack.extension.notifications.recording.NotificationRecordingService
 import net.nemerosa.ontrack.extension.notifications.subscriptions.EventSubscriptionService
@@ -17,6 +18,7 @@ import net.nemerosa.ontrack.model.events.EventFactory
 import net.nemerosa.ontrack.model.structure.toProjectEntityID
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.ExperimentalTime
@@ -74,19 +76,20 @@ class GitHubWorkflowNotificationChannelIT : AbstractGitHubTestSupport() {
                 build {
                     promote(gold)
 
-                    // We expect a record of the notification
+                    // We expect a record of the notification, finished in the background (#2157)
                     var workflowRunId: Long? = null
                     waitUntil(
                         message = "Notification recorded",
-                        timeout = 120.seconds,
+                        timeout = 180.seconds,
                     ) {
                         val records = notificationRecordingService.filter(
                             filter = NotificationRecordFilter(
                                 eventEntityId = gold.toProjectEntityID(),
                             )
                         ).pageItems
-                        if (records.isNotEmpty()) {
-                            val record = records.first()
+                        val record = records.firstOrNull()
+                        if (record != null && record.result.type != NotificationResultType.ASYNC) {
+                            assertEquals(NotificationResultType.OK, record.result.type, "Workflow run successful")
                             assertNotNull(record.result.output, "Output was recorded") { output ->
                                 val ghOutput: GitHubWorkflowNotificationChannelOutput = output.parse()
                                 workflowRunId = ghOutput.workflowRunId

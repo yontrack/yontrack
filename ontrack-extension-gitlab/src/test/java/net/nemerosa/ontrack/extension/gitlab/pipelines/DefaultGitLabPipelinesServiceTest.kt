@@ -234,6 +234,30 @@ class DefaultGitLabPipelinesServiceTest {
     }
 
     @Test
+    fun `Getting the status of a pipeline in one call`() {
+        expectPoll("running")
+
+        val status = service.getStatus(configuration, project, 61)
+
+        server.verify()
+        assertEquals(
+            GitLabPipelineStatus(id = 61, iid = 21, url = pipelineUrl, status = "running", completed = false),
+            status
+        )
+        assertEquals(emptyList(), ticker.sleeps)
+    }
+
+    @Test
+    fun `Getting the status of a pipeline which is gone is an error`() {
+        server.expect(requestTo("https://gitlab.com/api/v4/projects/$encodedProject/pipelines/61"))
+            .andRespond(withStatus(HttpStatus.NOT_FOUND))
+
+        assertThrows<GitLabPipelineNotFoundException> { service.getStatus(configuration, project, 61) }
+
+        server.verify()
+    }
+
+    @Test
     fun `A pipeline which disappears while it is followed is an error`() {
         server.expect(requestTo("https://gitlab.com/api/v4/projects/$encodedProject/pipelines/61"))
             .andRespond(withStatus(HttpStatus.NOT_FOUND))

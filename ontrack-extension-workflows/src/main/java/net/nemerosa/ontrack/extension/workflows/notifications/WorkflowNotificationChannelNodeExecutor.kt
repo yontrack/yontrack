@@ -126,6 +126,8 @@ class WorkflowNotificationChannelNodeExecutor(
             val interval = node.interval
                 ?.let { Duration.ofSeconds(it) }
                 ?: workflowConfigurationProperties.asyncCheckInterval
+            // Output pushed last as progress, so that only a change is pushed
+            var lastOutput: JsonNode? = result.output?.asJson()
             val finalResult = waitFor(
                 message = "Waiting for notification ${processingResult.recordId} to be processed",
                 interval = interval.toKotlinDuration(),
@@ -136,6 +138,12 @@ class WorkflowNotificationChannelNodeExecutor(
                 }
             } until { actualResult ->
                 logger.info("Checking notification result for ${processingResult.recordId}: ${actualResult.result?.type}")
+                // Progress of a notification finishing in the background (#2157)
+                val actualOutput = actualResult.result?.output?.asJson()
+                if (actualOutput != null && actualOutput != lastOutput) {
+                    lastOutput = actualOutput
+                    outputFeedback(processingResult.recordId, actualOutput)
+                }
                 val actualResultType = actualResult.result?.type
                 actualResultType != null && !actualResultType.running
             }

@@ -2,6 +2,7 @@ package net.nemerosa.ontrack.extension.notifications.recording
 
 import net.nemerosa.ontrack.model.pagination.PaginatedList
 import net.nemerosa.ontrack.model.structure.ProjectEntityID
+import java.time.LocalDateTime
 
 /**
  * Recording the notifications
@@ -44,5 +45,25 @@ interface NotificationRecordingService {
     fun findRecordById(id: String): NotificationRecord?
 
     fun clear(retentionSeconds: Long)
+
+    /**
+     * Replaces the result of a record which is still running (#2157).
+     *
+     * Nothing is done when the record is gone (deleted, or cleaned up) or no longer running: a
+     * duplicate or redelivered poll never overwrites a final result.
+     *
+     * @param recordId ID of the record
+     * @param result New result
+     * @return True when the record was updated
+     */
+    fun updateResult(recordId: String, result: NotificationRecordResult): Boolean
+
+    /**
+     * Gets the asynchronous records which are polled (#2157) and whose deadline is before the given time.
+     *
+     * @param deadlineBefore Time before which the deadline has passed
+     * @return Records whose wait is abandoned
+     */
+    fun findAbandonedPolledRecords(deadlineBefore: LocalDateTime): List<NotificationRecord>
 
 }

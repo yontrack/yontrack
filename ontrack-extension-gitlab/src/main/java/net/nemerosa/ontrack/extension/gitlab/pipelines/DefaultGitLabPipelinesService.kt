@@ -1,5 +1,6 @@
 package net.nemerosa.ontrack.extension.gitlab.pipelines
 
+import net.nemerosa.ontrack.extension.gitlab.client.GitLabClient
 import net.nemerosa.ontrack.extension.gitlab.client.GitLabClientFactory
 import net.nemerosa.ontrack.extension.gitlab.client.GitLabPipelineNotFoundException
 import net.nemerosa.ontrack.extension.gitlab.model.GitLabConfiguration
@@ -38,6 +39,24 @@ class DefaultGitLabPipelinesService(
         )
     }
 
+    override fun getStatus(
+        configuration: GitLabConfiguration,
+        project: String,
+        pipelineId: Long,
+    ): GitLabPipelineStatus =
+        getStatus(gitLabClientFactory.create(configuration), configuration, project, pipelineId)
+
+    private fun getStatus(
+        client: GitLabClient,
+        configuration: GitLabConfiguration,
+        project: String,
+        pipelineId: Long,
+    ): GitLabPipelineStatus {
+        val pipeline = client.getPipeline(project, pipelineId)
+            ?: throw GitLabPipelineNotFoundException(project, pipelineId)
+        return pipeline.toStatus(configuration, project)
+    }
+
     override fun waitForCompletion(
         configuration: GitLabConfiguration,
         project: String,
@@ -50,9 +69,7 @@ class DefaultGitLabPipelinesService(
         val sleepMillis = maxOf(interval, GitLabPipelinesService.MIN_INTERVAL).toMillis()
         val deadline = ticker.currentTimeMillis() + timeout.toMillis()
         while (true) {
-            val pipeline = client.getPipeline(project, pipelineId)
-                ?: throw GitLabPipelineNotFoundException(project, pipelineId)
-            val status = pipeline.toStatus(configuration, project)
+            val status = getStatus(client, configuration, project, pipelineId)
             progress(status)
             if (status.completed) {
                 return GitLabPipelineCompletion(status = status, timedOut = false)

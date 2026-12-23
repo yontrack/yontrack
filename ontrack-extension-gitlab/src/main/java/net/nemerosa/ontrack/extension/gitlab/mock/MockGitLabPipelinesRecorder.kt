@@ -1,8 +1,10 @@
 package net.nemerosa.ontrack.extension.gitlab.mock
 
 import net.nemerosa.ontrack.common.RunProfile
+import net.nemerosa.ontrack.common.Time
 import org.springframework.context.annotation.Profile
 import org.springframework.stereotype.Component
+import java.time.LocalDateTime
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
@@ -21,6 +23,7 @@ class MockGitLabPipelinesRecorder {
         project: String,
         ref: String,
         variables: Map<String, String>,
+        triggeredAt: LocalDateTime = Time.now(),
     ): MockGitLabPipelineRun {
         val id = ids.incrementAndGet()
         val run = MockGitLabPipelineRun(
@@ -31,6 +34,7 @@ class MockGitLabPipelinesRecorder {
             project = project,
             ref = ref,
             variables = variables,
+            triggeredAt = triggeredAt,
         )
         runs[id] = run
         return run
@@ -50,7 +54,7 @@ class MockGitLabPipelinesRecorder {
  * Its outcome is driven by two variables:
  *
  * - [VAR_STATUS] - the final status, `success` by default
- * - [VAR_DURATION_SECONDS] - how long the pipeline takes, 0 by default
+ * - [VAR_DURATION_SECONDS] - how long the pipeline takes, 0 by default, counted from [triggeredAt]
  */
 data class MockGitLabPipelineRun(
     val id: Long,
@@ -59,6 +63,7 @@ data class MockGitLabPipelineRun(
     val project: String,
     val ref: String,
     val variables: Map<String, String>,
+    val triggeredAt: LocalDateTime,
 ) {
     val status: String get() = variables[VAR_STATUS]?.takeIf { it.isNotBlank() } ?: "success"
 

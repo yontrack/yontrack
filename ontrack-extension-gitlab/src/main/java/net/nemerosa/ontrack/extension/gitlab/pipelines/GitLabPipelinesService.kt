@@ -39,6 +39,25 @@ interface GitLabPipelinesService {
     ): GitLabPipelineTrigger
 
     /**
+     * Gets the current status of a pipeline, in one call.
+     *
+     * `GET /projects/:id/pipelines/:pipeline_id`
+     *
+     * This is what the `gitlab-pipeline` notification channel polls in `SYNC` mode, finishing in the
+     * background rather than blocking (#2157).
+     *
+     * @param configuration GitLab configuration
+     * @param project Full path of the project
+     * @param pipelineId Identifier of the pipeline in the instance, as [trigger] returns it
+     * @return Current status of the pipeline
+     */
+    fun getStatus(
+        configuration: GitLabConfiguration,
+        project: String,
+        pipelineId: Long,
+    ): GitLabPipelineStatus
+
+    /**
      * Polls a pipeline until it completes or the timeout is reached. The first poll is immediate.
      *
      * `GET /projects/:id/pipelines/:pipeline_id`

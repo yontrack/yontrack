@@ -91,6 +91,11 @@ class NotificationsConfigProperties {
          */
         @APIDescription("Default number of queues for the processing")
         var processingQueues: Int = 5
+        /**
+         * Default number of queues for the polling of the notifications finishing in the background
+         */
+        @APIDescription("Default number of queues for the polling of the notifications finishing in the background")
+        var pollingQueues: Int = 5
     }
 
     companion object {

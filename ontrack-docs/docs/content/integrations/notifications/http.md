@@ -190,16 +190,13 @@ the conditions.
 The output of the notification is updated after every poll, so the progress of a long wait shows on the
 notification record.
 
-### The cost of waiting
+### Waiting in the background
 
-The wait **blocks** the notification while it lasts, as the `SYNC` mode of the Jenkins, GitHub, GitLab
-and Bitbucket channels does. This has two known costs:
-
-* the wait holds one of the consumers of the notification queue, for up to the timeout. Other
-  notifications are processed by the other consumers;
-* a restart of Yontrack while a call waits delivers the notification again: the initial request is then
-  **sent again**, a `POST` or a `PUT` included. Make the API safe for it, with an idempotency key in a
-  header for example.
+The wait does not block anything: the initial request is sent once, and the call is then polled
+[in the background](index.md#waiting-in-the-background). Its record shows `ASYNC` until the conditions
+decide, and a restart of Yontrack does not send the initial request again - except when Yontrack stops in
+the second where it is being sent. For an API where a second `POST` or `PUT` would do harm, an
+idempotency key in a header still makes it safe.
 
 In a [workflow](../workflows/workflows.md), the `timeout` of the `notification` node (300 seconds by
 default) must be longer than the `timeoutSeconds` of the call, with a margin for the requests

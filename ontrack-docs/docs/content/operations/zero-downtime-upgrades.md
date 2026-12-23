@@ -156,6 +156,12 @@ kubectl delete pvc <release>-yontrack-chart
   pod starts with an empty data volume: expect some extra load on the Git servers.
 * **A notification can be sent twice** if a backend stops between sending it and recording that it
   was sent: the message is delivered again, and processed again.
+* **A notification waiting for an outcome** (an `http` call waiting for a condition, a `SYNC`
+  Jenkins, GitHub, GitLab or Bitbucket notification) waits
+  [in the background](../integrations/notifications/index.md#waiting-in-the-background) from 6.1 on,
+  and goes through an upgrade without being sent again. Upgrading from 6.0, a notification which is
+  waiting at the time of the rollout is processed again by the new backend: its initial request is
+  sent again.
 * **The search may be incomplete for a while** after an upgrade that changes the format of the
   search documents, until their rebuild, which starts two minutes after the new backend.
 

@@ -120,14 +120,40 @@ class DefaultJenkinsClient(
         }
     }
 
+    companion object {
+        /**
+         * Path of the queue items, under the root URL of Jenkins.
+         */
+        private const val QUEUE_ITEM_PATH = "/queue/item/"
+    }
+
     private fun createCSRFHeaders(): HttpHeaders {
         val headers = HttpHeaders()
         headers.add(crumbs.crumbRequestField, crumbs.crumb)
         return headers
     }
 
+    /**
+     * The URL of a queue item is based on the root URL of Jenkins, which can differ from the configured
+     * one: the item is reached through its path relative to the configured URL whenever it can be found.
+     * Otherwise, its URL is used as it is, as an [URI], so that it is not encoded again.
+     */
+    override fun getQueueItem(queueItemUrl: String): JenkinsQueueItem? {
+        val base = queueItemUrl.trimEnd('/')
+        val queueIndex = base.indexOf(QUEUE_ITEM_PATH)
+        val spec = client.get()
+        val request = when {
+            queueIndex >= 0 -> spec.uri("${base.substring(queueIndex)}/api/json")
+            else -> spec.uri(URI.create("$base/api/json"))
+        }
+        return request.retrieve().body(JenkinsQueueItem::class.java)
+    }
+
+    override fun getBuild(job: String, number: Int): JenkinsBuild? =
+        getBuild(getJobPath(job), JenkinsBuildId(number = number))
+
     private fun getQueueStatus(queueItemURI: URI): JenkinsBuildId? {
-        val queueItem: JenkinsQueueItem? = client.get().uri("$queueItemURI/api/json").retrieve().body(JenkinsQueueItem::class.java)
+        val queueItem: JenkinsQueueItem? = getQueueItem(queueItemURI.toString())
         return if (queueItem != null) {
             when {
                 queueItem.cancelled != null && queueItem.cancelled -> throw JenkinsJobCancelledException(queueItemURI.toString())

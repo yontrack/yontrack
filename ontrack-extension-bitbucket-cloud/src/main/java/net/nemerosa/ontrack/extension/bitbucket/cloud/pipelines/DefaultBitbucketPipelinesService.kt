@@ -40,6 +40,16 @@ class DefaultBitbucketPipelinesService(
         )
     }
 
+    override fun getStatus(
+        configuration: BitbucketCloudConfiguration,
+        workspace: String,
+        repository: String,
+        uuid: String,
+    ): BitbucketPipelineStatus =
+        bitbucketCloudClientFactory.getBitbucketCloudClient(configuration)
+            .getPipeline(workspace, repository, uuid)
+            .toStatus(workspace, repository)
+
     override fun waitForCompletion(
         configuration: BitbucketCloudConfiguration,
         workspace: String,

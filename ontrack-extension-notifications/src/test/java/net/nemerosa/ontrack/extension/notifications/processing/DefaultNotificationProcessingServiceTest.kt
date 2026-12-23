@@ -80,6 +80,7 @@ class DefaultNotificationProcessingServiceTest {
             meterRegistry = SimpleMeterRegistry(),
             transactionHelper = transactionHelper,
             securityService = MockSecurityService(),
+            notificationPollingService = mockk(relaxed = true),
         )
     }
 

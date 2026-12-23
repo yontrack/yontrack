@@ -1,7 +1,9 @@
 package net.nemerosa.ontrack.extension.notifications.http.channel
 
 import net.nemerosa.ontrack.common.api.APIDescription
+import net.nemerosa.ontrack.extension.notifications.polling.NotificationPollingState
 import net.nemerosa.ontrack.model.annotations.APILabel
+import net.nemerosa.ontrack.model.docs.DocumentationList
 import net.nemerosa.ontrack.model.docs.DocumentationType
 import tools.jackson.databind.JsonNode
 
@@ -41,4 +43,14 @@ data class HttpNotificationChannelOutput(
     @APIDescription("Outcome of the conditions on the last response: SUCCESS, FAILURE or PENDING. Absent when there is no condition, or when they could not be evaluated.")
     @APILabel("Condition")
     val condition: HttpCallConditionOutcome? = null,
+    @APIDescription("Extra headers sent with each poll: the headers of the subscription, after templating, kept from the initial request. Empty when nothing is polled.")
+    @APILabel("Poll headers")
+    @DocumentationList
+    val pollHeaders: List<HttpNotificationChannelConfigHeader> = emptyList(),
+    @APIDescription("Number of polls in a row which failed with a transport error, a 5xx or a 429. Up to 3 are tolerated, one more is an error.")
+    @APILabel("Consecutive errors")
+    val consecutiveErrors: Int = 0,
+    @APIDescription("Wait of the call, while its conditions are polled in the background")
+    @APILabel("Polling")
+    val polling: NotificationPollingState? = null,
 )

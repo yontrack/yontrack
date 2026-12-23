@@ -5,7 +5,7 @@ Breakdown of [README.md](README.md) into agent-sized issues, created on 2026-11-
 Every issue carries `initiative: http-notification`.
 - **H1–H7**: `status:todo` + `ready-for-agent` + `type: enhancement`, milestone `6.0`, base `main`.
 - **H8** lives in `yontrack-infra-gitops`, with `enhancement` and no milestone, and lands through a PR.
-- **H9**: on 6.1, specified on 2026-12-23 in its own grilling session (README, *Background finishing (#2157)*).
+- **H9**: on 6.1, `status:todo` + `ready-for-agent`, specified on 2026-12-23 in its own grilling session (README, *Background finishing (#2157)*).
 
 Dependencies are recorded as native GitHub dependencies (across repositories too) and as a
 *Depends on* line at the top of each body.

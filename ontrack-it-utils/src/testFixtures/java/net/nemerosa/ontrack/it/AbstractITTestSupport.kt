@@ -56,6 +56,10 @@ import javax.sql.DataSource
         // indexers are not the ones of this module.
         "ontrack.extension.queue.specific.assisted-change.async=false",
         "ontrack.extension.queue.specific.search-rename.async=false",
+        // The notifications finishing in the background are polled in place, at the end of their
+        // processing (#2157): through the queue, their polls could be consumed by the integration
+        // tests of another module, running at the same time on the same broker.
+        "ontrack.extension.queue.specific[notification.polling].async=false",
     ]
 )
 abstract class AbstractITTestSupport {

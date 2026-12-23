@@ -128,6 +128,35 @@ Finally, the administrator can filter recordings on their results or channels.
 
     A notification may be sent twice when Yontrack stops (for example during an upgrade) after it has sent the notification but before it has recorded it: the notification is then processed again on restart.
 
+## Waiting in the background
+
+Some notifications wait for an outcome: the [`http`](http.md) channel when it waits for a condition, and
+the `SYNC` call mode of the [Jenkins](jenkins.md), [GitHub workflow](github-workflow.md),
+[GitLab pipeline](gitlab-pipeline.md) and [Bitbucket pipeline](bitbucket-pipelines.md) channels.
+
+Such a notification sends its initial request **once**, and then finishes in the background:
+
+* its record shows `ASYNC` while it waits, and its output is updated after every poll;
+* each poll is one message on a queue of its own, so that a wait holds no resource between two polls and
+  never delays the other notifications;
+* a restart of Yontrack does not interrupt the wait, and does not send the initial request again: the
+  polls go on where they stopped;
+* still pending at its timeout, the notification is an error: "timed out after N s".
+
+The polls happen at the interval of the channel, give or take 5 seconds.
+
+A wait whose polls were lost - for example when the queues of RabbitMQ were purged - is ended by a
+background job: 5 minutes after its timeout, the notification is an error "Abandoned: no poll before the
+deadline.". Disabling or deleting the subscription does not stop a wait which has started.
+
+The number of queues of the polls is set by the
+`ontrack.config.extension.notifications.processing.queue.polling-queues` property, 5 by default.
+
+!!! note
+
+    Yontrack stopping in the second where the initial request is sent can still send it again on restart,
+    as for any other notification (see the note in [Recordings](#recordings)).
+
 ## Examples
 
 This section shows a number of custom templates for some events

@@ -44,7 +44,9 @@ subscription listens to new promotions.
   as soon as Bitbucket accepts the pipeline.
 * `SYNC` - Yontrack triggers the pipeline and waits for its completion, for at most `timeoutSeconds`. The
   notification is successful only if the pipeline completes as `SUCCESSFUL`; a `FAILED`, `ERROR`, `STOPPED` or
-  `EXPIRED` pipeline, or one still running at the timeout, gives an error.
+  `EXPIRED` pipeline, or one still running at the timeout, gives an error. The wait happens
+  [in the background](index.md#waiting-in-the-background): the pipeline is triggered once, and the
+  notification shows `ASYNC` until the pipeline completes.
 
 In both modes, the output of the notification contains the pipeline UUID, its build number, the link to its run
 and, in `SYNC` mode, its last known state.

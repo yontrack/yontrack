@@ -76,6 +76,12 @@ class GitLabPostProcessingTest {
             return GitLabPipelineTrigger(id = 42, iid = 7, url = PIPELINE_URL, status = "created")
         }
 
+        override fun getStatus(
+            configuration: GitLabConfiguration,
+            project: String,
+            pipelineId: Long,
+        ): GitLabPipelineStatus = error("The post-processing waits for the pipeline, it does not poll it")
+
         override fun waitForCompletion(
             configuration: GitLabConfiguration,
             project: String,

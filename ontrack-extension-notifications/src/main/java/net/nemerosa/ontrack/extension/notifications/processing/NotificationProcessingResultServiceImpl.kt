@@ -22,7 +22,14 @@ class NotificationProcessingResultServiceImpl(
     override fun getActualizedResult(recordId: String): NotificationResult<*>? {
         val record = securityService.asAdmin { notificationRecordingService.findRecordById(recordId) } ?: return null
         val channel = notificationChannelRegistry.findChannel(record.channel) ?: return null
+        // Without a dynamic result, the record is the freshest result there is: for example, a
+        // notification finishing in the background updates its record (#2157)
         return channel.getNotificationResult(record)
+            ?: NotificationResult(
+                type = record.result.type,
+                message = record.result.message,
+                output = record.result.output,
+            )
     }
 
 }

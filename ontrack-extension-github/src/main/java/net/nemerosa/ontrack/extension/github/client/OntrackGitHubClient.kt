@@ -306,6 +306,42 @@ interface OntrackGitHubClient {
     ): Long
 
     /**
+     * Launches a workflow, without waiting for its run to be found when GitHub does not return it.
+     *
+     * @param repository Repository name, like `nemerosa/ontrack`
+     * @param workflow Name of the workflow, like `my-workflow.yml`
+     * @param branch Branch where to launch the workflow
+     * @param inputs List of parameters to pass to the workflow
+     * @param sendId Whether to pass a unique `id` input to the workflow, to search for its run when GitHub does not return it
+     * @return The run returned by GitHub, or else the `id` input to find it with [findWorkflowRun]
+     * @throws GitHubWorkflowDispatchException If starting the workflow still fails on transient errors after its retries
+     * @throws GitHubWorkflowRunNotReturnedException If [sendId] is `false` and GitHub does not return the run
+     */
+    fun dispatchWorkflowRun(
+        repository: String,
+        workflow: String,
+        branch: String,
+        inputs: Map<String, String>,
+        sendId: Boolean,
+    ): GitHubWorkflowDispatch
+
+    /**
+     * Looks once for the run of a workflow launched by [dispatchWorkflowRun].
+     *
+     * @param repository Repository name, like `nemerosa/ontrack`
+     * @param workflow Name of the workflow, like `my-workflow.yml`
+     * @param branch Branch where the workflow was launched
+     * @param id The `id` input sent to the workflow
+     * @return ID of the run, or `null` when not found (yet)
+     */
+    fun findWorkflowRun(
+        repository: String,
+        workflow: String,
+        branch: String,
+        id: String,
+    ): Long?
+
+    /**
      * Waits until a workflow completes.
      *
      * @param repository Repository name, like `nemerosa/ontrack`

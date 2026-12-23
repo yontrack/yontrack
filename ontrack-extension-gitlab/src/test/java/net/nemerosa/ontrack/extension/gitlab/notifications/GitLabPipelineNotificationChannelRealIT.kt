@@ -11,7 +11,12 @@ import net.nemerosa.ontrack.extension.gitlab.model.GitLabConfiguration
 import net.nemerosa.ontrack.extension.gitlab.model.GitLabPipelineStatuses
 import net.nemerosa.ontrack.extension.notifications.channels.NotificationResult
 import net.nemerosa.ontrack.extension.notifications.channels.NotificationResultType
+import net.nemerosa.ontrack.extension.notifications.model.Notification
+import net.nemerosa.ontrack.extension.notifications.processing.NotificationProcessingService
+import net.nemerosa.ontrack.extension.notifications.recording.NotificationRecordingService
 import net.nemerosa.ontrack.it.AsAdminTest
+import net.nemerosa.ontrack.json.asJson
+import net.nemerosa.ontrack.json.parse
 import net.nemerosa.ontrack.model.events.EventFactory
 import org.springframework.beans.factory.annotation.Autowired
 import kotlin.test.assertEquals
@@ -34,6 +39,12 @@ class GitLabPipelineNotificationChannelRealIT : AbstractGitLabTestSupport() {
 
     @Autowired
     private lateinit var eventFactory: EventFactory
+
+    @Autowired
+    private lateinit var notificationProcessingService: NotificationProcessingService
+
+    @Autowired
+    private lateinit var notificationRecordingService: NotificationRecordingService
 
     private val env: GitLabTestEnv get() = gitLabTestEnv
 
@@ -100,31 +111,53 @@ class GitLabPipelineNotificationChannelRealIT : AbstractGitLabTestSupport() {
         callMode: GitLabPipelineNotificationChannelConfigCallMode,
     ): NotificationResult<GitLabPipelineNotificationChannelOutput> {
         val configuration = realConfiguration()
+        val config = GitLabPipelineNotificationChannelConfig(
+            config = configuration.name,
+            project = env.projectPath,
+            ref = GitLabTestFixture.MAIN_BRANCH,
+            variables = listOf(
+                GitLabPipelineNotificationChannelConfigVariable(
+                    GitLabTestFixture.VARIABLE_RESULT,
+                    result,
+                ),
+                GitLabPipelineNotificationChannelConfigVariable(
+                    GitLabTestFixture.VARIABLE_MESSAGE,
+                    message,
+                ),
+            ),
+            callMode = callMode,
+            timeoutSeconds = SYNC_TIMEOUT_SECONDS,
+        )
         var notification: NotificationResult<GitLabPipelineNotificationChannelOutput>? = null
         project {
-            notification = channel.publish(
-                recordId = "1",
-                config = GitLabPipelineNotificationChannelConfig(
-                    config = configuration.name,
-                    project = env.projectPath,
-                    ref = GitLabTestFixture.MAIN_BRANCH,
-                    variables = listOf(
-                        GitLabPipelineNotificationChannelConfigVariable(
-                            GitLabTestFixture.VARIABLE_RESULT,
-                            result,
-                        ),
-                        GitLabPipelineNotificationChannelConfigVariable(
-                            GitLabTestFixture.VARIABLE_MESSAGE,
-                            message,
-                        ),
+            notification = if (callMode == GitLabPipelineNotificationChannelConfigCallMode.ASYNC) {
+                channel.publish(
+                    recordId = "1",
+                    config = config,
+                    event = eventFactory.newProject(this),
+                    context = emptyMap(),
+                    template = null,
+                ) { it }
+            } else {
+                // SYNC finishes in the background (#2157), polled in place in the integration tests
+                val processed = notificationProcessingService.process(
+                    item = Notification(
+                        source = null,
+                        channel = channel.type,
+                        channelConfig = config.asJson(),
+                        event = eventFactory.newProject(this),
+                        template = null,
                     ),
-                    callMode = callMode,
-                    timeoutSeconds = SYNC_TIMEOUT_SECONDS,
-                ),
-                event = eventFactory.newProject(this),
-                context = emptyMap(),
-                template = null,
-            ) { it }
+                    context = emptyMap(),
+                ) { _, _ -> } ?: error("Not processed")
+                val record = notificationRecordingService.findRecordById(processed.recordId)
+                    ?: error("No record")
+                NotificationResult(
+                    type = record.result.type,
+                    message = record.result.message,
+                    output = record.result.output?.parse<GitLabPipelineNotificationChannelOutput>(),
+                )
+            }
         }
         return notification ?: error("No result")
     }

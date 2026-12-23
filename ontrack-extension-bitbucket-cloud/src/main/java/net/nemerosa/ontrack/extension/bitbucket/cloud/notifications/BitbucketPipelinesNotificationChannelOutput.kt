@@ -1,6 +1,7 @@
 package net.nemerosa.ontrack.extension.bitbucket.cloud.notifications
 
 import net.nemerosa.ontrack.common.api.APIDescription
+import net.nemerosa.ontrack.extension.notifications.polling.NotificationPollingState
 import net.nemerosa.ontrack.model.annotations.APILabel
 import net.nemerosa.ontrack.model.docs.DocumentationList
 
@@ -33,4 +34,7 @@ data class BitbucketPipelinesNotificationChannelOutput(
     @APIDescription("Last known state of the pipeline: PARSING, PENDING or IN_PROGRESS while it runs, then SUCCESSFUL, FAILED, ERROR, STOPPED or EXPIRED. Only followed in SYNC mode.")
     @APILabel("State")
     val state: String? = null,
+    @APIDescription("In SYNC mode, the wait for the completion of the pipeline, which is polled in the background")
+    @APILabel("Polling")
+    val polling: NotificationPollingState? = null,
 )

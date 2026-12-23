@@ -19,6 +19,7 @@ dependencies {
     testImplementation("com.networknt:json-schema-validator")
     testImplementation(testFixtures(project(":ontrack-ui-graphql")))
     testImplementation(testFixtures(project(":ontrack-extension-casc")))
+    testImplementation(testFixtures(project(":ontrack-extension-notifications")))
     testImplementation(testFixtures(project(":ontrack-extension-git")))
     testImplementation(testFixtures(project(":ontrack-extension-issues")))
     testImplementation(testFixtures(project(":ontrack-extension-config")))

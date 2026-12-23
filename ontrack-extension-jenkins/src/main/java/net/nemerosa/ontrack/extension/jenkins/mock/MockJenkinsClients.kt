@@ -1,6 +1,7 @@
 package net.nemerosa.ontrack.extension.jenkins.mock
 
 import net.nemerosa.ontrack.extension.jenkins.JenkinsConfiguration
+import net.nemerosa.ontrack.extension.notifications.polling.NotificationPollingTime
 import org.springframework.stereotype.Component
 import java.util.concurrent.ConcurrentHashMap
 
@@ -12,11 +13,16 @@ import java.util.concurrent.ConcurrentHashMap
  * profile - so that the jobs either of them runs are the ones [MockJenkinsController] reports.
  * Unconditional because it is: empty, and nothing reaches it unless one of them is there.
  *
+ * Its builds last for the time of the polling of notifications ([NotificationPollingTime]), so that a
+ * test replacing that time does not wait for them.
+ *
  * In memory, and per backend: the jobs neither survive a restart nor are shared between replicas.
  * What a workflow or a notification makes of a run is recorded in the database by its caller.
  */
 @Component
-class MockJenkinsClients {
+class MockJenkinsClients(
+    private val time: NotificationPollingTime,
+) {
 
     private val clients = ConcurrentHashMap<String, MockJenkinsClient>()
 
@@ -24,7 +30,7 @@ class MockJenkinsClients {
 
     fun getClient(configuration: JenkinsConfiguration): MockJenkinsClient =
         clients.computeIfAbsent(configuration.name) {
-            MockJenkinsClient(configuration)
+            MockJenkinsClient(configuration, time)
         }
 
     /**

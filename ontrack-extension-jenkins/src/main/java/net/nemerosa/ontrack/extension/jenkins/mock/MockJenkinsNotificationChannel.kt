@@ -7,6 +7,8 @@ import net.nemerosa.ontrack.extension.jenkins.JenkinsExtensionConfigProperties
 import net.nemerosa.ontrack.extension.jenkins.client.JenkinsClient
 import net.nemerosa.ontrack.extension.jenkins.notifications.AbstractJenkinsNotificationChannel
 import net.nemerosa.ontrack.extension.jenkins.notifications.JenkinsNotificationChannelConfig
+import net.nemerosa.ontrack.extension.notifications.polling.NotificationPollingClock
+import net.nemerosa.ontrack.extension.notifications.polling.NotificationPollingQueueProcessor
 import net.nemerosa.ontrack.model.docs.Documentation
 import net.nemerosa.ontrack.model.events.EventTemplatingService
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
@@ -24,14 +26,22 @@ class MockJenkinsNotificationChannel(
     private val jenkinsConfigurationService: JenkinsConfigurationService,
     eventTemplatingService: EventTemplatingService,
     private val mockJenkinsClients: MockJenkinsClients,
+    notificationPollingClock: NotificationPollingClock,
 ) : AbstractJenkinsNotificationChannel(
     jenkinsConfigurationService,
     eventTemplatingService,
+    notificationPollingClock,
 ) {
 
     override val type: String = "mock-jenkins"
 
     override val displayName: String = "Mock Jenkins"
+
+    /**
+     * A mock build lasts a few seconds at most (see `waiting`): it is polled as often as the polling
+     * queue allows, rather than every 30 seconds.
+     */
+    override val pollingIntervalSeconds: Int = NotificationPollingQueueProcessor.DELAY_SECONDS
 
     /**
      * A Jenkins configuration of that name when the instance has one, and the mock Jenkins of that

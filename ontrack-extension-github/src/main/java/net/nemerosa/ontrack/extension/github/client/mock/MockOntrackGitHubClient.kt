@@ -189,6 +189,25 @@ class MockOntrackGitHubClient(
         TODO("Not yet implemented")
     }
 
+    override fun dispatchWorkflowRun(
+        repository: String,
+        workflow: String,
+        branch: String,
+        inputs: Map<String, String>,
+        sendId: Boolean
+    ): GitHubWorkflowDispatch {
+        TODO("Not yet implemented")
+    }
+
+    override fun findWorkflowRun(
+        repository: String,
+        workflow: String,
+        branch: String,
+        id: String
+    ): Long? {
+        TODO("Not yet implemented")
+    }
+
     override fun getWorkflowRun(
         repository: String,
         runId: Long

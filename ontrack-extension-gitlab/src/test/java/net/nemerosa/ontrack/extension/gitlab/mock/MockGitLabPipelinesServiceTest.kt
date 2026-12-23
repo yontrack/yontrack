@@ -4,6 +4,7 @@ import net.nemerosa.ontrack.extension.gitlab.model.GitLabConfiguration
 import net.nemerosa.ontrack.extension.gitlab.pipelines.FakeGitLabTicker
 import org.junit.jupiter.api.Test
 import java.time.Duration
+import java.time.LocalDateTime
 import kotlin.test.assertEquals
 
 class MockGitLabPipelinesServiceTest {
@@ -16,7 +17,8 @@ class MockGitLabPipelinesServiceTest {
 
     private val recorder = MockGitLabPipelinesRecorder()
     private val ticker = FakeGitLabTicker()
-    private val service = MockGitLabPipelinesService(recorder, ticker)
+    private var now = LocalDateTime.of(2026, 12, 23, 10, 0)
+    private val service = MockGitLabPipelinesService(recorder, ticker) { now }
 
     private fun run(variables: Map<String, String>, timeoutSeconds: Long = 60): Pair<String, Boolean> {
         val trigger = service.trigger(configuration, "group/project", "main", variables)
@@ -76,5 +78,28 @@ class MockGitLabPipelinesServiceTest {
             run(mapOf("MOCK_DURATION_SECONDS" to "120"), timeoutSeconds = 30)
         )
         assertEquals(listOf(30_000L), ticker.sleeps)
+    }
+
+    @Test
+    fun `Polled status running for the duration of the pipeline, then final`() {
+        val trigger = service.trigger(
+            configuration, "group/project", "main",
+            mapOf("MOCK_STATUS" to "failed", "MOCK_DURATION_SECONDS" to "5"),
+        )
+        assertEquals("running", service.getStatus(configuration, "group/project", trigger.id).status)
+        now = now.plusSeconds(4)
+        assertEquals(false, service.getStatus(configuration, "group/project", trigger.id).completed)
+        now = now.plusSeconds(1)
+        val status = service.getStatus(configuration, "group/project", trigger.id)
+        assertEquals("failed", status.status)
+        assertEquals(true, status.completed)
+    }
+
+    @Test
+    fun `Polled status final at once by default`() {
+        val trigger = service.trigger(configuration, "group/project", "main", emptyMap())
+        val status = service.getStatus(configuration, "group/project", trigger.id)
+        assertEquals("success", status.status)
+        assertEquals(true, status.completed)
     }
 }
