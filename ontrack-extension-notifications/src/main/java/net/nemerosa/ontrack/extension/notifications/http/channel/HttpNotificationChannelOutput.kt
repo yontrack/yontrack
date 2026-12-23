@@ -1,5 +1,6 @@
 package net.nemerosa.ontrack.extension.notifications.http.channel
 
+import net.nemerosa.ontrack.model.docs.DocumentationField
 import net.nemerosa.ontrack.common.api.APIDescription
 import net.nemerosa.ontrack.extension.notifications.polling.NotificationPollingState
 import net.nemerosa.ontrack.model.annotations.APILabel
@@ -52,5 +53,6 @@ data class HttpNotificationChannelOutput(
     val consecutiveErrors: Int = 0,
     @APIDescription("Wait of the call, while its conditions are polled in the background")
     @APILabel("Polling")
+    @DocumentationField
     val polling: NotificationPollingState? = null,
 )

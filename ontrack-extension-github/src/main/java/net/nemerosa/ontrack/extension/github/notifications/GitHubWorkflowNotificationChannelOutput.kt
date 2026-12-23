@@ -1,5 +1,6 @@
 package net.nemerosa.ontrack.extension.github.notifications
 
+import net.nemerosa.ontrack.model.docs.DocumentationField
 import net.nemerosa.ontrack.common.api.APIDescription
 import net.nemerosa.ontrack.extension.notifications.polling.NotificationPollingState
 import net.nemerosa.ontrack.model.annotations.APILabel
@@ -36,6 +37,7 @@ data class GitHubWorkflowNotificationChannelOutput(
     val workflowRunLookupAttempts: Int = 0,
     @APIDescription("Wait for the completion of the workflow run, in the SYNC call mode")
     @APILabel("Polling")
+    @DocumentationField
     val polling: NotificationPollingState? = null,
 ) {
     fun withWorkflowRunId(workflowRunId: Long) = copy(workflowRunId = workflowRunId)

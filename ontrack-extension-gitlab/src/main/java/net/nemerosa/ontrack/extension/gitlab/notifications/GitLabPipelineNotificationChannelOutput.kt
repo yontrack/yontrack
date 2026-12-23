@@ -1,5 +1,6 @@
 package net.nemerosa.ontrack.extension.gitlab.notifications
 
+import net.nemerosa.ontrack.model.docs.DocumentationField
 import net.nemerosa.ontrack.common.api.APIDescription
 import net.nemerosa.ontrack.extension.notifications.polling.NotificationPollingState
 import net.nemerosa.ontrack.model.annotations.APILabel
@@ -36,5 +37,6 @@ data class GitLabPipelineNotificationChannelOutput(
     val status: String? = null,
     @APIDescription("In SYNC mode, the wait for the completion of the pipeline, which is polled in the background")
     @APILabel("Polling")
+    @DocumentationField
     val polling: NotificationPollingState? = null,
 )
