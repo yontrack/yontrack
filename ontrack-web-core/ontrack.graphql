@@ -10009,7 +10009,7 @@ type ValidationStamp implements Authorizable & ProjectEntity {
   ): ValidationRunPaginated
   "Schedule of the runs of the validation stamp, null when it has none"
   validationSchedule: ValidationSchedule
-  "Cron schedule of the runs of a validation stamp: for validations running again and again on the same build, such as a soak test every 15 minutes, or only in a scheduled job on the latest build of the branch, such as a nightly one."
+  "Cron schedule of the runs of a validation stamp: for validations running on the build under test, such as a soak test every 15 minutes on the canary, or only in a scheduled job on the latest build of the branch, such as a nightly one."
   validationScheduleProperty: Property
   "Workflows which have been launched by a notification on an event for this entity, most recent first. Resolved by scanning the 100 most recent workflow notification records for this entity, so the list may be truncated on entities which accumulate many of them, like a project or a branch."
   workflowInstances: [WorkflowInstance!]!
@@ -14590,13 +14590,13 @@ input SetValidationStampValidationSchedulePropertyByIdInput {
   cron: String!
   "ID of the validation stamp"
   id: Int!
-  "Which build each scheduled run validates: SAME_BUILD (by default) or LATEST_BUILD"
+  "Which build each scheduled run validates: SAME_BUILD (the build under test, by default) or LATEST_BUILD (the latest build of the branch)"
   runsOn: String
   "Time zone in which the cron is evaluated, such as Europe/Brussels. UTC by default."
   timeZone: String
-  "How to trigger the validation by hand, such as a command - for LATEST_BUILD"
+  "Optional command to start a run by hand - for LATEST_BUILD"
   triggerText: String
-  "Link to the job running the validation, to trigger it by hand - for LATEST_BUILD"
+  "Optional link to the CI job running the validation, to start a run by hand - for LATEST_BUILD"
   triggerUrl: String
 }
 
@@ -14608,13 +14608,13 @@ input SetValidationStampValidationSchedulePropertyInput {
   cron: String!
   "Project name"
   project: String!
-  "Which build each scheduled run validates: SAME_BUILD (by default) or LATEST_BUILD"
+  "Which build each scheduled run validates: SAME_BUILD (the build under test, by default) or LATEST_BUILD (the latest build of the branch)"
   runsOn: String
   "Time zone in which the cron is evaluated, such as Europe/Brussels. UTC by default."
   timeZone: String
-  "How to trigger the validation by hand, such as a command - for LATEST_BUILD"
+  "Optional command to start a run by hand - for LATEST_BUILD"
   triggerText: String
-  "Link to the job running the validation, to trigger it by hand - for LATEST_BUILD"
+  "Optional link to the CI job running the validation, to start a run by hand - for LATEST_BUILD"
   triggerUrl: String
   "Validation name"
   validation: String!

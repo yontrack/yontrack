@@ -83,6 +83,11 @@ page asks for it - never stored, and never alerted on:
   build is stuck after **2 missed scheduled runs** - two fire times of its cron passed since its last run;
 * only the latest 40 builds of a branch are looked at.
 
+A scheduled validation on the build under test - a soak test on the canary, say - follows its runs: when they move
+to a newer build, the older build stops being expected - and can no longer be stuck.
+
+![The build under test: the soak test runs on #121, then on #124 once promoted to the canary](../../configuration/validation-schedule-build-under-test.svg)
+
 A promotion which requires such a validation shows it too - **Pending** or **Blocked**, see
 [Seeing the conditions](../model/auto-promotion.md#seeing-the-conditions).
 
@@ -97,6 +102,8 @@ validation, the `missedScheduledRuns`.
 Some validations only run in a scheduled job - a nightly one, say - on the **latest build** of the branch at
 that time, rather than in the pipeline of each build. Their [validation schedule](../../configuration/ci-config.md#description-and-properties-of-a-validation)
 says so (`runsOn: LATEST_BUILD`), and the Builds view then reads them differently:
+
+![The latest build of the branch: the nightly run validates #122, the latest at 02:00; #120 and #121 are superseded](../../configuration/validation-schedule-latest-build.svg)
 
 * the header of their column carries a **clock** badge, and its tooltip gives the schedule;
 * on the latest build, a validation without a run is **scheduled** - a grey-blue ring with a clock. Its hover

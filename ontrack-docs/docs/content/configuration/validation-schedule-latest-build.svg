@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -8 404 166" width="808" role="img" aria-label="The latest build of the branch: the nightly run at 02:00 validates build 122, the latest at that time. Builds 120 and 121 are superseded, and build 123 is scheduled for the next night." font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11">
+<title>The latest build of the branch: the nightly run at 02:00 validates build 122, the latest at that time. Builds 120 and 121 are superseded, and build 123 is scheduled for the next night.</title>
+<rect x="-12" y="-8" width="404" height="166" rx="8" fill="#ffffff" stroke="#d9d9d9"/>
+<line x1="220" y1="18" x2="220" y2="110" stroke="#2f54eb" stroke-dasharray="4 3"/><text x="220" y="12" text-anchor="middle" fill="#2f54eb">Tue 02:00</text>
+<line x1="350" y1="18" x2="350" y2="110" stroke="#2f54eb" stroke-dasharray="4 3"/><text x="350" y="12" text-anchor="middle" fill="#2f54eb">Wed 02:00</text>
+<text x="0" y="34" fill="#8c8c8c">#120</text><line x1="38" y1="30" x2="376" y2="30" stroke="#d9d9d9" stroke-dasharray="2 3"/>
+<text x="0" y="58" fill="#8c8c8c">#121</text><line x1="38" y1="54" x2="376" y2="54" stroke="#d9d9d9" stroke-dasharray="2 3"/>
+<text x="0" y="82" fill="#8c8c8c">#122</text><line x1="38" y1="78" x2="376" y2="78" stroke="#d9d9d9" stroke-dasharray="2 3"/>
+<text x="0" y="106" fill="#8c8c8c">#123</text><line x1="38" y1="102" x2="376" y2="102" stroke="#d9d9d9" stroke-dasharray="2 3"/>
+<rect x="45.5" y="25.5" width="9" height="9" transform="rotate(45 50 30)" fill="#262626"/>
+<rect x="105.5" y="49.5" width="9" height="9" transform="rotate(45 110 54)" fill="#262626"/>
+<rect x="165.5" y="73.5" width="9" height="9" transform="rotate(45 170 78)" fill="#262626"/>
+<rect x="255.5" y="97.5" width="9" height="9" transform="rotate(45 260 102)" fill="#262626"/>
+<text x="60" y="34" fill="#8c8c8c">superseded</text><text x="120" y="58" fill="#8c8c8c">superseded</text>
+<circle cx="220" cy="78" r="5.5" fill="#52c41a"/>
+<circle cx="350" cy="102" r="5.5" fill="none" stroke="#2f54eb" stroke-width="1.5" stroke-dasharray="3 2"/>
+<text x="270" y="106" fill="#2f54eb">scheduled</text>
+<text x="0" y="128" fill="#262626">◆ build created <tspan fill="#52c41a">●</tspan> nightly run <tspan fill="#2f54eb">◌</tspan> next run</text>
+<text x="0" y="144" fill="#8c8c8c">Each night validates the latest build; the others are superseded.</text>
+</svg>

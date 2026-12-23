@@ -29,15 +29,15 @@ class ValidationSchedulePropertyMutationProvider : PropertyMutationProvider<Vali
         ),
         optionalStringInputField(
             ValidationScheduleProperty::runsOn.name,
-            "Which build each scheduled run validates: SAME_BUILD (by default) or LATEST_BUILD"
+            "Which build each scheduled run validates: SAME_BUILD (the build under test, by default) or LATEST_BUILD (the latest build of the branch)"
         ),
         optionalStringInputField(
             ValidationScheduleProperty::triggerUrl.name,
-            "Link to the job running the validation, to trigger it by hand - for LATEST_BUILD"
+            "Optional link to the CI job running the validation, to start a run by hand - for LATEST_BUILD"
         ),
         optionalStringInputField(
             ValidationScheduleProperty::triggerText.name,
-            "How to trigger the validation by hand, such as a command - for LATEST_BUILD"
+            "Optional command to start a run by hand - for LATEST_BUILD"
         ),
     )
 

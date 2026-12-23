@@ -1,5 +1,6 @@
 import {expect} from "@playwright/test";
 import {AbstractImagePage} from "../common/AbstractImagePage";
+import {PropertiesSection} from "../properties/PropertiesSection";
 
 export class ValidationStampPage extends AbstractImagePage {
 
@@ -16,6 +17,16 @@ export class ValidationStampPage extends AbstractImagePage {
     async goTo() {
         await this.page.goto(`${this.validationStamp.ontrack.connection.ui}/validationStamp/${this.validationStamp.id}`)
         await expect(this.page.getByText(this.validationStamp.name)).toBeVisible()
+    }
+
+    /**
+     * Opens the details drawer through the "Details" header command and returns its properties section.
+     */
+    async openProperties() {
+        const button = this.page.getByTestId('validation-stamp-info')
+        await expect(button).toHaveText('Details')
+        await button.click()
+        return new PropertiesSection(this.page)
     }
 
     /**

@@ -10,7 +10,7 @@ import net.nemerosa.ontrack.model.annotations.APILabel
  *
  * @property cron Cron expression: 5 fields (Unix), 6 fields (Spring, seconds first) or a macro such as `@daily`
  * @property timeZone IANA time zone ID in which the cron is evaluated, UTC by default
- * @property runsOn Which build each scheduled run validates (#2284) - the same build by default
+ * @property runsOn Which build each scheduled run validates (#2284) - the build under test by default
  * @property triggerUrl Link to the job running the validation, to trigger it by hand (#2284)
  * @property triggerText How to trigger the validation by hand, such as a command (#2284)
  */
@@ -21,18 +21,18 @@ data class ValidationScheduleProperty(
     @APIDescription("Time zone in which the cron is evaluated, such as Europe/Brussels. UTC by default.")
     @APILabel("Time zone")
     val timeZone: String? = null,
-    @APIDescription("Which build each scheduled run validates: SAME_BUILD (again and again, by default) or LATEST_BUILD (the latest build of the branch at the time of the run, such as a nightly job)")
+    @APIDescription("Which build each scheduled run validates: SAME_BUILD (the build under test, by default, such as a soak test on the canary - Yontrack follows the runs when they move to a newer build) or LATEST_BUILD (the latest build of the branch when the run starts, such as a nightly job - the builds in between are superseded)")
     @APILabel("Runs on")
     val runsOn: ValidationScheduleRunsOn? = null,
-    @APIDescription("Link to the job running the validation, to trigger it by hand - for LATEST_BUILD")
+    @APIDescription("Optional link to the CI job running the validation, shown on the branch page as \"Open the job\" to start a run before the next scheduled one - for LATEST_BUILD")
     @APILabel("Trigger URL")
     val triggerUrl: String? = null,
-    @APIDescription("How to trigger the validation by hand, such as a command - for LATEST_BUILD")
+    @APIDescription("Optional command to start a run by hand, shown on the branch page with a copy button - for LATEST_BUILD")
     @APILabel("Trigger text")
     val triggerText: String? = null,
 ) {
     /**
-     * Which build each scheduled run validates, the same build when not set.
+     * Which build each scheduled run validates, the build under test when not set.
      */
     fun effectiveRunsOn(): ValidationScheduleRunsOn = runsOn ?: ValidationScheduleRunsOn.SAME_BUILD
 
@@ -64,9 +64,9 @@ data class ValidationScheduleProperty(
  */
 @APIDescription("Which build each scheduled run of a validation stamp validates")
 enum class ValidationScheduleRunsOn {
-    @APIDescription("The same build, again and again, such as a soak test every 15 minutes (#2278)")
+    @APIDescription("The build under test, such as a soak test every 15 minutes on the canary (#2278): the job posts each run to the build it tests, and Yontrack follows the runs when they move to a newer build")
     SAME_BUILD,
 
-    @APIDescription("The latest build of the branch at the time of the run, such as a nightly job")
+    @APIDescription("The latest build of the branch when the run starts, such as a nightly job: the builds in between are superseded")
     LATEST_BUILD,
 }

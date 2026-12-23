@@ -417,16 +417,25 @@ their aliases, and `null` to delete one.
 
 The `schedule` alias sets the
 [validation schedule](../generated/properties/property-net.nemerosa.ontrack.extension.general.ValidationSchedulePropertyType.md)
-of a validation which runs again and again against the same build, like a soak test every 15 minutes. On the
-branch page, its cell then counts the earlier warnings and failures, and its hover card shows the run history and
-the next expected run. After two missed scheduled runs, it is
-[stuck](../concepts/branch-views/index.md#in-flight-and-stuck-validations).
+of a validation which runs on the **build under test**, like a soak test every 15 minutes on the build deployed on
+the canary. On the branch page, its cell then counts the earlier warnings and failures, and its hover card shows the
+run history and the next expected run. After two missed scheduled runs, it is
+[stuck](../concepts/branch-views/index.md#in-flight-and-stuck-validations). Yontrack does not pick the build: the job
+posts each run to the build it tests, and when the runs move to a newer build - a new build promoted to the canary,
+say - Yontrack follows them and stops watching the old one.
+
+![The build under test: the soak test runs on #121, then on #124 once promoted to the canary](validation-schedule-build-under-test.svg)
 
 A validation which only runs in a scheduled job, such as a nightly one, on the latest build of the branch at that
 time rather than in the pipeline of each build, sets `runsOn: LATEST_BUILD`. The branch page then shows the latest
 build as [scheduled](../concepts/branch-views/index.md#validations-which-only-run-on-a-schedule) and the builds the
-job skipped as superseded. `triggerUrl` (a link to the job) and `triggerText` (such as a command) say how to run it
-by hand, when its result is needed before the next run.
+job skipped as superseded.
+
+![The latest build of the branch: the nightly run validates #122, the latest at 02:00; #120 and #121 are superseded](validation-schedule-latest-build.svg)
+
+`triggerUrl` (a link to the job) and `triggerText` (such as a command) say how to run it by hand, when its result
+is needed before the next run. Both are optional and purely informative: the hover card of the validation on the
+branch page shows them, as an "Open the job" link and as a command with a copy button.
 
 The schedule is a cron expression: 5 fields (minute, hour, day of month, month, day of week) as in most CI tools,
 6 fields (seconds first), or a macro such as `@daily`. It is read with the rules of Spring's cron expressions: one
