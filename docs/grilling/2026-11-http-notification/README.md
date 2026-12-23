@@ -138,7 +138,7 @@ Grafana Synthetic Monitoring, Datadog API tests, the Kubernetes CEL reference, t
 
     In a workflow, the channel's timeout must fit within the `notification` node's timeout.
     Finishing in the background through a `QueueProcessor`, for this channel and the `SYNC` modes of the
-    others, is a 6.1 follow-up to be specified in its own session (H9).
+    others, is a 6.1 follow-up (H9), specified in [Background finishing (#2157)](#background-finishing-2157).
 
 ### Output and settings
 
@@ -179,4 +179,35 @@ Grafana Synthetic Monitoring, Datadog API tests, the Kubernetes CEL reference, t
 ### Delivery
 
 26. Initiative `initiative: http-notification`, milestone **6.0**, base `main`, issues H1–H8 at
-    `status:todo` + `ready-for-agent`. H9 is on **6.1** at `status:tospec`. See [issues.md](issues.md).
+    `status:todo` + `ready-for-agent`. H9 is on **6.1**, specified on 2026-12-23 (see below). See [issues.md](issues.md).
+
+## Background finishing (#2157)
+
+Specified on 2026-12-23 in its own session; it supersedes the blocking wait of decision 20, in 6.1. The
+issue body of [#2157](https://github.com/yontrack/yontrack/issues/2157) is the spec; the decisions:
+
+B1. **Scope**: one generic mechanism for `http` and the `SYNC` modes of Jenkins, GitHub workflow, GitLab
+    and Bitbucket, all in #2157. The blocking path is removed, with no fallback. `SYNC` keeps its name and
+    meaning: no API, CasC or UI change.
+B2. **Contract**: `publish()` sends the initial request once and returns `ASYNC`, with the wait state and
+    a deadline in its output. A new optional `NotificationChannel.poll(record)` performs one poll and
+    returns `ASYNC` or a terminal `OK` / `ERROR`. `getNotificationResult` keeps its read-time role.
+B3. **Processor**: `notification.polling`, `ackMode = END`, routed by `recordId`, scale `pollingQueues`
+    (default 5). The message carries `recordId` and `nextPollAt` only.
+B4. **Delay**: one delay queue, queue-level TTL 5 s, dead-lettered back to the poll exchange; an early
+    message is bounced back without polling. No plugin, no per-message TTL (head-of-line blocking).
+B5. **The record is the source of truth**: it stays `ASYNC` while waiting, with its output refreshed per
+    poll; written through `NotificationRecordingService.updateResult`, a no-op on a missing or finished
+    record (duplicates and redeliveries).
+B6. **Timeout and errors**: past the deadline, `ERROR` "timed out after N s"; decision 18 for poll errors.
+B7. **Read side**: `getActualizedResult` falls back to the stored record when the channel's
+    `getNotificationResult` returns `null` (today it returns `null`, which would starve the workflow node).
+    The workflow node pushes the refreshed output as progress when it changed.
+B8. **Abandoned records**: a scheduled job marks `ERROR` the `ASYNC` records past their deadline by more
+    than 5 min; it never re-posts. A disabled or deleted subscription does not cancel a wait.
+B9. **Per channel**: each keeps its interval and timeout; Jenkins polls the queue item, then the build.
+    `ASYNC` modes are unchanged.
+B10. **Accepted limits**: a restart between the initial request and its ack still re-sends it (an outbox
+    is out of scope); waits in flight at the 6.0 → 6.1 upgrade are reprocessed, with no migration.
+B11. **Done**: unit, IT and KDSL tests as listed in the issue; docs updated; no demo change, no mobile
+    impact, no new metric, no deprecation.
