@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <rect x="4" y="4" width="120" height="120" rx="22" ry="22" fill="#1565C0"/>
+  <!-- a helm wheel: eight spokes, each ending in a handle -->
+  <path d="M 77.9 69.7 L 108.3 82.4 M 69.7 77.9 L 82.4 108.3 M 58.3 77.9 L 45.6 108.3 M 50.1 69.7 L 19.7 82.4 M 50.1 58.3 L 19.7 45.6 M 58.3 50.1 L 45.6 19.7 M 69.7 50.1 L 82.4 19.7 M 77.9 58.3 L 108.3 45.6" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="108.3" cy="82.4" r="6.5" fill="#FFFFFF"/>
+  <circle cx="82.4" cy="108.3" r="6.5" fill="#FFFFFF"/>
+  <circle cx="45.6" cy="108.3" r="6.5" fill="#FFFFFF"/>
+  <circle cx="19.7" cy="82.4" r="6.5" fill="#FFFFFF"/>
+  <circle cx="19.7" cy="45.6" r="6.5" fill="#FFFFFF"/>
+  <circle cx="45.6" cy="19.7" r="6.5" fill="#FFFFFF"/>
+  <circle cx="82.4" cy="19.7" r="6.5" fill="#FFFFFF"/>
+  <circle cx="108.3" cy="45.6" r="6.5" fill="#FFFFFF"/>
+  <!-- the rim and the hub -->
+  <circle cx="64" cy="64" r="34" fill="none" stroke="#FFFFFF" stroke-width="8"/>
+  <circle cx="64" cy="64" r="14" fill="#FFFFFF"/>
+  <circle cx="64" cy="64" r="5" fill="#1565C0"/>
+</svg>

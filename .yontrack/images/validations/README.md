@@ -64,3 +64,11 @@ development key still has.
 (`rsvg-convert -w 128 -h 128 SECURITY.DEPENDENCIES.svg -o SECURITY.DEPENDENCIES.png`): a
 blue-grey rounded square with a shield guarding a package that depends
 on two others (#2212).
+
+`KDSL.KUBERNETES.png` is rendered from `KDSL.KUBERNETES.svg` beside it, at 128×128
+(`rsvg-convert -w 128 -h 128 KDSL.KUBERNETES.svg -o KDSL.KUBERNETES.png`): a blue rounded square
+with a white eight-spoke helm wheel (#2172).
+
+`SBOM.png` is rendered from `SBOM.svg` beside it, at 128×128
+(`rsvg-convert -w 128 -h 128 SBOM.svg -o SBOM.png`): a deep orange rounded square with a clipboard
+listing packages, one per row (#2179).
