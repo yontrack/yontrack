@@ -18,6 +18,10 @@ import tools.jackson.databind.JsonNode
  * The input of a call is validated against [inputSchema] before [execute] is called: a tool gets
  * only inputs which follow its schema.
  *
+ * A call is given `ontrack.config.extension.ai.tool-timeout` to answer, on a thread of its own: past
+ * it, the thread is interrupted and the call abandoned, the model being told the tool did not
+ * answer in time. A tool waiting on something should let an interruption stop it.
+ *
  * What a tool returns is sent to the model provider - real Yontrack data - after being truncated to
  * `ontrack.config.extension.ai.tool-result-max-size` characters, and stored with the session.
  */

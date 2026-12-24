@@ -178,6 +178,22 @@ class AIConfigValidationTest {
     }
 
     @Test
+    fun `The timeout of a tool call must be positive`() {
+        listOf(java.time.Duration.ZERO, java.time.Duration.ofSeconds(-1)).forEach { timeout ->
+            val config = config().apply { toolTimeout = timeout }
+            assertEquals(
+                listOf("ontrack.config.extension.ai.tool-timeout must be positive"),
+                AIConfigValidation.validate(config, factories)
+            )
+        }
+    }
+
+    @Test
+    fun `The timeout of a tool call defaults to 30 seconds`() {
+        assertEquals(java.time.Duration.ofSeconds(30), AIConfigProperties().toolTimeout)
+    }
+
+    @Test
     fun `The default caps are valid`() {
         val config = config()
         assertEquals(emptyList(), AIConfigValidation.validate(config, factories))

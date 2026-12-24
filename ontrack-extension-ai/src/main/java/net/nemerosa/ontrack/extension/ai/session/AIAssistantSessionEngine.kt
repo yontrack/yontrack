@@ -157,7 +157,7 @@ class AIAssistantSessionEngine(
                     capReached(session, turn, cap, source)
                     return
                 }
-                val result = toolExecutor.execute(definition, call)
+                val result = toolExecutor.execute(definition, call, session.id)
                 val stored = repository.addTurnStep(
                     sessionId = session.id,
                     turn = turn,

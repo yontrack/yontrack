@@ -347,6 +347,12 @@ A turn whose replica is still processing it is never ended, however long it take
 is how long a message may wait for a replica to take it - in a busy queue, or redelivered after a
 replica stopped. A message waiting longer has its turn ended before it starts, the same way.
 
+A turn cannot hang on a tool which never answers: each tool call has a timeout.
+
+| Property | Default | Description |
+|----------|---------|-------------|
+| `tool-timeout` | `30` (seconds) | A tool call taking longer is abandoned, and the model is told the tool did not answer in time: the turn carries on, the model answering without it or calling it again with a narrower input - within `max-tool-calls-per-turn`. |
+
 ## Metrics
 
 The assistant exports counters, tagged by `assistant`, `provider` and `model` - **never by user**:

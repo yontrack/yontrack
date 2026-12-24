@@ -27,6 +27,19 @@ schema, a tool error, a refused write: each is a result, `{"error": "..."}`, whi
 and can act on. Only a failure of the model call itself, or of the checks of the turn (enabled,
 licensed, `AssistantUse`), ends the turn with an `ERROR` step.
 
+**A tool call has a timeout** (#2276): `ontrack.config.extension.ai.tool-timeout`, 30 s by default.
+`AIToolExecutor` runs each call on a virtual thread of its own, carrying the security context of the
+turn (`SecurityService.runner`), and waits for it at most that long. A call taking longer is
+interrupted and abandoned - a tool ignoring the interruption, a JDBC query or a `.block()`, may run on
+for a while, read-only, its result discarded - and its result is the error `The tool `x` did not
+answer within 30 seconds. Call it with a narrower input, or answer without it.`, logged as a warning:
+the turn carries on, and the caps bound a model calling it again. An abandoned call still holds
+what it holds - a database connection, for a query - until it ends: at most
+`max-tool-calls-per-turn` of them per turn, which is why a tool waiting on something should let an
+interruption stop it. The engine interrupted while it
+waits (a replica stopping) cancels the call and rethrows: the redelivery runs the tool again, since
+no result was stored.
+
 ## Guardrails
 
 The guardrails belong to the engine, for every assistant definition (ADR 0025, #2272).
@@ -122,8 +135,8 @@ The queue message is deliberately **not** dispatched again: on most of these pat
 fail the same way, in a loop. A late delivery of the lost message finds the turns over and stores
 nothing. Since a turn being processed holds the lock, `turn-timeout` bounds only how long a message
 waits for a replica to take it - a busy queue, a redelivery after a replica stopped; it is not
-checked at startup. **Known limit:** a turn hung on a tool call that
-never returns keeps its lock, so it is never recovered - the tool calls have no timeout yet (#2276).
+checked at startup. A turn cannot hang on a tool call that never returns: the tool calls have a
+timeout (`tool-timeout`, see *What a turn does*).
 
 **Expired sessions** (#2265): a session is started by the first message of its feature, so a context
 with no session may never have had one. When the retention deletes a session about a context which

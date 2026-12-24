@@ -82,6 +82,14 @@ class AIConfigProperties {
     var toolResultMaxSize: Int = 20_000
 
     @APIDescription(
+        "Timeout of one tool call of the model. A call taking longer is abandoned, and the model is " +
+                "told the tool did not answer in time, the turn carrying on: a tool which never returns " +
+                "does not leave its session running. In seconds when no unit is given."
+    )
+    @DurationUnit(ChronoUnit.SECONDS)
+    var toolTimeout: Duration = Duration.ofSeconds(30)
+
+    @APIDescription(
         "Maximum length, in characters, of a message of the user. A longer message is refused before " +
                 "anything is stored or sent to the model."
     )
@@ -334,6 +342,9 @@ class AIConfigProperties {
 
         /** Property of the maximum size of a tool result */
         const val TOOL_RESULT_MAX_SIZE = "$PREFIX.tool-result-max-size"
+
+        /** Property of the timeout of a tool call */
+        const val TOOL_TIMEOUT = "$PREFIX.tool-timeout"
 
         /** Property of the maximum length of a message of the user */
         const val MAX_MESSAGE_LENGTH = "$PREFIX.max-message-length"

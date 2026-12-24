@@ -103,6 +103,59 @@ class TestBigAITool : AITool {
 }
 
 /**
+ * Never returns by itself: waits for [release], recording who ran it and whether it was
+ * interrupted.
+ */
+@Component
+class TestBlockingAITool(
+    private val securityService: SecurityService,
+) : AITool {
+
+    /** Opened once the tool runs */
+    @Volatile
+    var started = CountDownLatch(1)
+
+    /** Opened to let the tool return */
+    @Volatile
+    var release = CountDownLatch(1)
+
+    @Volatile
+    var interrupted = false
+
+    @Volatile
+    var account: Int? = null
+
+    @Volatile
+    var readOnly: ReadOnlyStatus? = null
+
+    fun reset() {
+        release.countDown()
+        started = CountDownLatch(1)
+        release = CountDownLatch(1)
+        interrupted = false
+        account = null
+        readOnly = null
+    }
+
+    override val name = "test_blocking"
+    override val description = "Never returns"
+    override val inputSchema = OBJECT_SCHEMA
+
+    override fun execute(input: JsonNode): JsonNode {
+        account = securityService.currentUser?.account?.id()
+        readOnly = securityService.currentUser?.readOnly
+        started.countDown()
+        try {
+            release.await(120, TimeUnit.SECONDS)
+        } catch (_: InterruptedException) {
+            interrupted = true
+            Thread.currentThread().interrupt()
+        }
+        return mapOf("blocked" to false).asJson()
+    }
+}
+
+/**
  * A registered tool which [TestAIToolsAssistantDefinition] does not list.
  */
 @Component
@@ -133,7 +186,7 @@ class TestAIToolsAssistantDefinition : AIAssistantDefinition {
     override val name = "Test assistant with tools"
     override val scope = "testing the tools of the assistant engine"
     override val systemPrompt = "You are a test assistant with tools."
-    override val tools = listOf("test_echo", "test_failing", "test_write", "test_big")
+    override val tools = listOf("test_echo", "test_failing", "test_write", "test_big", "test_blocking")
 
     override fun contextPrompt(context: AIAssistantSessionContext): String {
         contexts += context

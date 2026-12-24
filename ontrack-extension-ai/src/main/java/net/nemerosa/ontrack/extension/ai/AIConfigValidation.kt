@@ -11,6 +11,7 @@ import net.nemerosa.ontrack.extension.ai.AIConfigProperties.Companion.MODELS
 import net.nemerosa.ontrack.extension.ai.AIConfigProperties.Companion.PROVIDER
 import net.nemerosa.ontrack.extension.ai.AIConfigProperties.Companion.SESSION_RETENTION
 import net.nemerosa.ontrack.extension.ai.AIConfigProperties.Companion.TOOL_RESULT_MAX_SIZE
+import net.nemerosa.ontrack.extension.ai.AIConfigProperties.Companion.TOOL_TIMEOUT
 import net.nemerosa.ontrack.extension.ai.provider.AIProvider
 import net.nemerosa.ontrack.extension.ai.provider.AIProviderFactory
 import java.time.Duration
@@ -63,6 +64,9 @@ object AIConfigValidation {
         }
         if (config.toolResultMaxSize <= 0) {
             problems += "$TOOL_RESULT_MAX_SIZE must be positive"
+        }
+        if (config.toolTimeout <= Duration.ZERO) {
+            problems += "$TOOL_TIMEOUT must be positive"
         }
         if (config.maxMessageLength <= 0) {
             problems += "$MAX_MESSAGE_LENGTH must be positive"
