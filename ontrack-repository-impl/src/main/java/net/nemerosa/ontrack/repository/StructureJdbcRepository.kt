@@ -1107,6 +1107,86 @@ class StructureJdbcRepository(
         )!!
     }
 
+    override fun getValidationRunsForBuildPerValidationStamp(
+        build: Build,
+        validationStamps: List<ValidationStamp>,
+        offset: Int,
+        count: Int,
+        validationRunStatusService: Function<String, ValidationRunStatusID>,
+    ): Map<Int, List<ValidationRun>> {
+        require(offset >= 0) { "The offset must be positive or zero: $offset" }
+        if (validationStamps.isEmpty() || count <= 0) {
+            return emptyMap()
+        }
+        val stampsById = validationStamps.associateBy { it.id() }
+        // The runs of the requested range of every stamp. RUN_RANK numbers the runs of a stamp from
+        // the most recent one, RUN_ORDER from the oldest one - the same as the count of the runs up
+        // to this one which [toValidationRun] queries.
+        val rangeSql = "SELECT R.* FROM (" +
+                "SELECT VR.ID, VR.VALIDATIONSTAMPID, VDR.DATA_TYPE_ID, VDR.DATA, " +
+                "ROW_NUMBER() OVER (PARTITION BY VR.VALIDATIONSTAMPID ORDER BY VR.ID DESC) AS RUN_RANK, " +
+                "ROW_NUMBER() OVER (PARTITION BY VR.VALIDATIONSTAMPID ORDER BY VR.ID ASC) AS RUN_ORDER " +
+                "FROM VALIDATION_RUNS VR " +
+                "LEFT JOIN VALIDATION_RUN_DATA VDR ON VDR.VALIDATION_RUN = VR.ID " +
+                "WHERE VR.BUILDID = :buildId " +
+                "AND VR.VALIDATIONSTAMPID IN (:validationStampIds)" +
+                ") R " +
+                "WHERE R.RUN_RANK > :offset AND R.RUN_RANK <= :upTo"
+        val params = params("buildId", build.id())
+            .addValue("validationStampIds", stampsById.keys)
+            .addValue("offset", offset.toLong())
+            .addValue("upTo", offset.toLong() + count)
+
+        data class RunRow(
+            val id: Int,
+            val validationStampId: Int,
+            val runOrder: Int,
+            val data: ValidationRunData<*>?,
+        )
+
+        val rows = namedParameterJdbcTemplate.query(
+            "$rangeSql ORDER BY R.VALIDATIONSTAMPID, R.RUN_RANK",
+            params,
+        ) { rs, _ ->
+            RunRow(
+                id = rs.getInt("ID"),
+                validationStampId = rs.getInt("VALIDATIONSTAMPID"),
+                runOrder = rs.getInt("RUN_ORDER"),
+                data = readValidationRunData(rs),
+            )
+        }
+        if (rows.isEmpty()) {
+            return emptyMap()
+        }
+        // The statuses of all those runs, in one query - joined on the same range rather than
+        // listing the IDs of the runs, whose number grows with the number of stamps and the size
+        val statuses = LinkedHashMap<Int, MutableList<ValidationRunStatus>>()
+        namedParameterJdbcTemplate.query(
+            "SELECT VRS.* FROM VALIDATION_RUN_STATUSES VRS " +
+                    "INNER JOIN ($rangeSql) RUNS ON RUNS.ID = VRS.VALIDATIONRUNID " +
+                    "ORDER BY VRS.VALIDATIONRUNID, VRS.CREATION DESC, VRS.ID DESC",
+            params,
+            RowCallbackHandler { rs ->
+                statuses.computeIfAbsent(rs.getInt("VALIDATIONRUNID")) { mutableListOf() } +=
+                    toValidationRunStatus(rs, validationRunStatusService)
+            }
+        )
+        // Building the runs
+        val index = LinkedHashMap<Int, MutableList<ValidationRun>>()
+        rows.forEach { row ->
+            val run = ValidationRun.of(
+                build,
+                stampsById.getValue(row.validationStampId),
+                row.runOrder,
+                statuses[row.id] ?: emptyList(),
+            )
+                .withId(ID.of(row.id))
+                .withData(row.data)
+            index.computeIfAbsent(row.validationStampId) { mutableListOf() } += run
+        }
+        return index
+    }
+
     override fun getValidationRunStatusCountsForBuild(buildId: ID): Map<Int, Map<String, Int>> {
         val index = LinkedHashMap<Int, MutableMap<String, Int>>()
         namedParameterJdbcTemplate.query(
@@ -1330,7 +1410,7 @@ class StructureJdbcRepository(
         val id = rs.getInt("id")
         // Statuses
         val statuses: List<ValidationRunStatus> = namedParameterJdbcTemplate.query(
-            "SELECT * FROM VALIDATION_RUN_STATUSES WHERE VALIDATIONRUNID = :validationRunId ORDER BY CREATION DESC",
+            "SELECT * FROM VALIDATION_RUN_STATUSES WHERE VALIDATIONRUNID = :validationRunId ORDER BY CREATION DESC, ID DESC",
             params("validationRunId", id)
         ) { rs1, _ -> toValidationRunStatus(rs1, validationRunStatusService) }
         // Build & validation stamp

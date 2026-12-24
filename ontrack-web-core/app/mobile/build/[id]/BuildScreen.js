@@ -67,7 +67,9 @@ import {gqlAssistedChangeFields} from "@components/extension/scm/assistants/assi
  * The list is read, not paged: it is the evidence behind one decision. A build
  * with more stamps than this has a bigger problem than a phone screen - but the
  * screen must not silently show 50 of 80 and let a reader conclude the build is
- * green, so it asks for one more than it shows and says when there were more.
+ * green, so it says when there were more. The query returns every stamp of the
+ * branch - `validations(size: 1)` limits the runs loaded per stamp to the one
+ * shown, not the number of stamps (#2285) - and the screen slices the list.
  */
 const VALIDATION_LIMIT = 50
 
@@ -98,7 +100,7 @@ export default function MobileBuildScreen({id}) {
 
     const query = useQuery(
         gql`
-            query MobileBuild($id: Int!, $validations: Int!) {
+            query MobileBuild($id: Int!) {
                 build(id: $id) {
                     id
                     name
@@ -161,7 +163,7 @@ export default function MobileBuildScreen({id}) {
                     }
                     # One entry per stamp, with its latest run - which is what
                     # makes this a list rather than the desktop's matrix.
-                    validations(size: $validations) {
+                    validations(size: 1) {
                         validationStamp {
                             ...ValidationChipStamp
                         }
@@ -184,7 +186,7 @@ export default function MobileBuildScreen({id}) {
             ${gqlValidationChipStamp}
         `,
         {
-            variables: {id: Number(id), validations: VALIDATION_LIMIT + 1},
+            variables: {id: Number(id)},
             deps: [id, refresh],
         }
     )

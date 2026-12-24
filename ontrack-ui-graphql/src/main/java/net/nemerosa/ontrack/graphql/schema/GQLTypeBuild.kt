@@ -460,30 +460,28 @@ class GQLTypeBuild(
                     emptyMap()
                 }
 
+            // Runs of all the validation stamps, in one go for the build (#2285), only when asked for
+            val runs: Map<Int, List<ValidationRun>> =
+                if (environment.selectionSet.contains("validationRuns")) {
+                    structureService.getValidationRunsForBuildPerValidationStamp(
+                        build = build,
+                        validationStamps = validationStamps,
+                        offset = offset,
+                        count = size,
+                    )
+                } else {
+                    emptyMap()
+                }
+
             // Collecting the validations
             validationStamps.map { validationStamp ->
-                buildValidation(validationStamp, build, offset, size, runStatusCounts[validationStamp.id()] ?: emptyMap())
+                GQLTypeValidation.GQLTypeValidationData(
+                    validationStamp = validationStamp,
+                    validationRuns = runs[validationStamp.id()] ?: emptyList(),
+                    runStatusCounts = runStatusCounts[validationStamp.id()] ?: emptyMap(),
+                )
             }
         }
-
-    private fun buildValidation(
-        validationStamp: ValidationStamp,
-        build: Build,
-        offset: Int,
-        size: Int,
-        runStatusCounts: Map<String, Int>,
-    ): GQLTypeValidation.GQLTypeValidationData {
-        return GQLTypeValidation.GQLTypeValidationData(
-            validationStamp = validationStamp,
-            validationRuns = structureService.getValidationRunsForBuildAndValidationStamp(
-                build,
-                validationStamp,
-                offset,
-                size
-            ),
-            runStatusCounts = runStatusCounts,
-        )
-    }
 
     private fun buildValidationRunsFetcher() =
         DataFetcher { environment ->

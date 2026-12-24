@@ -400,6 +400,30 @@ interface StructureRepository {
     ): Int
 
     /**
+     * Gets the validation runs of a build for several validation stamps at once, in a constant
+     * number of queries whatever the number of validation stamps (#2285).
+     *
+     * For each validation stamp, the runs are the same as the ones returned by
+     * [getValidationRunsForBuildAndValidationStamp] with the default sorting (most recent first)
+     * and no status filter.
+     *
+     * @param build Build to get the runs of
+     * @param validationStamps Validation stamps to get the runs for
+     * @param offset Offset in the list of runs of each validation stamp
+     * @param count Maximum number of runs to return for each validation stamp
+     * @param validationRunStatusService Converts a status ID into its definition
+     * @return Index of validation stamp ID to its runs, most recent first. Validation stamps
+     * without any run in the requested range are not indexed.
+     */
+    fun getValidationRunsForBuildPerValidationStamp(
+        build: Build,
+        validationStamps: List<ValidationStamp>,
+        offset: Int,
+        count: Int,
+        validationRunStatusService: Function<String, ValidationRunStatusID>,
+    ): Map<Int, List<ValidationRun>>
+
+    /**
      * Counts the validation runs of a build, per validation stamp and per last status of the runs,
      * in one query for all the validation stamps of the build.
      *
