@@ -568,6 +568,11 @@ data class ValidationStampSpec(
      */
     val timeoutMinutes: Int? = null,
     /**
+     * Mail address the stamp alerts by mail when one of its validations is stuck (#2293), through a
+     * subscription to the `validation_stuck` event - none when `null`
+     */
+    val stuckAlertMail: String? = null,
+    /**
      * Any other data type of the stamp (#2279), with its config - for the types which have no spec
      * of their own. Its runs declare their data in [ValidationSpec.data].
      */

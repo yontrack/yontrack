@@ -150,6 +150,8 @@ data class ExpectedStamp(
  * @property rerun A start after the last run of the stamp on the build: the cell keeps the last run
  * @property limitFrom Which rule gave [limitMinutes] - for a stamp scheduled on the latest build, `null` unless
  * it is the timeout of the stamp (#2292)
+ * @property stuckSince When the validation became stuck - `null` when it is not stuck (#2293)
+ * @property lastActivity Latest run or start of the stamp on the build, `null` when it has none (#2293)
  */
 data class ValidationExpectation(
     val validationStampId: Int,
@@ -173,6 +175,8 @@ data class ValidationExpectation(
     val startUrl: String? = null,
     val rerun: Boolean = false,
     val limitFrom: ValidationExpectationLimitFrom? = null,
+    val stuckSince: LocalDateTime? = null,
+    val lastActivity: LocalDateTime? = null,
 )
 
 /**
@@ -268,7 +272,10 @@ object ValidationExpectations {
             val expectations = stamps.mapNotNull { stamp ->
                 val stampRuns = runs[stamp.id] ?: emptyMap()
                 if (stamp.scheduledOnLatestBuild) {
-                    scheduledExpectation(now, build, index == 0, newer, stamp, stampRuns, durations.getValue(stamp.id))
+                    scheduledExpectation(
+                        now, build, index == 0, newer, stamp, stampRuns, durations.getValue(stamp.id),
+                        start = starts[stamp.id]?.get(build.id),
+                    )
                 }
                 // End of tracking: a newer build has a run of the stamp
                 else if (newer.any { it.id in stampRuns }) {
@@ -345,6 +352,7 @@ object ValidationExpectations {
                 startUrl = activeStart?.url,
                 rerun = rerun,
                 limitFrom = limitFrom,
+                lastActivity = listOfNotNull(run?.last, start?.startedAt).maxOrNull(),
             )
 
         val schedule = stamp.schedule
@@ -352,11 +360,16 @@ object ValidationExpectations {
             // Reported continuous stamp: stuck by its missed runs only, running when re-started
             val missed = missedScheduledRuns(schedule, run.last, now)
             return if (missed >= MISSED_SCHEDULED_RUNS) {
-                expectation(ValidationExpectationState.STUCK, missed, schedule.nextAfter(run.last))
-                    .copy(stuckReason = ValidationExpectationStuckReason.MISSED_SCHEDULED_RUNS)
+                expectation(ValidationExpectationState.STUCK, missed, schedule.nextAfter(run.last)).copy(
+                    stuckReason = ValidationExpectationStuckReason.MISSED_SCHEDULED_RUNS,
+                    stuckSince = missedScheduledRunAt(schedule, run.last),
+                )
             } else if (rerun && timeout != null && elapsedMinutes > timeout) {
                 // A started re-run beyond the timeout of the stamp (#2292)
-                expectation(ValidationExpectationState.STUCK).copy(stuckReason = ValidationExpectationStuckReason.LIMIT)
+                expectation(ValidationExpectationState.STUCK).copy(
+                    stuckReason = ValidationExpectationStuckReason.LIMIT,
+                    stuckSince = clockFrom.plusMinutes(timeout),
+                )
             } else if (rerun) {
                 expectation(ValidationExpectationState.RUNNING)
             } else {
@@ -371,7 +384,10 @@ object ValidationExpectations {
         return when {
             activeStart == null && stamp.requiredBy.isEmpty() && !expectedByHistory -> null
             actualLimit.minutes != null && elapsedMinutes > actualLimit.minutes ->
-                expectation(ValidationExpectationState.STUCK).copy(stuckReason = ValidationExpectationStuckReason.LIMIT)
+                expectation(ValidationExpectationState.STUCK).copy(
+                    stuckReason = ValidationExpectationStuckReason.LIMIT,
+                    stuckSince = clockFrom.plusMinutes(actualLimit.minutes),
+                )
 
             activeStart != null -> expectation(ValidationExpectationState.RUNNING)
             else -> expectation(ValidationExpectationState.WAITING)
@@ -398,6 +414,7 @@ object ValidationExpectations {
         stamp: ExpectedStamp,
         stampRuns: Map<Int, ValidationRunTimes>,
         typical: TypicalDuration,
+        start: ValidationStartTime?,
     ): ValidationExpectation? {
         if (build.id in stampRuns) return null
         val schedule = stamp.schedule!!
@@ -413,6 +430,7 @@ object ValidationExpectations {
             limitBuilds = typical.runs,
             missedScheduledRuns = null,
             typicalDurationMinutes = typical.minutes,
+            lastActivity = start?.startedAt,
         )
         if (!latest) {
             return if (lastRunBuildId == null) {
@@ -442,6 +460,7 @@ object ValidationExpectations {
             nextRun = nextRun,
             stuckReason = if (late) ValidationExpectationStuckReason.SCHEDULED_RUN_MISSED else null,
             limitFrom = stamp.timeoutMinutes?.let { ValidationExpectationLimitFrom.TIMEOUT },
+            stuckSince = if (late) scheduledRun!!.plusMinutes(limitMinutes!!) else null,
         )
     }
 
@@ -555,6 +574,16 @@ object ValidationExpectations {
         val p95 = sorted[(ceil(0.95 * sorted.size).toInt() - 1).coerceIn(0, sorted.lastIndex)]
         val limit = ceil(LIMIT_FACTOR * p95 / 60.0).toLong().coerceAtLeast(LIMIT_MIN_MINUTES)
         return LearnedLimit(minutes = limit, builds = durations.size)
+    }
+
+    /**
+     * Fire time of the schedule at which a continuous stamp, last run at [lastRun], has missed
+     * [MISSED_SCHEDULED_RUNS] runs - when it became stuck.
+     */
+    private fun missedScheduledRunAt(schedule: ValidationSchedule, lastRun: LocalDateTime): LocalDateTime? {
+        var time: LocalDateTime? = lastRun
+        repeat(MISSED_SCHEDULED_RUNS) { time = time?.let { schedule.nextAfter(it) } }
+        return time
     }
 
     /**

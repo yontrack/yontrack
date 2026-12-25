@@ -551,6 +551,12 @@ class KdslDemoTarget(private val ontrack: Ontrack) : DemoTarget {
          */
         const val NEW_PROMOTION_RUN_EVENT = "new_promotion_run"
 
+        /** Event of a stuck validation (#2293) */
+        const val VALIDATION_STUCK_EVENT = "validation_stuck"
+
+        /** Mail notification channel */
+        const val MAIL_CHANNEL = "mail"
+
         /**
          * The notification channel a promotion level's workflow subscription sends to, and whose
          * notification of a build carries the ID of the workflow instance it started.
@@ -914,6 +920,20 @@ private class KdslDemoBranch(
 
     override fun setValidationTimeout(validationStamp: String, minutes: Int) {
         validationStamps.getValue(validationStamp).validationTimeout = ValidationTimeoutProperty(minutes = minutes)
+    }
+
+    override fun subscribeValidationStuckMail(validationStamp: String, to: String) {
+        val stamp = validationStamps.getValue(validationStamp)
+        NotificationsMgt(stamp.connector).subscribe(
+            name = "stuck-alert",
+            channel = KdslDemoTarget.MAIL_CHANNEL,
+            channelConfig = mapOf(
+                "to" to to,
+                "subject" to "Stuck validation \${validationStamp} on \${project}/\${branch}",
+            ),
+            events = listOf(KdslDemoTarget.VALIDATION_STUCK_EVENT),
+            projectEntity = stamp,
+        )
     }
 
     override fun createBuild(name: String, description: String, creation: LocalDateTime, token: DemoToken?): DemoBuild {

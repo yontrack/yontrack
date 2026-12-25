@@ -455,6 +455,12 @@ interface DemoBranch {
     fun setValidationTimeout(validationStamp: String, minutes: Int)
 
     /**
+     * Subscribes [validationStamp] to the `validation_stuck` event (#2293), alerting [to] by mail - see
+     * [ValidationStampSpec.stuckAlertMail].
+     */
+    fun subscribeValidationStuckMail(validationStamp: String, to: String)
+
+    /**
      * @param token Token the build is created through, and everything done to it through the
      * returned handle - its properties, validations, evidence, promotions and links. The account
      * the seed runs as otherwise.

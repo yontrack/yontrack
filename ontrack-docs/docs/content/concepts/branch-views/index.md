@@ -73,7 +73,8 @@ stuck winning over running, and running over waiting - and hovering it lists the
 and why each one is expected. The hover card of the cell says the same, with how long the validation has
 been running or waiting, the limit, and a link to the pipeline run when the start gave one.
 
-All of this is computed when the page asks for it - never stored, and never alerted on:
+All of this is computed when the page asks for it - never stored; a stuck validation can also be
+[alerted on](#alerting-on-stuck-validations):
 
 * a validation is **expected** when its pipeline reported it as started, when it is required by an
   [auto promotion](../model/auto-promotion.md) of the branch, or when it ran on at least 80 % of the last
@@ -185,6 +186,32 @@ In the GraphQL API, `validationExpectations` gives such a validation the state `
 `STUCK` with the `stuckReason` `SCHEDULED_RUN_MISSED`, with the `scheduledRun`, the `nextRun`, the
 `typicalDurationMinutes`, the `lastRun` on the branch and, when superseded, the newer build which got the run
 (`supersededBy`).
+
+### Alerting on stuck validations
+
+A stuck validation posts a [`validation_stuck`](../../generated/events/event-validation_stuck.md) event, which a
+[notification](../../integrations/notifications/index.md) subscribes to - on the project, the branch, the build or the
+validation stamp - to alert in Slack, by mail or through a webhook:
+
+* the rules are **the same as the page's**: what the Builds view shows as stuck is what alerts - beyond its
+  timeout or its learned limit, a continuous validation missing its scheduled runs, or a
+  [scheduled run](#validations-which-only-run-on-a-schedule) which never reported;
+* a job looks for them **every 5 minutes**, once for all the replicas, on the enabled branches having a build
+  created, a validation run reported or a validation started within the last 7 days;
+* a validation is alerted **once** per build and validation stamp - again only once a newer run or start of the
+  stamp on the build has made it stuck again: a re-started job, a continuous validation which recovered;
+* only a validation which became stuck - or was started or run again - **within the last 24 hours** is alerted -
+  one stuck for longer, at the first deployment or after an outage, is recorded silently;
+* there is no event when it recovers: the event of the [new validation run](../../generated/events/event-new_validation_run.md) says so.
+
+The event gives why the validation is stuck in plain words (`REASON`), and as `STUCK_REASON` - `LIMIT`,
+`MISSED_SCHEDULED_RUNS` or `SCHEDULED_RUN_MISSED` - with the elapsed minutes, the limit and where it comes from,
+and since when it is stuck. `STUCK_REASON` can be given as a keyword of the subscription, to be alerted for one
+reason only.
+
+The **Stuck validations alerting** settings - `validation-stuck-alerts` in
+[configuration as code](../../configuration/casc.md) - disable the alerts (`enabled`, on by default) and set the
+number of days of activity a branch needs to be looked at (`activityDays`, 7 by default).
 
 ## The Pipeline view
 

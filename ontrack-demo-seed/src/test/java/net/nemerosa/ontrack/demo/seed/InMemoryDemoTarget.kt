@@ -664,6 +664,8 @@ class InMemoryDemoTarget(
         val latestBuildSchedules = mutableSetOf<String>()
         /** Explicit timeouts of the stamps, in minutes, by name (#2292) */
         val validationTimeouts = mutableMapOf<String, Int>()
+        /** Mail addresses alerted when a stamp is stuck, by stamp name (#2293) */
+        val stuckAlertMails = mutableMapOf<String, String>()
         /** Data types of the stamps whose runs may carry data, CHML or other, by name (#2279). */
         val dataTypeStamps = mutableMapOf<String, String>()
 
@@ -785,6 +787,11 @@ class InMemoryDemoTarget(
         override fun setValidationTimeout(validationStamp: String, minutes: Int) {
             check(validationStamp in validationStamps) { "No validation stamp $validationStamp" }
             validationTimeouts[validationStamp] = minutes
+        }
+
+        override fun subscribeValidationStuckMail(validationStamp: String, to: String) {
+            check(validationStamp in validationStamps) { "No validation stamp $validationStamp" }
+            stuckAlertMails[validationStamp] = to
         }
 
         override fun restrictEvidenceToNonAgents(validationStamp: String) {

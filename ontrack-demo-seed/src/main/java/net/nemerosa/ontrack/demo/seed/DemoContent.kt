@@ -180,6 +180,12 @@ object DemoContent {
      * Timeout of [DEPLOY_CHECK] (#2292).
      */
     const val DEPLOY_CHECK_TIMEOUT_MINUTES = 20
+
+    /**
+     * Who [DEPLOY_CHECK] alerts by mail when it is stuck (#2293). The demo has no mail server: the
+     * subscription shows the setup, and its notification records the failure to send.
+     */
+    const val DEPLOY_CHECK_STUCK_ALERT_MAIL = "release-team@example.com"
     const val BUNDLE_SIZE = "BUNDLE.SIZE"
     const val COVERAGE = "COVERAGE"
     const val A11Y_CHECKS = "A11Y.CHECKS"
@@ -639,6 +645,7 @@ object DemoContent {
     private val deployCheck = ValidationStampSpec(
         DEPLOY_CHECK, "Health check of the deployment to the review environment.",
         timeoutMinutes = DEPLOY_CHECK_TIMEOUT_MINUTES,
+        stuckAlertMail = DEPLOY_CHECK_STUCK_ALERT_MAIL,
     )
 
     /**

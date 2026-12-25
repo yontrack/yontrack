@@ -526,6 +526,7 @@ class DemoSeed(
                 )
             }
             stamp.timeoutMinutes?.let { branch.setValidationTimeout(stamp.name, it) }
+            stamp.stuckAlertMail?.let { branch.subscribeValidationStuckMail(stamp.name, it) }
         }
         // A third pass, after both: auto promotion and promotion dependencies name other promotion
         // levels and validation stamps of the same branch, and the property is written with their

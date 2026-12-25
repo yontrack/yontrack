@@ -86,6 +86,18 @@ class DemoStuckValidationSeedTest {
     }
 
     /**
+     * #2293 - [DemoContent.DEPLOY_CHECK], stuck as soon as it is seeded, alerts by mail.
+     */
+    @Test
+    fun `the deployment check alerts by mail when stuck`() {
+        val branch = seededBranch()
+        assertEquals(
+            mapOf(DemoContent.DEPLOY_CHECK to DemoContent.DEPLOY_CHECK_STUCK_ALERT_MAIL),
+            branch.stuckAlertMails,
+        )
+    }
+
+    /**
      * #2292 - [DemoContent.DEPLOY_CHECK] has a timeout, and no earlier run to learn a limit from: started on
      * the latest build longer ago than its timeout, it is stuck by it as soon as it is seeded.
      */
