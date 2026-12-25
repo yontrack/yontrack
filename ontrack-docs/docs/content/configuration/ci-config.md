@@ -460,6 +460,33 @@ branch:
           triggerText: gh workflow run nightly-e2e.yml
 ```
 
+###### Explicit timeout of a validation
+
+The `timeout` alias sets the
+[validation timeout](../generated/properties/property-net.nemerosa.ontrack.extension.general.ValidationTimeoutPropertyType.md)
+of a validation: once [expected](../concepts/branch-views/index.md#running-waiting-and-stuck-validations), it is
+stuck when it has not reported after this time, instead of after the limit learned from its history - for a
+validation without enough history yet, or whose history misleads. The time is counted from the start when the
+pipeline [reported one](../concepts/branch-views/index.md#reporting-a-validation-as-started), from the creation of the
+build otherwise, and from the scheduled run for a validation which only runs on a schedule on the latest build.
+
+The timeout is a duration - `45m`, `2h`, `2d`, or ISO 8601 such as `PT1H30M` - rounded up to the minute. A bare number
+is a number of **seconds**, as for the other durations of Yontrack: prefer a unit.
+
+```yaml
+branch:
+  validations:
+    integration-tests:
+      properties:
+        timeout: 90m
+    nightly-e2e:
+      properties:
+        schedule:
+          cron: "0 2 * * *"
+          runsOn: LATEST_BUILD
+        timeout: 3h
+```
+
 ##### Promotions
 
 The `promotions` property is a map of all the [promotion levels](../concepts/model/index.md#promotion-levels) to define
@@ -1096,6 +1123,9 @@ For example:
 * `schedule` for
   the [validation schedule property](../generated/properties/property-net.nemerosa.ontrack.extension.general.ValidationSchedulePropertyType.md),
   on validations - see [Description and properties of a validation](#description-and-properties-of-a-validation)
+* `timeout` for
+  the [validation timeout property](../generated/properties/property-net.nemerosa.ontrack.extension.general.ValidationTimeoutPropertyType.md),
+  on validations - see [Explicit timeout of a validation](#explicit-timeout-of-a-validation)
 
 For example, for a project:
 

@@ -42,14 +42,14 @@ class GQLTypeValidationExpectation(
             .intField(ValidationExpectation::historyBuilds, "Number of the preceding builds looked at (at most $HISTORY_SIZE)")
             .longField(
                 ValidationExpectation::elapsedMinutes,
-                "Minutes since the creation of the build - since the start of the validation when limitFrom is START, or for a re-run",
+                "Minutes since the creation of the build - since the start of the validation when limitFrom is START or TIMEOUT, or for a re-run",
             )
             .longField(
                 ValidationExpectation::limitMinutes,
-                "Limit after which the validation is stuck, in minutes, learned from the history of the stamp " +
-                        "(limitFrom says how) - null when fewer than $LIMIT_MIN_BUILDS builds have a run of it",
+                "Limit after which the validation is stuck, in minutes: the timeout set on the stamp, or learned from " +
+                        "its history (limitFrom says which) - null without a timeout when fewer than $LIMIT_MIN_BUILDS builds have a run of it",
             )
-            .intField(ValidationExpectation::limitBuilds, "Number of builds the limit is learned from")
+            .intField(ValidationExpectation::limitBuilds, "Number of builds the limit is learned from - 0 for the timeout set on the stamp, but for a validation which only runs on a schedule on the latest build, which keeps the number of runs its typical duration is learned from")
             .intField(
                 ValidationExpectation::missedScheduledRuns,
                 "For a validation stamp with a schedule which already ran on the build, the number of scheduled " +
@@ -129,7 +129,7 @@ class GQLTypeValidationExpectation(
             )
             .enumField(
                 ValidationExpectation::limitFrom,
-                "Which rule gave the limit: learned from the starts (START) or from the creation of the builds (BUILD) - null for a validation which only runs on a schedule, on the latest build",
+                "Which rule gave the limit: the timeout set on the stamp (TIMEOUT), learned from the starts (START) or from the creation of the builds (BUILD) - for a validation which only runs on a schedule on the latest build, TIMEOUT when its stamp has one, null otherwise",
             )
             .build()
 

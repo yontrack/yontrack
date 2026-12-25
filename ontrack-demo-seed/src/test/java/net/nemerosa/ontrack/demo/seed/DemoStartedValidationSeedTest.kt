@@ -32,8 +32,8 @@ class DemoStartedValidationSeedTest {
     @Test
     fun `the security scan of the latest build is started, and has no run`() {
         val latest = seededBranch().builds.last()
-        val (stamp, at, url) = latest.starts.single()
-        assertEquals(DemoContent.SECURITY_SCAN, stamp)
+        // Besides the deployment check, stuck by its timeout (#2292)
+        val (_, at, url) = latest.starts.single { it.first == DemoContent.SECURITY_SCAN }
         assertEquals(DemoContent.STARTED_SCAN_URL, url)
         assertTrue(at.isBefore(LocalDateTime.now(clock)))
         assertTrue(latest.validations.none { it.stamp == DemoContent.SECURITY_SCAN })

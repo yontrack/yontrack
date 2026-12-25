@@ -563,6 +563,11 @@ data class ValidationStampSpec(
      */
     val scheduleTriggerText: String? = null,
     /**
+     * Explicit timeout of the stamp in minutes (#2292): a validation which has not reported after it is
+     * stuck, whatever its history
+     */
+    val timeoutMinutes: Int? = null,
+    /**
      * Any other data type of the stamp (#2279), with its config - for the types which have no spec
      * of their own. Its runs declare their data in [ValidationSpec.data].
      */

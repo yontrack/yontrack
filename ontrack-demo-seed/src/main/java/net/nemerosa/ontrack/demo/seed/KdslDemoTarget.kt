@@ -64,6 +64,8 @@ import net.nemerosa.ontrack.kdsl.spec.extension.findings.validateWithFindings
 import net.nemerosa.ontrack.kdsl.spec.extension.general.AutoPromotionProperty
 import net.nemerosa.ontrack.kdsl.spec.extension.general.ValidationScheduleProperty
 import net.nemerosa.ontrack.kdsl.spec.extension.general.validationSchedule
+import net.nemerosa.ontrack.kdsl.spec.extension.general.ValidationTimeoutProperty
+import net.nemerosa.ontrack.kdsl.spec.extension.general.validationTimeout
 import net.nemerosa.ontrack.kdsl.spec.extension.general.TestSummary
 import net.nemerosa.ontrack.kdsl.spec.extension.general.createOnPromotionValidationStamp
 import net.nemerosa.ontrack.kdsl.spec.extension.general.createTestSummaryValidationStamp
@@ -908,6 +910,10 @@ private class KdslDemoBranch(
             runsOn = if (latestBuild) "LATEST_BUILD" else null,
             triggerText = triggerText,
         )
+    }
+
+    override fun setValidationTimeout(validationStamp: String, minutes: Int) {
+        validationStamps.getValue(validationStamp).validationTimeout = ValidationTimeoutProperty(minutes = minutes)
     }
 
     override fun createBuild(name: String, description: String, creation: LocalDateTime, token: DemoToken?): DemoBuild {

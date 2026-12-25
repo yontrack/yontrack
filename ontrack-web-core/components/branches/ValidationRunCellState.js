@@ -53,12 +53,27 @@ export function StateSection({expectation, validationStamp}) {
 }
 
 /**
+ * Text of the limit of a validation: the timeout set on its stamp (#2292), the limit learned from its history,
+ * or none yet.
+ */
+const limitText = expectation => {
+    if (expectation.limitMinutes === null || expectation.limitMinutes === undefined) {
+        return `No limit yet (fewer than ${LIMIT_MIN_BUILDS} builds)`
+    } else if (expectation.limitFrom === 'TIMEOUT') {
+        return `Limit ${minutesText(expectation.limitMinutes)}, the timeout set on the validation stamp`
+    } else {
+        return `Limit ${minutesText(expectation.limitMinutes)}, learned from ${expectation.limitBuilds} ${expectation.limitFrom === 'START' ? 'started ' : ''}builds`
+    }
+}
+
+/**
  * How long a validation has been running or waiting, and its limit - timed from its start when its pipeline
- * reported one and the limit is learned from the starts, or for a re-run (#2291).
+ * reported one and the limit is learned from the starts or is the timeout of the stamp (#2292), or for a
+ * re-run (#2291).
  */
 function ElapsedState({expectation}) {
     const started = !!expectation.startedAt
-    const fromStart = started && (expectation.limitFrom === 'START' || expectation.rerun)
+    const fromStart = started && (expectation.limitFrom === 'START' || expectation.limitFrom === 'TIMEOUT' || expectation.rerun)
     // A started validation which is stuck is no longer said to be running: it has had no result for that long
     const verb = !started ? 'Waiting' : expectation.state === 'STUCK' ? 'No result' : 'Running'
     return (
@@ -72,12 +87,8 @@ function ElapsedState({expectation}) {
             <Typography.Text>
                 {verb} for {minutesText(expectation.elapsedMinutes)}, since {fromStart ? 'its start' : 'the creation of the build'}
             </Typography.Text>
-            <Typography.Text type="secondary">
-                {
-                    expectation.limitMinutes !== null && expectation.limitMinutes !== undefined ?
-                        `Limit ${minutesText(expectation.limitMinutes)}, learned from ${expectation.limitBuilds} ${expectation.limitFrom === 'START' ? 'started ' : ''}builds` :
-                        `No limit yet (fewer than ${LIMIT_MIN_BUILDS} builds)`
-                }
+            <Typography.Text type="secondary" data-testid="validation-run-cell-card-state-limit">
+                {limitText(expectation)}
             </Typography.Text>
             {
                 expectation.startUrl &&
@@ -138,7 +149,7 @@ function ScheduledState({expectation, validationStamp}) {
                     {
                         expectation.limitMinutes !== null && expectation.limitMinutes !== undefined && <>
                             , {minutesText(Math.max(0, minutesSince(expectation.scheduledRun) - expectation.limitMinutes))} over
-                            the limit (limit {minutesText(expectation.limitMinutes)})
+                            the limit (limit {minutesText(expectation.limitMinutes)}{expectation.limitFrom === 'TIMEOUT' ? ', the timeout set on the validation stamp' : ''})
                         </>
                     }
                 </Typography.Text>

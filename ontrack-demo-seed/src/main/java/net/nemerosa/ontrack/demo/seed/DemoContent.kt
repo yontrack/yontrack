@@ -167,6 +167,19 @@ object DemoContent {
     const val INTEGRATION_TESTS = "INTEGRATION.TESTS"
     const val SECURITY_SCAN = "SECURITY.SCAN"
     const val SOAK_TEST = "SOAK.TEST"
+
+    /**
+     * Health check of the deployment of [STUCK_BRANCH] to its review environment, with a timeout of
+     * [DEPLOY_CHECK_TIMEOUT_MINUTES] (#2292): started on the latest build and never reported, it is stuck by its
+     * timeout - without it, no earlier run to learn a limit from, it would be running forever. Not a test:
+     * SILVER does not require it.
+     */
+    const val DEPLOY_CHECK = "DEPLOY.CHECK"
+
+    /**
+     * Timeout of [DEPLOY_CHECK] (#2292).
+     */
+    const val DEPLOY_CHECK_TIMEOUT_MINUTES = 20
     const val BUNDLE_SIZE = "BUNDLE.SIZE"
     const val COVERAGE = "COVERAGE"
     const val A11Y_CHECKS = "A11Y.CHECKS"
@@ -623,6 +636,10 @@ object DemoContent {
     private val unitTests = ValidationStampSpec(UNIT_TESTS, "Unit tests.")
     private val integrationTests = ValidationStampSpec(INTEGRATION_TESTS, "Integration tests against a real database.")
     private val securityScan = ValidationStampSpec(SECURITY_SCAN, "Dependency and container scan.")
+    private val deployCheck = ValidationStampSpec(
+        DEPLOY_CHECK, "Health check of the deployment to the review environment.",
+        timeoutMinutes = DEPLOY_CHECK_TIMEOUT_MINUTES,
+    )
 
     /**
      * A continuous validation (#2278): the soak test runs every quarter of an hour against the build
@@ -1376,7 +1393,7 @@ object DemoContent {
                 name = STUCK_BRANCH,
                 description = "Reminders of the next visit, by e-mail. Its integration environment is down.",
                 promotionLevels = listOf(bronze, silverAuto),
-                validationStamps = listOf(buildStamp, unitTests, integrationTests, securityScan),
+                validationStamps = listOf(buildStamp, unitTests, integrationTests, securityScan, deployCheck),
                 builds = (1..6).map { n ->
                     BuildSpec(
                         name = "$n",
@@ -1411,7 +1428,12 @@ object DemoContent {
                     ),
                     // #2291 - its security scan is running: one earlier build only ran it, too few to
                     // learn a limit from, so that it stays running whenever the demo is looked at
-                    starts = listOf(ValidationStartSpec(SECURITY_SCAN, Duration.ofMinutes(10), STARTED_SCAN_URL)),
+                    // #2292 - its deployment check started 45 min ago and never reported: stuck by the
+                    // timeout of its stamp, there being no earlier run to learn a limit from
+                    starts = listOf(
+                        ValidationStartSpec(SECURITY_SCAN, Duration.ofMinutes(10), STARTED_SCAN_URL),
+                        ValidationStartSpec(DEPLOY_CHECK, Duration.ofMinutes(45)),
+                    ),
                 ),
             ),
         ),

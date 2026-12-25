@@ -13,10 +13,10 @@ enum class ValidationExpectationState {
     @APIDescription("Reported as started by its pipeline and not reported yet, within its limit - also a re-run, started after the last run of the stamp on the build (#2291)")
     RUNNING,
 
-    @APIDescription("Expected, not started and not reported yet, within the limit learned from the history of the stamp")
+    @APIDescription("Expected, not started and not reported yet, within its limit: the timeout of the stamp, or the one learned from its history")
     WAITING,
 
-    @APIDescription("Expected and not reported beyond its limit: the one learned from the history of the stamp, the missed runs of a continuous stamp, or a scheduled run which has not reported (see the stuck reason)")
+    @APIDescription("Expected and not reported beyond its limit: the timeout of the stamp or the one learned from its history, the missed runs of a continuous stamp, or a scheduled run which has not reported (see the stuck reason)")
     STUCK,
 
     @APIDescription("A validation which only runs on a schedule, on the latest build of the branch: waiting for its next scheduled run (#2284)")
@@ -31,7 +31,7 @@ enum class ValidationExpectationState {
  */
 @APIDescription("Why a validation is stuck")
 enum class ValidationExpectationStuckReason {
-    @APIDescription("Not reported beyond the limit learned from the history of the stamp, since the creation of the build (#2283)")
+    @APIDescription("Not reported beyond its limit: the timeout of the stamp (#2292) or the one learned from its history (#2283), since the start or the creation of the build as limitFrom says")
     LIMIT,
 
     @APIDescription("A continuous stamp which already ran on the build and missed its scheduled runs since (#2283)")
@@ -51,6 +51,9 @@ enum class ValidationExpectationLimitFrom {
 
     @APIDescription("Learned from the time between the creation of the builds and the runs of the stamp, timed from the creation of the build (#2283)")
     BUILD,
+
+    @APIDescription("Timeout set on the validation stamp, replacing the learned limits: timed from the start when the pipeline reported one, from the creation of the build otherwise - and from the scheduled run for a stamp scheduled on the latest build (#2292)")
+    TIMEOUT,
 }
 
 /**
@@ -97,12 +100,15 @@ data class ValidationRunTimes(
  * @property requiredBy Names of the auto-promoted levels requiring it
  * @property schedule Schedule of the stamp (#2278), `null` when it has none
  * @property runsOn Which build the scheduled runs validate (#2284)
+ * @property timeoutMinutes Explicit timeout set on the stamp (#2292), replacing the learned limits - `null` when
+ * it has none
  */
 data class ExpectedStamp(
     val id: Int,
     val requiredBy: List<String> = emptyList(),
     val schedule: ValidationSchedule? = null,
     val runsOn: ValidationScheduleRunsOn = ValidationScheduleRunsOn.SAME_BUILD,
+    val timeoutMinutes: Long? = null,
 ) {
     /**
      * A stamp which only runs on a schedule, on the latest build of the branch (#2284)
@@ -120,10 +126,11 @@ data class ExpectedStamp(
  * @property historyRuns Number of the preceding builds of the history having a run of the stamp
  * @property historyBuilds Number of the preceding builds of the history (at most [ValidationExpectations.HISTORY_SIZE])
  * @property elapsedMinutes Minutes since the build's creation - since the start when [limitFrom] is
- * [ValidationExpectationLimitFrom.START] or for a [rerun]
- * @property limitMinutes Limit learned from the history, in minutes - `null` when not enough builds. For a
- * stamp scheduled on the latest build, the limit after its [scheduledRun]
- * @property limitBuilds Number of builds the limit (or the typical duration) is learned from
+ * [ValidationExpectationLimitFrom.START] or [ValidationExpectationLimitFrom.TIMEOUT], or for a [rerun]
+ * @property limitMinutes Limit in minutes: the timeout of the stamp (#2292), or learned from the history - `null`
+ * when not enough builds. For a stamp scheduled on the latest build, the limit after its [scheduledRun]
+ * @property limitBuilds Number of builds the limit (or the typical duration) is learned from - 0 for a timeout, but
+ * for a stamp scheduled on the latest build, which keeps the number of runs of its typical duration
  * @property missedScheduledRuns For a continuous stamp which already ran on the build, the number of
  * scheduled runs missed since the last one - `null` otherwise
  * @property nextExpectedRun For a continuous stamp which already ran on the build, the first fire time of
@@ -141,7 +148,8 @@ data class ExpectedStamp(
  * @property startedAt When the pipeline reported the validation as started, `null` when it did not (#2291)
  * @property startUrl Link to the pipeline run given with the start
  * @property rerun A start after the last run of the stamp on the build: the cell keeps the last run
- * @property limitFrom Which rule gave [limitMinutes] - `null` for a stamp scheduled on the latest build
+ * @property limitFrom Which rule gave [limitMinutes] - for a stamp scheduled on the latest build, `null` unless
+ * it is the timeout of the stamp (#2292)
  */
 data class ValidationExpectation(
     val validationStampId: Int,
@@ -212,6 +220,11 @@ object ValidationExpectations {
      * Floor of the learned limit, in minutes.
      */
     const val LIMIT_MIN_MINUTES = 15L
+
+    /**
+     * Limits which, for a started validation, are timed from its start.
+     */
+    private val TIMED_FROM_START = setOf(ValidationExpectationLimitFrom.START, ValidationExpectationLimitFrom.TIMEOUT)
 
     /**
      * Number of missed scheduled runs after which a continuous stamp is stuck.
@@ -297,17 +310,20 @@ object ValidationExpectations {
         val rerun = run != null && activeStart != null
         // With enough started builds, the limit and the clock come from the start - else from the creation of
         // the build, but a re-run, long after the creation of its build, keeps its clock from its start
-        val limitFrom = if (activeStart != null && startLimit.minutes != null) {
-            ValidationExpectationLimitFrom.START
-        } else {
-            ValidationExpectationLimitFrom.BUILD
+        // An explicit timeout (#2292) replaces both, and is timed from the start whenever there is one
+        val timeout = stamp.timeoutMinutes
+        val limitFrom = when {
+            timeout != null -> ValidationExpectationLimitFrom.TIMEOUT
+            activeStart != null && startLimit.minutes != null -> ValidationExpectationLimitFrom.START
+            else -> ValidationExpectationLimitFrom.BUILD
         }
         val actualLimit = when {
+            timeout != null -> LearnedLimit(minutes = timeout, builds = 0)
             limitFrom == ValidationExpectationLimitFrom.START -> startLimit
             rerun -> LearnedLimit(minutes = null, builds = startLimit.builds)
             else -> limit
         }
-        val clockFrom = if (activeStart != null && (limitFrom == ValidationExpectationLimitFrom.START || rerun)) {
+        val clockFrom = if (activeStart != null && (limitFrom in TIMED_FROM_START || rerun)) {
             activeStart.startedAt
         } else {
             build.creation
@@ -338,6 +354,9 @@ object ValidationExpectations {
             return if (missed >= MISSED_SCHEDULED_RUNS) {
                 expectation(ValidationExpectationState.STUCK, missed, schedule.nextAfter(run.last))
                     .copy(stuckReason = ValidationExpectationStuckReason.MISSED_SCHEDULED_RUNS)
+            } else if (rerun && timeout != null && elapsedMinutes > timeout) {
+                // A started re-run beyond the timeout of the stamp (#2292)
+                expectation(ValidationExpectationState.STUCK).copy(stuckReason = ValidationExpectationStuckReason.LIMIT)
             } else if (rerun) {
                 expectation(ValidationExpectationState.RUNNING)
             } else {
@@ -409,8 +428,9 @@ object ValidationExpectations {
         }
         val scheduledRun = schedule.nextAfter(build.creation)
         val nextRun = schedule.nextAfter(now)
-        // Limit after the scheduled run: from its typical duration, or up to the next fire time
-        val limitMinutes = typical.minutes
+        // Limit after the scheduled run: the timeout of the stamp (#2292), from its typical duration, or up to
+        // the next fire time
+        val limitMinutes = stamp.timeoutMinutes ?: typical.minutes
             ?.let { ceil(LIMIT_FACTOR * it).toLong().coerceAtLeast(LIMIT_MIN_MINUTES) }
             ?: scheduledRun?.let { run -> schedule.nextAfter(run)?.let { Duration.between(run, it).toMinutes() } }
         // Late once the scheduled run has started and not reported within its limit
@@ -421,6 +441,7 @@ object ValidationExpectations {
             scheduledRun = scheduledRun,
             nextRun = nextRun,
             stuckReason = if (late) ValidationExpectationStuckReason.SCHEDULED_RUN_MISSED else null,
+            limitFrom = stamp.timeoutMinutes?.let { ValidationExpectationLimitFrom.TIMEOUT },
         )
     }
 

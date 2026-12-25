@@ -662,6 +662,8 @@ class InMemoryDemoTarget(
         val validationSchedules = mutableMapOf<String, String>()
         /** Stamps whose scheduled runs go to the latest build of the branch (#2284) */
         val latestBuildSchedules = mutableSetOf<String>()
+        /** Explicit timeouts of the stamps, in minutes, by name (#2292) */
+        val validationTimeouts = mutableMapOf<String, Int>()
         /** Data types of the stamps whose runs may carry data, CHML or other, by name (#2279). */
         val dataTypeStamps = mutableMapOf<String, String>()
 
@@ -778,6 +780,11 @@ class InMemoryDemoTarget(
             check(validationStamp in validationStamps) { "No validation stamp $validationStamp" }
             validationSchedules[validationStamp] = cron
             if (latestBuild) latestBuildSchedules += validationStamp
+        }
+
+        override fun setValidationTimeout(validationStamp: String, minutes: Int) {
+            check(validationStamp in validationStamps) { "No validation stamp $validationStamp" }
+            validationTimeouts[validationStamp] = minutes
         }
 
         override fun restrictEvidenceToNonAgents(validationStamp: String) {

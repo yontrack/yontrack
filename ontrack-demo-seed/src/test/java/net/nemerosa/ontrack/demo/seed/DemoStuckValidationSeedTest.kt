@@ -84,4 +84,22 @@ class DemoStuckValidationSeedTest {
         val age = Duration.between(branch.builds.last().creation, now).toMinutes()
         assertTrue(age > limitMinutes, "Latest build $age min old, limit of $limitMinutes min")
     }
+
+    /**
+     * #2292 - [DemoContent.DEPLOY_CHECK] has a timeout, and no earlier run to learn a limit from: started on
+     * the latest build longer ago than its timeout, it is stuck by it as soon as it is seeded.
+     */
+    @Test
+    fun `the deployment check is stuck by its timeout, without any history`() {
+        val branch = seededBranch()
+        val timeout = branch.validationTimeouts.getValue(DemoContent.DEPLOY_CHECK)
+        assertEquals(DemoContent.DEPLOY_CHECK_TIMEOUT_MINUTES, timeout)
+        assertTrue(
+            branch.builds.all { build -> build.validations.none { it.stamp == DemoContent.DEPLOY_CHECK } },
+            "No run of ${DemoContent.DEPLOY_CHECK} to learn a limit from",
+        )
+        val start = branch.builds.last().starts.single { it.first == DemoContent.DEPLOY_CHECK }.second
+        val elapsed = Duration.between(start, LocalDateTime.now(clock)).toMinutes()
+        assertTrue(elapsed > timeout, "Started $elapsed min ago, timeout of $timeout min")
+    }
 }

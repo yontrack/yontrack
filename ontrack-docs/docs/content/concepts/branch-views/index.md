@@ -88,8 +88,15 @@ All of this is computed when the page asks for it - never stored, and never aler
   of the builds and their first run, over the last 20 builds having a run of it, and the time is counted
   from the creation of the build. With fewer than 5 such builds, there is no limit yet: the validation can
   be running or waiting, never stuck;
+* a validation stamp with an explicit **timeout** - the
+  [`timeout`](../../configuration/ci-config.md#explicit-timeout-of-a-validation) property - replaces the learned limit,
+  for a stamp without enough history or whose history misleads: always, whatever the history, without the
+  15 minutes minimum, and for a re-run too. The time is counted from the start when the pipeline reported one, from
+  the creation of the build otherwise - which then includes the time the pipeline waited in its queue. The timeout
+  never makes a validation expected: it only says when an expected one is stuck;
 * a validation with a [schedule](../../configuration/ci-config.md#validations) which already ran on the
-  build is stuck after **2 missed scheduled runs** - two fire times of its cron passed since its last run;
+  build is stuck after **2 missed scheduled runs** - two fire times of its cron passed since its last run, its
+  timeout applying only to a started re-run;
 * only the latest 40 builds of a branch are looked at.
 
 A validation started again after its run - a **re-run** of a failed job, say - keeps the status of its last
@@ -109,7 +116,8 @@ its `state` (`RUNNING`, `WAITING` or `STUCK`), the promotions requiring it (`req
 before (`historyRuns` of `historyBuilds`), its start (`startedAt` and `startUrl`, null when it was not
 started) and whether it is a `rerun`, the minutes it has been running or waiting (`elapsedMinutes`), the
 learned limit (`limitMinutes`, null without enough history, from `limitBuilds` builds, learned from the
-starts or from the creation of the builds as `limitFrom` says: `START` or `BUILD`) and, for a scheduled
+starts or from the creation of the builds as `limitFrom` says: `START` or `BUILD` - or `TIMEOUT` for the timeout
+of the stamp) and, for a scheduled
 validation, the `missedScheduledRuns`.
 
 ### Reporting a validation as started
@@ -163,7 +171,8 @@ says so (`runsOn: LATEST_BUILD`), and the Builds view then reads them differentl
   when the schedule gives a link or a command;
 * it is **stuck** - the amber ring with an hourglass - when its scheduled run, the first one after the creation
   of the build, has not reported within 1.5 × that usual time (at least 15 minutes), or before the next run
-  when the usual time is not known yet;
+  when the usual time is not known yet - or within the [timeout](#running-waiting-and-stuck-validations) of the
+  stamp, when it has one, still counted from the scheduled run;
 * an older build without a run is **superseded** - a grey arrow: the job went to a newer build. Its hover card
   names the newer build which got the run. Before the validation has any run, older builds are left alone;
 * a run, whenever it reports, shows its result instead.

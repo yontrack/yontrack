@@ -59,6 +59,8 @@ class ValidationExpectationServiceImpl(
                 // A stored schedule which no longer parses is ignored, rather than failing the branch
                 schedule = property?.let { runCatching { it.schedule() }.getOrNull() },
                 runsOn = property?.effectiveRunsOn() ?: ValidationScheduleRunsOn.SAME_BUILD,
+                timeoutMinutes = propertyService.getPropertyValue(vs, ValidationTimeoutPropertyType::class.java)
+                    ?.minutes?.toLong(),
             )
         }
         return BranchValidationExpectations(

@@ -2470,6 +2470,22 @@ type DeleteValidationStampValidationSchedulePropertyPayload implements Payload {
   validationStamp: ValidationStamp
 }
 
+"Output type for the deleteValidationStampValidationTimeoutPropertyById mutation."
+type DeleteValidationStampValidationTimeoutPropertyByIdPayload implements Payload {
+  "List of errors"
+  errors: [UserError]
+  "Validation stamp updated"
+  validationStamp: ValidationStamp
+}
+
+"Output type for the deleteValidationStampValidationTimeoutProperty mutation."
+type DeleteValidationStampValidationTimeoutPropertyPayload implements Payload {
+  "List of errors"
+  errors: [UserError]
+  "Validation stamp updated"
+  validationStamp: ValidationStamp
+}
+
 "Output type for the deleteWebhook mutation."
 type DeleteWebhookPayload implements Payload {
   "List of errors"
@@ -4934,6 +4950,16 @@ type Mutation {
     "Input for the mutation"
     input: DeleteValidationStampValidationSchedulePropertyByIdInput
   ): DeleteValidationStampValidationSchedulePropertyByIdPayload
+  "Deletes the validation timeout property on a validation stamp identified by name."
+  deleteValidationStampValidationTimeoutProperty(
+    "Input for the mutation"
+    input: DeleteValidationStampValidationTimeoutPropertyInput
+  ): DeleteValidationStampValidationTimeoutPropertyPayload
+  "Deletes the validation timeout property on a validation stamp."
+  deleteValidationStampValidationTimeoutPropertyById(
+    "Input for the mutation"
+    input: DeleteValidationStampValidationTimeoutPropertyByIdInput
+  ): DeleteValidationStampValidationTimeoutPropertyByIdPayload
   "Deleting an existing webhook"
   deleteWebhook(
     "Input for the mutation"
@@ -5762,6 +5788,16 @@ type Mutation {
     "Input for the mutation"
     input: SetValidationStampValidationSchedulePropertyByIdInput
   ): SetValidationStampValidationSchedulePropertyByIdPayload
+  "Set the validation timeout property on a validation stamp identified by name."
+  setValidationStampValidationTimeoutProperty(
+    "Input for the mutation"
+    input: SetValidationStampValidationTimeoutPropertyInput
+  ): SetValidationStampValidationTimeoutPropertyPayload
+  "Set the validation timeout property on a validation stamp."
+  setValidationStampValidationTimeoutPropertyById(
+    "Input for the mutation"
+    input: SetValidationStampValidationTimeoutPropertyByIdInput
+  ): SetValidationStampValidationTimeoutPropertyByIdPayload
   "Creates or updates a CHML validation stamp"
   setupCHMLValidationStamp(
     "Input for the mutation"
@@ -8857,6 +8893,22 @@ type SetValidationStampValidationSchedulePropertyPayload implements Payload {
   validationStamp: ValidationStamp
 }
 
+"Output type for the setValidationStampValidationTimeoutPropertyById mutation."
+type SetValidationStampValidationTimeoutPropertyByIdPayload implements Payload {
+  "List of errors"
+  errors: [UserError]
+  "Validation stamp updated"
+  validationStamp: ValidationStamp
+}
+
+"Output type for the setValidationStampValidationTimeoutProperty mutation."
+type SetValidationStampValidationTimeoutPropertyPayload implements Payload {
+  "List of errors"
+  errors: [UserError]
+  "Validation stamp updated"
+  validationStamp: ValidationStamp
+}
+
 "Ontrack settings"
 type Settings {
   "List of all settings and their values"
@@ -9798,7 +9850,7 @@ type ValidationDataTypeDescriptor {
 
 "Validation which a build is expected to get and which has not reported (running, waiting, stuck, scheduled or superseded)"
 type ValidationExpectation {
-  "Minutes since the creation of the build - since the start of the validation when limitFrom is START, or for a re-run"
+  "Minutes since the creation of the build - since the start of the validation when limitFrom is START or TIMEOUT, or for a re-run"
   elapsedMinutes: Int
   "Number of the preceding builds looked at (at most 20)"
   historyBuilds: Int
@@ -9806,11 +9858,11 @@ type ValidationExpectation {
   historyRuns: Int
   "For a validation stamp which only runs on a schedule, on the latest build of the branch, and which the latest build waits for: its last run on the branch - null otherwise"
   lastRun: ValidationRun
-  "Number of builds the limit is learned from"
+  "Number of builds the limit is learned from - 0 for the timeout set on the stamp, but for a validation which only runs on a schedule on the latest build, which keeps the number of runs its typical duration is learned from"
   limitBuilds: Int
-  "Which rule gave the limit: learned from the starts (START) or from the creation of the builds (BUILD) - null for a validation which only runs on a schedule, on the latest build"
+  "Which rule gave the limit: the timeout set on the stamp (TIMEOUT), learned from the starts (START) or from the creation of the builds (BUILD) - for a validation which only runs on a schedule on the latest build, TIMEOUT when its stamp has one, null otherwise"
   limitFrom: ValidationExpectationLimitFrom
-  "Limit after which the validation is stuck, in minutes, learned from the history of the stamp (limitFrom says how) - null when fewer than 5 builds have a run of it"
+  "Limit after which the validation is stuck, in minutes: the timeout set on the stamp, or learned from its history (limitFrom says which) - null without a timeout when fewer than 5 builds have a run of it"
   limitMinutes: Int
   "For a validation stamp with a schedule which already ran on the build, the number of scheduled runs missed since its last run - null otherwise"
   missedScheduledRuns: Int
@@ -10061,6 +10113,8 @@ type ValidationStamp implements Authorizable & ProjectEntity {
   validationSchedule: ValidationSchedule
   "Cron schedule of the runs of a validation stamp: for validations running on the build under test, such as a soak test every 15 minutes on the canary, or only in a scheduled job on the latest build of the branch, such as a nightly one."
   validationScheduleProperty: Property
+  "Time after which a validation which has not reported is stuck, replacing the limit learned from the history of the stamp - for stamps without enough history, or whose history misleads."
+  validationTimeoutProperty: Property
   "Workflows which have been launched by a notification on an event for this entity, most recent first. Resolved by scanning the 100 most recent workflow notification records for this entity, so the list may be truncated on entities which accumulate many of them, like a project or a branch."
   workflowInstances: [WorkflowInstance!]!
 }
@@ -10902,6 +10956,7 @@ enum TrailVerificationProblemType {
 enum ValidationExpectationLimitFrom {
   BUILD
   START
+  TIMEOUT
 }
 
 "State of a validation which a build is expected to get and which has not reported"
@@ -12457,6 +12512,22 @@ input DeleteValidationStampValidationSchedulePropertyByIdInput {
 
 "Input type for the deleteValidationStampValidationScheduleProperty mutation."
 input DeleteValidationStampValidationSchedulePropertyInput {
+  "Branch name"
+  branch: String!
+  "Project name"
+  project: String!
+  "Validation name"
+  validation: String!
+}
+
+"Input type for the deleteValidationStampValidationTimeoutPropertyById mutation."
+input DeleteValidationStampValidationTimeoutPropertyByIdInput {
+  "ID of the validation stamp"
+  id: Int!
+}
+
+"Input type for the deleteValidationStampValidationTimeoutProperty mutation."
+input DeleteValidationStampValidationTimeoutPropertyInput {
   "Branch name"
   branch: String!
   "Project name"
@@ -14673,6 +14744,26 @@ input SetValidationStampValidationSchedulePropertyInput {
   triggerText: String
   "Optional link to the CI job running the validation, to start a run by hand - for LATEST_BUILD"
   triggerUrl: String
+  "Validation name"
+  validation: String!
+}
+
+"Input type for the setValidationStampValidationTimeoutPropertyById mutation."
+input SetValidationStampValidationTimeoutPropertyByIdInput {
+  "ID of the validation stamp"
+  id: Int!
+  "Timeout in minutes, at least 1, after which a validation which has not reported is stuck"
+  minutes: Int!
+}
+
+"Input type for the setValidationStampValidationTimeoutProperty mutation."
+input SetValidationStampValidationTimeoutPropertyInput {
+  "Branch name"
+  branch: String!
+  "Timeout in minutes, at least 1, after which a validation which has not reported is stuck"
+  minutes: Int!
+  "Project name"
+  project: String!
   "Validation name"
   validation: String!
 }

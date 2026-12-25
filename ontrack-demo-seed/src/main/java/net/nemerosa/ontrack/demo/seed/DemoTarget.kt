@@ -450,6 +450,11 @@ interface DemoBranch {
     )
 
     /**
+     * Sets the explicit timeout of [validationStamp] (#2292) - see [ValidationStampSpec.timeout].
+     */
+    fun setValidationTimeout(validationStamp: String, minutes: Int)
+
+    /**
      * @param token Token the build is created through, and everything done to it through the
      * returned handle - its properties, validations, evidence, promotions and links. The account
      * the seed runs as otherwise.
