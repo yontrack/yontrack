@@ -277,6 +277,7 @@ object SearchPerf {
         Flyway.configure()
             .dataSource(url, config.username, config.password)
             .table("schema_version")
+            .configuration(mapOf(net.nemerosa.ontrack.service.support.ContractMigrations.POSTGRESQL_TRANSACTIONAL_LOCK to "false"))
             .load()
             .migrate()
         val dataSource = SingleConnectionDataSource(url, config.username, config.password, true)

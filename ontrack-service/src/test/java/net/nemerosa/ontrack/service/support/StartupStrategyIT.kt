@@ -159,6 +159,7 @@ class StartupStrategyIT {
                 .dataSource(database.dataSource)
                 // As configured by FlywayConfiguration
                 .table("schema_version")
+                .configuration(mapOf(ContractMigrations.POSTGRESQL_TRANSACTIONAL_LOCK to "false"))
                 .load()
             code(flyway, database.jdbc)
         }

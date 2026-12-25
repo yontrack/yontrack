@@ -56,7 +56,9 @@ class TwoPhaseMigrationsIT {
     fun `Startup mode on an existing database without contract history creates it`() {
         withTemporaryDatabase("ontrack_two_phase") { database ->
             // A 6.0 database, before the contract phase existed
-            val flyway = Flyway.configure().dataSource(database.dataSource).table("schema_version").load()
+            val flyway = Flyway.configure().dataSource(database.dataSource).table("schema_version")
+                .configuration(mapOf(ContractMigrations.POSTGRESQL_TRANSACTIONAL_LOCK to "false"))
+                .load()
             flyway.migrate()
 
             startupStrategy(ContractMigrationsMode.STARTUP, contractLocations = listOf(ContractMigrations.LOCATION)).migrate(flyway)

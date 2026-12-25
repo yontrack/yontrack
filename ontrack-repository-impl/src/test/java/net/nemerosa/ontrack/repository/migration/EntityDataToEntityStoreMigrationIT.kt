@@ -2,6 +2,7 @@ package net.nemerosa.ontrack.repository.migration
 
 import net.nemerosa.ontrack.json.parseAsJson
 import net.nemerosa.ontrack.model.structure.EntityStore
+import net.nemerosa.ontrack.database.FlywayConfiguration
 import org.flywaydb.core.Flyway
 import org.junit.jupiter.api.Test
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
@@ -169,6 +170,7 @@ class EntityDataToEntityStoreMigrationIT {
                 .dataSource(databaseUrl, username, password)
                 // As configured by FlywayConfiguration
                 .table("schema_version")
+                .configuration(FlywayConfiguration.POSTGRESQL_SESSION_LOCK)
                 .load()
             Flyway.configure()
                 .configuration(flyway.configuration)
