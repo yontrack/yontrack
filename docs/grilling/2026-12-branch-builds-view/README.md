@@ -45,8 +45,9 @@ numbers were kept.
   #2283's service, so it is blocked by #2283 (#2283's grilling had it independent). Its own "late" state, for a
   scheduled run that never reports, is `STUCK` with a reason of its own.
 - **Follow-ups of #2283**: #2291 (a "started" signal from pipelines) is done — its in-flight state became `RUNNING`
-  (started) and `WAITING` (not started). To grill: #2292 (an explicit timeout on a stamp) and #2293 (a "validation
-  stuck" event and notification, which a missed scheduled run of #2284 would reuse).
+  (started) and `WAITING` (not started). #2292 (an explicit timeout on a stamp) is specified: a property of its own
+  (alias `timeout`), always overriding the learned limits, also the late limit of #2284, without the 15 min floor. To
+  grill: #2293 (a "validation stuck" event and notification, which a missed scheduled run of #2284 would reuse).
 - **Follow-up of #2284**, to grill: #2294 (a visible superseded state for #2283's other expected validations).
 - **#2281 and #2282.** The change log of one build starts from a selected build; clicking the row makes selecting it
   easier. Independent otherwise.
