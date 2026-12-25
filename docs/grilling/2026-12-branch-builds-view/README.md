@@ -46,8 +46,10 @@ numbers were kept.
   scheduled run that never reports, is `STUCK` with a reason of its own.
 - **Follow-ups of #2283**: #2291 (a "started" signal from pipelines) is done — its in-flight state became `RUNNING`
   (started) and `WAITING` (not started). #2292 (an explicit timeout on a stamp) is specified: a property of its own
-  (alias `timeout`), always overriding the learned limits, also the late limit of #2284, without the 15 min floor. To
-  grill: #2293 (a "validation stuck" event and notification, which a missed scheduled run of #2284 would reuse).
+  (alias `timeout`), always overriding the learned limits, also the late limit of #2284, without the 15 min floor. #2293
+  (a `validation_stuck` event) is specified: one CLUSTER job every 5 min reusing #2283's computation on branches
+  active in the last 7 days, one event type for the three stuck reasons (#2284's missed scheduled run included), fired
+  once per build × stamp and re-armed by a newer run or start, only within 24 h of becoming stuck, no recovery event.
 - **Follow-up of #2284**, to grill: #2294 (a visible superseded state for #2283's other expected validations).
 - **#2281 and #2282.** The change log of one build starts from a selected build; clicking the row makes selecting it
   easier. Independent otherwise.
