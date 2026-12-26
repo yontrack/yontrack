@@ -1,4 +1,4 @@
-import {findingsFilterToQuery} from "@components/extension/findings/findingsModel";
+import {findingsFilterToQuery, findingsSortToQuery} from "@components/extension/findings/findingsModel";
 import {buildFindingsFilterToQuery} from "@components/extension/findings/build/buildFindingsModel";
 import {readingTileId} from "@components/extension/scorecard/scorecardModel";
 
@@ -164,6 +164,33 @@ export function projectFindingsUri(project, filter = {}) {
 export function buildFindingsUri(build, filter = {}) {
     const query = new URLSearchParams(buildFindingsFilterToQuery(filter)).toString()
     return `/extension/findings/build/${build.id}${query ? `?${query}` : ''}`
+}
+
+/**
+ * Download of the export of the findings of a project (#2300), filtered and sorted as its findings
+ * page, through the protected downloads of the UI, which carry the token of the session.
+ *
+ * @param project Project, with its `id`
+ * @param format `sarif`, `html` or `csv`
+ * @param filter Filter of the page, as for `projectFindingsUri`
+ * @param sort Order of the page, as for `findingsSortToQuery`
+ */
+export function projectFindingsExportUri(project, format, filter = {}, sort) {
+    const query = new URLSearchParams({format, ...findingsFilterToQuery(filter), ...findingsSortToQuery(sort)})
+    return `/api/protected/downloads/findings/project/${project.id}/export?${query.toString()}`
+}
+
+/**
+ * Download of the export of the findings of a build (#2300), filtered as its findings page, through
+ * the protected downloads of the UI, which carry the token of the session.
+ *
+ * @param build Build, with its `id`
+ * @param format `sarif`, `html` or `csv`
+ * @param filter Filter of the page, as for `buildFindingsUri`
+ */
+export function buildFindingsExportUri(build, format, filter = {}) {
+    const query = new URLSearchParams({format, ...buildFindingsFilterToQuery(filter)})
+    return `/api/protected/downloads/findings/build/${build.id}/export?${query.toString()}`
 }
 
 /**

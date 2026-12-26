@@ -142,3 +142,30 @@ test('the new findings of a build land on its findings page, filtered, and the f
     await findingsPage.goTo({query: 'validationStamp=SECURITY.DEPS'})
     await findingsPage.expectFindings(["CVE-A", "CVE-C"])
 })
+
+test('build findings page exports the filtered findings as SARIF', async ({page, ontrack}) => {
+    const {second} = await provisionBuilds(ontrack)
+
+    await login(page, ontrack)
+    const findingsPage = new BuildFindingsPage(page, second)
+    await findingsPage.goTo({query: 'newOnly=true'})
+    await findingsPage.expectFindings(['CVE-B', 'CVE-C'])
+
+    const button = page.getByTestId('findings-export')
+    await expect(button).toHaveText('Export 2 findings')
+    await button.click()
+    const sarifLink = page.getByTestId('findings-export-sarif')
+    await expect(sarifLink).toBeVisible()
+    const href = await sarifLink.getAttribute('href')
+    expect(href).toBe(`/api/protected/downloads/findings/build/${second.id}/export?format=sarif&newOnly=true`)
+
+    // The download goes through the session of the page
+    const response = await page.request.get(`${ontrack.connection.ui}${href}`)
+    expect(response.status()).toBe(200)
+    expect(response.headers()['content-disposition']).toMatch(/^attachment; filename="findings-.*\.sarif"$/)
+    const sarif = await response.json()
+    expect(sarif.version).toBe('2.1.0')
+    const results = sarif.runs.flatMap(run => run.results)
+    expect(results.map(result => result.ruleId).sort()).toEqual(['CVE-B', 'CVE-C'])
+    expect(results.every(result => result.baselineState === 'new')).toBe(true)
+})

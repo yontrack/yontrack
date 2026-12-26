@@ -322,6 +322,16 @@ interface FindingQueryService {
      */
     fun getFindingAcceptance(finding: Finding): FindingAcceptance?
 
+    /**
+     * Most recent observation of each of some findings on an enabled branch — the one
+     * [getFindingAcceptance] reads its acceptance from — worked out in one query per project.
+     *
+     * @param findings Findings, of one or several projects
+     * @return By finding ID. The findings the user cannot see, and the ones without any observation
+     * on an enabled branch, are left out.
+     */
+    fun getFindingsLatestObservations(findings: Collection<Finding>): Map<Int, FindingObservation>
+
     companion object {
         /**
          * Number of ranked findings returned by default

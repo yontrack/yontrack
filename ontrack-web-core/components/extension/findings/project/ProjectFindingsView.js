@@ -5,7 +5,7 @@ import {gql} from "graphql-request";
 import {Alert, Space, Typography} from "antd";
 import MainPage from "@components/layouts/MainPage";
 import {CloseCommand} from "@components/common/Commands";
-import {projectUri} from "@components/common/Links";
+import {projectFindingsExportUri, projectUri} from "@components/common/Links";
 import {projectTitle} from "@components/common/Titles";
 import {downToProjectBreadcrumbs} from "@components/common/Breadcrumbs";
 import {useQuery} from "@components/services/GraphQL";
@@ -19,6 +19,7 @@ import {
 } from "@components/extension/findings/findingsModel";
 import ProjectFindingsFilter from "@components/extension/findings/project/ProjectFindingsFilter";
 import ProjectFindingsTable from "@components/extension/findings/project/ProjectFindingsTable";
+import FindingsExportButton from "@components/extension/findings/FindingsExportButton";
 
 const DEFAULT_PAGE_SIZE = 20
 
@@ -175,12 +176,18 @@ export default function ProjectFindingsView({id}) {
                     {
                         allowed &&
                         <>
-                            <ProjectFindingsFilter
-                                filter={filter}
-                                branches={branches}
-                                scanners={scanners}
-                                onChange={onFilterChange}
-                            />
+                            <Space wrap size={16} align="end" style={{justifyContent: 'space-between', width: '100%'}}>
+                                <ProjectFindingsFilter
+                                    filter={filter}
+                                    branches={branches}
+                                    scanners={scanners}
+                                    onChange={onFilterChange}
+                                />
+                                <FindingsExportButton
+                                    count={loading ? 0 : page?.pageInfo?.totalSize ?? 0}
+                                    uriOf={format => projectFindingsExportUri({id}, format, filter, sort)}
+                                />
+                            </Space>
                             {
                                 filter.branch && filter.state &&
                                 <Typography.Text type="secondary">

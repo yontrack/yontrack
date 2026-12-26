@@ -7,7 +7,13 @@ import {Alert, Space, Tag, Typography} from "antd";
 import {FaShieldAlt} from "react-icons/fa";
 import MainPage from "@components/layouts/MainPage";
 import {CloseCommand, Command} from "@components/common/Commands";
-import {buildFindingsUri, buildUri, projectFindingsUri, validationRunUri} from "@components/common/Links";
+import {
+    buildFindingsExportUri,
+    buildFindingsUri,
+    buildUri,
+    projectFindingsUri,
+    validationRunUri,
+} from "@components/common/Links";
 import {subBuildTitle} from "@components/common/Titles";
 import {downToBuildBreadcrumbs} from "@components/common/Breadcrumbs";
 import {useQuery} from "@components/services/GraphQL";
@@ -27,6 +33,7 @@ import {
 import BuildFindingsFilter from "@components/extension/findings/build/BuildFindingsFilter";
 import BuildFindingsSince from "@components/extension/findings/build/BuildFindingsSince";
 import BuildFindingsTable from "@components/extension/findings/build/BuildFindingsTable";
+import FindingsExportButton from "@components/extension/findings/FindingsExportButton";
 
 const DEFAULT_PAGE_SIZE = 20
 
@@ -262,12 +269,18 @@ export default function BuildFindingsView({id}) {
                         summary &&
                         <>
                             <BuildFindingsSummary build={build} summary={summary}/>
-                            <BuildFindingsFilter
-                                filter={filter}
-                                scanners={scanners}
-                                stamps={stamps}
-                                onChange={onFilterChange}
-                            />
+                            <Space wrap size={16} align="end" style={{justifyContent: 'space-between', width: '100%'}}>
+                                <BuildFindingsFilter
+                                    filter={filter}
+                                    scanners={scanners}
+                                    stamps={stamps}
+                                    onChange={onFilterChange}
+                                />
+                                <FindingsExportButton
+                                    count={loading ? 0 : page?.pageInfo?.totalSize ?? 0}
+                                    uriOf={format => buildFindingsExportUri(build, format, filter)}
+                                />
+                            </Space>
                             {
                                 error &&
                                 <Alert type="error" showIcon title={error}/>

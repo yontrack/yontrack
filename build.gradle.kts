@@ -366,6 +366,8 @@ configure(javaProjects) {
         "org.apache.commons:commons-text:1.13.0",
         "org.jgrapht:jgrapht-core:1.5.2",
         "com.opencsv:opencsv:5.10",
+        // HTML report of the findings (#2300): a typed DSL escaping every text and attribute
+        "org.jetbrains.kotlinx:kotlinx-html-jvm:0.12.0",
         // Jackson 3 from 3.0 on (#1843); 3.0.6 is the last one on Jackson 3.1, as the Spring Boot BOM
         "com.networknt:json-schema-validator:3.0.6",
         // Jackson 3 providers from 3.0 on; the Spring Boot BOM manages 2.10 (#1843)

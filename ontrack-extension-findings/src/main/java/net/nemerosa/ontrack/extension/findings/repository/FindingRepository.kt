@@ -184,6 +184,19 @@ interface FindingRepository {
      */
     fun findLatestSeverities(validationStampId: Int, findingIds: Collection<Int>): Map<Int, FindingSeverity>
 
+    /**
+     * Most recent observation of each of some findings, on the branches not excluded — the one
+     * [findObservationSightingsByFinding] lists first, for many findings in one query.
+     *
+     * @param findingIds IDs of the findings
+     * @param excludedBranchIds IDs of the branches whose observations do not count
+     * @return Observation per finding ID, the findings without any observation left out
+     */
+    fun findLatestObservationsByFindings(
+        findingIds: Collection<Int>,
+        excludedBranchIds: Collection<Int>,
+    ): Map<Int, FindingObservation>
+
     // Exposure
 
     /**

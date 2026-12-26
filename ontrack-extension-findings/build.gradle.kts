@@ -13,6 +13,8 @@ dependencies {
     implementation(project(":ontrack-repository-support"))
     implementation(project(":ontrack-ui-graphql"))
     implementation("io.micrometer:micrometer-core")
+    implementation("com.opencsv:opencsv")
+    implementation("org.jetbrains.kotlinx:kotlinx-html-jvm")
 
     testImplementation(project(":ontrack-extension-chart"))
     testImplementation(testFixtures(project(":ontrack-it-utils")))
@@ -23,6 +25,7 @@ dependencies {
     testImplementation(testFixtures(project(":ontrack-extension-notifications")))
     testImplementation(testFixtures(project(":ontrack-extension-queue")))
     testImplementation("com.networknt:json-schema-validator")
+    testImplementation("org.jsoup:jsoup")
 
     testRuntimeOnly(project(":ontrack-service"))
     testRuntimeOnly(project(":ontrack-repository-impl"))

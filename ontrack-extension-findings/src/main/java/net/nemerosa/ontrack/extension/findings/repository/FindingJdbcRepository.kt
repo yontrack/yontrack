@@ -424,6 +424,30 @@ class FindingJdbcRepository(
                 .toMap()
         }
 
+    override fun findLatestObservationsByFindings(
+        findingIds: Collection<Int>,
+        excludedBranchIds: Collection<Int>,
+    ): Map<Int, FindingObservation> =
+        if (findingIds.isEmpty()) {
+            emptyMap()
+        } else {
+            namedParameterJdbcTemplate!!.query(
+                """
+                    SELECT DISTINCT ON (O.FINDING_ID) O.*
+                    FROM FINDING_OBSERVATIONS O
+                    INNER JOIN VALIDATION_RUNS R ON R.ID = O.VALIDATION_RUN_ID
+                    INNER JOIN VALIDATION_STAMPS S ON S.ID = R.VALIDATIONSTAMPID
+                    WHERE O.FINDING_ID IN (:findingIds)
+                    ${if (excludedBranchIds.isEmpty()) "" else "AND S.BRANCHID NOT IN (:excludedBranchIds)"}
+                    ORDER BY O.FINDING_ID, O.OBSERVED_AT DESC, O.ID DESC
+                """.trimIndent(),
+                MapSqlParameterSource()
+                    .addValue("findingIds", findingIds)
+                    .addValue("excludedBranchIds", excludedBranchIds)
+            ) { rs, _ -> toObservation(rs) }
+                .associateBy { it.findingId }
+        }
+
     private fun toObservation(rs: ResultSet) = FindingObservation(
         findingId = rs.getInt("FINDING_ID"),
         validationRunId = rs.getInt("VALIDATION_RUN_ID"),

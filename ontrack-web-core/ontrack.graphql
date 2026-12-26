@@ -7006,6 +7006,8 @@ type Query {
     "External ID of the findings"
     externalId: String!
   ): [Finding!]!
+  "Maximum number of findings in an export of the findings of a project or of a build, whatever its format: beyond it, the export is truncated."
+  findingsExportMaxRows: Int!
   "Getting data for a chart"
   getChart(
     "Parameters for getting the chart"

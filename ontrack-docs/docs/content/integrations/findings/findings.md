@@ -656,7 +656,10 @@ In the UI:
 
     ![Findings command of a branch](findings-branch-command.png)
 
+* the **findings page of a build** lists the findings of the latest scan of each of its stamps, one
+  row per finding, with the new ones since the previous scans.
 * the page of a **validation run** lists the findings of this scan.
+* both findings pages [export](#exporting-findings) their filtered findings as SARIF, HTML or CSV.
 * the **search** finds a finding by its external ID: searching `CVE-2021-44228` lists the projects and
   branches where it is exposed or accepted, and leads to the finding page, or to the
   [finding across projects](#finding-across-projects).
@@ -673,6 +676,101 @@ Everywhere a number of findings is given by severity, it is a tag in the colour 
 red for critical, orange for high, gold for medium, blue for low, grey for unknown — which names the
 severity as well: `Critical 3`, or `C 3` where space is short. A severity without any finding is
 shown muted.
+
+### Exporting findings
+
+The findings page of a project and the findings page of a build both have an **Export** button,
+next to their filters, which says how many findings it exports: `Export 123 findings`. It exports
+**every finding matching the filter of the page** — not only the page shown — in the order of the
+page, as one of:
+
+| Format          | For                                                              | File      |
+|-----------------|------------------------------------------------------------------|-----------|
+| **SARIF**       | code scanning tools: GitHub, Azure DevOps, DefectDojo, SonarQube | `.sarif`  |
+| **HTML report** | reading, sharing, and printing as a PDF                          | `.html`   |
+| **CSV**         | spreadsheets, one row per finding                                | `.csv`    |
+
+The file is named after what it exports and when, in UTC:
+`findings-<project>-<yyyyMMdd-HHmmss>.<ext>` for a project,
+`findings-<project>-<branch>-<build>-<yyyyMMdd-HHmmss>.<ext>` for a build.
+
+Exporting needs the same right as reading the findings: `ProjectFindingsView` on the project.
+Without it, the export is refused.
+
+#### Maximum number of findings
+
+An export holds at most **5 000** findings, the first ones of the page — the number of results per
+run GitHub code scanning keeps of a SARIF file. The administrators can change this maximum with the
+`ontrack.config.extension.findings.export.max-rows` setting (see the
+[configuration properties of the findings](../../generated/configurations/net.nemerosa.ontrack.extension.findings.export.FindingsConfigProperties.md)).
+
+When more findings match the filter, the export is **truncated**:
+
+* the button warns about it before anything is downloaded;
+* the HTML report says so above its table, the SARIF file in the `truncated` property of its runs;
+* the response carries the `X-Yontrack-Export-Truncated: true` header.
+
+The counts of the HTML report, and the `total` of the SARIF runs, are those of all the matching
+findings, beyond the maximum included.
+
+#### SARIF
+
+The export is a SARIF 2.1.0 file which validates against the OASIS schema, and which Yontrack itself
+can [read back](#sarif-21):
+
+| SARIF                                        | From                                                                                       |
+|----------------------------------------------|--------------------------------------------------------------------------------------------|
+| one `run` per scanner                        | `tool.driver.name` is the scanner; without any finding, one run of the `yontrack` tool, without results |
+| `run.automationDetails.id`                   | `yontrack/<project>/<scanner>/`, or `yontrack/<project>/<branch>/<build>/<scanner>/`       |
+| one `rule` per external ID                   | `id` the external ID, `shortDescription` the title, `helpUri` the link when it is `http(s)` |
+| `result.ruleId`                              | the external ID                                                                            |
+| `result.message.text`                        | built from the title, the location and the versions: `<title> in <location> (installed X, fixed Y)` |
+| `result.level`                               | `error` for critical and high, `warning` for medium, `note` for low, `none` for unknown    |
+| `properties.security-severity`               | the score of the scanner when it matches the severity, else 9.5, 8.0, 5.5 or 2.0           |
+| `locations[].physicalLocation.artifactLocation.uri` | the location, percent-encoded when it is no URI — the location as it is then in `properties.yontrack.location`; a purl is also a `logicalLocation` of kind `package`; no region |
+| `partialFingerprints.yontrackFinding/v1`     | a hash of the scanner, the external ID and the location: stable across exports             |
+| `suppressions`                               | an accepted finding, its acceptance holding: `external`, `accepted`, its statement as `justification`, its expiry and source in its `properties` |
+| `baselineState`                              | for a build, `new` for a new finding, `unchanged` otherwise; for a project, `absent` for a resolved finding |
+| `properties.yontrack`                        | on a result: its page, state, versions, raw severity, stamps; on a run: the scope, the filters, when, by whom, and whether it is truncated |
+
+A finding is accepted, or resolved, in the project — or on the branch, when the findings page of a
+project is filtered on one, as its filter reads the state there; on the branch of the build, for a
+build. A finding open in the project is never suppressed, even when an acceptance holds for it on
+another branch.
+
+The message of a scanner is never in the export: Yontrack does not store it, since that is where a
+secret scanner puts the secret.
+
+#### HTML report
+
+The HTML report is a single file, which opens without Yontrack: the scope, when and by whom it was
+generated, the filters, the counts by severity and state — on the branch of the build, or of the
+filter of a project — and the table of the findings with the
+columns of the page. It holds no script and loads nothing — no font, no image — and its links go to
+`http` and `https` addresses only.
+
+It is laid out to print: A4 landscape, the header of the table on every page, no finding cut across
+two pages, and the scope and the page number at the bottom. *Print → Save as PDF* in the browser
+gives the PDF of the findings.
+
+#### From a pipeline
+
+The exports are REST end points, with the parameters of the query of the pages:
+
+* `GET /rest/extension/findings/project/<id>/export?format=sarif|html|csv`, with `severity`,
+  `state`, `branch`, `scanner`, `kind` and `sort` (`DEFAULT` or `EXPOSED_FOR`);
+* `GET /rest/extension/findings/build/<id>/export?format=sarif|html|csv`, with `severity`, `kind`,
+  `scanner`, `validationStamp` and `newOnly`.
+
+Authenticated with a [token](../../security/tokens.md) — for example, the SARIF file of the new
+findings of a build:
+
+```bash
+curl --fail-with-body \
+  -H "X-Ontrack-Token: $YONTRACK_TOKEN" \
+  --output findings.sarif \
+  "$YONTRACK_URL/rest/extension/findings/build/$BUILD_ID/export?format=sarif&newOnly=true"
+```
 
 ### Finding across projects
 

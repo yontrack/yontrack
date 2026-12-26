@@ -6,6 +6,7 @@ import net.nemerosa.ontrack.extension.findings.model.Finding
 import net.nemerosa.ontrack.extension.findings.model.FindingExposurePeriod
 import net.nemerosa.ontrack.extension.findings.model.FindingAcceptance
 import net.nemerosa.ontrack.extension.findings.model.FindingExposureState
+import net.nemerosa.ontrack.extension.findings.model.FindingObservation
 import net.nemerosa.ontrack.extension.findings.model.FindingSeverity
 import net.nemerosa.ontrack.extension.findings.model.FindingState
 import net.nemerosa.ontrack.extension.findings.model.RankedFinding
@@ -646,6 +647,15 @@ class FindingQueryServiceImpl(
         } else {
             null
         }
+
+    override fun getFindingsLatestObservations(findings: Collection<Finding>): Map<Int, FindingObservation> =
+        findings.groupBy { it.projectId }.flatMap { (projectId, projectFindings) ->
+            val project = visibleProject(projectId) ?: return@flatMap emptyList()
+            findingRepository.findLatestObservationsByFindings(
+                findingIds = projectFindings.map { it.id },
+                excludedBranchIds = findingStateService.getDisabledBranchIds(project),
+            ).entries.map { it.toPair() }
+        }.toMap()
 
     private fun disabledBranchIds(finding: Finding): Set<Int> =
         findingStateService.getDisabledBranchIds(structureService.getProject(ID.of(finding.projectId)))
