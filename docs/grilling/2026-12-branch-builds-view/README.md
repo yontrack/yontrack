@@ -50,6 +50,9 @@ numbers were kept.
   (a `validation_stuck` event) is specified: one CLUSTER job every 5 min reusing #2283's computation on branches
   active in the last 7 days, one event type for the three stuck reasons (#2284's missed scheduled run included), fired
   once per build × stamp and re-armed by a newer run or start, only within 24 h of becoming stuck, no recovery event.
-- **Follow-up of #2284**, to grill: #2294 (a visible superseded state for #2283's other expected validations).
+- **Follow-up of #2284**: #2294 (a visible superseded state for #2283's other expected validations) is specified:
+  a stamp expected by promotion or by history, with no run on the build and a run on a newer build (whatever its
+  status, a start notwithstanding), is `SUPERSEDED` with #2284's glyph, naming the nearest newer build with a run,
+  and makes a promotion requiring it `SUPERSEDED` rather than `MISSING`. Same reach as #2284: the 40 tracked builds.
 - **#2281 and #2282.** The change log of one build starts from a selected build; clicking the row makes selecting it
   easier. Independent otherwise.
