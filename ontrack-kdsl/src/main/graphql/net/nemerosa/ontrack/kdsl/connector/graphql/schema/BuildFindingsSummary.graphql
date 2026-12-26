@@ -1,0 +1,25 @@
+query BuildFindingsSummary(
+    $buildId: Int!,
+) {
+    build(id: $buildId) {
+        findingsSummary {
+            count
+            bySeverity {
+                severity
+                count
+            }
+            newCount
+            hasPreviousScans
+            previousBuild {
+                id
+                name
+            }
+            scans {
+                id
+                validationStamp {
+                    name
+                }
+            }
+        }
+    }
+}

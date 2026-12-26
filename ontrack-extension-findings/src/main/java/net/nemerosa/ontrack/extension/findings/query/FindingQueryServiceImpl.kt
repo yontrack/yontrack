@@ -12,9 +12,11 @@ import net.nemerosa.ontrack.extension.findings.model.RankedFinding
 import net.nemerosa.ontrack.extension.findings.repository.FindingRepository
 import net.nemerosa.ontrack.extension.findings.security.ProjectFindingsView
 import net.nemerosa.ontrack.extension.findings.state.FindingStateService
+import net.nemerosa.ontrack.extension.findings.validation.FindingsValidationDataType
 import net.nemerosa.ontrack.model.pagination.PaginatedList
 import net.nemerosa.ontrack.model.security.SecurityService
 import net.nemerosa.ontrack.model.structure.Branch
+import net.nemerosa.ontrack.model.structure.Build
 import net.nemerosa.ontrack.model.structure.BuildDisplayNameService
 import net.nemerosa.ontrack.model.structure.ID
 import net.nemerosa.ontrack.model.structure.Project
@@ -316,6 +318,118 @@ class FindingQueryServiceImpl(
                     .thenBy { it.finding.externalId }
                     .thenBy { it.finding.location }
             )
+    }
+
+    override fun getBuildFindingsScans(build: Build): BuildFindingsScans? {
+        if (!canSeeFindings(build.project.id())) return null
+        val dataTypeId = FindingsValidationDataType::class.java.name
+        val latest = findingRepository.findLatestScanRuns(build.id(), dataTypeId)
+        if (latest.isEmpty()) return null
+        val kinds = latest.associate { it.validationRunId to it.kind }
+        val runs = latest.map { structureService.getValidationRun(ID.of(it.validationRunId)) }
+            .sortedWith(compareBy<ValidationRun> { it.validationStamp.name }.thenBy { it.validationStamp.id() })
+        val previous = findingRepository.findPreviousScanRuns(build.id(), latest.map { it.validationStampId }, dataTypeId)
+            .associateBy { it.validationStampId }
+        val observations = findingRepository.findObservationsByValidationRuns(
+            latest.map { it.validationRunId } + previous.values.map { it.validationRunId }
+        ).groupBy { it.validationRunId }
+        val currentObservations = runs.flatMap { observations[it.id()] ?: emptyList() }
+        val findings = findingRepository.findFindingsByIds(currentObservations.map { it.findingId }.distinct())
+            .associateBy { it.id }
+        val scans = runs.map { run ->
+            val previousRun = previous[run.validationStamp.id()]
+            BuildFindingsComputation.Scan(
+                validationStampId = run.validationStamp.id(),
+                validationStampName = run.validationStamp.name,
+                kind = kinds[run.id()],
+                observations = observations[run.id()] ?: emptyList(),
+                previouslyReported = previousRun?.let {
+                    (observations[it.validationRunId] ?: emptyList()).map { observation -> observation.findingId }.toSet()
+                },
+                previousBuildId = previousRun?.buildId,
+            )
+        }
+        return BuildFindingsScans(
+            build = build,
+            runs = runs,
+            rows = BuildFindingsComputation.consolidate(scans, findings),
+            previousBuildId = BuildFindingsComputation.previousBuildId(scans),
+            hasPreviousScans = previous.isNotEmpty(),
+        )
+    }
+
+    override fun getBuildFindingsSummary(build: Build): BuildFindingsSummary? =
+        getBuildFindingsScans(build)?.let { getBuildFindingsSummary(it) }
+
+    override fun getBuildFindingsSummary(scans: BuildFindingsScans): BuildFindingsSummary {
+        val rows = scans.rows
+        val counts = rows.groupingBy { it.highest.severity }.eachCount()
+        return BuildFindingsSummary(
+            count = rows.size,
+            bySeverity = FindingSeverity.entries.associateWith { counts[it] ?: 0 },
+            newCount = rows.count { it.new },
+            previousBuild = scans.previousBuildId?.let { structureService.getBuild(ID.of(it)) },
+            hasPreviousScans = scans.hasPreviousScans,
+            scans = scans.runs,
+        )
+    }
+
+    override fun getBuildFindings(
+        build: Build,
+        filter: BuildFindingFilter,
+        offset: Int,
+        size: Int,
+        date: LocalDate,
+    ): PaginatedList<BuildFinding> =
+        getBuildFindingsScans(build)?.let { getBuildFindings(it, filter, offset, size, date) }
+            ?: PaginatedList.empty()
+
+    override fun getBuildFindings(
+        scans: BuildFindingsScans,
+        filter: BuildFindingFilter,
+        offset: Int,
+        size: Int,
+        date: LocalDate,
+    ): PaginatedList<BuildFinding> {
+        val stampRunIds = filter.validationStamp?.takeIf { it.isNotBlank() }?.let { stampName ->
+            scans.runs.filter { it.validationStamp.name == stampName }.map { it.id() }.toSet()
+        }
+        val rows = scans.rows.filter { row ->
+            (filter.severity == null || row.highest.severity == filter.severity) &&
+                    (filter.kind == null || filter.kind in row.kinds) &&
+                    (filter.scanner.isNullOrBlank() || row.finding.scanner == filter.scanner) &&
+                    (stampRunIds == null || row.observations.any { it.validationRunId in stampRunIds }) &&
+                    (filter.newOnly != true || row.new)
+        }
+        val runs = scans.runs.associateBy { it.id() }
+        return page(rows, offset, size).let { page ->
+            // State on the branch of the build, whether it counts for the project or not
+            val branchId = scans.build.branch.id()
+            val exposures = findingRepository.findExposuresByFindings(page.pageItems.map { it.finding.id })
+                .filter { it.branchId == branchId }
+                .groupBy { it.findingId }
+            page.map { row ->
+                BuildFinding(
+                    finding = row.finding,
+                    severity = row.highest.severity,
+                    rawSeverity = row.highest.rawSeverity,
+                    installedVersion = row.highest.installedVersion,
+                    fixedVersion = row.highest.fixedVersion,
+                    acceptance = row.highest.acceptance,
+                    stateOnBranch = exposures[row.finding.id]?.let { findingExposures ->
+                        FindingState.of(FindingExposureState.of(findingExposures.map { it.stateOn(date) }))
+                    },
+                    new = row.new,
+                    observations = row.observations.map { observation ->
+                        FindingObservationView(
+                            observation = observation,
+                            finding = row.finding,
+                            validationRun = runs.getValue(observation.validationRunId),
+                        )
+                    },
+                )
+            }
+        }
     }
 
     override fun getFindingState(finding: Finding, date: LocalDate): FindingState? =

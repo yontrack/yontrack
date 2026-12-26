@@ -62,4 +62,35 @@ describe('Default layout of the build page', () => {
             }
         })
     })
+
+    for (const environments of [true, false]) {
+
+        describe(`with the findings, ${environments ? 'with' : 'without'} environments`, () => {
+
+            const layout = buildPageLayout({environments, findings: true})
+            const validations = cell(layout, "validations")
+            const findings = cell(layout, "findings")
+
+            it('puts the findings full width, right below validations', () => {
+                expect(findings.x).toBe(0)
+                expect(findings.w).toBe(12)
+                expect(findings.y).toBe(bottom(validations))
+            })
+
+            it('puts the other sections below the findings', () => {
+                for (const id of ["using", "usedBy", "notifications"]) {
+                    expect(cell(layout, id).y).toBeGreaterThanOrEqual(bottom(findings))
+                }
+            })
+
+            it('keeps the other sections where they are without the findings, moved up', () => {
+                const without = buildPageLayout({environments})
+                expect(cell(without, "findings")).toBeUndefined()
+                expect(cell(without, "using").y).toBe(bottom(validations))
+                for (const id of ["using", "usedBy", "notifications"]) {
+                    expect(cell(layout, id).y - cell(without, id).y).toBe(findings.h)
+                }
+            })
+        })
+    }
 })

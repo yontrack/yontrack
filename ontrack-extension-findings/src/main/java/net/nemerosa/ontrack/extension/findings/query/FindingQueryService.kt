@@ -9,6 +9,7 @@ import net.nemerosa.ontrack.extension.findings.model.FindingState
 import net.nemerosa.ontrack.extension.findings.model.RankedFinding
 import net.nemerosa.ontrack.model.pagination.PaginatedList
 import net.nemerosa.ontrack.model.structure.Branch
+import net.nemerosa.ontrack.model.structure.Build
 import net.nemerosa.ontrack.model.structure.Project
 import net.nemerosa.ontrack.model.structure.ValidationRun
 import net.nemerosa.ontrack.model.structure.ValidationStamp
@@ -163,6 +164,68 @@ interface FindingQueryService {
      * first. Empty for a run which is not a security scan.
      */
     fun getValidationRunFindings(run: ValidationRun): List<FindingObservationView>
+
+    /**
+     * The scans of a build, consolidated: the findings reported by the latest run of each of its
+     * `security-findings` stamps, whatever its status, one per finding whatever the number of
+     * stamps which reported it, in a fixed order — the highest severity first, then the new
+     * findings, then by external ID. A build on a disabled branch, or on a branch outside the branch
+     * model, still has its findings.
+     *
+     * A finding is new when, for every stamp reporting it in this build, the latest scan of this
+     * stamp on the previous build of the branch having a scan of it — a run carrying findings data —
+     * did not report it, a stamp without any earlier scan making its findings new.
+     *
+     * Its summary and its pages are read from it, so that a GraphQL request computes it once per build.
+     *
+     * @param build Build
+     * @return `null` for a user who cannot see the findings of the project, and for a build without
+     * any run of a `security-findings` stamp
+     */
+    fun getBuildFindingsScans(build: Build): BuildFindingsScans?
+
+    /**
+     * Summary of the consolidated findings of a build, see [getBuildFindingsScans].
+     *
+     * @return Summary, `null` for a user who cannot see the findings of the project, and for a build
+     * without any run of a `security-findings` stamp
+     */
+    fun getBuildFindingsSummary(build: Build): BuildFindingsSummary?
+
+    /**
+     * Summary of the consolidated findings of a build, from its scans.
+     */
+    fun getBuildFindingsSummary(scans: BuildFindingsScans): BuildFindingsSummary
+
+    /**
+     * Consolidated findings of a build, see [getBuildFindingsScans].
+     *
+     * @param build Build
+     * @param filter Filter on the findings, applied before the page is cut
+     * @param offset Index of the first finding to return
+     * @param size Maximum number of findings to return
+     * @param date Day against which the expiry of the acceptances is evaluated, for the state of
+     * the findings on the branch of the build
+     * @return Empty for a user who cannot see the findings of the project
+     */
+    fun getBuildFindings(
+        build: Build,
+        filter: BuildFindingFilter,
+        offset: Int,
+        size: Int,
+        date: LocalDate = Time.now.toLocalDate(),
+    ): PaginatedList<BuildFinding>
+
+    /**
+     * Consolidated findings of a build, from its scans, as [getBuildFindings] gives them.
+     */
+    fun getBuildFindings(
+        scans: BuildFindingsScans,
+        filter: BuildFindingFilter,
+        offset: Int,
+        size: Int,
+        date: LocalDate = Time.now.toLocalDate(),
+    ): PaginatedList<BuildFinding>
 
     /**
      * State of a finding in its project, `null` when it is exposed only on branches which do not

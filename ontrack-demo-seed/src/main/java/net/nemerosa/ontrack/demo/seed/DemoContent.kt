@@ -218,6 +218,13 @@ object DemoContent {
     const val SECURITY_CODE = "SECURITY.CODE"
 
     /**
+     * The `security-findings` stamp of [SECURITY] scanning its container image, on [MAIN] only, in the
+     * neutral format (#2299). Trivy finds [CVE_ACCEPTED] in the image as it does in the dependencies, at
+     * the same location: one finding reported by two stamps, which the findings of a build list once.
+     */
+    const val SECURITY_IMAGE = "SECURITY.IMAGE"
+
+    /**
      * The HIGH of the demo: reported by a few builds of [MAIN] then fixed there, and still exposed
      * on [SECURITY_RELEASE]. The CVE the search finds.
      */
@@ -1656,6 +1663,15 @@ object DemoContent {
         ),
     )
 
+    /**
+     * The stamps of [MAIN] of [SECURITY]: [securityStamps] plus the image scan (#2299).
+     */
+    private val securityMainStamps = securityStamps + ValidationStampSpec(
+        SECURITY_IMAGE,
+        "Vulnerabilities of the container image, from Trivy.",
+        findings = FindingsThresholdsSpec(),
+    )
+
     private val springWebMvcPath = FindingSpec(
         externalId = CVE_FIXED_ON_MAIN,
         location = "pkg:maven/org.springframework/spring-webmvc",
@@ -1777,10 +1793,15 @@ object DemoContent {
      * acceptances can carry an expiry, and its code in SARIF - the native format the demo shows,
      * with the dev licence.
      *
+     * On [MAIN], a third scan, of the container image, reports [snakeYamlConstructor] as the dependency
+     * scan does, under the same acceptance: its state is unchanged, and the findings of a build list it
+     * once, reported by both stamps (#2299).
+     *
      * @param highFixed Whether the build carries the fix of [CVE_FIXED_ON_MAIN]
      * @param alsoReports Findings the dependency scan of this build reports besides the usual ones
+     * @param imageScan Whether the build has its container image scanned as well
      */
-    private fun securityScans(highFixed: Boolean, alsoReports: List<FindingSpec>) = listOf(
+    private fun securityScans(highFixed: Boolean, alsoReports: List<FindingSpec>, imageScan: Boolean) = listOfNotNull(
         ScanSpec(
             validationStamp = SECURITY_DEPENDENCIES,
             format = ScanFormat.FINDINGS,
@@ -1799,6 +1820,13 @@ object DemoContent {
             scanner = "codeql",
             findings = listOf(csrfDisabled, insecureCookie),
         ),
+        ScanSpec(
+            validationStamp = SECURITY_IMAGE,
+            format = ScanFormat.FINDINGS,
+            kind = ScanKind.IMAGE,
+            scanner = "trivy",
+            findings = listOf(snakeYamlConstructor),
+        ).takeIf { imageScan },
     )
 
     private fun securityBuild(
@@ -1809,6 +1837,7 @@ object DemoContent {
         highFixed: Boolean = false,
         alsoReports: List<FindingSpec> = emptyList(),
         promoted: Boolean = true,
+        imageScan: Boolean = false,
     ) = BuildSpec(
         name = name,
         release = release,
@@ -1816,7 +1845,7 @@ object DemoContent {
         creation = creation,
         promotionLevels = if (promoted) listOf(BRONZE) else emptyList(),
         validations = listOf(ValidationSpec(BUILD, PASSED)),
-        scans = securityScans(highFixed, alsoReports),
+        scans = securityScans(highFixed, alsoReports, imageScan),
     )
 
     /**
@@ -1843,6 +1872,10 @@ object DemoContent {
      *   stretch (#2137).
      * * [CVE_FIX_NOT_PROMOTED], a MEDIUM, is reported by the first builds of [SECURITY_RELEASE] and
      *   fixed by the last one, which is not promoted: with this filter, no matching build yet (#2137).
+     *
+     * * [MAIN] scans its container image as well, which reports [CVE_ACCEPTED] at the same location as
+     *   the dependency scan: the findings of 2.4.3 (313) list it once, reported by both stamps, and
+     *   [CVE_REOPENED] as new since 2.4.2 (312), whose scans did not report it (#2299).
      *
      * What the security readings of the scorecard read here, in "Demo products" (#1912): a maturity
      * of 3 - both expected kinds scanned the day before, and a scan which failed in the window - a
@@ -1886,29 +1919,35 @@ object DemoContent {
                 name = MAIN,
                 description = "Main development branch.",
                 promotionLevels = listOf(bronze),
-                validationStamps = securityStamps,
+                // The image scan on this branch only (#2299): 313 lists CVE_ACCEPTED once, reported by the
+                // dependency and the image scans, and CVE_REOPENED as new since 312
+                validationStamps = securityMainStamps,
                 builds = listOf(
                     securityBuild(
                         "310", "2.4.0", "Invoices as PDF.", DaysAgo(13),
                         alsoReports = listOf(logbackJaninoEvaluator),
+                        imageScan = true,
                     ),
                     // Its dependency scan FAILS on an unaccepted CRITICAL: not promoted
                     securityBuild(
                         "311", "2.4.1", "Payment reminders, and logback 1.5.13.", DaysAgo(10),
                         alsoReports = listOf(pgjdbcSqlInjection),
                         promoted = false,
+                        imageScan = true,
                     ),
-                    securityBuild("312", "2.4.2", "Invoice search by owner, and pgjdbc 42.7.2.", DaysAgo(7)),
+                    securityBuild("312", "2.4.2", "Invoice search by owner, and pgjdbc 42.7.2.", DaysAgo(7), imageScan = true),
                     // The bump pins logback back to 1.5.12: CVE_REOPENED is back, and stays
                     securityBuild(
                         "313", "2.4.3", "Bump of spring-webmvc to 6.1.13.", DaysAgo(4),
                         highFixed = true,
                         alsoReports = listOf(logbackJaninoEvaluator),
+                        imageScan = true,
                     ),
                     securityBuild(
                         "314", "2.4.4", "Credit notes.", DaysAgo(1),
                         highFixed = true,
                         alsoReports = listOf(logbackJaninoEvaluator),
+                        imageScan = true,
                     ),
                 ),
             ),

@@ -8,7 +8,7 @@ import {
     stateName,
 } from "@components/extension/findings/findingsModel";
 
-function FilterSelect({label, field, value, options, onChange}) {
+export function FilterSelect({label, field, value, options, onChange}) {
     return (
         <Form.Item label={label} style={{marginBottom: 0}}>
             <Select

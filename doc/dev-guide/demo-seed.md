@@ -291,8 +291,11 @@ acceptance which expires 90 days after the reset; a code scan in SARIF with a HI
 suppression; and a MEDIUM reported by the first build of `main`, fixed by the next one and back two
 builds later, where it stays - the reopened finding, whose exposure has two periods (#2040). It is a
 MEDIUM so that the security readings of the scorecard, which read CRITICAL and HIGH findings only,
-are not changed by it. Its two stamps are `security-findings` ones, and a build does not say what status they
-reached: it declares **scans** (`BuildSpec.scans`), each a list of findings, and the server computes
+are not changed by it. On `main`, a third stamp scans the container image and reports the accepted
+CRITICAL at the same location as the dependency scan, under the same acceptance: its state is unchanged,
+and the findings of a build (#2299) list it once, reported by both stamps - `2.4.3` (`313`) shows it,
+with `CVE_REOPENED` new since `2.4.2`. Its stamps - two on `release-2.3`, three on `main` - are
+`security-findings` ones, and a build does not say what status they reached: it declares **scans** (`BuildSpec.scans`), each a list of findings, and the server computes
 the status from them, as it does for any CI posting through `validateBuildWithFindings`.
 
 Two MEDIUM findings show the build filter on the end of an exposure period (#2137), on the finding

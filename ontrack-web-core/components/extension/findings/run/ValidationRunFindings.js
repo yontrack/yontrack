@@ -1,12 +1,15 @@
-import Link from "next/link";
 import {gql} from "graphql-request";
-import {Empty, Space, Typography} from "antd";
+import {Empty, Typography} from "antd";
 import Table from "@components/common/table/Table";
 import {useQuery} from "@components/services/GraphQL";
-import {findingUri} from "@components/common/Links";
-import FindingSeverityTag from "@components/extension/findings/FindingSeverityTag";
 import FindingStateTag from "@components/extension/findings/FindingStateTag";
-import {FindingAcceptanceTag} from "@components/extension/findings/finding/FindingAcceptance";
+import {
+    FindingAcceptanceCell,
+    FindingIdentityCell,
+    FindingLocationCell,
+    FindingSeverityCell,
+    FindingVersionsCell,
+} from "@components/extension/findings/FindingCells";
 
 const gqlValidationRunFindings = gql`
     query ValidationRunFindings($id: Int!) {
@@ -59,54 +62,28 @@ export default function ValidationRunFindings({run}) {
         {
             key: 'severity',
             title: 'Severity',
-            render: (_, {severity, rawSeverity}) =>
-                <span title={rawSeverity ? `Reported as ${rawSeverity}` : undefined}>
-                    <FindingSeverityTag severity={severity}/>
-                </span>,
+            render: (_, {severity, rawSeverity}) => <FindingSeverityCell severity={severity} rawSeverity={rawSeverity}/>,
         },
         {
             key: 'finding',
             title: 'Finding',
-            render: (_, {finding}) =>
-                <Space orientation="vertical" size={0}>
-                    <Link href={findingUri(finding)}>
-                        <Typography.Text code>{finding.externalId}</Typography.Text>
-                    </Link>
-                    <Typography.Text type="secondary">{finding.title}</Typography.Text>
-                </Space>,
+            render: (_, {finding}) => <FindingIdentityCell finding={finding}/>,
         },
         {
             key: 'location',
             title: 'Location',
-            render: (_, {finding}) =>
-                finding.location ?
-                    <Typography.Text code style={{wordBreak: 'break-all'}}>{finding.location}</Typography.Text> :
-                    <Typography.Text type="secondary">None</Typography.Text>,
+            render: (_, {finding}) => <FindingLocationCell location={finding.location}/>,
         },
         {
             key: 'versions',
             title: 'Installed / fixed',
             render: (_, {installedVersion, fixedVersion}) =>
-                <Space orientation="vertical" size={0}>
-                    {
-                        installedVersion ?
-                            <Typography.Text code>{installedVersion}</Typography.Text> :
-                            <Typography.Text type="secondary">-</Typography.Text>
-                    }
-                    {
-                        fixedVersion ?
-                            <Typography.Text code>{fixedVersion}</Typography.Text> :
-                            <Typography.Text type="secondary">No fix known</Typography.Text>
-                    }
-                </Space>,
+                <FindingVersionsCell installedVersion={installedVersion} fixedVersion={fixedVersion}/>,
         },
         {
             key: 'acceptance',
             title: 'Acceptance',
-            render: (_, {acceptance}) =>
-                acceptance ?
-                    <FindingAcceptanceTag acceptance={acceptance}/> :
-                    <Typography.Text type="secondary">None</Typography.Text>,
+            render: (_, {acceptance}) => <FindingAcceptanceCell acceptance={acceptance}/>,
         },
         {
             key: 'state',

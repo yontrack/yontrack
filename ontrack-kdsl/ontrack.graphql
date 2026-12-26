@@ -1029,6 +1029,17 @@ type Build implements Authorizable & ProjectEntity {
   displayName: String!
   "List of slots this eligible to"
   eligibleSlots: [Slot!]!
+  "Security findings of the build, one per finding whatever the number of security-findings validation stamps which reported it in their latest run on the build: the highest severity first, then the new findings, then by external ID. A build on a disabled branch, or on a branch outside the branch model, still lists its findings. Empty for a user who is not granted the view of the findings of the project."
+  findings(
+    "Filter on the findings of the build, applied before the page is cut"
+    filter: BuildFindingFilter,
+    "Offset for the page"
+    offset: Int = 0,
+    "Size of the page"
+    size: Int = 20
+  ): BuildFindingPaginated
+  "Summary of the security findings of the build: the findings reported by the latest run of each of its security-findings validation stamps, by severity, and the number of new ones. Null for a user who is not granted the view of the findings of the project, and for a build without any run of a security-findings validation stamp."
+  findingsSummary: BuildFindingsSummary
   "Git commit"
   gitCommitProperty: Property
   id: ID!
@@ -1242,6 +1253,51 @@ type BuildFilterResource {
 type BuildFilterValidation {
   "Validation message or null if valid."
   error: String
+}
+
+"One security finding of a build, consolidated over the latest runs of the security-findings validation stamps of the build which reported it. When these observations disagree, the severity, the versions and the acceptance are the ones of the observation having the highest severity."
+type BuildFinding {
+  "Acceptance of the finding, if any, from the observation having the highest severity"
+  acceptance: FindingAcceptance
+  "Finding"
+  finding: Finding!
+  "Version of the component fixing the finding, if any, from the observation having the highest severity"
+  fixedVersion: String
+  "Version of the component in which the finding was observed, from the observation having the highest severity"
+  installedVersion: String
+  "Whether the finding is new in this build: for every stamp reporting it, the latest scan of this stamp on the previous build of the branch having a scan of it - a run carrying findings data, a plain validation of the stamp not being a scan - did not report it. A stamp without any earlier scan on the branch makes its findings new."
+  new: Boolean!
+  "Observations of the finding in the build, one per reporting stamp (its latest run), ordered by stamp name"
+  observations: [FindingObservation!]!
+  "Severity as the scanner gave it, in the observation having the highest severity"
+  rawSeverity: String
+  "Highest severity among the observations of the finding in the build"
+  severity: FindingSeverity!
+  "State of the finding on the branch of the build, its exposure rolled up over the stamps of the branch, whether the branch counts for the project or not. Null without any exposure there."
+  stateOnBranch: FindingState
+}
+
+type BuildFindingPaginated {
+  "Information about the current page"
+  pageInfo: PageInfo
+  "Items in the current page"
+  pageItems: [BuildFinding!]!
+}
+
+"Summary of the security findings of a build: the findings reported by the latest run of each of its security-findings validation stamps, whatever its status, one per finding whatever the number of stamps which reported it. Every count is by the highest severity among the observations of the build."
+type BuildFindingsSummary {
+  "All the findings of the build by their highest severity among its observations, whatever their state - open, accepted or resolved -, every severity present, the most severe first"
+  bySeverity: [FindingSeverityCount!]!
+  "Number of findings of the build"
+  count: Int!
+  "Whether one of the scanned stamps at least has an earlier scan on the branch: false when all the findings of the build are new because nothing was scanned before"
+  hasPreviousScans: Boolean!
+  "Number of findings new in this build: for every stamp reporting them, not reported by the latest scan of this stamp on the previous build of the branch having a scan of it - a run carrying findings data, a plain validation of the stamp not being a scan"
+  newCount: Int!
+  "The previous build of the branch every scanned stamp compared with to tell the new findings, when they all compared with the same one. Null when they compared with different builds, or when one of them has no earlier scan on the branch - see hasPreviousScans."
+  previousBuild: Build
+  "Latest run of each security-findings validation stamp of the build, ordered by stamp name"
+  scans: [ValidationRun!]!
 }
 
 "Link between a build and a Git commit"
@@ -11231,6 +11287,19 @@ input AutoVersioningTrailFilter {
   onlyEligible: Boolean!
   "Part of the project name"
   projectName: String
+}
+
+input BuildFindingFilter {
+  "Kind of scan which reported the finding"
+  kind: FindingKind
+  "Only the findings new in the build"
+  newOnly: Boolean
+  "Name of the scanner which reported the finding"
+  scanner: String
+  "Highest severity of the finding among its observations in the build"
+  severity: FindingSeverity
+  "Name of a validation stamp which reported the finding in the build"
+  validationStamp: String
 }
 
 "BuildSearchForm"

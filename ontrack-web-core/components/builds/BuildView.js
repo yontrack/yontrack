@@ -35,6 +35,7 @@ import ActorBadge from "@components/common/actors/ActorBadge";
 import {gqlAssistedChangeFields} from "@components/extension/scm/assistants/assistants";
 import AssistedBadge from "@components/extension/scm/assistants/AssistedBadge";
 import {gqlBuildAgentActionsProbe} from "@components/builds/agents/buildAgents";
+import {gqlBuildFindingsProbe} from "@components/extension/findings/build/buildFindingsModel";
 
 const noBuild = {branch: {project: {}}}
 
@@ -57,6 +58,7 @@ export default function BuildView({id}) {
                     }
                     ${gqlAssistedChangeFields}
                     ${gqlBuildAgentActionsProbe}
+                    ${gqlBuildFindingsProbe}
                     userMenuActions {
                         ...userMenuActionFragment
                     }

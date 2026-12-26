@@ -268,6 +268,7 @@ const DESCRIPTIONS = [
     [/^\/extension\/workflows\//, 'a workflow'],
     // No findings in the mobile UI in 6.0 (#1864)
     [/^\/extension\/findings\/project\//, "a project's security findings"],
+    [/^\/extension\/findings\/build\//, "a build's security findings"],
     [/^\/extension\/findings\/finding\//, 'a security finding'],
     [/^\/extension\/findings\/fan-out/, 'a security finding across all the projects'],
     // No scorecard in the mobile UI in 6.x (#1904)

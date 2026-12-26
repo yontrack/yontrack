@@ -11,6 +11,8 @@ import GridTable from "@components/grid/GridTable";
 import BuildContentAgents from "@components/builds/BuildContentAgents";
 import {hasAgentsSection, withAgentsSection} from "@components/builds/agents/buildAgents";
 import {buildPageLayout} from "@components/builds/buildPageLayout";
+import BuildContentFindings from "@components/builds/BuildContentFindings";
+import {hasFindingsSection} from "@components/extension/findings/build/buildFindingsModel";
 
 /**
  * Height of the *Agents* section, below the others when shown.
@@ -21,7 +23,13 @@ export default function BuildContent({build}) {
 
     const user = useContext(UserContext)
 
-    let defaultLayout = buildPageLayout({environments: !!user.authorizations.environment?.view})
+    // The findings of the build (#2299), when the user may see them and the build was scanned
+    const showFindings = hasFindingsSection(build)
+
+    let defaultLayout = buildPageLayout({
+        environments: !!user.authorizations.environment?.view,
+        findings: showFindings,
+    })
 
     // What agents had to do with this build (#2033), at the end of the page (#2053), when there is
     // something to show. Both the layout and the items are computed from the build, which is already
@@ -63,6 +71,16 @@ export default function BuildContent({build}) {
             />,
         },
     ]
+
+    if (showFindings) {
+        items.push({
+            id: "findings",
+            content: <BuildContentFindings
+                key={build.id}
+                build={build}
+            />,
+        })
+    }
 
     if (showAgents) {
         items.push({

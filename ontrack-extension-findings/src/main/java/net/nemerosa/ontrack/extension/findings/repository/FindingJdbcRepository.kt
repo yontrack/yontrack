@@ -318,6 +318,75 @@ class FindingJdbcRepository(
             mapOf("validationRunId" to validationRunId)
         ) { rs, _ -> toObservation(rs) }
 
+    override fun findObservationsByValidationRuns(validationRunIds: Collection<Int>): List<FindingObservation> =
+        if (validationRunIds.isEmpty()) {
+            emptyList()
+        } else {
+            namedParameterJdbcTemplate!!.query(
+                "SELECT * FROM FINDING_OBSERVATIONS WHERE VALIDATION_RUN_ID IN (:validationRunIds) ORDER BY ID",
+                mapOf("validationRunIds" to validationRunIds)
+            ) { rs, _ -> toObservation(rs) }
+        }
+
+    override fun findLatestScanRuns(buildId: Int, dataTypeId: String): List<ScanRun> =
+        namedParameterJdbcTemplate!!.query(
+            """
+                SELECT DISTINCT ON (R.VALIDATIONSTAMPID) R.VALIDATIONSTAMPID, R.BUILDID, R.ID,
+                       RD.DATA ->> 'kind' AS KIND
+                FROM VALIDATION_RUNS R
+                INNER JOIN VALIDATION_STAMPS S ON S.ID = R.VALIDATIONSTAMPID
+                LEFT JOIN VALIDATION_RUN_DATA RD ON RD.VALIDATION_RUN = R.ID AND RD.DATA_TYPE_ID = :dataTypeId
+                WHERE R.BUILDID = :buildId
+                AND (
+                    S.DATA_TYPE_ID = :dataTypeId
+                    OR EXISTS (
+                        SELECT 1
+                        FROM VALIDATION_RUNS R2
+                        INNER JOIN VALIDATION_RUN_DATA D ON D.VALIDATION_RUN = R2.ID
+                        WHERE R2.BUILDID = R.BUILDID
+                        AND R2.VALIDATIONSTAMPID = R.VALIDATIONSTAMPID
+                        AND D.DATA_TYPE_ID = :dataTypeId
+                    )
+                )
+                ORDER BY R.VALIDATIONSTAMPID, R.ID DESC
+            """.trimIndent(),
+            mapOf("buildId" to buildId, "dataTypeId" to dataTypeId)
+        ) { rs, _ -> toScanRun(rs) }
+
+    override fun findPreviousScanRuns(
+        buildId: Int,
+        validationStampIds: Collection<Int>,
+        dataTypeId: String,
+    ): List<ScanRun> =
+        if (validationStampIds.isEmpty()) {
+            emptyList()
+        } else {
+            namedParameterJdbcTemplate!!.query(
+                """
+                    SELECT S.ID AS VALIDATIONSTAMPID, P.BUILDID, P.ID, P.KIND
+                    FROM VALIDATION_STAMPS S
+                    CROSS JOIN LATERAL (
+                        SELECT R.BUILDID, R.ID, RD.DATA ->> 'kind' AS KIND
+                        FROM VALIDATION_RUNS R
+                        INNER JOIN VALIDATION_RUN_DATA RD ON RD.VALIDATION_RUN = R.ID AND RD.DATA_TYPE_ID = :dataTypeId
+                        WHERE R.VALIDATIONSTAMPID = S.ID
+                        AND R.BUILDID < :buildId
+                        ORDER BY R.BUILDID DESC, R.ID DESC
+                        LIMIT 1
+                    ) P
+                    WHERE S.ID IN (:validationStampIds)
+                """.trimIndent(),
+                mapOf("buildId" to buildId, "validationStampIds" to validationStampIds, "dataTypeId" to dataTypeId)
+            ) { rs, _ -> toScanRun(rs) }
+        }
+
+    private fun toScanRun(rs: ResultSet) = ScanRun(
+        validationStampId = rs.getInt("VALIDATIONSTAMPID"),
+        buildId = rs.getInt("BUILDID"),
+        validationRunId = rs.getInt("ID"),
+        kind = rs.getString("KIND")?.let { kind -> FindingKind.entries.firstOrNull { it.name == kind } },
+    )
+
     override fun findObservationSightingsByFinding(findingId: Int): List<FindingObservationSighting> =
         namedParameterJdbcTemplate!!.query(
             """

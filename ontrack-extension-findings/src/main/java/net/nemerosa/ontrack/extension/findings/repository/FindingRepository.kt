@@ -3,6 +3,7 @@ package net.nemerosa.ontrack.extension.findings.repository
 import net.nemerosa.ontrack.extension.findings.model.Finding
 import net.nemerosa.ontrack.extension.findings.model.FindingExposure
 import net.nemerosa.ontrack.extension.findings.model.FindingExposurePeriod
+import net.nemerosa.ontrack.extension.findings.model.FindingKind
 import net.nemerosa.ontrack.extension.findings.model.FindingObservationSighting
 import net.nemerosa.ontrack.extension.findings.model.FindingResolutionReason
 import net.nemerosa.ontrack.extension.findings.model.FindingObservation
@@ -142,6 +143,34 @@ interface FindingRepository {
     fun findObservationsByValidationRun(validationRunId: Int): List<FindingObservation>
 
     /**
+     * Gets the observations made by some validation runs, in one query.
+     */
+    fun findObservationsByValidationRuns(validationRunIds: Collection<Int>): List<FindingObservation>
+
+    // Scans of a build
+
+    /**
+     * Gets the latest run of each scanning stamp of a build, whatever its status: a stamp
+     * configured with the given data type, or having a run on this build carrying data of this type.
+     *
+     * @param buildId ID of the build
+     * @param dataTypeId ID of the validation data type of the scans
+     */
+    fun findLatestScanRuns(buildId: Int, dataTypeId: String): List<ScanRun>
+
+    /**
+     * For each of the given stamps, gets its latest scan on the nearest build before the given one
+     * having a scan of it: a run carrying data of the given type. A run without it - a plain
+     * validation, when the scanner crashed - is not a scan, and is skipped. A stamp without any such
+     * run is left out.
+     *
+     * @param buildId ID of the build to look before
+     * @param validationStampIds IDs of the stamps, of the branch of the build
+     * @param dataTypeId ID of the validation data type of the scans
+     */
+    fun findPreviousScanRuns(buildId: Int, validationStampIds: Collection<Int>, dataTypeId: String): List<ScanRun>
+
+    /**
      * Gets the observations of a finding, with the branch and the stamp of their runs, the most
      * recent first.
      */
@@ -224,3 +253,16 @@ interface FindingRepository {
      */
     fun findExposurePeriodsByFindings(findingIds: Collection<Int>): List<FindingExposurePeriod>
 }
+
+/**
+ * One run of a stamp on a build.
+ *
+ * @property kind Kind of the scan, as its findings data says, `null` for a run without findings data
+ * or whose data does not say it
+ */
+data class ScanRun(
+    val validationStampId: Int,
+    val buildId: Int,
+    val validationRunId: Int,
+    val kind: FindingKind? = null,
+)

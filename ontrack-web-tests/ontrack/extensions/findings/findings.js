@@ -108,6 +108,23 @@ export const scanWithFindings = async (branch, validationStamp, findings, {scann
  */
 export const scanWithFindingsRun = async (branch, validationStamp, findings, {scanner = "trivy", kind = "IMAGE", buildName} = {}) => {
     const build = await branch.createBuild(buildName)
+    const validationRun = await validateBuildWithFindings(build, validationStamp, findings, {scanner, kind})
+    return {build, validationRun}
+}
+
+/**
+ * Validates an existing build with a report of security scan in the neutral format — to scan one
+ * build with several stamps, or to scan it again.
+ *
+ * @param build Build to validate, with its `branch`
+ * @param validationStamp `security-findings` validation stamp of the branch of the build
+ * @param findings Findings of the report, see `finding`
+ * @param scanner Name of the scanner
+ * @param kind Kind of scan
+ * @return The validation run of the scan, with its `id`
+ */
+export const validateBuildWithFindings = async (build, validationStamp, findings, {scanner = "trivy", kind = "IMAGE"} = {}) => {
+    const branch = build.branch
     const data = await graphQLCallMutation(
         branch.ontrack.connection,
         'validateBuildWithFindings',
@@ -144,8 +161,5 @@ export const scanWithFindingsRun = async (branch, validationStamp, findings, {sc
             report: {scanner, kind, findings},
         }
     )
-    return {
-        build,
-        validationRun: data.validateBuildWithFindings.validationRun,
-    }
+    return data.validateBuildWithFindings.validationRun
 }

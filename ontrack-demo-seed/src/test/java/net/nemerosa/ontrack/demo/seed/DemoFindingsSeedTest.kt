@@ -110,8 +110,11 @@ class DemoFindingsSeedTest {
     @Test
     fun `the demo shows a CRITICAL under an acceptance which has not expired`() {
         project.branches.forEach { branch ->
+            // Reported by the dependency scan, and on main by the image scan as well, the same way (#2299)
             val finding = branch.builds.last().scans.flatMap { it.findings }
-                .single { it.externalId == DemoContent.CVE_ACCEPTED }
+                .filter { it.externalId == DemoContent.CVE_ACCEPTED }
+                .distinct()
+                .single()
             assertEquals(FindingSeverity.CRITICAL, finding.severity)
             val acceptance = assertNotNull(finding.acceptance, "Accepted on ${branch.name}")
             val days = assertNotNull(acceptance.expiresInDays, "The acceptance on ${branch.name} has an expiry")
@@ -147,12 +150,13 @@ class DemoFindingsSeedTest {
     }
 
     @Test
-    fun `every build of the security project is scanned on both stamps, on both branches`() {
+    fun `every build of the security project is scanned on both stamps, on both branches, and its image on main`() {
         assertEquals(2, project.branches.size)
         project.branches.forEach { branch ->
             branch.builds.forEach { build ->
                 assertEquals(
-                    listOf(DemoContent.SECURITY_DEPENDENCIES, DemoContent.SECURITY_CODE),
+                    listOf(DemoContent.SECURITY_DEPENDENCIES, DemoContent.SECURITY_CODE) +
+                            listOfNotNull(DemoContent.SECURITY_IMAGE.takeIf { branch.name == DemoContent.MAIN }),
                     build.scans.map { it.validationStamp },
                     "Scans of ${branch.name}/${build.name}",
                 )
@@ -168,7 +172,7 @@ class DemoFindingsSeedTest {
 
         val build = target.buildOf(DemoContent.SECURITY, DemoContent.MAIN, "310")
         assertEquals(
-            listOf(DemoContent.SECURITY_DEPENDENCIES, DemoContent.SECURITY_CODE),
+            listOf(DemoContent.SECURITY_DEPENDENCIES, DemoContent.SECURITY_CODE, DemoContent.SECURITY_IMAGE),
             build.scans.map { it.spec.validationStamp },
         )
         val validation = build.validations.single().at
@@ -177,8 +181,11 @@ class DemoFindingsSeedTest {
             assertTrue(scan.at.isAfter(validation), "A scan comes after the plain validations")
             assertTrue(scan.at.isBefore(promotion), "A scan comes before the promotions")
         }
-        assertEquals(listOf(validation.plusHours(1), validation.plusHours(2)), build.scans.map { it.at })
-        assertEquals("2.1.0", build.scans.last().report.path("version").asString())
+        assertEquals(
+            listOf(validation.plusHours(1), validation.plusHours(2), validation.plusHours(3)),
+            build.scans.map { it.at },
+        )
+        assertEquals("2.1.0", build.scans[1].report.path("version").asString())
         assertEquals("trivy", build.scans.first().report.path("scanner").asString())
     }
 

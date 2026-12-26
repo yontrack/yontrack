@@ -1,0 +1,34 @@
+query BuildFindings(
+    $buildId: Int!,
+    $filter: BuildFindingFilter,
+    $offset: Int = 0,
+    $size: Int = 20,
+) {
+    build(id: $buildId) {
+        findings(filter: $filter, offset: $offset, size: $size) {
+            pageInfo {
+                totalSize
+            }
+            pageItems {
+                finding {
+                    ...FindingFragment
+                }
+                severity
+                rawSeverity
+                installedVersion
+                fixedVersion
+                stateOnBranch
+                new
+                observations {
+                    severity
+                    validationRun {
+                        id
+                        validationStamp {
+                            name
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

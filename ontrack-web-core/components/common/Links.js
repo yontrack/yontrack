@@ -1,4 +1,5 @@
 import {findingsFilterToQuery} from "@components/extension/findings/findingsModel";
+import {buildFindingsFilterToQuery} from "@components/extension/findings/build/buildFindingsModel";
 import {readingTileId} from "@components/extension/scorecard/scorecardModel";
 
 export function homeUri() {
@@ -153,6 +154,16 @@ export function findingFanOutUri(externalId) {
 export function projectFindingsUri(project, filter = {}) {
     const query = new URLSearchParams(findingsFilterToQuery(filter)).toString()
     return `/extension/findings/project/${project.id}${query ? `?${query}` : ''}`
+}
+
+/**
+ * Findings page of a build (#2299), optionally filtered. The filter goes in the query of the URL,
+ * with the criteria of `Build.findings(filter)`: severity, kind, scanner, validationStamp and
+ * newOnly.
+ */
+export function buildFindingsUri(build, filter = {}) {
+    const query = new URLSearchParams(buildFindingsFilterToQuery(filter)).toString()
+    return `/extension/findings/build/${build.id}${query ? `?${query}` : ''}`
 }
 
 /**
