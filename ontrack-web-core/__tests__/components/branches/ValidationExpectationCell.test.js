@@ -321,3 +321,40 @@ describe('a validation which only runs on a schedule, on the latest build (#2284
         expect(screen.queryByTestId('validation-manual-trigger')).not.toBeInTheDocument()
     })
 })
+
+describe('an expected validation which ran on a newer build (#2294)', () => {
+
+    const superseded = {
+        ...expectation,
+        state: 'SUPERSEDED',
+        limitMinutes: null,
+        limitBuilds: 0,
+        supersededByBuildName: '1.2.4',
+    }
+
+    it('is drawn superseded, with an arrow, naming the newer build which got the run and why it was expected', () => {
+        renderCell(buildWith([superseded]), validationStamp)
+        const cell = screen.getByRole('img', {name: 'security-scan: superseded'})
+        expect(cell).toHaveClass('ot-validation-expectation-superseded')
+        fireEvent.mouseEnter(cell)
+        elapse()
+        const state = screen.getByTestId('validation-run-cell-card-state')
+        expect(state).toHaveTextContent('Superseded')
+        expect(state).toHaveTextContent('Required by SILVER · ran on 6 of the last 7 builds')
+        expect(screen.getByTestId('validation-run-cell-card-state-superseded'))
+            .toHaveTextContent('Not run on this build: security-scan ran on a newer build, 1.2.4')
+        expect(state).not.toHaveTextContent('Waiting for')
+        expect(screen.queryByTestId('validation-run-cell-card-state-limit')).not.toBeInTheDocument()
+        expect(screen.queryByTestId('validation-manual-trigger')).not.toBeInTheDocument()
+    })
+
+    it('says the same, without any manual trigger, for a continuous stamp', () => {
+        const continuous = {...validationStamp, validationSchedule: {runsOn: 'SAME_BUILD', triggerText: 'run it'}}
+        renderCell(buildWith([superseded]), continuous)
+        fireEvent.mouseEnter(screen.getByRole('img', {name: 'security-scan: superseded'}))
+        elapse()
+        expect(screen.getByTestId('validation-run-cell-card-state-superseded'))
+            .toHaveTextContent('Not run on this build: security-scan ran on a newer build, 1.2.4')
+        expect(screen.queryByTestId('validation-manual-trigger')).not.toBeInTheDocument()
+    })
+})

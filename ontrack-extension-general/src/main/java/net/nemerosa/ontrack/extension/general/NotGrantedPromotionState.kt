@@ -13,7 +13,7 @@ import net.nemerosa.ontrack.model.structure.PromotionLevel
 @APIDescription(
     "State of an auto-promoted level which a build does not have, the first of these values which applies: " +
             "FAILED when the latest run of a required validation does not pass, SUPERSEDED when a required validation " +
-            "only runs on a schedule and its runs went to a newer build, BLOCKED when a required validation is stuck, " +
+            "did not run on the build and ran on a newer build, BLOCKED when a required validation is stuck, " +
             "SCHEDULED when a required validation waits for its scheduled run, PENDING when a required validation " +
             "is in flight, MISSING otherwise."
 )
@@ -26,7 +26,8 @@ enum class NotGrantedPromotionState {
     FAILED,
 
     /**
-     * A required validation only runs on a schedule, and its runs went to a newer build (#2284).
+     * A required validation did not run on the build, and ran on a newer build: it only runs on a schedule
+     * and its runs went to a newer build (#2284), or a newer build has a run of it (#2294).
      */
     SUPERSEDED,
 

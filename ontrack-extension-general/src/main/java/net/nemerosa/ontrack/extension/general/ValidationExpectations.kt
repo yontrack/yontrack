@@ -22,7 +22,7 @@ enum class ValidationExpectationState {
     @APIDescription("A validation which only runs on a schedule, on the latest build of the branch: waiting for its next scheduled run (#2284)")
     SCHEDULED,
 
-    @APIDescription("A validation which only runs on a schedule, on the latest build of the branch: not run, the scheduled runs having gone to a newer build (#2284)")
+    @APIDescription("Not run on the build, and run on a newer build of the branch: a validation which only runs on a schedule, its scheduled runs having gone to a newer build (#2284) - or an expected validation, required by a promotion or by the history, with a run on a newer build (#2294)")
     SUPERSEDED,
 }
 
@@ -277,10 +277,20 @@ object ValidationExpectations {
                         start = starts[stamp.id]?.get(build.id),
                     )
                 }
-                // End of tracking: a newer build has a run of the stamp
-                else if (newer.any { it.id in stampRuns }) {
-                    null
-                } else {
+                else {
+                    // End of tracking: a newer build has a run of the stamp - superseded when it was expected (#2294)
+                    val supersededBy = nearestNewerRun(newer, stampRuns)
+                    if (supersededBy != null) {
+                        supersededExpectation(
+                            now = now,
+                            build = build,
+                            stamp = stamp,
+                            stampRuns = stampRuns,
+                            start = starts[stamp.id]?.get(build.id),
+                            preceding = preceding,
+                            supersededBy = supersededBy,
+                        )
+                    } else {
                     expectation(
                         now = now,
                         build = build,
@@ -291,6 +301,7 @@ object ValidationExpectations {
                         limit = limits.getValue(stamp.id),
                         startLimit = startLimits.getValue(stamp.id),
                     )
+                    }
                 }
             }
             if (expectations.isNotEmpty()) {
@@ -380,7 +391,7 @@ object ValidationExpectations {
             // Reported
             return null
         }
-        val expectedByHistory = preceding.isNotEmpty() && historyRuns >= HISTORY_RATIO * preceding.size
+        val expectedByHistory = expectedByHistory(historyRuns, preceding)
         return when {
             activeStart == null && stamp.requiredBy.isEmpty() && !expectedByHistory -> null
             actualLimit.minutes != null && elapsedMinutes > actualLimit.minutes ->
@@ -392,6 +403,55 @@ object ValidationExpectations {
             activeStart != null -> expectation(ValidationExpectationState.RUNNING)
             else -> expectation(ValidationExpectationState.WAITING)
         }
+    }
+
+    /**
+     * Whether the history expects a stamp: it ran on at least [HISTORY_RATIO] of the preceding builds.
+     */
+    private fun expectedByHistory(historyRuns: Int, preceding: List<ValidationHistoryBuild>): Boolean =
+        preceding.isNotEmpty() && historyRuns >= HISTORY_RATIO * preceding.size
+
+    /**
+     * Nearest of the [newer] builds (newest first) having a run of the stamp, `null` when none has one.
+     */
+    private fun nearestNewerRun(
+        newer: List<ValidationHistoryBuild>,
+        stampRuns: Map<Int, ValidationRunTimes>,
+    ): ValidationHistoryBuild? = newer.lastOrNull { it.id in stampRuns }
+
+    /**
+     * Expectation of a stamp whose tracking has ended, a newer build having a run of it (#2294): superseded
+     * when the build has no run of it and it was expected - required by a promotion or by the history. A
+     * start reported on the build does not change it.
+     *
+     * @param supersededBy Nearest newer build having a run of the stamp
+     */
+    private fun supersededExpectation(
+        now: LocalDateTime,
+        build: ValidationHistoryBuild,
+        stamp: ExpectedStamp,
+        stampRuns: Map<Int, ValidationRunTimes>,
+        start: ValidationStartTime?,
+        preceding: List<ValidationHistoryBuild>,
+        supersededBy: ValidationHistoryBuild,
+    ): ValidationExpectation? {
+        if (build.id in stampRuns) return null
+        val historyRuns = preceding.count { it.id in stampRuns }
+        if (stamp.requiredBy.isEmpty() && !expectedByHistory(historyRuns, preceding)) return null
+        return ValidationExpectation(
+            validationStampId = stamp.id,
+            state = ValidationExpectationState.SUPERSEDED,
+            requiredBy = stamp.requiredBy,
+            historyRuns = historyRuns,
+            historyBuilds = preceding.size,
+            elapsedMinutes = Duration.between(build.creation, now).toMinutes().coerceAtLeast(0),
+            limitMinutes = null,
+            limitBuilds = 0,
+            missedScheduledRuns = null,
+            supersededByBuildId = supersededBy.id,
+            supersededByBuildName = supersededBy.name,
+            lastActivity = start?.startedAt,
+        )
     }
 
     /**
@@ -437,7 +497,7 @@ object ValidationExpectations {
                 null
             } else {
                 // Nearest newer build with a run
-                val supersededBy = newer.lastOrNull { it.id in stampRuns }
+                val supersededBy = nearestNewerRun(newer, stampRuns)
                 expectation(ValidationExpectationState.SUPERSEDED).copy(
                     supersededByBuildId = supersededBy?.id,
                     supersededByBuildName = supersededBy?.name,

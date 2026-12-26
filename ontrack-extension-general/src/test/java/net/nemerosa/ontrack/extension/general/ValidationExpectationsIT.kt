@@ -86,11 +86,15 @@ class ValidationExpectationsIT : AbstractQLKTITSupport() {
     }
 
     @Test
-    fun `A run on a newer build ends the tracking of an older one`() {
+    fun `A run on a newer build ends the tracking of an older one, which is superseded (#2294)`() {
         scenario { tests, _, builds ->
             builds[7].validate(tests)
             val expectations = validationExpectationService.getBranchExpectations(this)
-            assertTrue(expectations.forBuild(builds[6]).isEmpty())
+            val superseded = expectations.forBuild(builds[6]).single()
+            assertEquals(ValidationExpectationState.SUPERSEDED, superseded.state)
+            assertEquals(listOf("SILVER"), superseded.requiredBy)
+            assertEquals(builds[7].id(), superseded.supersededByBuildId)
+            assertEquals("8", superseded.supersededByBuildName)
             assertTrue(expectations.forBuild(builds[7]).isEmpty())
         }
     }

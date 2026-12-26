@@ -80,11 +80,11 @@ The medal shows the state of the promotion for the build, which is computed when
 | State       | When                                                                                                 | Medal                                    |
 |-------------|------------------------------------------------------------------------------------------------------|------------------------------------------|
 | **Failed**  | The last run of at least one required validation does not count as passed                           | Faded, in a red ring, with a ✕ badge     |
-| **Superseded** | A required validation only [runs on a schedule](../branch-views/index.md#validations-which-only-run-on-a-schedule), and its runs went to a newer build | Greyed, in a grey outline, with an arrow badge |
+| **Superseded** | A required validation did not run on the build and ran on a newer build: it only [runs on a schedule](../branch-views/index.md#validations-which-only-run-on-a-schedule) and its runs went to a newer build, or a [newer build has a run of it](../branch-views/index.md#running-waiting-and-stuck-validations) | Greyed, in a grey outline, with an arrow badge |
 | **Blocked** | A required validation is [stuck](../branch-views/index.md#running-waiting-and-stuck-validations) - or, only running on a schedule, its scheduled run has not reported | Faded, in an amber ring, with an hourglass badge |
 | **Scheduled** | A required validation only [runs on a schedule](../branch-views/index.md#validations-which-only-run-on-a-schedule), and waits for its next run | Greyed, in a grey-blue outline, with a clock badge |
 | **Pending** | A required validation is [running or waiting](../branch-views/index.md#running-waiting-and-stuck-validations) | Greyed, in a dashed blue outline         |
-| **Missing** | Anything else: a required validation has not run and is no longer expected, or a required promotion is not granted | Greyed, in a dashed outline |
+| **Missing** | Anything else: a required validation has not run and is not expected, or a required promotion is not granted | Greyed, in a dashed outline |
 
 The rule is the one of the auto promotion itself: only the last run of a validation counts, so a failure fixed by a later run is not a failure, and a `WARNING` run accepted by its CHML validation stamp counts as passed. Validations the promotion does not require are ignored. A required promotion which is not granted only ever makes the promotion **Missing**, even when it is itself **Failed**: a failure does not cascade. When several states apply, the first in the order of the table wins.
 

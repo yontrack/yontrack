@@ -6,6 +6,7 @@ import {buildKnownName} from "@components/common/Titles";
 import {
     EXPECTATION_DISPLAY,
     expectationReasonText,
+    isScheduledOnLatestBuild,
     LIMIT_MIN_BUILDS,
     minutesText,
 } from "@components/branches/validationExpectations";
@@ -14,7 +15,7 @@ import {
  * State section of the hover card of a validation cell (#2283, #2284): why the build is expected to get the
  * validation, how long it has been waiting and the limit after which it is stuck - or, for a validation
  * which only runs on a schedule, on the latest build of the branch, when its run is expected, and how to
- * trigger it by hand.
+ * trigger it by hand. An expected validation which ran on a newer build is superseded (#2294).
  *
  * @param expectation Expectation of the validation for the build (`Build.validationExpectations`), if any
  * @param validationStamp Validation stamp of the cell, with its `validationSchedule` when loaded
@@ -22,7 +23,10 @@ import {
 export function StateSection({expectation, validationStamp}) {
     if (!expectation) return null
     const display = EXPECTATION_DISPLAY[expectation.state]
-    const scheduled = expectation.state === 'SCHEDULED' || expectation.state === 'SUPERSEDED' ||
+    // Superseded is also the state of an expected validation which ran on a newer build (#2294)
+    const supersededByNewerRun = expectation.state === 'SUPERSEDED' && !isScheduledOnLatestBuild(validationStamp)
+    const scheduled = expectation.state === 'SCHEDULED' ||
+        (expectation.state === 'SUPERSEDED' && !supersededByNewerRun) ||
         expectation.stuckReason === 'SCHEDULED_RUN_MISSED'
     const reason = expectationReasonText(expectation)
     return (
@@ -32,6 +36,8 @@ export function StateSection({expectation, validationStamp}) {
                 {reason && <Typography.Text type="secondary">{reason}</Typography.Text>}
             </Space>
             {
+                supersededByNewerRun ?
+                    <SupersededState expectation={expectation} validationStamp={validationStamp}/> :
                 scheduled ?
                     <ScheduledState expectation={expectation} validationStamp={validationStamp}/> :
                     expectation.missedScheduledRuns !== null && expectation.missedScheduledRuns !== undefined ?
@@ -49,6 +55,18 @@ export function StateSection({expectation, validationStamp}) {
                         <ElapsedState expectation={expectation}/>
             }
         </Space>
+    )
+}
+
+/**
+ * An expected validation which did not run on the build, and ran on a newer build (#2294).
+ */
+function SupersededState({expectation, validationStamp}) {
+    return (
+        <Typography.Text data-testid="validation-run-cell-card-state-superseded">
+            Not run on this build: {validationStamp?.name ?? 'the validation'} ran on a newer build
+            {expectation.supersededByBuildName && <>, {expectation.supersededByBuildName}</>}
+        </Typography.Text>
     )
 }
 

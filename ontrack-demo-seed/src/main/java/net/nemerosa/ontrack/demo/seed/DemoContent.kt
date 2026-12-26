@@ -121,6 +121,18 @@ object DemoContent {
     const val NIGHTLY_BRANCH = "feature-owner-search"
 
     /**
+     * A feature branch of [SERVICE] whose integration tests did not run on [SUPERSEDED_BUILD], the next build
+     * having been pushed meanwhile, and ran on that next build: they are superseded on [SUPERSEDED_BUILD], and
+     * SILVER, which requires them, superseded too (#2294).
+     */
+    const val SUPERSEDED_BRANCH = "feature-visit-photos"
+
+    /**
+     * The build of [SUPERSEDED_BRANCH] whose integration tests ran on a newer build (#2294).
+     */
+    const val SUPERSEDED_BUILD = "4"
+
+    /**
      * Performance tests, run every night on the latest build of [NIGHTLY_BRANCH] only (#2284).
      */
     const val NIGHTLY_PERF = "NIGHTLY.PERF"
@@ -1387,6 +1399,33 @@ object DemoContent {
                             ValidationSpec(BUILD, PASSED),
                             ValidationSpec(UNIT_TESTS, PASSED),
                         ) + if (n % 2 == 0) listOf(ValidationSpec(NIGHTLY_PERF, PASSED)) else emptyList(),
+                    )
+                },
+            ),
+            // #2294 - the integration tests of build 4 were cancelled when build 5 was pushed, and ran on build 5:
+            // superseded on build 4, and SILVER, which requires them and has everything else it needs there,
+            // superseded too - whenever the demo is looked at, the run being on a newer build. Off the curated
+            // branches, so that their stories are unchanged.
+            BranchSpec(
+                name = SUPERSEDED_BRANCH,
+                description = "Photos of the pets attached to their visits.",
+                promotionLevels = listOf(bronze, silverAuto),
+                validationStamps = listOf(buildStamp, unitTests, integrationTests),
+                builds = (1..5).map { n ->
+                    val superseded = "$n" == SUPERSEDED_BUILD
+                    BuildSpec(
+                        name = "$n",
+                        description = if (superseded) {
+                            "Photos resized on upload. Its integration tests were cancelled by the next push."
+                        } else {
+                            "Visit photos, step $n."
+                        },
+                        creation = DaysAgo(12L - 2 * n),
+                        promotionLevels = if (superseded) listOf(BRONZE) else listOf(BRONZE, SILVER),
+                        validations = listOf(
+                            ValidationSpec(BUILD, PASSED),
+                            ValidationSpec(UNIT_TESTS, PASSED),
+                        ) + if (superseded) emptyList() else listOf(ValidationSpec(INTEGRATION_TESTS, PASSED)),
                     )
                 },
             ),

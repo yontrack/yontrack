@@ -81,11 +81,60 @@ class ValidationExpectationsTest {
     }
 
     @Test
-    fun `Tracking ends when a newer build has a run of the stamp`() {
+    fun `Tracking ends when a newer build has a run of the stamp - the build is superseded (#2294)`() {
         // Build 8 has no run, but 9 has one
         val result = history(count = 10, ran = { it != 8 && it != 10 })
+        val superseded = result.getValue(8).single()
+        assertEquals(ValidationExpectationState.SUPERSEDED, superseded.state)
+        assertEquals(9, superseded.supersededByBuildId)
+        assertEquals("9", superseded.supersededByBuildName)
+        // Why it was expected
+        assertEquals(emptyList(), superseded.requiredBy)
+        assertEquals(7, superseded.historyRuns)
+        assertEquals(7, superseded.historyBuilds)
+        assertNull(superseded.stuckReason)
+        assertEquals(ValidationExpectationState.WAITING, result.getValue(10).single().state)
+    }
+
+    @Test
+    fun `A superseded build names the nearest newer build with a run (#2294)`() {
+        // Builds 7 and 8 have no run, 9 and 10 have one
+        val result = history(count = 10, ran = { it != 7 && it != 8 })
+        assertEquals(9, result.getValue(7).single().supersededByBuildId)
+        assertEquals(9, result.getValue(8).single().supersededByBuildId)
+    }
+
+    @Test
+    fun `A stamp required by a promotion is superseded when a newer build has a run (#2294)`() {
+        val builds = listOf(
+            ValidationHistoryBuild(1, now.minusHours(2)),
+            ValidationHistoryBuild(2, now.minusHours(1)),
+        )
+        val result = ValidationExpectations.compute(
+            now = now,
+            builds = builds,
+            runs = mapOf(100 to mapOf(2 to ValidationRunTimes(now.minusMinutes(30)))),
+            stamps = listOf(ExpectedStamp(id = 100, requiredBy = listOf("SILVER"))),
+        )
+        val superseded = result.getValue(1).single()
+        assertEquals(ValidationExpectationState.SUPERSEDED, superseded.state)
+        assertEquals(listOf("SILVER"), superseded.requiredBy)
+        assertEquals(2, superseded.supersededByBuildId)
+        assertFalse(result.containsKey(2))
+    }
+
+    @Test
+    fun `A build with a run of the stamp is never superseded (#2294)`() {
+        // Build 8 has a run, and so has build 9
+        val result = history(count = 10, ran = { it != 10 })
         assertFalse(result.containsKey(8))
-        assertTrue(result.containsKey(10))
+    }
+
+    @Test
+    fun `A stamp which was not expected is not superseded (#2294)`() {
+        // Only build 10 has a run: none of the older builds expected it
+        val result = history(count = 10, ran = { it == 10 })
+        assertTrue(result.isEmpty())
     }
 
     @Test
@@ -357,6 +406,23 @@ class StartedValidationExpectationsTest {
             starts = mapOf(1 to ValidationStartTime(now.minusHours(1))),
         )
         assertTrue(result.isEmpty())
+    }
+
+    @Test
+    fun `A started stamp required by a promotion is superseded when a newer build has a run (#2294)`() {
+        val builds = listOf(
+            ValidationHistoryBuild(1, now.minusHours(2)),
+            ValidationHistoryBuild(2, now.minusHours(1)),
+        )
+        val result = compute(
+            builds = builds,
+            runs = mapOf(2 to ValidationRunTimes(now.minusMinutes(30))),
+            starts = mapOf(1 to ValidationStartTime(now.minusHours(1))),
+            stamp = ExpectedStamp(id = 100, requiredBy = listOf("SILVER")),
+        )
+        val superseded = result.getValue(1).single()
+        assertEquals(ValidationExpectationState.SUPERSEDED, superseded.state)
+        assertNull(superseded.startedAt)
     }
 }
 

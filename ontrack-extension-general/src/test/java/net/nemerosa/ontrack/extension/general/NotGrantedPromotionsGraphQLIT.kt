@@ -72,7 +72,8 @@ class NotGrantedPromotionsGraphQLIT : AbstractQLKTITSupport() {
                     }
 
                     val promotions = notGrantedPromotions()
-                    assertEquals(listOf("BRONZE" to "FAILED", "SILVER" to "MISSING"), promotions["1"])
+                    // INTEGRATION.TESTS, required by SILVER, did not run on build 1 and ran on build 2: superseded (#2294)
+                    assertEquals(listOf("BRONZE" to "FAILED", "SILVER" to "SUPERSEDED"), promotions["1"])
                     assertEquals(listOf("SILVER" to "FAILED"), promotions["2"], "BRONZE granted")
                     // INTEGRATION.TESTS ran on build 2, is required by SILVER and is not reported on build 3: in flight (#2283)
                     assertEquals(listOf("SILVER" to "PENDING"), promotions["3"])

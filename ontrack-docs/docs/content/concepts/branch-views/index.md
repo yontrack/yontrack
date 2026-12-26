@@ -80,8 +80,11 @@ All of this is computed when the page asks for it - never stored; a stuck valida
   [auto promotion](../model/auto-promotion.md) of the branch, or when it ran on at least 80 % of the last
   20 builds before this one;
 * it stops being expected as soon as a **newer build** of the branch has a run of it, whatever its
-  status: the pipeline has moved on. A newer build without such a run does not change anything - its
-  own tests may still be running;
+  status: the pipeline has moved on. The build which never got it then shows it **superseded** - a grey
+  arrow, as for a [validation which only runs on a schedule](#validations-which-only-run-on-a-schedule) - and
+  its hover card says why it was expected and names the nearest newer build which got the run; a validation
+  reported as started and never reported is superseded too. A newer build without such a run does not change
+  anything - its own tests may still be running;
 * it is **stuck** when it exceeds a **limit learned** from its history: 1.5 × the 95th percentile of the
   durations, and at least 15 minutes. For a started validation, the durations are those between the
   starts and the runs, over the last 20 builds having both, and the time is counted from the start. Without
@@ -109,11 +112,12 @@ to a newer build, the older build stops being expected - and can no longer be st
 
 ![The build under test: the soak test runs on #121, then on #124 once promoted to the canary](../../configuration/validation-schedule-build-under-test.svg)
 
-A promotion which requires such a validation shows it too - **Pending** or **Blocked**, see
+A promotion which requires such a validation shows it too - **Pending**, **Blocked** or **Superseded**, see
 [Seeing the conditions](../model/auto-promotion.md#seeing-the-conditions).
 
 The GraphQL API exposes this as the `validationExpectations` field of `Build`: for each validation stamp,
-its `state` (`RUNNING`, `WAITING` or `STUCK`), the promotions requiring it (`requiredBy`), how often it ran
+its `state` (`RUNNING`, `WAITING`, `STUCK` or `SUPERSEDED`, with the newer build which got the run, `supersededBy` and `supersededByBuildName`),
+the promotions requiring it (`requiredBy`), how often it ran
 before (`historyRuns` of `historyBuilds`), its start (`startedAt` and `startUrl`, null when it was not
 started) and whether it is a `rerun`, the minutes it has been running or waiting (`elapsedMinutes`), the
 learned limit (`limitMinutes`, null without enough history, from `limitBuilds` builds, learned from the

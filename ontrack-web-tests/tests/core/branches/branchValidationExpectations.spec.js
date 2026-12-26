@@ -100,3 +100,38 @@ test('validations reported as started by their pipelines are running, and a re-r
     // Re-run: the status of the last run, with a running marker
     await expect(page.getByTestId(`validation-expectation-running-badge-${stuckBuild.id}-${lint.id}`)).toBeVisible()
 })
+
+test('an expected validation which ran on a newer build is superseded, and so is the promotion requiring it (#2294)', async ({page, ontrack}) => {
+    const {branch, tests, silver, stuckBuild, inFlightBuild} = await setup(ontrack)
+    // The eighth build gets its run: the seventh is superseded rather than stuck
+    await inFlightBuild.validate(tests)
+    await login(page, ontrack)
+    const branchPage = new BranchPage(page, branch)
+    await branchPage.goTo()
+
+    // Cell, and no row label
+    const cell = page.getByTestId(`validation-expectation-superseded-${stuckBuild.id}-${tests.id}`)
+    await expect(cell).toHaveAccessibleName('TESTS: superseded')
+    await expect(page.getByTestId(`build-expectation-label-${stuckBuild.id}`)).toHaveCount(0)
+
+    // State section of the hover card
+    const card = page.getByTestId(`validation-expectation-card-${stuckBuild.id}-${tests.id}`)
+    await expect(async () => {
+        await page.mouse.move(0, 0)
+        await cell.hover()
+        await expect(card).toBeVisible({timeout: 1000})
+    }).toPass()
+    const state = card.getByTestId('validation-run-cell-card-state')
+    await expect(state).toContainText('Superseded')
+    await expect(state).toContainText('Required by SILVER · ran on 6 of the last 6 builds')
+    await expect(card.getByTestId('validation-run-cell-card-state-superseded'))
+        .toContainText(`Not run on this build: TESTS ran on a newer build, ${inFlightBuild.name}`)
+    await expect(card.getByTestId('validation-manual-trigger')).toHaveCount(0)
+
+    // Promotion
+    await expect(branchPage.notGrantedMedal(stuckBuild, silver)).toHaveAccessibleName('SILVER: superseded')
+    await page.mouse.move(0, 0)
+    await branchPage.hoverNotGrantedMedal(stuckBuild, silver)
+    await expect(page.getByTestId(`promotion-level-not-granted-state-${silver.id}`)).toHaveText('Superseded')
+    await expect(page.getByTestId('auto-promotion-vs-superseded-TESTS')).toHaveText('Superseded')
+})
