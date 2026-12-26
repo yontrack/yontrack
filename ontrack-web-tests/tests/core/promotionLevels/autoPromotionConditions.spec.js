@@ -176,12 +176,11 @@ test('the not-granted medal of the branch builds view links to the promotion lev
 
 test('the not-granted medal of the branch builds view tells a failed promotion from a missing one', async ({page, ontrack}) => {
     const {branch, build: failedBuild, silver, stamps} = await setup(ontrack, {grantSilver: false})
-    // Nothing failed on this one, and the next build ran the tests it lacks, which is no longer waited
-    // for here (#2283): SILVER is missing
+    // Every validation SILVER requires passed on this one, but it is not BRONZE: SILVER is missing. A
+    // validation it lacks would make it pending, blocked or - run on a newer build - superseded (#2283, #2294)
     const missingBuild = await branch.createBuild()
-    const nextBuild = await branch.createBuild()
     for (const stamp of stamps) {
-        await nextBuild.validate(stamp)
+        await missingBuild.validate(stamp)
     }
 
     await login(page, ontrack)
