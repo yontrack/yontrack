@@ -218,6 +218,16 @@ class FindingsSarifWriterTest {
         assertEquals("1.0.1", yontrack.path("fixedVersion").stringValue())
         assertEquals("HIGH", yontrack.path("rawSeverity").stringValue())
         assertEquals("DEPENDENCIES", yontrack.path("kind").stringValue())
+        // No component, no array
+        assertTrue(yontrack.path("components").isMissingNode)
+    }
+
+    @Test
+    fun `The components of a result, never of the run`() {
+        val sarif = sarif(projectExport(row(components = listOf("backend", "frontend"))))
+        val yontrack = sarif.path("runs").path(0).path("results").path(0).path("properties").path("yontrack")
+        assertEquals(listOf("backend", "frontend"), yontrack.path("components").values().map { it.stringValue() })
+        assertTrue(sarif.path("runs").path(0).path("properties").path("yontrack").path("component").isMissingNode)
     }
 
     @Test
@@ -303,6 +313,7 @@ class FindingsSarifWriterTest {
                     stamps = listOf("image-scan"),
                     stateOnBranch = FindingState.ACCEPTED,
                     acceptance = FindingAcceptance("Not reachable", LocalDate.of(2027, 3, 31), "security/suppressions.yaml"),
+                    components = listOf("frontend"),
                 ),
                 row(finding(id = 2, externalId = "CVE-2026-0002", location = "", severity = FindingSeverity.UNKNOWN), new = false),
                 row(finding(id = 3, scanner = "semgrep", externalId = "xss", location = "src/App.java", url = null), new = false),

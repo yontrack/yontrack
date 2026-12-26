@@ -189,6 +189,39 @@ class DemoFindingsSeedTest {
         assertEquals("trivy", build.scans.first().report.path("scanner").asString())
     }
 
+    @Test
+    fun `the security project tags its dependency and image scans with a component, and its code scan with none`() {
+        project.branches.flatMap { it.builds }.flatMap { it.scans }.forEach { scan ->
+            val expected = when (scan.validationStamp) {
+                DemoContent.SECURITY_DEPENDENCIES -> DemoContent.SECURITY_BACKEND
+                DemoContent.SECURITY_IMAGE -> DemoContent.SECURITY_FRONTEND
+                else -> null
+            }
+            assertEquals(expected, scan.component, "Component of a ${scan.validationStamp} scan")
+        }
+    }
+
+    @Test
+    fun `the security project is the only one of the demo whose scans name a component`() {
+        val tagged = dataset.projects
+            .filter { project -> project.branches.any { branch -> branch.builds.any { build -> build.scans.any { it.component != null } } } }
+            .map { it.name }
+        assertEquals(listOf(DemoContent.SECURITY), tagged)
+    }
+
+    @Test
+    fun `the component of a scan is posted with it`() {
+        val target = InMemoryDemoTarget()
+
+        seed(target).run(dataset)
+
+        val build = target.buildOf(DemoContent.SECURITY, DemoContent.MAIN, "310")
+        assertEquals(
+            listOf(DemoContent.SECURITY_BACKEND, null, DemoContent.SECURITY_FRONTEND),
+            build.scans.map { it.spec.component },
+        )
+    }
+
     /** Whether the SCM branch of a branch matches a pattern of the branching model of the project. */
     private fun inBranchModel(branch: BranchSpec): Boolean {
         val scmBranch = branch.scmBranch ?: return false

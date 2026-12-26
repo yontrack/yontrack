@@ -95,6 +95,18 @@ class FindingsValidationDataTypeTest {
     }
 
     @Test
+    fun `Run data records the component of the scan, absent for an untagged scan and from older runs`() {
+        val data = data(critical = 1).copy(kind = FindingKind.IMAGE, component = "frontend")
+        val json = dataType.toJson(data)
+        assertEquals("frontend", json.path("component").asText())
+        assertEquals(data, dataType.fromJson(json))
+        // An untagged scan does not write it
+        val untagged = dataType.toJson(data(critical = 1))
+        assertTrue(untagged.path("component").isMissingNode)
+        assertNull(dataType.fromJson(untagged).component)
+    }
+
+    @Test
     fun `Metrics are the ones of CHML`() {
         assertEquals(
             mapOf(

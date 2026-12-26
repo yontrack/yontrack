@@ -77,6 +77,12 @@ class GQLTypeFindingObservation(
                     .type(gqlTypeFindingAcceptance.typeRef)
                     .dataFetcher { env -> env.view.observation.acceptance }
             }
+            .field {
+                it.name(FindingObservation::component.name)
+                    .description("Component of the project the scan covered, as named by the scanning job. Null for an untagged scan.")
+                    .type(GraphQLString)
+                    .dataFetcher { env -> env.view.observation.component }
+            }
             .build()
 
     private val DataFetchingEnvironment.view: FindingObservationView

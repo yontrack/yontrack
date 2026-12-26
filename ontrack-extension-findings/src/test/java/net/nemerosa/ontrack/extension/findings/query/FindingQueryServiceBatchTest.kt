@@ -9,6 +9,7 @@ import net.nemerosa.ontrack.extension.findings.model.FindingKind
 import net.nemerosa.ontrack.extension.findings.model.FindingSeverity
 import net.nemerosa.ontrack.extension.findings.model.FindingState
 import net.nemerosa.ontrack.extension.findings.repository.FindingRepository
+import net.nemerosa.ontrack.extension.findings.repository.LaneComponent
 import net.nemerosa.ontrack.extension.findings.security.ProjectFindingsView
 import net.nemerosa.ontrack.extension.findings.state.FindingStateService
 import net.nemerosa.ontrack.model.security.SecurityService
@@ -76,6 +77,10 @@ class FindingQueryServiceBatchTest {
             exposure(findingId = 2, branchId = 100),
             exposure(findingId = 2, branchId = 102),
         )
+        every { findingRepository.findLatestComponentsByFindings(listOf(1, 2)) } returns listOf(
+            LaneComponent(findingId = 1, branchId = 100, validationStampId = 1000, component = "frontend"),
+            LaneComponent(findingId = 2, branchId = 100, validationStampId = 1000, component = null),
+        )
 
         val exposures = service.getFindingsExposures(listOf(first, second, other))
 
@@ -89,6 +94,15 @@ class FindingQueryServiceBatchTest {
         verify(exactly = 1) { findingStateService.getCountingBranchIds(visible) }
         verify(exactly = 1) { findingStateService.getDisabledBranchIds(visible) }
         verify(exactly = 1) { findingRepository.findExposuresByFindings(any()) }
+        // Component of the latest scan of each lane, in one query
+        assertEquals(
+            mapOf(
+                1 to listOf("branch-100: frontend", "branch-101: null"),
+                2 to listOf("branch-100: null"),
+            ),
+            exposures.mapValues { (_, views) -> views.map { "${it.branch.name}: ${it.latestComponent}" } },
+        )
+        verify(exactly = 1) { findingRepository.findLatestComponentsByFindings(any()) }
     }
 
     @Test

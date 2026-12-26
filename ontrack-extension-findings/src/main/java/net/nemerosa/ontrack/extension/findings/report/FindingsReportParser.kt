@@ -31,8 +31,10 @@ interface FindingsReportParser {
      * @param report Report, as JSON
      * @param scanner Scanner given by the caller, taking precedence over the report's
      * @param kind Kind given by the caller, taking precedence over the report's
-     * @return The findings of the report, with the scanner and the kind resolved
+     * @param component Component given by the caller, taking precedence over the report's, if
+     * the format can give one. Blank is the same as absent.
+     * @return The findings of the report, with the scanner, the kind and the component resolved
      * @throws FindingsReportFormatException When the report is not valid
      */
-    fun parse(report: JsonNode, scanner: String?, kind: FindingKind?): ParsedFindingsReport
+    fun parse(report: JsonNode, scanner: String?, kind: FindingKind?, component: String? = null): ParsedFindingsReport
 }

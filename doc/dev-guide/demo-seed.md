@@ -299,7 +299,10 @@ MEDIUM so that the security readings of the scorecard, which read CRITICAL and H
 are not changed by it. On `main`, a third stamp scans the container image and reports the accepted
 CRITICAL at the same location as the dependency scan, under the same acceptance: its state is unchanged,
 and the findings of a build (#2299) list it once, reported by both stamps - `2.4.3` (`313`) shows it,
-with `CVE_REOPENED` new since `2.4.2`. Its stamps - two on `release-2.3`, three on `main` - are
+with `CVE_REOPENED` new since `2.4.2`. It is the only project of the demo whose scans name a
+**component** (#2302): the dependency scans are tagged `backend` and the image scans `frontend`, so
+that the accepted CRITICAL carries both, while the code scan stays untagged and is what *No component*
+lists. The other projects send none, and their findings pages show no component filter. Its stamps - two on `release-2.3`, three on `main` - are
 `security-findings` ones, and a build does not say what status they reached: it declares **scans** (`BuildSpec.scans`), each a list of findings, and the server computes
 the status from them, as it does for any CI posting through `validateBuildWithFindings`.
 

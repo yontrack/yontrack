@@ -858,6 +858,10 @@ data class EvidenceSpec(
  * @property scanner Name of the scanner, as the findings are keyed by it
  * @property findings What the scan reported. A finding absent from the scan is one it no longer
  * reports - which is how a finding gets resolved.
+ * @property component Component of the project the scan covered, like `frontend`, passed as the
+ * `component` argument of `validateBuildWithFindings` as a CI job would (#2302). `null` for an
+ * untagged scan, which most are: the component is an attribute of the scan, never of the identity
+ * of a finding.
  */
 data class ScanSpec(
     val validationStamp: String,
@@ -866,6 +870,7 @@ data class ScanSpec(
     val scanner: String,
     val findings: List<FindingSpec>,
     val description: String = "",
+    val component: String? = null,
 )
 
 /**

@@ -3,10 +3,12 @@ import {Space, Tag, Typography} from "antd";
 import {findingUri, validationRunUri} from "@components/common/Links";
 import FindingSeverityTag from "@components/extension/findings/FindingSeverityTag";
 import {FindingAcceptanceTag} from "@components/extension/findings/finding/FindingAcceptance";
+import {sortedComponents} from "@components/extension/findings/findingsModel";
 
 /**
  * The cells of the tables listing what scans observed of findings: the findings of one scan
- * (`ValidationRunFindings`) and the consolidated findings of a build (`BuildFindingsTable`).
+ * (`ValidationRunFindings`), the consolidated findings of a build (`BuildFindingsTable`) and, for
+ * the components, the findings of a project (`ProjectFindingsTable`).
  */
 
 /**
@@ -93,4 +95,18 @@ export function FindingStampsCell({observations = []}) {
             }
         </Space>
     )
+}
+
+/**
+ * The components of the scans which observed a finding, sorted, `—` when none was tagged.
+ *
+ * @param components `Finding.components` or `BuildFinding.components`
+ */
+export function FindingComponentsCell({components = []}) {
+    const sorted = sortedComponents(components)
+    return sorted.length > 0 ?
+        <Space size={4} wrap data-testid="finding-components">
+            {sorted.map(component => <Tag key={component}>{component}</Tag>)}
+        </Space> :
+        <Typography.Text type="secondary" data-testid="finding-components">—</Typography.Text>
 }

@@ -1259,6 +1259,8 @@ type BuildFilterValidation {
 type BuildFinding {
   "Acceptance of the finding, if any, from the observation having the highest severity"
   acceptance: FindingAcceptance
+  "Components of the scans of the build which reported the finding, distinct and sorted. Empty when these scans were all untagged."
+  components: [String!]!
   "Finding"
   finding: Finding!
   "Version of the component fixing the finding, if any, from the observation having the highest severity"
@@ -3031,6 +3033,8 @@ type FavouriteProjectPayload implements Payload {
 type Finding {
   "Acceptance recorded by the most recent observation of the finding on an enabled branch. Null when this observation carries none, or when there is none: all purged, or all on disabled branches."
   acceptance: FindingAcceptance
+  "Components of the scans which observed the finding, on its enabled branches, distinct and sorted. Empty when it was only observed by untagged scans. Read from the observations still kept: the purge of a build takes the components of its scans with it."
+  components: [String!]!
   "How long the finding has been exposed: its longest ongoing period on one branch for one stamp, and the length of its last exposure episode. Over the branches which count toward its state in its project, or over one branch only."
   exposedFor(
     "Name of the branch whose periods count, instead of the branches which count in the project"
@@ -3148,6 +3152,8 @@ type FindingExposure {
   branch: Branch!
   "Whether the branch counts toward the state of the finding in its project: matched by the branch model of the project (every branch when it has none, without SCM). A branch which does not count still exposes the finding."
   counts: Boolean!
+  "Component of the latest scan of the stamp on the branch which reported the finding. Null when this scan was untagged, or when its observations were purged."
+  latestComponent: String
   "Periods of the exposure, the oldest first: one per stretch from the first run which reported the finding to the first run which no longer did. A reopening starts a new period."
   periods: [FindingExposurePeriod!]!
   "Why the finding was resolved, if it is"
@@ -3199,6 +3205,8 @@ type FindingHistoryEntry {
   branch: Branch!
   "Display name of the build of the run, or the one kept by the period. Null when unknown."
   build: String
+  "Component of the scan of the entry - for a group of observations, of the last one. Null for an untagged scan, or for an entry no run made, like an expiry."
+  component: String
   "For a group of observations, their number; 0 otherwise"
   count: Int!
   "For a group of observations, the display name of the build of the first one"
@@ -3236,6 +3244,8 @@ type FindingHistoryEntryPaginated {
 type FindingObservation {
   "Acceptance of the finding at the time of the observation, if any"
   acceptance: FindingAcceptance
+  "Component of the project the scan covered, as named by the scanning job. Null for an untagged scan."
+  component: String
   "Observed finding"
   finding: Finding!
   "Version of the component fixing the finding, if any"
@@ -6383,6 +6393,8 @@ type Project implements Authorizable & ProjectEntity {
   disabled: Boolean!
   "Is this project a favourite of the current user?"
   favourite: Boolean
+  "Components of the scans which observed the security findings of the project, on its enabled branches, distinct and sorted. Read from the observations still kept: the purge of a build takes the components of its scans with it. Empty for a project without any tagged scan, and for a user who is not granted the view of its findings."
+  findingComponents: [String!]!
   "Security findings of the project, by default the most severe first, then the most recently seen. The findings exposed only on branches which do not count — outside the branch model, or disabled — are left out, unless the filter asks for one of these branches. Empty for a user who is not granted the view of the findings of the project."
   findings(
     "Filter on the findings"
@@ -11292,10 +11304,14 @@ input AutoVersioningTrailFilter {
 }
 
 input BuildFindingFilter {
+  "Exact component of a scan which observed the finding: the finding was reported by at least one scan of the build tagged with this component. Cannot be used with `noComponent`."
+  component: String
   "Kind of scan which reported the finding"
   kind: FindingKind
   "Only the findings new in the build"
   newOnly: Boolean
+  "Only the findings never observed by a scan with a component: none of the scans of the build which reported the finding was tagged. Cannot be used with `component`."
+  noComponent: Boolean
   "Name of the scanner which reported the finding"
   scanner: String
   "Highest severity of the finding among its observations in the build"
@@ -12791,8 +12807,12 @@ input FavouriteProjectInput {
 input FindingFilter {
   "Name of a branch the finding has been exposed on, resolved or not. The state then applies to this branch."
   branch: String
+  "Exact component of a scan which observed the finding: the finding was observed at least once by a scan tagged with this component, on an enabled branch. The observations of a purged build no longer count. Cannot be used with `noComponent`."
+  component: String
   "Kind of scan which reported the finding"
   kind: FindingKind
+  "Only the findings never observed by a scan with a component, on an enabled branch. The observations of a purged build no longer count. Cannot be used with `component`."
+  noComponent: Boolean
   "Name of the scanner which reported the finding"
   scanner: String
   "Maximum severity of the finding across its observations"
@@ -15642,6 +15662,8 @@ input ValidateBuildWithFindingsInput {
   branch: String!
   "Name of the build"
   build: String!
+  "Component of the project which was scanned. Takes precedence over the component given by the report, if any."
+  component: String
   "Time of the scan, the moment of the call when not given. Dates the run, and with it the observations, the exposure and the resolution of the findings."
   dateTime: LocalDateTime
   "Description of the validation run"

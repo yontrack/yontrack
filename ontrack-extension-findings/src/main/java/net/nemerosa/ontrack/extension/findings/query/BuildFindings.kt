@@ -73,7 +73,14 @@ data class BuildFinding(
     val stateOnBranch: FindingState?,
     val new: Boolean,
     val observations: List<FindingObservationView>,
-)
+) {
+    /**
+     * Components of the scans of the build which reported the finding, distinct and sorted, empty
+     * when they were all untagged
+     */
+    val components: List<String>
+        get() = observations.mapNotNull { it.observation.component }.distinct().sorted()
+}
 
 /**
  * Filter on the consolidated findings of a build. Every criterion is optional, and they all apply
@@ -91,4 +98,8 @@ data class BuildFindingFilter(
     val validationStamp: String? = null,
     @APIDescription("Only the findings new in the build")
     val newOnly: Boolean? = null,
+    @APIDescription("Exact component of a scan which observed the finding: the finding was reported by at least one scan of the build tagged with this component. Cannot be used with `noComponent`.")
+    val component: String? = null,
+    @APIDescription("Only the findings never observed by a scan with a component: none of the scans of the build which reported the finding was tagged. Cannot be used with `component`.")
+    val noComponent: Boolean? = null,
 )

@@ -111,6 +111,8 @@ data class FindingsExportCriterion(
  * filter of a project — `null` without any exposure there, or without any such branch
  * @property new Whether the finding is new in the build, for a build only — `null` for a project
  * @property stamps Names of the stamps which reported the finding in the build, for a build only
+ * @property components Components of the scans which observed the finding, distinct and sorted: of
+ * all its observations for a project, of the scans of the build for a build. Empty when untagged.
  */
 data class FindingsExportRow(
     val finding: Finding,
@@ -127,6 +129,7 @@ data class FindingsExportRow(
     val stateOnBranch: FindingState? = null,
     val new: Boolean? = null,
     val stamps: List<String> = emptyList(),
+    val components: List<String> = emptyList(),
 ) {
     /**
      * The state the export reads: on the branch when there is one, in the project otherwise

@@ -140,6 +140,19 @@ class GQLTypeFinding(
                     }
             }
             .field {
+                it.name("components")
+                    .description(
+                        "Components of the scans which observed the finding, on its enabled branches, distinct and sorted. " +
+                                "Empty when it was only observed by untagged scans. Read from the observations still kept: " +
+                                "the purge of a build takes the components of its scans with it."
+                    )
+                    .type(listType(GraphQLString))
+                    .dataFetcher { env ->
+                        val finding: Finding = env.getSource()!!
+                        env.findingComponentsLoader.load(finding)
+                    }
+            }
+            .field {
                 it.name("exposures")
                     .description(
                         "Exposure of the finding on the enabled branches of its project, resolved or not, " +
@@ -259,6 +272,10 @@ class GQLTypeFinding(
     private val DataFetchingEnvironment.findingStateLoader: DataLoader<Finding, FindingState>
         get() = dataLoaderRegistry.getDataLoader(FindingStateDataLoader.NAME)
             ?: error("No ${FindingStateDataLoader.NAME} data loader is registered.")
+
+    private val DataFetchingEnvironment.findingComponentsLoader: DataLoader<Finding, List<String>>
+        get() = dataLoaderRegistry.getDataLoader(FindingComponentsDataLoader.NAME)
+            ?: error("No ${FindingComponentsDataLoader.NAME} data loader is registered.")
 
     private val DataFetchingEnvironment.findingExposuresLoader: DataLoader<Finding, List<FindingExposureView>>
         get() = dataLoaderRegistry.getDataLoader(FindingExposuresDataLoader.NAME)

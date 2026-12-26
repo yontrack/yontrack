@@ -147,6 +147,44 @@ interface FindingRepository {
      */
     fun findObservationsByValidationRuns(validationRunIds: Collection<Int>): List<FindingObservation>
 
+    // Components
+
+    /**
+     * Components of the observations of some findings, in one query.
+     *
+     * @param findingIds IDs of the findings
+     * @param excludedBranchIds Branches whose observations are not read — the disabled ones
+     * @return Distinct components, sorted, per finding ID. The findings never observed by a tagged
+     * scan are left out.
+     */
+    fun findComponentsByFindings(
+        findingIds: Collection<Int>,
+        excludedBranchIds: Collection<Int> = emptyList(),
+    ): Map<Int, List<String>>
+
+    /**
+     * Components of the observations of all the findings of a project, in one query.
+     *
+     * @param projectId ID of the project
+     * @param excludedBranchIds Branches whose observations are not read — the disabled ones
+     * @return Distinct components, sorted, per finding ID. The findings never observed by a tagged
+     * scan are left out.
+     */
+    fun findComponentsByProject(
+        projectId: Int,
+        excludedBranchIds: Collection<Int> = emptyList(),
+    ): Map<Int, List<String>>
+
+    /**
+     * Component of the latest observation of some findings for each branch and stamp they were
+     * observed on, in one query.
+     *
+     * @param findingIds IDs of the findings
+     * @return One entry per finding, branch and stamp having an observation, its component being
+     * `null` when the latest observation was untagged
+     */
+    fun findLatestComponentsByFindings(findingIds: Collection<Int>): List<LaneComponent>
+
     // Scans of a build
 
     /**
@@ -266,6 +304,18 @@ interface FindingRepository {
      */
     fun findExposurePeriodsByFindings(findingIds: Collection<Int>): List<FindingExposurePeriod>
 }
+
+/**
+ * Component of the latest observation of a finding on a branch, for the scans of one stamp.
+ *
+ * @property component Component of this observation, `null` when untagged
+ */
+data class LaneComponent(
+    val findingId: Int,
+    val branchId: Int,
+    val validationStampId: Int,
+    val component: String?,
+)
 
 /**
  * One run of a stamp on a build.

@@ -36,7 +36,9 @@ import tools.jackson.databind.JsonNode
  * modification — a VEX saying `fixed` — is not read: Trivy does not report the vulnerability.
  *
  * The scanner is `trivy`, unless given by the caller. A Trivy report does not say what was scanned
- * in the terms of Yontrack: the kind is always given by the caller.
+ * in the terms of Yontrack: the kind is always given by the caller. Nor does it name a component
+ * of the project — its `Target` is the scanned unit, an image or a lockfile: the component is the
+ * caller's only.
  *
  * Lenient on what is only descriptive, strict on what makes a finding: a vulnerability without any
  * ID or without any package is rejected. An error names the offending field, never its value.
@@ -48,9 +50,9 @@ class TrivyFindingsReportParser : FindingsReportParser {
 
     override val nativeFormat: Boolean = true
 
-    override fun parse(report: JsonNode, scanner: String?, kind: FindingKind?): ParsedFindingsReport {
+    override fun parse(report: JsonNode, scanner: String?, kind: FindingKind?, component: String?): ParsedFindingsReport {
         val reader = Reader()
-        val parsed = reader.readReport(report, scanner, kind)
+        val parsed = reader.readReport(report, scanner, kind, component)
         if (reader.errors.isNotEmpty() || parsed == null) {
             throw FindingsReportFormatException(FORMAT, reader.errors)
         }
@@ -61,7 +63,7 @@ class TrivyFindingsReportParser : FindingsReportParser {
 
         val errors = mutableListOf<String>()
 
-        fun readReport(node: JsonNode, scanner: String?, kind: FindingKind?): ParsedFindingsReport? {
+        fun readReport(node: JsonNode, scanner: String?, kind: FindingKind?, component: String?): ParsedFindingsReport? {
             if (!node.isObject) {
                 errors += "the report must be a JSON object"
                 return null
@@ -90,6 +92,8 @@ class TrivyFindingsReportParser : FindingsReportParser {
                     scanner = scanner?.takeIf { it.isNotBlank() } ?: SCANNER,
                     kind = kind,
                     findings = findings,
+                    // A Trivy report cannot give a component: the caller's only
+                    component = component,
                 )
             } else {
                 null

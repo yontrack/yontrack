@@ -19,6 +19,7 @@ query BuildFindings(
                 fixedVersion
                 stateOnBranch
                 new
+                components
                 observations {
                     severity
                     validationRun {

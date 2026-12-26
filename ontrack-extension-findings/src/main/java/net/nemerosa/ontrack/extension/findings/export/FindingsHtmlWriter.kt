@@ -171,9 +171,9 @@ class FindingsHtmlWriter : FindingsExportWriter {
             thead {
                 tr {
                     val headers = if (build != null) {
-                        listOf("Severity", "Finding", "Location", "Installed / fixed", "Stamps", "Acceptance", "State on ${build.branch}")
+                        listOf("Severity", "Finding", "Location", "Components", "Installed / fixed", "Stamps", "Acceptance", "State on ${build.branch}")
                     } else {
-                        listOf("Severity", "Finding", "Location", "Scanner", "Kind", "State", "Exposed on", "Exposed for", "Last seen")
+                        listOf("Severity", "Finding", "Location", "Components", "Scanner", "Kind", "State", "Exposed on", "Exposed for", "Last seen")
                     }
                     headers.forEach { th { +it } }
                 }
@@ -192,6 +192,7 @@ class FindingsHtmlWriter : FindingsExportWriter {
                             span("title") { +row.finding.title }
                         }
                         td("location") { +row.finding.location }
+                        td { +components(row) }
                         if (build != null) {
                             td { +versions(row) }
                             td { +row.stamps.joinToString(", ") }
@@ -264,6 +265,9 @@ class FindingsHtmlWriter : FindingsExportWriter {
             FindingKind.DAST -> "DAST"
             else -> humanName(kind.name)
         }
+
+        private fun components(row: FindingsExportRow): String =
+            row.components.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: "—"
 
         private fun versions(row: FindingsExportRow): String {
             val installed = row.installedVersion?.takeIf { it.isNotBlank() }

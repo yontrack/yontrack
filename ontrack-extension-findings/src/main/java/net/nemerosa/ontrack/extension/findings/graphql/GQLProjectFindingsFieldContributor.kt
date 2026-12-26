@@ -1,5 +1,6 @@
 package net.nemerosa.ontrack.extension.findings.graphql
 
+import graphql.Scalars.GraphQLString
 import graphql.schema.GraphQLArgument
 import graphql.schema.GraphQLFieldDefinition
 import graphql.schema.GraphQLTypeReference
@@ -9,6 +10,7 @@ import net.nemerosa.ontrack.extension.findings.query.FindingSort
 import net.nemerosa.ontrack.extension.findings.query.FindingsSummary
 import net.nemerosa.ontrack.graphql.schema.GQLProjectEntityFieldContributor
 import net.nemerosa.ontrack.graphql.schema.GQLTypeCache
+import net.nemerosa.ontrack.graphql.support.listType
 import net.nemerosa.ontrack.graphql.support.pagination.GQLPaginatedListFactory
 import net.nemerosa.ontrack.model.structure.Project
 import net.nemerosa.ontrack.model.structure.ProjectEntity
@@ -67,6 +69,19 @@ class GQLProjectFindingsFieldContributor(
                 .dataFetcher { env ->
                     val project: Project = env.getSource()!!
                     findingQueryService.getProjectFindingsSummary(project)
+                }
+                .build(),
+            GraphQLFieldDefinition.newFieldDefinition()
+                .name("findingComponents")
+                .description(
+                    "Components of the scans which observed the security findings of the project, on its enabled branches, distinct and sorted. " +
+                            "Read from the observations still kept: the purge of a build takes the components of its scans with it. " +
+                            "Empty for a project without any tagged scan, and for a user who is not granted the view of its findings."
+                )
+                .type(listType(GraphQLString))
+                .dataFetcher { env ->
+                    val project: Project = env.getSource()!!
+                    findingQueryService.getProjectFindingComponents(project)
                 }
                 .build(),
         )

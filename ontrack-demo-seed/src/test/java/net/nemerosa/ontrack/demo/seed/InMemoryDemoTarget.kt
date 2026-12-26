@@ -413,7 +413,7 @@ class InMemoryDemoTarget(
                         add("      tests ${it.run.validationStamp} ${it.run.passed}/${it.run.skipped}/${it.run.failed} ${it.status} at ${it.at}")
                     }
                     build.scans.forEach { scan ->
-                        add("      scan ${scan.spec.validationStamp} ${scan.spec.format} ${scan.spec.kind} ${scan.spec.scanner} at ${scan.at}")
+                        add("      scan ${scan.spec.validationStamp} ${scan.spec.format} ${scan.spec.kind} ${scan.spec.scanner}" + (scan.spec.component?.let { " component $it" } ?: "") + " at ${scan.at}")
                         add("        report ${scan.report}")
                     }
                     build.links.forEach { add("      uses ${it.branch.project.name}/${it.name}") }

@@ -4,6 +4,7 @@ import FindingStateTag from "@components/extension/findings/FindingStateTag";
 import {stateName} from "@components/extension/findings/findingsModel";
 import {
     FindingAcceptanceCell,
+    FindingComponentsCell,
     FindingIdentityCell,
     FindingLocationCell,
     FindingSeverityCell,
@@ -55,6 +56,11 @@ export default function BuildFindingsTable({
             key: 'stamps',
             title: 'Stamps',
             render: (_, row) => <FindingStampsCell observations={row.observations}/>,
+        },
+        {
+            key: 'components',
+            title: 'Components',
+            render: (_, row) => <FindingComponentsCell components={row.components}/>,
         },
         {
             key: 'acceptance',

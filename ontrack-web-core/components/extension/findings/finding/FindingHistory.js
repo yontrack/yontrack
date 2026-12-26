@@ -36,6 +36,7 @@ const gqlFindingHistory = gql`
                         }
                     }
                     build
+                    component
                     resolutionReason
                     acceptance {
                         statement
@@ -72,6 +73,15 @@ function Run({run, validationStamp}) {
         <Link href={validationStampUri(validationStamp)}>{validationStamp.name}</Link>
 }
 
+/**
+ * The component of the scan of an entry, when the scan was tagged with one.
+ */
+function EntryComponent({component}) {
+    return component ?
+        <>, component <Typography.Text code data-testid="finding-history-component">{component}</Typography.Text></> :
+        null
+}
+
 function ObservationsGroup({findingId, entry}) {
     const [expanded, setExpanded] = useState(false)
     const {branch, validationStamp, count, firstTime, lastTime, firstBuild, lastBuild} = entry
@@ -88,6 +98,7 @@ function ObservationsGroup({findingId, entry}) {
                     firstBuild && firstBuild === lastBuild &&
                     <>, build <Typography.Text code>{firstBuild}</Typography.Text></>
                 }
+                <EntryComponent component={entry.component}/>
                 {' '}
                 <Button type="link" size="small" onClick={() => setExpanded(!expanded)} aria-expanded={expanded}>
                     {expanded ? 'Hide' : 'Show'}
@@ -134,6 +145,7 @@ function Entry({findingId, entry}) {
                         type !== 'ACCEPTANCE_EXPIRED' &&
                         <>, reported by <Run run={validationRun} validationStamp={validationStamp}/></>
                 }
+                <EntryComponent component={entry.component}/>
                 {
                     acceptance?.expiresAt && type === 'ACCEPTED' &&
                     <>, until {acceptance.expiresAt}</>

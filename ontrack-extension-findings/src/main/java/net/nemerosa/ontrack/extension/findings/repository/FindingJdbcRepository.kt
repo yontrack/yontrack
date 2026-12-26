@@ -282,11 +282,13 @@ class FindingJdbcRepository(
                 INSERT INTO FINDING_OBSERVATIONS (
                     FINDING_ID, VALIDATION_RUN_ID, OBSERVED_AT, SEVERITY, RAW_SEVERITY,
                     INSTALLED_VERSION, FIXED_VERSION,
-                    ACCEPTED, ACCEPTANCE_STATEMENT, ACCEPTANCE_EXPIRES_AT, ACCEPTANCE_SOURCE
+                    ACCEPTED, ACCEPTANCE_STATEMENT, ACCEPTANCE_EXPIRES_AT, ACCEPTANCE_SOURCE,
+                    COMPONENT
                 ) VALUES (
                     :findingId, :validationRunId, :observedAt, :severity, :rawSeverity,
                     :installedVersion, :fixedVersion,
-                    :accepted, :acceptanceStatement, :acceptanceExpiresAt, :acceptanceSource
+                    :accepted, :acceptanceStatement, :acceptanceExpiresAt, :acceptanceSource,
+                    :component
                 )
             """.trimIndent(),
             observations.map { observation ->
@@ -302,6 +304,7 @@ class FindingJdbcRepository(
                     .addValue("acceptanceStatement", observation.acceptance?.statement)
                     .addValue("acceptanceExpiresAt", observation.acceptance?.expiresAt, java.sql.Types.DATE)
                     .addValue("acceptanceSource", observation.acceptance?.source)
+                    .addValue("component", observation.component)
             }.toTypedArray()
         )
     }
@@ -326,6 +329,94 @@ class FindingJdbcRepository(
                 "SELECT * FROM FINDING_OBSERVATIONS WHERE VALIDATION_RUN_ID IN (:validationRunIds) ORDER BY ID",
                 mapOf("validationRunIds" to validationRunIds)
             ) { rs, _ -> toObservation(rs) }
+        }
+
+    // Components
+
+    override fun findComponentsByFindings(
+        findingIds: Collection<Int>,
+        excludedBranchIds: Collection<Int>,
+    ): Map<Int, List<String>> =
+        if (findingIds.isEmpty()) {
+            emptyMap()
+        } else {
+            groupComponents(
+                namedParameterJdbcTemplate!!.query(
+                    """
+                        SELECT DISTINCT O.FINDING_ID, O.COMPONENT
+                        FROM FINDING_OBSERVATIONS O
+                        ${excludedBranchesJoin(excludedBranchIds)}
+                        WHERE O.FINDING_ID IN (:findingIds)
+                        AND O.COMPONENT IS NOT NULL
+                        ${excludedBranchesCondition(excludedBranchIds)}
+                    """.trimIndent(),
+                    MapSqlParameterSource()
+                        .addValue("findingIds", findingIds)
+                        .addValue("excludedBranchIds", excludedBranchIds)
+                ) { rs, _ -> rs.getInt("FINDING_ID") to rs.getString("COMPONENT") }
+            )
+        }
+
+    override fun findComponentsByProject(
+        projectId: Int,
+        excludedBranchIds: Collection<Int>,
+    ): Map<Int, List<String>> =
+        groupComponents(
+            namedParameterJdbcTemplate!!.query(
+                """
+                    SELECT DISTINCT O.FINDING_ID, O.COMPONENT
+                    FROM FINDING_OBSERVATIONS O
+                    INNER JOIN FINDINGS F ON F.ID = O.FINDING_ID
+                    ${excludedBranchesJoin(excludedBranchIds)}
+                    WHERE F.PROJECT_ID = :projectId
+                    AND O.COMPONENT IS NOT NULL
+                    ${excludedBranchesCondition(excludedBranchIds)}
+                """.trimIndent(),
+                MapSqlParameterSource()
+                    .addValue("projectId", projectId)
+                    .addValue("excludedBranchIds", excludedBranchIds)
+            ) { rs, _ -> rs.getInt("FINDING_ID") to rs.getString("COMPONENT") }
+        )
+
+    /**
+     * Joins of the observations to their branch, only when some branches are excluded
+     */
+    private fun excludedBranchesJoin(excludedBranchIds: Collection<Int>) =
+        if (excludedBranchIds.isEmpty()) {
+            ""
+        } else {
+            "INNER JOIN VALIDATION_RUNS R ON R.ID = O.VALIDATION_RUN_ID INNER JOIN VALIDATION_STAMPS S ON S.ID = R.VALIDATIONSTAMPID"
+        }
+
+    private fun excludedBranchesCondition(excludedBranchIds: Collection<Int>) =
+        if (excludedBranchIds.isEmpty()) "" else "AND S.BRANCHID NOT IN (:excludedBranchIds)"
+
+    private fun groupComponents(rows: List<Pair<Int, String>>): Map<Int, List<String>> =
+        rows.groupBy({ it.first }, { it.second }).mapValues { (_, components) -> components.sorted() }
+
+    override fun findLatestComponentsByFindings(findingIds: Collection<Int>): List<LaneComponent> =
+        if (findingIds.isEmpty()) {
+            emptyList()
+        } else {
+            namedParameterJdbcTemplate!!.query(
+                """
+                    SELECT DISTINCT ON (O.FINDING_ID, S.BRANCHID, R.VALIDATIONSTAMPID)
+                           O.FINDING_ID, S.BRANCHID, R.VALIDATIONSTAMPID, O.COMPONENT
+                    FROM FINDING_OBSERVATIONS O
+                    INNER JOIN VALIDATION_RUNS R ON R.ID = O.VALIDATION_RUN_ID
+                    INNER JOIN VALIDATION_STAMPS S ON S.ID = R.VALIDATIONSTAMPID
+                    WHERE O.FINDING_ID IN (:findingIds)
+                    ORDER BY O.FINDING_ID, S.BRANCHID, R.VALIDATIONSTAMPID, O.OBSERVED_AT DESC, O.ID DESC
+                """.trimIndent(),
+                mapOf("findingIds" to findingIds)
+            ) { rs, _ ->
+                LaneComponent(
+                    findingId = rs.getInt("FINDING_ID"),
+                    branchId = rs.getInt("BRANCHID"),
+                    validationStampId = rs.getInt("VALIDATIONSTAMPID"),
+                    component = rs.getString("COMPONENT"),
+                )
+            }
         }
 
     override fun findLatestScanRuns(buildId: Int, dataTypeId: String): List<ScanRun> =
@@ -465,6 +556,7 @@ class FindingJdbcRepository(
         } else {
             null
         },
+        component = rs.getString("COMPONENT"),
     )
 
     // Exposure

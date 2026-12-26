@@ -70,6 +70,10 @@ class FindingsValidationRunMutationProvider(
                     "scanner",
                     "Name of the scanner. Takes precedence over the scanner given by the report, if any."
                 ),
+                optionalStringInputField(
+                    "component",
+                    "Component of the project which was scanned. Takes precedence over the component given by the report, if any."
+                ),
                 GraphQLInputObjectField.newInputObjectField()
                     .name("dateTime")
                     .description("Time of the scan, the moment of the call when not given. Dates the run, and with it the observations, the exposure and the resolution of the findings.")
@@ -106,6 +110,7 @@ class FindingsValidationRunMutationProvider(
                         format = getRequiredMutationInputField(env, "format"),
                         kind = getMutationInputField<Any>(env, "kind")?.let { FindingKind.valueOf(it.toString()) },
                         scanner = getMutationInputField(env, "scanner"),
+                        component = getMutationInputField(env, "component"),
                         report = getRequiredMutationInputField<JsonNode>(env, "report"),
                         dateTime = getMutationInputField<LocalDateTime>(env, "dateTime"),
                     )

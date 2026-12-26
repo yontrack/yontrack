@@ -91,11 +91,12 @@ export const finding = ({
  * @param findings Findings of the report, see `finding`
  * @param scanner Name of the scanner
  * @param kind Kind of scan
+ * @param component Component of the project which was scanned, none (an untagged scan) when not given
  * @param buildName Name of the created build, generated when not given
  * @return The created build
  */
-export const scanWithFindings = async (branch, validationStamp, findings, {scanner = "trivy", kind = "IMAGE", buildName} = {}) => {
-    const {build} = await scanWithFindingsRun(branch, validationStamp, findings, {scanner, kind, buildName})
+export const scanWithFindings = async (branch, validationStamp, findings, {scanner = "trivy", kind = "IMAGE", component, buildName} = {}) => {
+    const {build} = await scanWithFindingsRun(branch, validationStamp, findings, {scanner, kind, component, buildName})
     return build
 }
 
@@ -106,9 +107,9 @@ export const scanWithFindings = async (branch, validationStamp, findings, {scann
  *
  * @return `{build, validationRun}`, the run with its `id`
  */
-export const scanWithFindingsRun = async (branch, validationStamp, findings, {scanner = "trivy", kind = "IMAGE", buildName} = {}) => {
+export const scanWithFindingsRun = async (branch, validationStamp, findings, {scanner = "trivy", kind = "IMAGE", component, buildName} = {}) => {
     const build = await branch.createBuild(buildName)
-    const validationRun = await validateBuildWithFindings(build, validationStamp, findings, {scanner, kind})
+    const validationRun = await validateBuildWithFindings(build, validationStamp, findings, {scanner, kind, component})
     return {build, validationRun}
 }
 
@@ -121,9 +122,10 @@ export const scanWithFindingsRun = async (branch, validationStamp, findings, {sc
  * @param findings Findings of the report, see `finding`
  * @param scanner Name of the scanner
  * @param kind Kind of scan
+ * @param component Component of the project which was scanned (#2302), none (an untagged scan) when not given
  * @return The validation run of the scan, with its `id`
  */
-export const validateBuildWithFindings = async (build, validationStamp, findings, {scanner = "trivy", kind = "IMAGE"} = {}) => {
+export const validateBuildWithFindings = async (build, validationStamp, findings, {scanner = "trivy", kind = "IMAGE", component} = {}) => {
     const branch = build.branch
     const data = await graphQLCallMutation(
         branch.ontrack.connection,
@@ -135,6 +137,7 @@ export const validateBuildWithFindings = async (build, validationStamp, findings
                 $build: String!,
                 $validation: String!,
                 $report: JSON!,
+                $component: String,
             ) {
                 validateBuildWithFindings(input: {
                     project: $project,
@@ -143,6 +146,7 @@ export const validateBuildWithFindings = async (build, validationStamp, findings
                     validation: $validation,
                     format: "findings",
                     report: $report,
+                    component: $component,
                 }) {
                     validationRun {
                         id
@@ -159,6 +163,7 @@ export const validateBuildWithFindings = async (build, validationStamp, findings
             build: build.name,
             validation: validationStamp.name,
             report: {scanner, kind, findings},
+            component: component ?? null,
         }
     )
     return data.validateBuildWithFindings.validationRun

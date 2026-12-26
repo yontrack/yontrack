@@ -35,6 +35,7 @@ interface FindingQueryService {
      * @param offset Index of the first finding to return
      * @param size Maximum number of findings to return
      * @param sort Order of the findings, applied before the page is cut
+     * @throws FindingFilterComponentException When the filter has both a component and no component
      * @param date Day against which the expiry of the acceptances is evaluated
      */
     fun getProjectFindings(
@@ -61,6 +62,21 @@ interface FindingQueryService {
         branch: String?,
         date: LocalDate = Time.now.toLocalDate(),
     ): Map<Int, FindingExposedForView>
+
+    /**
+     * Components of the scans which observed some findings, worked out in one query per project.
+     *
+     * @param findings Findings, of one or several projects
+     * @return Distinct components, sorted, by finding ID. The findings the user cannot see, and the
+     * ones never observed by a tagged scan, are left out.
+     */
+    fun getFindingsComponents(findings: Collection<Finding>): Map<Int, List<String>>
+
+    /**
+     * Components of the scans which observed the findings of a project, distinct and sorted. Empty
+     * for a project without any tagged scan, and for a user who cannot see its findings.
+     */
+    fun getProjectFindingComponents(project: Project): List<String>
 
     /**
      * Summary of the findings of a project: its open findings by severity, and their exposure
@@ -207,6 +223,7 @@ interface FindingQueryService {
      * @param date Day against which the expiry of the acceptances is evaluated, for the state of
      * the findings on the branch of the build
      * @return Empty for a user who cannot see the findings of the project
+     * @throws FindingFilterComponentException When the filter has both a component and no component
      */
     fun getBuildFindings(
         build: Build,
@@ -350,12 +367,15 @@ interface FindingQueryService {
  *
  * @property counts Whether the branch counts toward the state of the finding in its project:
  * matched by the branch model of the project (every branch when it has none)
+ * @property latestComponent Component of the latest scan of the stamp on the branch which reported
+ * the finding, `null` when untagged or when its observations were purged
  */
 data class FindingExposureView(
     val exposure: FindingExposure,
     val branch: Branch,
     val validationStamp: ValidationStamp,
     val counts: Boolean,
+    val latestComponent: String? = null,
 )
 
 /**

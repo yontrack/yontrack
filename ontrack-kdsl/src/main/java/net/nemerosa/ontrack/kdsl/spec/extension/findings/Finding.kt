@@ -22,6 +22,8 @@ import java.time.LocalDateTime
  * @property state State of the finding in its project
  * @property resolvedAt Time the finding was resolved in its project, if it is
  * @property acceptance Acceptance recorded by the most recent observation of the finding
+ * @property components Components of the scans which observed the finding, over all its
+ * observations, sorted. Empty when no scan observing it was tagged with a component.
  * @property exposures Exposure of the finding per branch and validation stamp, resolved or not
  */
 data class Finding(
@@ -36,6 +38,7 @@ data class Finding(
     val state: FindingState?,
     val resolvedAt: LocalDateTime?,
     val acceptance: FindingAcceptance?,
+    val components: List<String>,
     val exposures: List<FindingExposure>,
 ) {
     /**
@@ -87,6 +90,7 @@ data class FindingExposure(
  * @property rawSeverity Severity as the scanner gave it
  * @property installedVersion Version of the component in which the finding was observed
  * @property fixedVersion Version of the component fixing the finding, if any
+ * @property component Component of the project the scan covered, `null` for an untagged scan
  * @property finding Observed finding
  */
 data class FindingObservation(
@@ -94,6 +98,7 @@ data class FindingObservation(
     val rawSeverity: String?,
     val installedVersion: String?,
     val fixedVersion: String?,
+    val component: String?,
     val finding: Finding,
 )
 
@@ -116,6 +121,7 @@ internal fun FindingFragment.toFinding() = Finding(
             effective = it.effective,
         )
     },
+    components = components,
     exposures = exposures.map {
         FindingExposure(
             branch = it.branch.name!!,

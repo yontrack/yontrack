@@ -14,6 +14,7 @@ import net.nemerosa.ontrack.extension.findings.repository.FindingRepository
 import net.nemerosa.ontrack.extension.findings.security.ProjectFindingsView
 import net.nemerosa.ontrack.extension.findings.state.FindingStateService
 import net.nemerosa.ontrack.extension.findings.validation.FindingsValidationDataType
+import net.nemerosa.ontrack.extension.findings.validation.FindingsValidationDataTypeData
 import net.nemerosa.ontrack.model.pagination.PaginatedList
 import net.nemerosa.ontrack.model.security.SecurityService
 import net.nemerosa.ontrack.model.structure.Branch
@@ -48,6 +49,7 @@ class FindingQueryServiceImpl(
         sort: FindingSort,
         date: LocalDate,
     ): PaginatedList<Finding> {
+        val componentCriterion = FindingComponentCriterion.of(filter.component, filter.noComponent)
         if (!canSeeFindings(project.id())) return PaginatedList.empty()
 
         var findings = if (filter.scanner.isNullOrBlank()) {
@@ -58,6 +60,16 @@ class FindingQueryServiceImpl(
         findings = findings.filter { finding ->
             (filter.severity == null || finding.maxSeverity == filter.severity) &&
                     (filter.kind == null || finding.kind == filter.kind)
+        }
+        // Components of all the observations of the findings, whatever their branch
+        if (componentCriterion != null) {
+            val components = findingRepository.findComponentsByProject(
+                project.id(),
+                findingStateService.getDisabledBranchIds(project),
+            )
+            findings = findings.filter { finding ->
+                componentCriterion.matches(components[finding.id].orEmpty())
+            }
         }
 
         var filterBranch: Branch? = null
@@ -160,6 +172,27 @@ class FindingQueryServiceImpl(
             FindingExposedFor.of(periods[findingId] ?: emptyList(), exposures[findingId] ?: emptyList(), date)
         }
     }
+
+    override fun getFindingsComponents(findings: Collection<Finding>): Map<Int, List<String>> =
+        findings.groupBy { it.projectId }.flatMap { (projectId, projectFindings) ->
+            val project = visibleProject(projectId)
+            if (project != null) {
+                findingRepository.findComponentsByFindings(
+                    findingIds = projectFindings.map { it.id },
+                    excludedBranchIds = findingStateService.getDisabledBranchIds(project),
+                ).toList()
+            } else {
+                emptyList()
+            }
+        }.toMap()
+
+    override fun getProjectFindingComponents(project: Project): List<String> =
+        if (canSeeFindings(project.id())) {
+            findingRepository.findComponentsByProject(project.id(), findingStateService.getDisabledBranchIds(project))
+                .values.flatten().distinct().sorted()
+        } else {
+            emptyList()
+        }
 
     override fun getProjectFindingsSummary(project: Project, date: LocalDate): FindingsSummary? {
         if (!canSeeFindings(project.id())) return null
@@ -381,9 +414,12 @@ class FindingQueryServiceImpl(
         offset: Int,
         size: Int,
         date: LocalDate,
-    ): PaginatedList<BuildFinding> =
-        getBuildFindingsScans(build)?.let { getBuildFindings(it, filter, offset, size, date) }
+    ): PaginatedList<BuildFinding> {
+        // Rejecting a filter which cannot match before anything is read
+        FindingComponentCriterion.of(filter.component, filter.noComponent)
+        return getBuildFindingsScans(build)?.let { getBuildFindings(it, filter, offset, size, date) }
             ?: PaginatedList.empty()
+    }
 
     override fun getBuildFindings(
         scans: BuildFindingsScans,
@@ -392,6 +428,7 @@ class FindingQueryServiceImpl(
         size: Int,
         date: LocalDate,
     ): PaginatedList<BuildFinding> {
+        val componentCriterion = FindingComponentCriterion.of(filter.component, filter.noComponent)
         val stampRunIds = filter.validationStamp?.takeIf { it.isNotBlank() }?.let { stampName ->
             scans.runs.filter { it.validationStamp.name == stampName }.map { it.id() }.toSet()
         }
@@ -400,7 +437,9 @@ class FindingQueryServiceImpl(
                     (filter.kind == null || filter.kind in row.kinds) &&
                     (filter.scanner.isNullOrBlank() || row.finding.scanner == filter.scanner) &&
                     (stampRunIds == null || row.observations.any { it.validationRunId in stampRunIds }) &&
-                    (filter.newOnly != true || row.new)
+                    (filter.newOnly != true || row.new) &&
+                    // The components of the scans of the build only
+                    (componentCriterion == null || componentCriterion.matches(row.observations.mapNotNull { it.component }))
         }
         val runs = scans.runs.associateBy { it.id() }
         return page(rows, offset, size).let { page ->
@@ -460,6 +499,8 @@ class FindingQueryServiceImpl(
                 .filter { it.branchId !in disabledBranches }
             if (exposures.isEmpty()) return@flatMap emptyList()
             val countingBranches = findingStateService.getCountingBranchIds(project)
+            val latestComponents = findingRepository.findLatestComponentsByFindings(exposures.map { it.findingId }.distinct())
+                .associate { Triple(it.findingId, it.branchId, it.validationStampId) to it.component }
             exposures.groupBy { it.findingId }.map { (findingId, findingExposures) ->
                 findingId to findingExposures
                     .map { exposure ->
@@ -472,6 +513,9 @@ class FindingQueryServiceImpl(
                                 structureService.getValidationStamp(ID.of(exposure.validationStampId))
                             },
                             counts = exposure.branchId in countingBranches,
+                            latestComponent = latestComponents[
+                                Triple(exposure.findingId, exposure.branchId, exposure.validationStampId)
+                            ],
                         )
                     }
                     .sortedWith(
@@ -591,13 +635,16 @@ class FindingQueryServiceImpl(
     ): PaginatedList<FindingHistoryEntryView> {
         if (!canSeeFindings(finding.projectId)) return PaginatedList.empty()
         val disabledBranches = disabledBranchIds(finding)
+        val sightings = findingRepository.findObservationSightingsByFinding(finding.id)
+            .filter { it.branchId !in disabledBranches }
         val history = FindingHistoryComputation.history(
             periods = findingRepository.findExposurePeriodsByFinding(finding.id)
                 .filter { it.branchId !in disabledBranches },
-            sightings = findingRepository.findObservationSightingsByFinding(finding.id)
-                .filter { it.branchId !in disabledBranches },
+            sightings = sightings,
             today = date,
         )
+        // Component of the scan of each run having observed the finding
+        val observedComponents = sightings.associate { it.observation.validationRunId to it.observation.component }
         val branches = mutableMapOf<Int, Branch>()
         val stamps = mutableMapOf<Int, ValidationStamp>()
         val runs = RunCache()
@@ -617,8 +664,23 @@ class FindingQueryServiceImpl(
                 firstBuild = buildName(firstRun, null),
                 lastValidationRun = lastRun,
                 lastBuild = buildName(lastRun, null),
+                component = historyComponent(entry.lastValidationRunId ?: entry.validationRunId, observedComponents, runs),
             )
         }
+    }
+
+    /**
+     * Component of the scan of a run: the one of its observation of the finding, else — for a run
+     * which did not report it, like the one of a resolution — the one its findings data records.
+     */
+    private fun historyComponent(
+        validationRunId: Int?,
+        observedComponents: Map<Int, String?>,
+        runs: RunCache,
+    ): String? {
+        if (validationRunId == null) return null
+        if (validationRunId in observedComponents) return observedComponents[validationRunId]
+        return (runs[validationRunId]?.data?.data as? FindingsValidationDataTypeData)?.component
     }
 
     /**

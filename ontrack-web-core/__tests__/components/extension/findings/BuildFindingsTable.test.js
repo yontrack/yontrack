@@ -86,4 +86,15 @@ describe('Findings of a build', () => {
         renderTable([row(1, 'CVE-A', 'HIGH')])
         expect(screen.getByTestId('finding-severity-HIGH').closest('span[title]')).toHaveAttribute('title', 'Reported as high')
     })
+
+    it('lists the components of a finding, sorted, and a dash when none', () => {
+        renderTable([
+            row(1, 'CVE-A', 'HIGH', {components: ['frontend', 'backend']}),
+            row(2, 'CVE-B', 'LOW', {components: []}),
+        ])
+        const cells = screen.getAllByTestId('finding-components')
+        expect(cells[0]).toHaveTextContent('backendfrontend')
+        expect(within(cells[0]).getAllByText(/end$/).map(it => it.textContent)).toEqual(['backend', 'frontend'])
+        expect(cells[1]).toHaveTextContent('—')
+    })
 })

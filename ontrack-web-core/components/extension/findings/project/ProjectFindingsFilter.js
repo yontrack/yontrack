@@ -1,8 +1,10 @@
 import {Form, Select, Space} from "antd";
 import {
+    componentSelectValue,
     FINDING_KINDS,
     FINDING_SEVERITIES,
     FINDING_STATES,
+    findingComponentOptions,
     kindName,
     severityName,
     stateName,
@@ -27,11 +29,35 @@ export function FilterSelect({label, field, value, options, onChange}) {
 }
 
 /**
- * The filter of the findings of a project: severity, state, branch, scanner and kind.
+ * The *Component* criterion of a filter of findings: the components of the project, and *No
+ * component*. Hidden when the project has no tagged scan, unless the filter is on a component.
  *
- * The branches and the scanners to choose from are the ones the findings of the project know of.
+ * @param filter Filter of the findings, with its `component` and `noComponent`
+ * @param components `Project.findingComponents`
+ * @param onChange Called with `component` and a name, `NO_COMPONENT` or nothing — see
+ * `updateFindingsFilter`
  */
-export default function ProjectFindingsFilter({filter, branches = [], scanners = [], onChange}) {
+export function ComponentFilterSelect({filter, components = [], onChange}) {
+    const options = findingComponentOptions(components, filter)
+    if (options.length === 0) return null
+    return (
+        <FilterSelect
+            label="Component"
+            field="component"
+            value={componentSelectValue(filter)}
+            options={options}
+            onChange={onChange}
+        />
+    )
+}
+
+/**
+ * The filter of the findings of a project: severity, state, branch, scanner, kind and component.
+ *
+ * The branches, the scanners and the components to choose from are the ones the findings of the
+ * project know of.
+ */
+export default function ProjectFindingsFilter({filter, branches = [], scanners = [], components = [], onChange}) {
     return (
         <Space wrap size={16} data-testid="findings-filter">
             <FilterSelect
@@ -69,6 +95,7 @@ export default function ProjectFindingsFilter({filter, branches = [], scanners =
                 options={FINDING_KINDS.map(it => ({value: it, label: kindName(it)}))}
                 onChange={onChange}
             />
+            <ComponentFilterSelect filter={filter} components={components} onChange={onChange}/>
         </Space>
     )
 }

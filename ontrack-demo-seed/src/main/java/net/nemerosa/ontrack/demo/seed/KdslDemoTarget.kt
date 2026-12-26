@@ -1101,6 +1101,7 @@ private class KdslDemoBuild(val build: Build, private val admin: Ontrack) : Demo
             scanner = scan.scanner,
             description = scan.description.ifBlank { null },
             dateTime = at,
+            component = scan.component,
         )
     }
 

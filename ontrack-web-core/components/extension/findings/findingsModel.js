@@ -24,7 +24,7 @@ export const FINDING_STATES = ['OPEN', 'ACCEPTED', 'RESOLVED']
 export const FINDING_KINDS = ['IMAGE', 'CODE', 'SECRETS', 'DAST', 'DEPENDENCIES', 'OTHER']
 
 /** The criteria of the filter, in the order of the URL. */
-export const FINDINGS_FILTER_FIELDS = ['severity', 'state', 'branch', 'scanner', 'kind']
+export const FINDINGS_FILTER_FIELDS = ['severity', 'state', 'branch', 'scanner', 'kind', 'component', 'noComponent']
 
 const ENUMS = {
     severity: FINDING_SEVERITIES,
@@ -47,29 +47,118 @@ export function findingsFilterFromQuery(query = {}) {
     const filter = {}
     FINDINGS_FILTER_FIELDS.forEach(field => {
         const value = single(query[field])
-        if (typeof value === 'string' && value.trim() !== '') {
+        if (field === 'noComponent') {
+            if (value === true || value === 'true') {
+                filter.noComponent = true
+            }
+        } else if (typeof value === 'string' && value.trim() !== '') {
             const allowed = ENUMS[field]
             if (!allowed || allowed.includes(value)) {
                 filter[field] = value
             }
         }
     })
-    return filter
+    return exclusiveComponent(filter)
 }
 
 /**
- * The query of the URL from a filter of the findings: the criteria which apply only.
+ * The query of the URL from a filter of the findings: the criteria which apply only, `noComponent`
+ * as `true` when set and left out otherwise.
  */
 export function findingsFilterToQuery(filter = {}) {
     const query = {}
     FINDINGS_FILTER_FIELDS.forEach(field => {
         const value = filter[field]
-        if (value !== undefined && value !== null && value !== '') {
+        if (field === 'noComponent') {
+            if (value === true) {
+                query.noComponent = 'true'
+            }
+        } else if (value !== undefined && value !== null && value !== '') {
             query[field] = value
         }
     })
     return query
 }
+
+/**
+ * Value of the *Component* select standing for "No component": the findings never observed by a
+ * scan tagged with a component. Not a possible name of a component, which the server trims.
+ */
+export const NO_COMPONENT = ' none'
+
+/**
+ * `component` and `noComponent` are mutually exclusive: "No component" wins, so that a hand-edited
+ * URL can never send the server a filter it would refuse. The component is trimmed as the server
+ * trims it, a blank one being none — so that a URL carrying `NO_COMPONENT` itself as a component
+ * (`?component=%20none`) never shows "No component" while filtering on a component.
+ */
+export function exclusiveComponent(filter) {
+    const {component, ...rest} = filter
+    const trimmed = typeof component === 'string' ? component.trim() : component
+    if (filter.noComponent || !trimmed) {
+        return rest
+    }
+    return {...rest, component: trimmed}
+}
+
+/** Value of the *Component* select for a filter: a component, `NO_COMPONENT`, or nothing. */
+export const componentSelectValue = (filter = {}) =>
+    filter.noComponent ? NO_COMPONENT : (filter.component || undefined)
+
+/**
+ * A filter with one of its criteria changed. The *Component* select sets `component` with a name,
+ * `NO_COMPONENT` or nothing, which sets both `component` and `noComponent`.
+ *
+ * @param {object} filter Filter of the findings, of a project or of a build
+ * @param {string} field Criterion which changed
+ * @param value New value of the criterion
+ * @returns {object} The new filter
+ */
+export function updateFindingsFilter(filter, field, value) {
+    if (field === 'component') {
+        const {component: _component, noComponent: _noComponent, ...rest} = filter
+        if (value === NO_COMPONENT) {
+            return {...rest, noComponent: true}
+        } else if (value) {
+            return {...rest, component: value}
+        } else {
+            return rest
+        }
+    }
+    return {...filter, [field]: value}
+}
+
+/**
+ * The options of the *Component* select: the components of the project, sorted, the one of the
+ * filter kept even when the project does not list it, so that a shared URL still shows what it
+ * filters on, then *No component*. No option at all when the project has no tagged scan and the
+ * filter is not on a component: the select is then hidden.
+ *
+ * @param {Array} components `Project.findingComponents`
+ * @param {object} filter Current filter
+ */
+export function findingComponentOptions(components = [], filter = {}) {
+    const all = new Set((components ?? []).filter(Boolean))
+    if (filter.component) all.add(filter.component)
+    if (all.size === 0 && !filter.noComponent) return []
+    return [
+        ...[...all].sort((a, b) => a.localeCompare(b)).map(it => ({value: it, label: it})),
+        {value: NO_COMPONENT, label: 'No component'},
+    ]
+}
+
+/** The components of a finding, sorted, for a column. */
+export const sortedComponents = (components) =>
+    [...(components ?? [])].filter(Boolean).sort((a, b) => a.localeCompare(b))
+
+/**
+ * Field of an exposure of a finding (`FindingExposure`) giving the component of the latest scan of
+ * its lane, selected by the finding page and read by `exposureComponent`: its one place.
+ */
+export const EXPOSURE_COMPONENT_FIELD = 'latestComponent'
+
+/** Component of the latest scan of an exposure, `null` when untagged. */
+export const exposureComponent = (exposure) => exposure?.[EXPOSURE_COMPONENT_FIELD] || null
 
 /** Human names of the severities. */
 export const severityName = (severity) =>
@@ -331,6 +420,7 @@ export function exposureTimeline(exposures = [], now = new Date(), {filtered = f
         key: row.key,
         branch: row.branch,
         validationStamp: row.validationStamp,
+        component: exposureComponent(row),
         showStamp: stamps.get(row.branch.id) > 1,
         counts: row.counts,
         firstNotCounting: row.firstNotCounting,

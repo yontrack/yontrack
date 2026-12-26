@@ -7,6 +7,7 @@ import net.nemerosa.ontrack.extension.findings.model.FindingObservation
 import net.nemerosa.ontrack.extension.findings.model.FindingSeverity
 import net.nemerosa.ontrack.extension.findings.model.FindingState
 import net.nemerosa.ontrack.extension.findings.query.BuildFindingFilter
+import net.nemerosa.ontrack.extension.findings.query.FindingComponentCriterion
 import net.nemerosa.ontrack.extension.findings.query.FindingFilter
 import net.nemerosa.ontrack.extension.findings.query.FindingQueryService
 import net.nemerosa.ontrack.extension.findings.query.FindingSort
@@ -49,6 +50,8 @@ class FindingsExportServiceImpl(
         val kept = findings.take(maxRows)
         val enrichment = enrichment(kept, date)
         val exposedFor = chunked(kept) { findingQueryService.getFindingsExposedFor(it, branch, date) }
+        // Components of all the observations of the findings
+        val components = chunked(kept) { findingQueryService.getFindingsComponents(it) }
         val rows = kept.map { finding ->
             val observation = enrichment.observations[finding.id]
             val acceptance = observation?.acceptance
@@ -65,6 +68,7 @@ class FindingsExportServiceImpl(
                 exposedForSeconds = exposedFor[finding.id]?.ongoingSeconds,
                 findingUri = findingUri(finding),
                 stateOnBranch = branchStates?.get(finding.id),
+                components = components[finding.id] ?: emptyList(),
             )
         }
         return FindingsExport(
@@ -86,6 +90,8 @@ class FindingsExportServiceImpl(
 
     override fun exportBuild(build: Build, filter: BuildFindingFilter): FindingsExport {
         securityService.checkProjectFunction(build, ProjectFindingsView::class.java)
+        // Rejecting a filter which cannot match, even for a build without any scan
+        FindingComponentCriterion.of(filter.component, filter.noComponent)
         val now = Time.now()
         val date = now.toLocalDate()
         val maxRows = this.maxRows
@@ -115,6 +121,8 @@ class FindingsExportServiceImpl(
                 stateOnBranch = buildFinding.stateOnBranch,
                 new = buildFinding.new,
                 stamps = buildFinding.observations.map { it.validationRun.validationStamp.name },
+                // Components of the scans of the build only
+                components = buildFinding.components,
             )
         }
         return FindingsExport(
@@ -225,6 +233,8 @@ class FindingsExportServiceImpl(
             filter.branch?.takeIf { it.isNotBlank() }?.let { "branch" to it },
             filter.scanner?.takeIf { it.isNotBlank() }?.let { "scanner" to it },
             filter.kind?.let { "kind" to it.name },
+            filter.component?.takeIf { it.isNotBlank() }?.let { "component" to it.trim() },
+            filter.noComponent?.takeIf { it }?.let { "noComponent" to "true" },
             sort.takeIf { it != FindingSort.DEFAULT }?.let { "sort" to it.name },
         )
 
@@ -234,6 +244,8 @@ class FindingsExportServiceImpl(
             filter.branch?.takeIf { it.isNotBlank() }?.let { FindingsExportCriterion("Branch", it) },
             filter.scanner?.takeIf { it.isNotBlank() }?.let { FindingsExportCriterion("Scanner", it) },
             filter.kind?.let { FindingsExportCriterion("Kind", kindName(it.name)) },
+            filter.component?.takeIf { it.isNotBlank() }?.let { FindingsExportCriterion("Component", it.trim()) },
+            filter.noComponent?.takeIf { it }?.let { FindingsExportCriterion("Component", NO_COMPONENT) },
             sort.takeIf { it == FindingSort.EXPOSED_FOR }?.let { FindingsExportCriterion("Sorted by", "Exposed for") },
         )
 
@@ -246,6 +258,8 @@ class FindingsExportServiceImpl(
             filter.scanner?.takeIf { it.isNotBlank() }?.let { "scanner" to it },
             filter.validationStamp?.takeIf { it.isNotBlank() }?.let { "validationStamp" to it },
             filter.newOnly?.takeIf { it }?.let { "newOnly" to "true" },
+            filter.component?.takeIf { it.isNotBlank() }?.let { "component" to it.trim() },
+            filter.noComponent?.takeIf { it }?.let { "noComponent" to "true" },
         )
 
         private fun buildCriteria(filter: BuildFindingFilter) = listOfNotNull(
@@ -254,7 +268,14 @@ class FindingsExportServiceImpl(
             filter.scanner?.takeIf { it.isNotBlank() }?.let { FindingsExportCriterion("Scanner", it) },
             filter.validationStamp?.takeIf { it.isNotBlank() }?.let { FindingsExportCriterion("Stamp", it) },
             filter.newOnly?.takeIf { it }?.let { FindingsExportCriterion("New only", "Yes") },
+            filter.component?.takeIf { it.isNotBlank() }?.let { FindingsExportCriterion("Component", it.trim()) },
+            filter.noComponent?.takeIf { it }?.let { FindingsExportCriterion("Component", NO_COMPONENT) },
         )
+
+        /**
+         * The value of the criterion on the components asking for none, as the page names it
+         */
+        private const val NO_COMPONENT = "No component"
 
         private fun kindName(name: String) = if (name == "DAST") name else humanName(name)
     }

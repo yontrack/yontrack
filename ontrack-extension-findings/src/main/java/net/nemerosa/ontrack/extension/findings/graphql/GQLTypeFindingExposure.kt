@@ -94,6 +94,15 @@ class GQLTypeFindingExposure(
                     .dataFetcher { env -> env.view.exposure.resolutionReason }
             }
             .field {
+                it.name(FindingExposureView::latestComponent.name)
+                    .description(
+                        "Component of the latest scan of the stamp on the branch which reported the finding. " +
+                                "Null when this scan was untagged, or when its observations were purged."
+                    )
+                    .type(GraphQLString)
+                    .dataFetcher { env -> env.view.latestComponent }
+            }
+            .field {
                 it.name("periods")
                     .description(
                         "Periods of the exposure, the oldest first: one per stretch from the first run which reported the finding " +

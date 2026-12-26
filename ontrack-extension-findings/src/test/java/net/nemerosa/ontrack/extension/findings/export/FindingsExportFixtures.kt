@@ -53,6 +53,7 @@ object FindingsExportFixtures {
         stateOnBranch: FindingState? = null,
         new: Boolean? = null,
         stamps: List<String> = emptyList(),
+        components: List<String> = emptyList(),
     ) = FindingsExportRow(
         finding = finding,
         severity = severity,
@@ -68,6 +69,7 @@ object FindingsExportFixtures {
         stateOnBranch = stateOnBranch,
         new = new,
         stamps = stamps,
+        components = components,
     )
 
     fun projectExport(

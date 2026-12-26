@@ -424,6 +424,11 @@ external id), issue (the tracker's), alert
 One sighting of a finding by one scan of one build.
 _Avoid_: occurrence, detection
 
+**Component**:
+The part of a project a scan covered, as named by the scanning job: an attribute
+of the scan, never of the identity of a finding. Most scans have none.
+_Avoid_: module, target (Trivy's), category (GitHub's), tool component (SARIF's)
+
 **Exposure**:
 A finding is exposed on a branch while the latest scan of the same stamp on that
 branch reports it.

@@ -12,6 +12,7 @@ import net.nemerosa.ontrack.extension.findings.model.FindingExposurePeriod
 import net.nemerosa.ontrack.extension.findings.model.FindingObservation
 import net.nemerosa.ontrack.extension.findings.model.FindingResolutionReason
 import net.nemerosa.ontrack.extension.findings.model.FindingState
+import net.nemerosa.ontrack.extension.findings.report.FindingComponents
 import net.nemerosa.ontrack.extension.findings.report.FindingsReportFormatException
 import net.nemerosa.ontrack.extension.findings.report.FindingsReportParser
 import net.nemerosa.ontrack.extension.findings.report.FindingsReportUnsupportedFormatException
@@ -57,7 +58,12 @@ class FindingsIngestionServiceImpl(
         if (parser.nativeFormat) {
             findingsLicense.checkNativeFormat(parser.format)
         }
-        val report = parser.parse(request.report, request.scanner, request.kind)
+        val parsed = parser.parse(request.report, request.scanner, request.kind, request.component)
+        // The component of the scan, the caller's before the report's, normalised whatever its channel
+        val report = parsed.copy(
+            component = FindingComponents.normalise(request.component, parser.format)
+                ?: FindingComponents.normalise(parsed.component, parser.format)
+        )
         checkSizes(request.format, report)
         // Validation run with the counts of the findings
         val today = Time.now.toLocalDate()
@@ -68,7 +74,7 @@ class FindingsIngestionServiceImpl(
                 validationStampName = request.validation,
                 description = request.description,
                 dataTypeId = FindingsValidationDataType::class.java.name,
-                data = FindingsConsolidation.counts(findings).copy(kind = report.kind),
+                data = FindingsConsolidation.counts(findings).copy(kind = report.kind, component = report.component),
                 signature = request.dateTime?.let { securityService.currentSignature.withTime(it) },
             )
         )
@@ -180,6 +186,7 @@ class FindingsIngestionServiceImpl(
                     installedVersion = consolidated.installedVersion,
                     fixedVersion = consolidated.fixedVersion,
                     acceptance = consolidated.acceptance,
+                    component = report.component,
                 )
             }
         )

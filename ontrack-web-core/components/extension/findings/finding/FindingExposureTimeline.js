@@ -24,6 +24,15 @@ const LABEL_MIN_ROOM = 3.5
 /** Space kept, in pixels, between the label of a period and the bar of the next one. */
 const LABEL_GAP = 6
 
+/**
+ * The second line of the name of a lane: its stamp, when its branch has several, and the component
+ * of its latest scan, when tagged — "trivy-image · component frontend".
+ */
+const laneDetails = (lane) =>
+    [lane.showStamp ? lane.validationStamp.name : null, lane.component ? `component ${lane.component}` : null]
+        .filter(Boolean)
+        .join(' · ')
+
 /** Shortest a build of a label gets, in pixels: a couple of characters and an ellipsis. */
 const LABEL_BUILD_MIN_WIDTH = 24
 /** Opacity of the bars of a branch outside the branch model: still read, but greyed. Its name keeps a readable contrast. */
@@ -239,11 +248,11 @@ export default function FindingExposureTimeline({exposures, filter, now = new Da
                                     </Link>
                                 </div>
                                 {
-                                    lane.showStamp &&
+                                    (lane.showStamp || lane.component) &&
                                     <div style={ellipsis}>
                                         <Typography.Text type="secondary" style={{fontSize: 12}}
-                                                         title={lane.validationStamp.name}>
-                                            {lane.validationStamp.name}
+                                                         title={laneDetails(lane)}>
+                                            {laneDetails(lane)}
                                         </Typography.Text>
                                     </div>
                                 }

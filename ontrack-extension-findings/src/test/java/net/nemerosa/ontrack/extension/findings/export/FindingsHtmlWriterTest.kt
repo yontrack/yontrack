@@ -125,7 +125,7 @@ class FindingsHtmlWriterTest {
     fun `Project table, with the columns of the page`() {
         val doc = doc(projectExport(row(exposedOn = listOf("main", "release/1.0"))))
         assertEquals(
-            listOf("Severity", "Finding", "Location", "Scanner", "Kind", "State", "Exposed on", "Exposed for", "Last seen"),
+            listOf("Severity", "Finding", "Location", "Components", "Scanner", "Kind", "State", "Exposed on", "Exposed for", "Last seen"),
             doc.headers(),
         )
         val cells = doc.select("table.findings tbody tr").single().select("td").map { it.text() }
@@ -134,6 +134,7 @@ class FindingsHtmlWriterTest {
                 "High",
                 "CVE-2026-0001 Remote code execution in lib",
                 "pkg:maven/org.example/lib",
+                "—",
                 "trivy",
                 "Dependencies",
                 "Open",
@@ -157,11 +158,12 @@ class FindingsHtmlWriterTest {
                     stamps = listOf("image-scan", "dependencies-scan"),
                     stateOnBranch = FindingState.ACCEPTED,
                     acceptance = FindingAcceptance("Not reachable", LocalDate.of(2027, 3, 31), "suppressions.yaml"),
+                    components = listOf("backend", "frontend"),
                 )
             )
         )
         assertEquals(
-            listOf("Severity", "Finding", "Location", "Installed / fixed", "Stamps", "Acceptance", "State on main"),
+            listOf("Severity", "Finding", "Location", "Components", "Installed / fixed", "Stamps", "Acceptance", "State on main"),
             doc.headers(),
         )
         assertEquals(
@@ -169,6 +171,7 @@ class FindingsHtmlWriterTest {
                 "High",
                 "CVE-2026-0001 New Remote code execution in lib",
                 "pkg:maven/org.example/lib",
+                "backend, frontend",
                 "1.0.0 → 1.0.1",
                 "image-scan, dependencies-scan",
                 "Accepted until 2027-03-31: Not reachable (suppressions.yaml)",

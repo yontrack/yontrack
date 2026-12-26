@@ -12,6 +12,7 @@ import {
     kindName,
 } from "@components/extension/findings/findingsModel";
 import FindingExposedFor from "@components/extension/findings/project/FindingExposedFor";
+import {FindingComponentsCell} from "@components/extension/findings/FindingCells";
 
 /**
  * One page of the findings of a project.
@@ -65,6 +66,11 @@ export default function ProjectFindingsTable({
             key: 'kind',
             title: 'Kind',
             render: (_, finding) => kindName(finding.kind),
+        },
+        {
+            key: 'components',
+            title: 'Components',
+            render: (_, finding) => <FindingComponentsCell components={finding.components}/>,
         },
         {
             key: 'state',

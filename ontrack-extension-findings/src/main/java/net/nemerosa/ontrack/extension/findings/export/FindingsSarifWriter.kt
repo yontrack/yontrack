@@ -28,7 +28,10 @@ import java.security.MessageDigest
  * - for a build, a new finding is `new`, the others `unchanged`; for a project, a resolved finding
  *   is `absent`.
  *
- * The Yontrack data of a run and of a result is in their `properties.yontrack`.
+ * The Yontrack data of a run and of a result is in their `properties.yontrack`. The components of
+ * the scans which observed a finding are in `result.properties.yontrack.components`, for
+ * information, only when there is one at least — never at the level of the run, an export spanning
+ * many scans: it is not the `run.properties.yontrack.component` the parser reads.
  */
 @Component
 class FindingsSarifWriter : FindingsExportWriter {
@@ -150,6 +153,10 @@ class FindingsSarifWriter : FindingsExportWriter {
         if (row.stamps.isNotEmpty()) {
             val stamps = yontrack.putArray("stamps")
             row.stamps.forEach { stamps.add(it) }
+        }
+        if (row.components.isNotEmpty()) {
+            val components = yontrack.putArray("components")
+            row.components.forEach { components.add(it) }
         }
         if (row.exposedOn.isNotEmpty()) {
             val exposedOn = yontrack.putArray("exposedOn")

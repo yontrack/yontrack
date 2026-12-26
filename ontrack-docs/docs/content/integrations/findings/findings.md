@@ -24,7 +24,12 @@ the validation run gets its status from the counts by severity, as a
 
 **Observation**
 :   One sighting of a finding by one scan of one build. The observation carries what the scan saw
-    at that time: the severity, the installed and fixed versions, the acceptance.
+    at that time: the severity, the installed and fixed versions, the acceptance, and the
+    [component](#component-of-a-scan) the scan covered, if any.
+
+**Component**
+:   The part of a project a scan covered — `frontend`, `backend`… — as named by the scanning job.
+    It is an attribute of the scan, never of the identity of a finding, and most scans have none.
 
 **Exposure**
 :   A finding is **exposed** on a branch while the latest scan of the same validation stamp on that
@@ -309,11 +314,41 @@ where the `report` variable is the content of the report, as JSON — not as a s
 
 * `scanner` and `kind` are optional here, and override those given by the report. The SARIF and
   Trivy formats cannot give the kind, which must then be passed.
+* `component` is optional, and overrides the one given by the report — see
+  [Component of a scan](#component-of-a-scan).
 * `description`, `runInfo` and `dateTime` (the time of the scan, now by default) are optional.
 * the caller needs to be allowed to validate builds of the project.
 
 A report which cannot be read, or needs a license the instance does not have, comes back in
 `errors`, listing up to 20 of its problems by field — never by value.
+
+### Component of a scan
+
+A project scanned in parts — a monorepo, an application and its front end — can say **which part**
+each scan covered, so that its findings can be [filtered](#reading-the-findings) and
+[exported](#exporting-findings) by component. The **component** is a free name, chosen by the
+scanning job: `frontend`, `backend`, `api`… There is no list of components to declare.
+
+A scan has at most one component, taken from, in this order:
+
+1. the `component` argument of `validateBuildWithFindings`;
+2. else the report: the top-level `component` of the [neutral format](#neutral-format), or the
+   `run.properties.yontrack.component` of a [SARIF](#sarif-21) file. A [Trivy](#trivy-json) report
+   has none: its `Target` is the scanned image or lockfile, not a part of your project;
+3. else none: the scan is **untagged**, which is not an error. Nothing changes for a project which
+   never sends a component.
+
+The component is trimmed, keeps its case, and has at most 100 characters; a blank one is the same as
+none.
+
+The component is **not** part of the identity of a finding, which stays its scanner, its external ID
+and its location: it is recorded on each [observation](#the-model). A job which starts sending a
+component, or changes it, keeps its findings — none is resolved and opened again — and the same CVE
+reported by the scans of two components is one finding, carrying both components. The scans of two
+components are usually two validation stamps, and the exposure of a finding is per branch and stamp
+anyway.
+
+A report covering several components is posted once per component: one scan, one component.
 
 ### Neutral format
 
@@ -349,6 +384,7 @@ service.
 |---------------------------------------|----------|--------------------------------------------------------------------|
 | `scanner`                             | (1)      | Name of the scanner                                                |
 | `kind`                                | (1)      | `IMAGE`, `CODE`, `SECRETS`, `DAST`, `DEPENDENCIES` or `OTHER`      |
+| `component`                           | No       | [Component](#component-of-a-scan) of the project the scan covered. The argument wins |
 | `findings`                            | Yes      | List of findings, possibly empty                                   |
 | `findings[].externalId`               | Yes      | ID given by the scanner: a CVE, a rule ID…                         |
 | `findings[].location`                 | Yes      | Where the finding is, possibly empty. See the conventions below    |
@@ -362,6 +398,8 @@ service.
 | `findings[].acceptance.statement`     | Yes      | Why the finding is accepted, possibly empty                        |
 | `findings[].acceptance.source`        | Yes      | Where the acceptance is recorded, for example a file of your repository |
 | `findings[].acceptance.expiresAt`     | No       | Date the acceptance expires, as `yyyy-MM-dd`                       |
+
+The component applies to the whole report: a finding has no component of its own.
 
 (1) Required either in the report or as an argument of the call. The argument wins. The CLI always
 passes `--kind`, which is mandatory there, and passes `--scanner` when given.
@@ -404,6 +442,29 @@ image, of a file system or of dependencies. It applies to all the runs of the fi
 | URL              | `helpUri` of the rule                                                                                       |
 | severity         | See [below](#sarif-severity)                                                                                |
 | acceptance       | See [below](#sarif-acceptance)                                                                              |
+
+The [component](#component-of-a-scan), when not given with the call, is read from the
+`yontrack.component` property of the runs:
+
+```json
+{
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": { "driver": { "name": "CodeQL" } },
+      "properties": {
+        "yontrack": { "component": "frontend" }
+      },
+      "results": []
+    }
+  ]
+}
+```
+
+All the runs giving one must give the same; when they disagree, the report is rejected, and the
+component must be passed with the call. The `run.automationDetails.id` is **not** read: GitHub code
+scanning reads everything before its last `/` as the _category_ of the analysis, a convention which
+also carries other things — CodeQL's `/language:java` — and is no name of a part of your project.
 
 Because the location has no line, several results of one rule in one file make **one** finding:
 moving code around does not open new findings.
@@ -458,7 +519,9 @@ none of them is `underReview` or `rejected`.
 misconfigurations and the licenses are ignored — Trivy's secret results carry the matched text.
 
 The `kind` must be given with the call, since the same report is written for an image, a file system
-or a repository. The scanner is `trivy`, unless given with the call.
+or a repository. The scanner is `trivy`, unless given with the call. The
+[component](#component-of-a-scan) can only be given with the call: `Results[].Target` is not read
+as one.
 
 | Finding           | Read from                                                                                 |
 |-------------------|-------------------------------------------------------------------------------------------|
@@ -612,7 +675,9 @@ In the UI:
     ![Security section of a project](findings-project-security.png)
 
 * the **findings page** of the project lists them, filtered by severity, state (open, accepted,
-  resolved), branch, scanner and kind. Its **Exposed for** column says how long each finding has
+  resolved), branch, scanner, kind and [component](#filtering-by-component). Its **Components**
+  column gives the components of the scans which observed each finding, `—` when none. Its
+  **Exposed for** column says how long each finding has
   been exposed:
     * for a finding still exposed, the duration of its longest ongoing period on one branch for one
       stamp — the figure the finding page gives per row — over the branches which count for the
@@ -647,7 +712,9 @@ In the UI:
       branch counting, and nothing set apart;
     * its **history**, the most recent first: its discovery, its exposure on other branches, its
       fixes and reopenings with their builds, the changes of its acceptance — accepted, withdrawn,
-      expired — and, between them, its observations, grouped, which expand into the scans.
+      expired — and, between them, its observations, grouped, which expand into the scans, each
+      with its component. The exposure per branch gives the component of the latest scan of each
+      branch and stamp.
 
     Below, a vulnerability fixed on `main` and still exposed on `release-2.3`:
 
@@ -661,8 +728,9 @@ In the UI:
     ![Findings command of a branch](findings-branch-command.png)
 
 * the **findings page of a build** lists the findings of the latest scan of each of its stamps, one
-  row per finding, with the new ones since the previous scans.
-* the page of a **validation run** lists the findings of this scan.
+  row per finding, with the new ones since the previous scans, and the components of these scans.
+* the page of a **validation run** lists the findings of this scan, and names its component:
+  `trivy · IMAGE · frontend`.
 * both findings pages [export](#exporting-findings) their filtered findings as SARIF, HTML or CSV.
 * the **search** finds a finding by its external ID: searching `CVE-2021-44228` lists the projects and
   branches where it is exposed or accepted, and leads to the finding page, or to the
@@ -675,6 +743,29 @@ In the UI:
 * the [security readings](../../scorecard/scorecard.md#security-readings) of the delivery scorecard
   read the scans and findings of a project: its security maturity, how long its `CRITICAL` and
   `HIGH` findings stay open, and how many are open past the targets of its estates.
+
+### Filtering by component
+
+On a project whose scans name [components](#component-of-a-scan), the findings page of the project
+and the findings page of a build have a **Component** filter, listing the components of the project
+and *No component*:
+
+* a component lists the findings observed at least once by a scan of this component — for a build,
+  by one of the scans of this build;
+* *No component* lists the findings never observed by a scan having a component — for a build, in
+  the scans of this build. A finding reported by an untagged scan and by a tagged one is not in it.
+
+The components of a finding are read from its observations, which go with their builds: once the
+builds of its tagged scans are purged, a finding no longer has their components, and a finding
+which only had those reads as having no component. The scans of a disabled branch do not count either.
+
+On a project which never sent a component, the filter is hidden. The
+[finding across projects](#finding-across-projects) page has no such filter: the names of the
+components are those of each project.
+
+In GraphQL, the `findings` of a project and of a build take `component` and `noComponent: true` in
+their filter — one or the other — and `Project.findingComponents` lists the components of the
+project.
 
 Everywhere a number of findings is given by severity, it is a tag in the colour of the severity —
 red for critical, orange for high, gold for medium, blue for low, grey for unknown — which names the
@@ -736,11 +827,15 @@ can [read back](#sarif-21):
 | `suppressions`                               | an accepted finding, its acceptance holding: `external`, `accepted`, its statement as `justification`, its expiry and source in its `properties` |
 | `baselineState`                              | for a build, `new` for a new finding, `unchanged` otherwise; for a project, `absent` for a resolved finding |
 | `properties.yontrack`                        | on a result: its page, state, versions, raw severity, stamps; on a run: the scope, the filters, when, by whom, and whether it is truncated |
+| `result.properties.yontrack.components`      | the components of the finding, as in the *Components* column of the page: of all its observations for a project, of the scans of the build for a build. An array, possibly empty |
 
 A finding is accepted, or resolved, in the project — or on the branch, when the findings page of a
 project is filtered on one, as its filter reads the state there; on the branch of the build, for a
 build. A finding open in the project is never suppressed, even when an acceptance holds for it on
 another branch.
+
+The components are on each result only: a project export spans many scans, so the export never
+writes a `run.properties.yontrack.component` which would tag the scans of a file read back.
 
 The message of a scanner is never in the export: Yontrack does not store it, since that is where a
 secret scanner puts the secret.
@@ -750,21 +845,27 @@ secret scanner puts the secret.
 The HTML report is a single file, which opens without Yontrack: the scope, when and by whom it was
 generated, the filters, the counts by severity and state — on the branch of the build, or of the
 filter of a project — and the table of the findings with the
-columns of the page. It holds no script and loads nothing — no font, no image — and its links go to
+columns of the page, *Components* included, `—` for a finding without any. It holds no script and loads nothing — no font, no image — and its links go to
 `http` and `https` addresses only.
 
 It is laid out to print: A4 landscape, the header of the table on every page, no finding cut across
 two pages, and the scope and the page number at the bottom. *Print → Save as PDF* in the browser
 gives the PDF of the findings.
 
+#### CSV
+
+The CSV file has one row per finding. Its `components` column gives the components of the finding,
+sorted and joined with `; ` — `backend; frontend` —, empty when it has none.
+
 #### From a pipeline
 
 The exports are REST end points, with the parameters of the query of the pages:
 
 * `GET /rest/extension/findings/project/<id>/export?format=sarif|html|csv`, with `severity`,
-  `state`, `branch`, `scanner`, `kind` and `sort` (`DEFAULT` or `EXPOSED_FOR`);
+  `state`, `branch`, `scanner`, `kind`, `component` or `noComponent=true`, and `sort` (`DEFAULT` or
+  `EXPOSED_FOR`);
 * `GET /rest/extension/findings/build/<id>/export?format=sarif|html|csv`, with `severity`, `kind`,
-  `scanner`, `validationStamp` and `newOnly`.
+  `scanner`, `validationStamp`, `newOnly`, and `component` or `noComponent=true`.
 
 Authenticated with a [token](../../security/tokens.md) — for example, the SARIF file of the new
 findings of a build:

@@ -16,6 +16,7 @@ import {
     findingsFilterToQuery,
     findingsSortFromQuery,
     findingsSortToQuery,
+    updateFindingsFilter,
 } from "@components/extension/findings/findingsModel";
 import ProjectFindingsFilter from "@components/extension/findings/project/ProjectFindingsFilter";
 import ProjectFindingsTable from "@components/extension/findings/project/ProjectFindingsTable";
@@ -25,7 +26,7 @@ const DEFAULT_PAGE_SIZE = 20
 
 /**
  * The findings page of a project: its findings in a table, filtered by severity, state, branch,
- * scanner and kind, and sorted by default or by exposure.
+ * scanner, kind and component, and sorted by default or by exposure.
  *
  * The filter and the sort live in the query of the URL — see `projectFindingsUri` — so that the
  * Security section of the project page can link to any of its counts, and a filtered list can be
@@ -54,6 +55,7 @@ export default function ProjectFindingsView({id}) {
                         action
                         authorized
                     }
+                    findingComponents
                     findingsSummary {
                         scanners
                         branches {
@@ -93,6 +95,7 @@ export default function ProjectFindingsView({id}) {
                             lastSeen
                             maxSeverity
                             state
+                            components
                             exposures {
                                 branch {
                                     id
@@ -138,7 +141,7 @@ export default function ProjectFindingsView({id}) {
         )
     }
 
-    const onFilterChange = (field, value) => replaceQuery({...filter, [field]: value}, sort)
+    const onFilterChange = (field, value) => replaceQuery(updateFindingsFilter(filter, field, value), sort)
 
     const onSortChange = (newSort) => replaceQuery(filter, newSort)
 
@@ -150,6 +153,7 @@ export default function ProjectFindingsView({id}) {
         .map(it => it.branch.name)
         .sort((a, b) => a.localeCompare(b))
     const scanners = project?.findingsSummary?.scanners ?? []
+    const components = project?.findingComponents ?? []
     const allowed = !project || isAuthorized(project, 'findings', 'view')
 
     return (
@@ -181,6 +185,7 @@ export default function ProjectFindingsView({id}) {
                                     filter={filter}
                                     branches={branches}
                                     scanners={scanners}
+                                    components={components}
                                     onChange={onFilterChange}
                                 />
                                 <FindingsExportButton

@@ -5,20 +5,24 @@ import {
     kindName,
     severityName,
 } from "@components/extension/findings/findingsModel";
-import {FilterSelect} from "@components/extension/findings/project/ProjectFindingsFilter";
+import {
+    ComponentFilterSelect,
+    FilterSelect,
+} from "@components/extension/findings/project/ProjectFindingsFilter";
 
 /**
- * The filter of the findings of a build: severity, kind, scanner, stamp and *New only*.
+ * The filter of the findings of a build: severity, kind, scanner, stamp, component and *New only*.
  *
- * The scanners to choose from are the ones the findings of the project know of, the stamps the
- * `security-findings` stamps which scanned the build.
+ * The scanners and the components to choose from are the ones the findings of the project know
+ * of, the stamps the `security-findings` stamps which scanned the build.
  *
  * @param filter `BuildFindingFilter`
  * @param scanners Names of the scanners
  * @param stamps Names of the stamps
+ * @param components `Project.findingComponents`, the select being hidden when there are none
  * @param onChange Called with the field and its new value
  */
-export default function BuildFindingsFilter({filter, scanners = [], stamps = [], onChange}) {
+export default function BuildFindingsFilter({filter, scanners = [], stamps = [], components = [], onChange}) {
     return (
         <Space wrap size={16} data-testid="findings-filter">
             <FilterSelect
@@ -49,6 +53,7 @@ export default function BuildFindingsFilter({filter, scanners = [], stamps = [],
                 options={stamps.map(it => ({value: it, label: it}))}
                 onChange={onChange}
             />
+            <ComponentFilterSelect filter={filter} components={components} onChange={onChange}/>
             <Form.Item style={{marginBottom: 0}}>
                 <Checkbox
                     data-testid="findings-filter-newOnly"

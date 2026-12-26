@@ -3,10 +3,13 @@
  * texts of its *Findings* card.
  */
 
-import {FINDING_KINDS, FINDING_SEVERITIES} from "@components/extension/findings/findingsModel";
+import {exclusiveComponent, FINDING_KINDS, FINDING_SEVERITIES} from "@components/extension/findings/findingsModel";
 
 /** The criteria of the filter of the findings of a build, in the order of the URL. */
-export const BUILD_FINDINGS_FILTER_FIELDS = ['severity', 'kind', 'scanner', 'validationStamp', 'newOnly']
+export const BUILD_FINDINGS_FILTER_FIELDS = ['severity', 'kind', 'scanner', 'validationStamp', 'component', 'noComponent', 'newOnly']
+
+/** The criteria of the filter which apply only when they read `true`. */
+const BOOLEAN_FIELDS = ['noComponent', 'newOnly']
 
 /** Number of new findings the *Findings* card of the build page lists. */
 export const BUILD_FINDINGS_CARD_NEW_SIZE = 5
@@ -24,8 +27,8 @@ const single = (value) => Array.isArray(value) ? value[0] : value
  * The filter of the findings of a build (`BuildFindingFilter`) from the query of the URL.
  *
  * A criterion which is absent, blank, or not one of the values of its enumeration is left out, so
- * that a hand-edited URL can never send the server a filter it would refuse. `newOnly` applies only
- * when it reads `true`.
+ * that a hand-edited URL can never send the server a filter it would refuse. `newOnly` and
+ * `noComponent` apply only when they read `true`, `noComponent` leaving `component` out.
  *
  * @param {object} query The query of the router
  * @returns {object} The filter, with only the criteria which apply
@@ -34,9 +37,9 @@ export function buildFindingsFilterFromQuery(query = {}) {
     const filter = {}
     BUILD_FINDINGS_FILTER_FIELDS.forEach(field => {
         const value = single(query?.[field])
-        if (field === 'newOnly') {
+        if (BOOLEAN_FIELDS.includes(field)) {
             if (value === true || value === 'true') {
-                filter.newOnly = true
+                filter[field] = true
             }
         } else if (typeof value === 'string' && value.trim() !== '') {
             const allowed = enumOf(field)
@@ -45,20 +48,20 @@ export function buildFindingsFilterFromQuery(query = {}) {
             }
         }
     })
-    return filter
+    return exclusiveComponent(filter)
 }
 
 /**
  * The query of the URL from a filter of the findings of a build: the criteria which apply only,
- * `newOnly` as `true` when set and left out otherwise.
+ * `newOnly` and `noComponent` as `true` when set and left out otherwise.
  */
 export function buildFindingsFilterToQuery(filter = {}) {
     const query = {}
     BUILD_FINDINGS_FILTER_FIELDS.forEach(field => {
         const value = filter?.[field]
-        if (field === 'newOnly') {
+        if (BOOLEAN_FIELDS.includes(field)) {
             if (value === true) {
-                query.newOnly = 'true'
+                query[field] = 'true'
             }
         } else if (value !== undefined && value !== null && value !== '') {
             query[field] = value

@@ -74,6 +74,16 @@ describe('FindingsValidationDataType run data, card', () => {
         expect(screen.getByText('Image scan · 46 findings')).toBeInTheDocument()
     })
 
+    it('names the component of the scan in the title, when tagged', () => {
+        render(<FindingsValidationDataType
+            size="card"
+            levels={{CRITICAL: 1, HIGH: 1, MEDIUM: 0, LOW: 0}}
+            kind="IMAGE"
+            component="frontend"
+        />)
+        expect(screen.getByText('Image scan · frontend · 2 findings')).toBeInTheDocument()
+    })
+
     it('titles a scan of unknown kind as a security scan', () => {
         render(<FindingsValidationDataType size="card" levels={{CRITICAL: 1, HIGH: 0, MEDIUM: 0, LOW: 0}}/>)
         expect(screen.getByText('Security scan · 1 finding')).toBeInTheDocument()

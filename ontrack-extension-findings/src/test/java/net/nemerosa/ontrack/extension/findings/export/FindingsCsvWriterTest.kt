@@ -28,7 +28,7 @@ class FindingsCsvWriterTest {
     fun `Project export columns`() {
         val text = writer.writeToString(projectExport(row()))
         assertEquals(
-            "project,scanner,externalId,title,url,severity,kind,location,state,exposedOn,firstSeen,lastSeen," +
+            "project,scanner,externalId,title,url,severity,kind,location,components,state,exposedOn,firstSeen,lastSeen," +
                     "acceptanceStatement,acceptanceExpiresAt,acceptanceSource,findingUri",
             text.lineSequence().first().replace("\"", ""),
         )
@@ -42,6 +42,7 @@ class FindingsCsvWriterTest {
                 row(
                     exposedOn = listOf("main", "release/1.0"),
                     acceptance = FindingAcceptance("Not reachable, \"really\"", LocalDate.of(2027, 3, 31), "suppressions.yaml"),
+                    components = listOf("backend", "frontend"),
                 )
             )
         ).single()
@@ -55,6 +56,7 @@ class FindingsCsvWriterTest {
                 "severity" to "HIGH",
                 "kind" to "DEPENDENCIES",
                 "location" to "pkg:maven/org.example/lib",
+                "components" to "backend; frontend",
                 "state" to "ACCEPTED",
                 "exposedOn" to "main;release/1.0",
                 "firstSeen" to "2026-12-16T10:30:00Z",
@@ -82,7 +84,7 @@ class FindingsCsvWriterTest {
         ).single()
         assertEquals(
             listOf(
-                "project", "branch", "build", "scanner", "externalId", "title", "url", "severity", "kind", "location",
+                "project", "branch", "build", "scanner", "externalId", "title", "url", "severity", "kind", "location", "components",
                 "installedVersion", "fixedVersion", "new", "stamps", "stateOnBranch", "state", "exposedOn",
                 "firstSeen", "lastSeen", "acceptanceStatement", "acceptanceExpiresAt", "acceptanceSource", "findingUri",
             ),
@@ -96,6 +98,13 @@ class FindingsCsvWriterTest {
         assertEquals("true", line["new"])
         assertEquals("image-scan;dependencies-scan", line["stamps"])
         assertEquals("OPEN", line["stateOnBranch"])
+        assertEquals("", line["components"])
+    }
+
+    @Test
+    fun `Build export components`() {
+        val line = lines(buildExport(row(components = listOf("frontend")))).single()
+        assertEquals("frontend", line["components"])
     }
 
     @Test

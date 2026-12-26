@@ -58,6 +58,8 @@ class FindingsExportController(
         @RequestParam(required = false) branch: String?,
         @RequestParam(required = false) scanner: String?,
         @RequestParam(required = false) kind: FindingKind?,
+        @RequestParam(required = false) component: String? = null,
+        @RequestParam(required = false) noComponent: Boolean? = null,
         @RequestParam(required = false) sort: FindingSort?,
     ): ResponseEntity<ByteArray> {
         val exportFormat = FindingsExportFormat.parse(format)
@@ -70,6 +72,8 @@ class FindingsExportController(
                 branch = branch?.takeIf { it.isNotBlank() },
                 scanner = scanner?.takeIf { it.isNotBlank() },
                 kind = kind,
+                component = component?.takeIf { it.isNotBlank() },
+                noComponent = noComponent?.takeIf { it },
             ),
             sort = sort ?: FindingSort.DEFAULT,
         )
@@ -91,6 +95,8 @@ class FindingsExportController(
         @RequestParam(required = false) scanner: String?,
         @RequestParam(required = false) validationStamp: String?,
         @RequestParam(required = false) newOnly: Boolean?,
+        @RequestParam(required = false) component: String? = null,
+        @RequestParam(required = false) noComponent: Boolean? = null,
     ): ResponseEntity<ByteArray> {
         val exportFormat = FindingsExportFormat.parse(format)
         val build = structureService.getBuild(ID.of(buildId))
@@ -102,6 +108,8 @@ class FindingsExportController(
                 scanner = scanner?.takeIf { it.isNotBlank() },
                 validationStamp = validationStamp?.takeIf { it.isNotBlank() },
                 newOnly = newOnly?.takeIf { it },
+                component = component?.takeIf { it.isNotBlank() },
+                noComponent = noComponent?.takeIf { it },
             ),
         )
         return send(export, exportFormat)

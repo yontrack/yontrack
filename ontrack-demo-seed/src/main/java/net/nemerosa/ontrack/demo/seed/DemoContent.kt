@@ -231,6 +231,15 @@ object DemoContent {
     const val SECURITY_IMAGE = "SECURITY.IMAGE"
 
     /**
+     * Component of the dependency scans of [SECURITY] (#2302): the part of the project they cover, as
+     * the scanning job names it. With [SECURITY_FRONTEND], the only components of the demo.
+     */
+    const val SECURITY_BACKEND = "backend"
+
+    /** Component of the image scans of [SECURITY] (#2302), beside [SECURITY_BACKEND]. */
+    const val SECURITY_FRONTEND = "frontend"
+
+    /**
      * The HIGH of the demo: reported by a few builds of [MAIN] then fixed there, and still exposed
      * on [SECURITY_RELEASE]. The CVE the search finds.
      */
@@ -1803,6 +1812,12 @@ object DemoContent {
      * scan does, under the same acceptance: its state is unchanged, and the findings of a build list it
      * once, reported by both stamps (#2299).
      *
+     * The project is the one of the demo whose scans name a component (#2302): the dependency scan
+     * covers the `backend`, the image scan the `frontend` - the billing front end, whose image ships
+     * the same libraries -, on separate stamps, so that [snakeYamlConstructor] carries both
+     * components. The code scan stays untagged, so that "No component" lists the CodeQL findings.
+     * Every other project of the demo is untagged, and its findings pages show no component filter.
+     *
      * @param highFixed Whether the build carries the fix of [CVE_FIXED_ON_MAIN]
      * @param alsoReports Findings the dependency scan of this build reports besides the usual ones
      * @param imageScan Whether the build has its container image scanned as well
@@ -1818,6 +1833,7 @@ object DemoContent {
                 springWebMvcPath.takeUnless { highFixed },
                 commonsIoXmlStreamReader,
             ) + alsoReports,
+            component = SECURITY_BACKEND,
         ),
         ScanSpec(
             validationStamp = SECURITY_CODE,
@@ -1832,6 +1848,7 @@ object DemoContent {
             kind = ScanKind.IMAGE,
             scanner = "trivy",
             findings = listOf(snakeYamlConstructor),
+            component = SECURITY_FRONTEND,
         ).takeIf { imageScan },
     )
 

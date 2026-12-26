@@ -91,6 +91,15 @@ class GQLTypeBuildFinding(
                     .dataFetcher { env -> env.row.new }
             }
             .field {
+                it.name(BuildFinding::components.name)
+                    .description(
+                        "Components of the scans of the build which reported the finding, distinct and sorted. " +
+                                "Empty when these scans were all untagged."
+                    )
+                    .type(listType(GraphQLString))
+                    .dataFetcher { env -> env.row.components }
+            }
+            .field {
                 it.name(BuildFinding::observations.name)
                     .description(
                         "Observations of the finding in the build, one per reporting stamp (its latest run), " +

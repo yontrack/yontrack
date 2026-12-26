@@ -290,6 +290,96 @@ class SarifFindingsReportParserTest {
     }
 
     // ---------------------------------------------------------------------------------------------
+    // Component
+    // ---------------------------------------------------------------------------------------------
+
+    private fun taggedRun(component: String?, vararg results: String): String {
+        val properties = component?.let { """, "properties": {"yontrack": {"component": "$it"}}""" } ?: ""
+        return """{"tool": {"driver": {"name": "Tool", "rules": []}}, "results": [${results.joinToString(",")}]$properties}"""
+    }
+
+    @Test
+    fun `No component without the run property`() {
+        val report = parser.parse(sarif(run(result("A"))), scanner = null, kind = FindingKind.CODE)
+        assertNull(report.component)
+    }
+
+    @Test
+    fun `The component is read from the yontrack properties of the run`() {
+        val report = parser.parse(sarif(taggedRun("frontend", result("A"))), scanner = null, kind = FindingKind.CODE)
+        assertEquals("frontend", report.component)
+    }
+
+    @Test
+    fun `Runs giving the same component, or none, give it`() {
+        val report = parser.parse(
+            sarif(
+                taggedRun("frontend", result("A")),
+                taggedRun(null, result("B")),
+                taggedRun("frontend", result("C")),
+                taggedRun("  ", result("D")),
+            ),
+            scanner = null,
+            kind = FindingKind.CODE,
+        )
+        assertEquals("frontend", report.component)
+        assertEquals(listOf("A", "B", "C", "D"), report.findings.map { it.externalId })
+    }
+
+    @Test
+    fun `Runs giving different components need the component from the caller`() {
+        val report = sarif(taggedRun("frontend", result("A")), taggedRun("backend", result("B")))
+        val ex = assertThrows<FindingsReportFormatException> {
+            parser.parse(report, scanner = null, kind = FindingKind.CODE)
+        }
+        assertEquals(
+            "Invalid findings report (format `sarif`): the runs give different `runs[].properties.yontrack.component`: `component` is required as an argument",
+            ex.message
+        )
+        assertEquals("api", parser.parse(report, scanner = null, kind = FindingKind.CODE, component = "api").component)
+    }
+
+    @Test
+    fun `The component given by the caller takes precedence over the run property`() {
+        val report = parser.parse(
+            sarif(taggedRun("frontend", result("A"))),
+            scanner = null,
+            kind = FindingKind.CODE,
+            component = "backend",
+        )
+        assertEquals("backend", report.component)
+    }
+
+    @Test
+    fun `A blank component from the caller is no component`() {
+        val report = parser.parse(
+            sarif(taggedRun("frontend", result("A"))),
+            scanner = null,
+            kind = FindingKind.CODE,
+            component = " ",
+        )
+        assertEquals("frontend", report.component)
+    }
+
+    @Test
+    fun `A component which is not a string is rejected`() {
+        val report = """{"version": "2.1.0", "runs": [{"tool": {"driver": {"name": "Tool"}}, "results": [], "properties": {"yontrack": {"component": 12}}}]}""".parseAsJson()
+        val ex = assertThrows<FindingsReportFormatException> {
+            parser.parse(report, scanner = null, kind = FindingKind.CODE)
+        }
+        assertEquals(
+            "Invalid findings report (format `sarif`): `runs[0].properties.yontrack.component`: must be a string",
+            ex.message
+        )
+    }
+
+    @Test
+    fun `The GitHub category is not read as a component`() {
+        val report = """{"version": "2.1.0", "runs": [{"tool": {"driver": {"name": "Tool"}}, "automationDetails": {"id": "frontend/run-1"}, "results": []}]}""".parseAsJson()
+        assertNull(parser.parse(report, scanner = null, kind = FindingKind.CODE).component)
+    }
+
+    // ---------------------------------------------------------------------------------------------
     // Rule, location, title, URL
     // ---------------------------------------------------------------------------------------------
 

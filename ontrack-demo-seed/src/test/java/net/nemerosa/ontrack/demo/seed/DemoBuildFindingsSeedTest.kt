@@ -7,7 +7,7 @@ import kotlin.test.assertTrue
 /**
  * The findings of a build (#2299): two consecutive builds of [DemoContent.MAIN] of
  * [DemoContent.SECURITY] scanned by two `security-findings` stamps sharing one finding, the later
- * build introducing a new one.
+ * build introducing a new one. The two stamps name two components (#2302), `backend` and `frontend`.
  */
 class DemoBuildFindingsSeedTest {
 
@@ -38,6 +38,16 @@ class DemoBuildFindingsSeedTest {
         val build = build("313")
         val shared = build.keys(DemoContent.SECURITY_DEPENDENCIES) intersect build.keys(DemoContent.SECURITY_IMAGE)
         assertEquals(setOf(DemoContent.CVE_ACCEPTED), shared.map { it.second }.toSet())
+    }
+
+    @Test
+    fun `the finding shared by the dependency and the image scans of build 313 is seen by two components`() {
+        val build = build("313")
+        val components = build.scans
+            .filter { scan -> scan.findings.any { it.externalId == DemoContent.CVE_ACCEPTED } }
+            .map { it.component }
+            .toSet()
+        assertEquals(setOf(DemoContent.SECURITY_BACKEND, DemoContent.SECURITY_FRONTEND), components)
     }
 
     @Test

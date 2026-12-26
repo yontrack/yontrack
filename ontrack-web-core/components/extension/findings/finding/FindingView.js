@@ -19,7 +19,7 @@ import FindingHistory from "@components/extension/findings/finding/FindingHistor
 import ScorecardRemediationLink from "@components/extension/findings/finding/ScorecardRemediationLink";
 import FindingBoundaryFilter from "@components/extension/findings/finding/FindingBoundaryFilter";
 import useBoundaryFilterSelection from "@components/extension/findings/finding/useBoundaryFilterSelection";
-import {withBoundaries} from "@components/extension/findings/findingsModel";
+import {EXPOSURE_COMPONENT_FIELD, withBoundaries} from "@components/extension/findings/findingsModel";
 
 const gqlFinding = gql`
     query Finding($id: Int!) {
@@ -62,6 +62,7 @@ const gqlFinding = gql`
                     name
                 }
                 counts
+                ${EXPOSURE_COMPONENT_FIELD}
                 state
                 since
                 accepted

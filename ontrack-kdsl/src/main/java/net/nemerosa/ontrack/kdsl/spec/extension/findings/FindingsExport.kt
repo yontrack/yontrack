@@ -27,6 +27,8 @@ enum class FindingsExportFormat(val id: String) {
  * @param branch Name of a branch the finding has been exposed on, resolved or not
  * @param scanner Name of the scanner which reported the finding
  * @param kind Kind of scan which reported the finding
+ * @param component Component of a scan which observed the finding at least once
+ * @param noComponent Only the findings never observed by a scan tagged with a component
  * @param sortByExposure Sorted by how long the findings have been exposed, rather than by severity
  * @return Content of the file
  */
@@ -37,6 +39,8 @@ fun Project.findingsExport(
     branch: String? = null,
     scanner: String? = null,
     kind: FindingKind? = null,
+    component: String? = null,
+    noComponent: Boolean = false,
     sortByExposure: Boolean = false,
 ): ByteArray =
     connector.get(
@@ -48,6 +52,8 @@ fun Project.findingsExport(
             branch?.let { "branch" to it },
             scanner?.let { "scanner" to it },
             kind?.let { "kind" to it.rawValue },
+            component?.let { "component" to it },
+            "noComponent".takeIf { noComponent }?.let { it to "true" },
             "sort".takeIf { sortByExposure }?.let { it to "EXPOSED_FOR" },
         ).toMap(),
         headers = mapOf("Accept" to "*/*"),
@@ -63,6 +69,8 @@ fun Project.findingsExport(
  * @param scanner Name of the scanner which reported the finding
  * @param validationStamp Name of a stamp which reported the finding in the build
  * @param newOnly Only the findings new in the build
+ * @param component Component of a scan of the build which reported the finding
+ * @param noComponent Only the findings no scan of the build tagged with a component reported
  * @return Content of the file
  */
 fun Build.findingsExport(
@@ -72,6 +80,8 @@ fun Build.findingsExport(
     scanner: String? = null,
     validationStamp: String? = null,
     newOnly: Boolean = false,
+    component: String? = null,
+    noComponent: Boolean = false,
 ): ByteArray =
     connector.get(
         path = "/rest/extension/findings/build/$id/export",
@@ -82,6 +92,8 @@ fun Build.findingsExport(
             scanner?.let { "scanner" to it },
             validationStamp?.let { "validationStamp" to it },
             "newOnly".takeIf { newOnly }?.let { it to "true" },
+            component?.let { "component" to it },
+            "noComponent".takeIf { noComponent }?.let { it to "true" },
         ).toMap(),
         headers = mapOf("Accept" to "*/*"),
     ).body.asBytes()

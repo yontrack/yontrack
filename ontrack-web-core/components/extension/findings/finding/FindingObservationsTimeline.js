@@ -45,6 +45,7 @@ const gqlFindingObservations = gql`
                     rawSeverity
                     installedVersion
                     fixedVersion
+                    component
                     acceptance {
                         effective
                         statement
@@ -91,6 +92,10 @@ function Observation({observation}) {
                 {' '}on <Link href={branchUri(build.branch)}>{build.branch.name}</Link>,
                 {' '}<Link href={validationRunUri(validationRun)}>run #{validationRun.runOrder}</Link>
                 {' '}of <Link href={validationStampUri(validationStamp)}>{validationStamp.name}</Link>
+                {
+                    observation.component &&
+                    <>, component <Typography.Text code data-testid="finding-observation-component">{observation.component}</Typography.Text></>
+                }
             </Typography.Text>
             {
                 installedVersion &&

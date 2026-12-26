@@ -42,6 +42,8 @@ data class BuildFindingsSummary(
  * @property stateOnBranch State of the finding on the branch of the build
  * @property new Whether the finding is new in this build
  * @property validationStamps Names of the stamps which reported the finding, ordered by name
+ * @property components Components of the scans of the build which reported the finding, sorted.
+ * Empty when none of them was tagged with a component.
  */
 data class BuildFinding(
     val finding: Finding,
@@ -52,6 +54,7 @@ data class BuildFinding(
     val stateOnBranch: FindingState?,
     val new: Boolean,
     val validationStamps: List<String>,
+    val components: List<String>,
 )
 
 /**
@@ -95,6 +98,9 @@ val Build.findingsSummary: BuildFindingsSummary?
  * @param scanner Name of the scanner which reported the finding
  * @param validationStamp Name of a stamp which reported the finding in the build
  * @param newOnly Only the findings new in the build
+ * @param component Component of a scan of the build which reported the finding
+ * @param noComponent Only the findings no scan of the build tagged with a component reported. Not
+ * together with [component].
  * @param offset Offset of the page
  * @param size Size of the page
  */
@@ -104,6 +110,8 @@ fun Build.findings(
     scanner: String? = null,
     validationStamp: String? = null,
     newOnly: Boolean? = null,
+    component: String? = null,
+    noComponent: Boolean? = null,
     offset: Int = 0,
     size: Int = 20,
 ): BuildFindingPage {
@@ -117,6 +125,8 @@ fun Build.findings(
                     scanner = Optional.presentIfNotNull(scanner),
                     validationStamp = Optional.presentIfNotNull(validationStamp),
                     newOnly = Optional.presentIfNotNull(newOnly),
+                    component = Optional.presentIfNotNull(component),
+                    noComponent = Optional.presentIfNotNull(noComponent),
                 )
             ),
             offset = Optional.present(offset),
@@ -135,6 +145,7 @@ fun Build.findings(
                 stateOnBranch = item.stateOnBranch,
                 new = item.new,
                 validationStamps = item.observations.mapNotNull { it.validationRun.validationStamp.name },
+                components = item.components,
             )
         } ?: emptyList(),
     )

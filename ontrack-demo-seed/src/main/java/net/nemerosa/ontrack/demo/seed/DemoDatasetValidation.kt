@@ -470,6 +470,10 @@ fun DemoDataset.validate() {
                     } else if (scan.validationStamp !in findingsStamps) {
                         problems += "$where is posted on a stamp which is not a security-findings one."
                     }
+                    // The server takes a blank component as none, and refuses one over 100 characters
+                    if (scan.component != null && (scan.component.isBlank() || scan.component.trim().length > 100)) {
+                        problems += "$where declares a component which is blank or longer than 100 characters."
+                    }
                     scan.findings.forEach { finding ->
                         if (finding.externalId.isBlank() || finding.title.isBlank()) {
                             problems += "$where reports a finding without an external ID or a title."

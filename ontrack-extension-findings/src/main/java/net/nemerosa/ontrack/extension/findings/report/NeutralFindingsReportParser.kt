@@ -24,9 +24,9 @@ class NeutralFindingsReportParser : FindingsReportParser {
      */
     override val nativeFormat: Boolean = false
 
-    override fun parse(report: JsonNode, scanner: String?, kind: FindingKind?): ParsedFindingsReport {
+    override fun parse(report: JsonNode, scanner: String?, kind: FindingKind?, component: String?): ParsedFindingsReport {
         val reader = Reader()
-        val parsed = reader.readReport(report, scanner, kind)
+        val parsed = reader.readReport(report, scanner, kind, component)
         if (reader.errors.isNotEmpty() || parsed == null) {
             throw FindingsReportFormatException(FORMAT, reader.errors)
         }
@@ -37,7 +37,7 @@ class NeutralFindingsReportParser : FindingsReportParser {
 
         val errors = mutableListOf<String>()
 
-        fun readReport(node: JsonNode, scanner: String?, kind: FindingKind?): ParsedFindingsReport? {
+        fun readReport(node: JsonNode, scanner: String?, kind: FindingKind?, component: String?): ParsedFindingsReport? {
             if (!node.isObject) {
                 errors += "the report must be a JSON object"
                 return null
@@ -56,6 +56,10 @@ class NeutralFindingsReportParser : FindingsReportParser {
                 errors += "`kind` is required, in the report or as an argument"
             }
 
+            // Optional, at the level of the report only - never per entry
+            val reportComponent = optionalString(node, "", FindingsReport::component.name)
+            val actualComponent = component?.takeIf { it.isNotBlank() } ?: reportComponent
+
             val findings = readFindings(node)
 
             return if (actualScanner != null && actualKind != null && findings != null) {
@@ -63,6 +67,7 @@ class NeutralFindingsReportParser : FindingsReportParser {
                     scanner = actualScanner,
                     kind = actualKind,
                     findings = findings,
+                    component = actualComponent,
                 )
             } else {
                 null
@@ -241,6 +246,7 @@ class NeutralFindingsReportParser : FindingsReportParser {
         private val ROOT_FIELDS = setOf(
             FindingsReport::scanner.name,
             FindingsReport::kind.name,
+            FindingsReport::component.name,
             FindingsReport::findings.name,
         )
 

@@ -164,6 +164,63 @@ class NeutralFindingsReportParserTest {
     }
 
     @Test
+    fun `No component when the report gives none`() {
+        val report = parser.parse("""{"scanner": "zap", "kind": "DAST", "findings": []}""".parseAsJson(), null, null)
+        assertNull(report.component)
+    }
+
+    @Test
+    fun `The component of the report`() {
+        val report = parser.parse(
+            """{"scanner": "zap", "kind": "DAST", "component": "frontend", "findings": []}""".parseAsJson(),
+            null,
+            null,
+        )
+        assertEquals("frontend", report.component)
+    }
+
+    @Test
+    fun `The component of the caller takes precedence over the report's`() {
+        val report = parser.parse(
+            """{"scanner": "zap", "kind": "DAST", "component": "frontend", "findings": []}""".parseAsJson(),
+            scanner = null,
+            kind = null,
+            component = "backend",
+        )
+        assertEquals("backend", report.component)
+    }
+
+    @Test
+    fun `A component which is not a string is rejected`() {
+        assertErrors(
+            """{"scanner": "zap", "kind": "DAST", "component": 1, "findings": []}""",
+            "`component`: must be a string",
+        )
+    }
+
+    @Test
+    fun `A component in a finding is rejected as an unknown field`() {
+        assertErrors(
+            """
+                {
+                  "scanner": "trivy",
+                  "kind": "IMAGE",
+                  "findings": [
+                    {
+                      "externalId": "CVE-1",
+                      "location": "pkg:npm/x",
+                      "severity": "HIGH",
+                      "title": "X",
+                      "component": "frontend"
+                    }
+                  ]
+                }
+            """,
+            "`findings[0].component`: unknown field",
+        )
+    }
+
+    @Test
     fun `A scanner is required`() {
         assertErrors(
             """{"kind": "DAST", "findings": []}""",

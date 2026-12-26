@@ -67,6 +67,8 @@ data class FindingSighting(
  * @property firstBuild For a group of observations, the display name of its build
  * @property lastValidationRun For a group of observations, the run of the last one
  * @property lastBuild For a group of observations, the display name of its build
+ * @property component Component of the scan of the entry — for a group of observations, of the last
+ * one — `null` when untagged, or when no run made the entry
  */
 data class FindingHistoryEntryView(
     val entry: FindingHistoryEntry,
@@ -78,6 +80,7 @@ data class FindingHistoryEntryView(
     val firstBuild: String? = null,
     val lastValidationRun: ValidationRun? = null,
     val lastBuild: String? = null,
+    val component: String? = null,
 )
 
 /**

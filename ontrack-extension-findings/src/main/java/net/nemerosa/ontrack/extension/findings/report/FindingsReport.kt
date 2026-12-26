@@ -19,6 +19,8 @@ data class FindingsReport(
     val scanner: String? = null,
     @APIDescription("Kind of scan. The `kind` argument of the mutation takes precedence over it. One of the two is required.")
     val kind: FindingKind? = null,
+    @APIDescription("Component of the project which was scanned, as a free string (frontend, backend…), at most 100 characters. The `component` argument of the mutation takes precedence over it. Optional: a scan without a component is untagged. An attribute of the scan, never of the identity of its findings.")
+    val component: String? = null,
     @APIDescription("Findings reported by the scan. May be empty.")
     val findings: List<FindingsReportEntry>,
 )
@@ -68,6 +70,8 @@ data class FindingsReportAcceptance(
  *
  * @property scanner Name of the scanner
  * @property kind Kind of scan
+ * @property component Component of the project which was scanned, as given by the caller or by the
+ * report, not normalised — see [FindingComponents.normalise]. `null` for an untagged scan.
  * @property findings Findings of the report, as given by the scanner (not normalised, not
  * de-duplicated)
  */
@@ -75,4 +79,5 @@ data class ParsedFindingsReport(
     val scanner: String,
     val kind: FindingKind,
     val findings: List<FindingsReportEntry>,
+    val component: String? = null,
 )

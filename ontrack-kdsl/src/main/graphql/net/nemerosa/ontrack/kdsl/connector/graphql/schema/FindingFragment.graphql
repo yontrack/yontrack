@@ -9,6 +9,7 @@ fragment FindingFragment on Finding {
     maxSeverity
     state
     resolvedAt
+    components
     acceptance {
         statement
         source

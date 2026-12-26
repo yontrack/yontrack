@@ -51,6 +51,8 @@ interface FindingsIngestionService {
  * @property format Format of the report
  * @property kind Kind of scan, taking precedence over the report's
  * @property scanner Name of the scanner, taking precedence over the report's
+ * @property component Component of the project which was scanned, taking precedence over the
+ * report's. Trimmed, blank meaning none, at most 100 characters.
  * @property report Report
  * @property dateTime Time of the scan, the moment of the ingestion when `null`. It dates the run,
  * and the observations, the exposure and the resolution of the findings follow the time of the run —
@@ -63,6 +65,7 @@ data class FindingsIngestionRequest(
     val format: String,
     val kind: FindingKind? = null,
     val scanner: String? = null,
+    val component: String? = null,
     val report: JsonNode,
     val dateTime: LocalDateTime? = null,
 )

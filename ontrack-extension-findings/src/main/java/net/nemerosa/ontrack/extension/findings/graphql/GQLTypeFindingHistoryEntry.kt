@@ -114,6 +114,15 @@ class GQLTypeFindingHistoryEntry(
                     .dataFetcher { env -> env.view.lastBuild }
             }
             .field {
+                it.name(FindingHistoryEntryView::component.name)
+                    .description(
+                        "Component of the scan of the entry - for a group of observations, of the last one. " +
+                                "Null for an untagged scan, or for an entry no run made, like an expiry."
+                    )
+                    .type(GraphQLString)
+                    .dataFetcher { env -> env.view.component }
+            }
+            .field {
                 it.name(FindingHistoryEntryView::firstValidationRun.name)
                     .description("For a group of observations, the run of the first one")
                     .type(GraphQLTypeReference(GQLTypeValidationRun.VALIDATION_RUN))

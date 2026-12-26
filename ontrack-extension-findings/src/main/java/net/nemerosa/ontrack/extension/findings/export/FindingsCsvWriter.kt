@@ -8,7 +8,7 @@ import java.io.OutputStreamWriter
 
 /**
  * Export of findings as CSV: RFC 4180, UTF-8, one row per finding, ISO-8601 times in UTC, lists
- * joined by `;`. A build export has the columns of a project export, plus the ones of the build.
+ * joined by `;` — the components by `; `. A build export has the columns of a project export, plus the ones of the build.
  *
  * A cell starting like a spreadsheet formula is prefixed by a `'`: the data comes from scanners,
  * and the file is meant to be opened in a spreadsheet.
@@ -67,6 +67,7 @@ class FindingsCsvWriter : FindingsExportWriter {
             column("severity") { it.severity.name },
             column("kind") { it.finding.kind.name },
             column("location") { it.finding.location },
+            column("components") { it.components.joinToString("; ") },
         )
 
         private val stateColumns = listOf(

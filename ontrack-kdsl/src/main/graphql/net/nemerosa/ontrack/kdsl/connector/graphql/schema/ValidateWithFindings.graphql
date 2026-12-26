@@ -7,6 +7,7 @@ mutation ValidateWithFindings(
     $format: String!,
     $kind: FindingKind,
     $scanner: String,
+    $component: String,
     $report: JSON!,
     $dateTime: LocalDateTime,
 ) {
@@ -19,6 +20,7 @@ mutation ValidateWithFindings(
         format: $format,
         kind: $kind,
         scanner: $scanner,
+        component: $component,
         report: $report,
         dateTime: $dateTime,
     }) {

@@ -24,6 +24,11 @@ import tools.jackson.databind.JsonNode
  * The scanner is the name of the tool, lowercased, unless given by the caller. A SARIF report
  * cannot say what was scanned: the kind is always given by the caller, for every run.
  *
+ * The component of the scan, unless given by the caller, is the `properties.yontrack.component` of
+ * the runs: SARIF has no notion of a component of the scanned product. A run without one gives
+ * none; runs giving different ones are rejected, the caller having to give it. The GitHub category
+ * (`automationDetails.id`) is not read: what the tools put there varies.
+ *
  * **Never read**: the `message` of a result, the `snippet` of a region, the `contextRegion` of a
  * location. That is where a secret scanner puts the value of the secret.
  *
@@ -37,9 +42,9 @@ class SarifFindingsReportParser : FindingsReportParser {
 
     override val nativeFormat: Boolean = true
 
-    override fun parse(report: JsonNode, scanner: String?, kind: FindingKind?): ParsedFindingsReport {
+    override fun parse(report: JsonNode, scanner: String?, kind: FindingKind?, component: String?): ParsedFindingsReport {
         val reader = Reader()
-        val parsed = reader.readReport(report, scanner, kind)
+        val parsed = reader.readReport(report, scanner, kind, component)
         if (reader.errors.isNotEmpty() || parsed == null) {
             throw FindingsReportFormatException(FORMAT, reader.errors)
         }
@@ -50,7 +55,7 @@ class SarifFindingsReportParser : FindingsReportParser {
 
         val errors = mutableListOf<String>()
 
-        fun readReport(node: JsonNode, scanner: String?, kind: FindingKind?): ParsedFindingsReport? {
+        fun readReport(node: JsonNode, scanner: String?, kind: FindingKind?, component: String?): ParsedFindingsReport? {
             if (!node.isObject) {
                 errors += "the report must be a JSON object"
                 return null
@@ -68,6 +73,7 @@ class SarifFindingsReportParser : FindingsReportParser {
                 return null
             }
             val actualScanner = scanner?.takeIf { it.isNotBlank() } ?: readScanner(runs)
+            val actualComponent = component?.takeIf { it.isNotBlank() } ?: readComponent(runs)
             val findings = runs.values().flatMapIndexed { index, run ->
                 readRun(run, "runs[$index]")
             }
@@ -76,6 +82,7 @@ class SarifFindingsReportParser : FindingsReportParser {
                     scanner = actualScanner,
                     kind = kind,
                     findings = findings,
+                    component = actualComponent,
                 )
             } else {
                 null
@@ -106,6 +113,32 @@ class SarifFindingsReportParser : FindingsReportParser {
                 }
 
                 else -> names.first()
+            }
+        }
+
+        /**
+         * The component is the `properties.yontrack.component` of the runs giving one. A run
+         * without it — or with a blank one — gives none, and does not disagree with the others:
+         * only runs giving different components make the report ambiguous.
+         */
+        private fun readComponent(runs: JsonNode): String? {
+            val components = runs.values().mapIndexedNotNull { index, run ->
+                val value = run.path("properties").path(YONTRACK_PROPERTIES).get(COMPONENT_PROPERTY)
+                when {
+                    value == null || value.isNull -> null
+                    !value.isString -> {
+                        errors += "`runs[$index].properties.$YONTRACK_PROPERTIES.$COMPONENT_PROPERTY`: must be a string"
+                        null
+                    }
+
+                    else -> value.stringValue().trim().takeIf { it.isNotEmpty() }
+                }
+            }.distinct()
+            return if (components.size > 1) {
+                errors += "the runs give different `runs[].properties.$YONTRACK_PROPERTIES.$COMPONENT_PROPERTY`: `component` is required as an argument"
+                null
+            } else {
+                components.firstOrNull()
             }
         }
 
@@ -298,6 +331,16 @@ class SarifFindingsReportParser : FindingsReportParser {
         private const val SUPPORTED_VERSION = "2.1"
 
         private const val SECURITY_SEVERITY = "security-severity"
+
+        /**
+         * Bag of the properties of Yontrack in a run, as in a result of the SARIF export
+         */
+        private const val YONTRACK_PROPERTIES = "yontrack"
+
+        /**
+         * Component of the scan, in the properties of Yontrack of a run
+         */
+        private const val COMPONENT_PROPERTY = "component"
 
         private val NOT_FAILURES = setOf("pass", "notApplicable")
         private const val BASELINE_ABSENT = "absent"

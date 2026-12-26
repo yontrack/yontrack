@@ -22,6 +22,7 @@ import {
     FINDING_SEVERITIES,
     findingsCountText,
     severityCount,
+    updateFindingsFilter,
 } from "@components/extension/findings/findingsModel";
 import {
     buildFindingsFilterFromQuery,
@@ -87,8 +88,8 @@ function BuildFindingsSummary({build, summary}) {
 
 /**
  * The findings page of a build (#2299): the consolidated findings of the latest run of each of its
- * `security-findings` stamps, one row per finding, filtered by severity, kind, scanner, stamp and
- * newness.
+ * `security-findings` stamps, one row per finding, filtered by severity, kind, scanner, stamp,
+ * component and newness.
  *
  * The filter lives in the query of the URL — see `buildFindingsUri` — so that the *Findings*
  * section of the build page can link to its counts and to the new findings, and a filtered list can
@@ -119,6 +120,7 @@ export default function BuildFindingsView({id}) {
                         project {
                             id
                             name
+                            findingComponents
                             findingsSummary {
                                 scanners
                             }
@@ -178,6 +180,7 @@ export default function BuildFindingsView({id}) {
                             }
                             stateOnBranch
                             new
+                            components
                             finding {
                                 id
                                 externalId
@@ -211,7 +214,7 @@ export default function BuildFindingsView({id}) {
 
     const onFilterChange = (field, value) => {
         router.replace(
-            {pathname: router.pathname, query: {...buildFindingsFilterToQuery({...filter, [field]: value}), id: router.query.id}},
+            {pathname: router.pathname, query: {...buildFindingsFilterToQuery(updateFindingsFilter(filter, field, value)), id: router.query.id}},
             undefined,
             {shallow: true},
         )
@@ -223,6 +226,7 @@ export default function BuildFindingsView({id}) {
 
     const scanners = buildFindingsScanners(build?.branch?.project?.findingsSummary?.scanners, filter.scanner)
     const stamps = buildFindingsStamps(summary?.scans, filter.validationStamp)
+    const components = build?.branch?.project?.findingComponents ?? []
 
     const commands = []
     if (build) {
@@ -274,6 +278,7 @@ export default function BuildFindingsView({id}) {
                                     filter={filter}
                                     scanners={scanners}
                                     stamps={stamps}
+                                    components={components}
                                     onChange={onFilterChange}
                                 />
                                 <FindingsExportButton

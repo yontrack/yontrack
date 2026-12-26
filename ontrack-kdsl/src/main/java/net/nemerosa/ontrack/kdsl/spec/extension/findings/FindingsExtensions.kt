@@ -4,6 +4,7 @@ import com.apollographql.apollo.api.Optional
 import net.nemerosa.ontrack.kdsl.connector.graphql.GraphQLMissingDataException
 import net.nemerosa.ontrack.kdsl.connector.graphql.checkData
 import net.nemerosa.ontrack.kdsl.connector.graphql.convert
+import net.nemerosa.ontrack.kdsl.connector.graphql.schema.ProjectFindingComponentsQuery
 import net.nemerosa.ontrack.kdsl.connector.graphql.schema.ProjectFindingsQuery
 import net.nemerosa.ontrack.kdsl.connector.graphql.schema.ValidateWithFindingsMutation
 import net.nemerosa.ontrack.kdsl.connector.graphql.schema.ValidationRunFindingsQuery
@@ -93,6 +94,8 @@ fun Branch.createFindingsValidationStamp(
  * @param report Report of the scan
  * @param kind Kind of scan. Required for the native formats, which cannot tell it.
  * @param scanner Name of the scanner, taking precedence over the one given by the report
+ * @param component Component of the project which was scanned, like `frontend`, taking precedence
+ * over the one given by the report. The scan is untagged when neither gives one.
  * @param description Description of the validation run
  * @param dateTime Time of the scan, the moment of the call when null. The observations, the exposure
  * and the resolution of the findings follow it.
@@ -106,6 +109,7 @@ fun Build.validateWithFindings(
     scanner: String? = null,
     description: String? = null,
     dateTime: LocalDateTime? = null,
+    component: String? = null,
 ): ValidationRun =
     graphqlConnector.mutate(
         ValidateWithFindingsMutation(
@@ -117,6 +121,7 @@ fun Build.validateWithFindings(
             format = format.id,
             kind = Optional.presentIfNotNull(kind),
             scanner = Optional.presentIfNotNull(scanner),
+            component = Optional.presentIfNotNull(component),
             report = report,
             dateTime = Optional.presentIfNotNull(dateTime),
         )
@@ -149,6 +154,9 @@ data class FindingPage(
  * @param branch Name of a branch the finding has been exposed on, resolved or not
  * @param scanner Name of the scanner which reported the finding
  * @param kind Kind of scan which reported the finding
+ * @param component Component of a scan which observed the finding at least once
+ * @param noComponent Only the findings never observed by a scan tagged with a component. Not
+ * together with [component].
  * @param offset Offset of the page
  * @param size Size of the page
  */
@@ -158,6 +166,8 @@ fun Project.findings(
     branch: String? = null,
     scanner: String? = null,
     kind: FindingKind? = null,
+    component: String? = null,
+    noComponent: Boolean? = null,
     offset: Int = 0,
     size: Int = 20,
 ): FindingPage {
@@ -171,6 +181,8 @@ fun Project.findings(
                     branch = Optional.presentIfNotNull(branch),
                     scanner = Optional.presentIfNotNull(scanner),
                     kind = Optional.presentIfNotNull(kind),
+                    component = Optional.presentIfNotNull(component),
+                    noComponent = Optional.presentIfNotNull(noComponent),
                 )
             ),
             offset = Optional.present(offset),
@@ -182,6 +194,16 @@ fun Project.findings(
         items = page?.pageItems?.map { it.findingFragment.toFinding() } ?: emptyList(),
     )
 }
+
+/**
+ * Distinct components of the scans of the findings of this project, sorted. Empty when no scan
+ * of the project was tagged with a component, and for a user who is not granted the view of the
+ * findings of the project.
+ */
+val Project.findingComponents: List<String>
+    get() = graphqlConnector.query(
+        ProjectFindingComponentsQuery(projectId = id.toInt())
+    )?.project?.findingComponents ?: emptyList()
 
 /**
  * Findings reported by this validation run, each with its observation by this run, the most
@@ -197,6 +219,7 @@ val ValidationRun.findings: List<FindingObservation>
             rawSeverity = it.rawSeverity,
             installedVersion = it.installedVersion,
             fixedVersion = it.fixedVersion,
+            component = it.component,
             finding = it.finding.findingFragment.toFinding(),
         )
     } ?: emptyList()

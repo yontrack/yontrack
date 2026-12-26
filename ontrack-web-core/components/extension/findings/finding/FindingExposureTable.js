@@ -11,6 +11,7 @@ import {
     boundaryFilterShortName,
     boundaryMatchedText,
     earlierPeriodsSummary,
+    exposureComponent,
     exposureRows,
     formatExposureDuration,
     lastEndedPeriod,
@@ -105,8 +106,23 @@ export default function FindingExposureTable({exposures, filter}) {
         {
             key: 'validationStamp',
             title: 'Validation stamp',
-            render: (_, {validationStamp}) =>
-                <Link href={validationStampUri(validationStamp)}>{validationStamp.name}</Link>,
+            render: (_, exposure) => {
+                const {validationStamp} = exposure
+                const component = exposureComponent(exposure)
+                return (
+                    <Space orientation="vertical" size={0}>
+                        <Link href={validationStampUri(validationStamp)}>{validationStamp.name}</Link>
+                        {
+                            component &&
+                            <Typography.Text type="secondary"
+                                             data-testid={`finding-exposure-component-${exposure.branch.name}-${validationStamp.name}`}
+                                             title="Component of the latest scan">
+                                Component {component}
+                            </Typography.Text>
+                        }
+                    </Space>
+                )
+            },
         },
         {
             key: 'state',
