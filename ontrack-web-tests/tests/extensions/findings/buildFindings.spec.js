@@ -157,7 +157,7 @@ test('build findings page exports the filtered findings as SARIF', async ({page,
     const sarifLink = page.getByTestId('findings-export-sarif')
     await expect(sarifLink).toBeVisible()
     const href = await sarifLink.getAttribute('href')
-    expect(href).toBe(`/api/protected/downloads/findings/build/${second.id}/export?format=sarif&newOnly=true`)
+    expect(href).toBe(`/api/protected/downloads/findings/builds/${second.id}/export?format=sarif&newOnly=true`)
 
     // The download goes through the session of the page
     const response = await page.request.get(`${ontrack.connection.ui}${href}`)

@@ -12,7 +12,7 @@ jest.mock("../../../../app/api/protected/backend", () => ({
 }))
 
 import {GET as GET_PROJECT} from "../../../../app/api/protected/downloads/findings/project/[id]/export/route"
-import {GET as GET_BUILD} from "../../../../app/api/protected/downloads/findings/build/[id]/export/route"
+import {GET as GET_BUILD} from "../../../../app/api/protected/downloads/findings/builds/[id]/export/route"
 
 describe("findings export routes", () => {
 
@@ -50,7 +50,7 @@ describe("findings export routes", () => {
     it("forwards the format and the filter of a build", async () => {
         global.fetch = jest.fn(async () => new Response("<!DOCTYPE html>", {status: 200}))
         await GET_BUILD(
-            new Request("http://localhost/api/protected/downloads/findings/build/42/export?format=html&newOnly=true"),
+            new Request("http://localhost/api/protected/downloads/findings/builds/42/export?format=html&newOnly=true"),
             {params: Promise.resolve({id: "42"})},
         )
         expect(global.fetch).toHaveBeenCalledWith(
@@ -62,7 +62,7 @@ describe("findings export routes", () => {
     it("rejects anything but an ID", async () => {
         global.fetch = jest.fn()
         const response = await GET_BUILD(
-            new Request("http://localhost/api/protected/downloads/findings/build/x/export?format=csv"),
+            new Request("http://localhost/api/protected/downloads/findings/builds/x/export?format=csv"),
             {params: Promise.resolve({id: "../../admin"})},
         )
         expect(response.status).toBe(400)

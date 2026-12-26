@@ -62,6 +62,6 @@ describe('the download URIs of the exports', () => {
 
     it('carry the format and the filter of the build page', () => {
         expect(buildFindingsExportUri({id: 42}, 'html', {validationStamp: 'image-scan', newOnly: true}))
-            .toBe('/api/protected/downloads/findings/build/42/export?format=html&validationStamp=image-scan&newOnly=true')
+            .toBe('/api/protected/downloads/findings/builds/42/export?format=html&validationStamp=image-scan&newOnly=true')
     })
 })

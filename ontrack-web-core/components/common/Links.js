@@ -190,7 +190,7 @@ export function projectFindingsExportUri(project, format, filter = {}, sort) {
  */
 export function buildFindingsExportUri(build, format, filter = {}) {
     const query = new URLSearchParams({format, ...buildFindingsFilterToQuery(filter)})
-    return `/api/protected/downloads/findings/build/${build.id}/export?${query.toString()}`
+    return `/api/protected/downloads/findings/builds/${build.id}/export?${query.toString()}`
 }
 
 /**
