@@ -6,6 +6,7 @@ import {ProjectFindingsPage} from "./ProjectFindingsPage";
 import {FindingPage, ValidationRunFindingsPage} from "./FindingPage";
 import {BranchPage} from "../../core/branches/branch";
 import {generate} from "@ontrack/utils";
+import {createMockSCMContext} from "@ontrack/extensions/scm/scm";
 import {
     createFindingsValidationStamp,
     finding,
@@ -88,6 +89,9 @@ test('finding page shows the exposure per branch, the acceptance and the history
     // The exposure on a time axis
     await expect(findingPage.timelineLane('main', 'SECURITY.IMAGE')).toBeVisible()
     await expect(findingPage.timelineLane('release', 'SECURITY.IMAGE')).toContainText('accepted')
+    // Without any branch model, every branch counts: nothing set apart
+    await expect(findingPage.timelineNotCounting()).toHaveCount(0)
+    await expect(findingPage.exposureNotCounting()).toHaveCount(0)
 
     // The history, the most recent first
     await expect(findingPage.historyEntry('ACCEPTED')).toContainText('Accepted on release')
@@ -144,6 +148,43 @@ test('finding page shows a finding discovered, fixed and reopened, with its buil
     await expect(findingPage.historyEntry('REOPENED')).toContainText(`Reopened on main in build ${reopened.name}`)
     await expect(findingPage.historyEntry('RESOLVED')).toContainText(`Fixed on main in build ${fixed.name}`)
     await expect(findingPage.historyEntry('DISCOVERED')).toContainText(`Discovered on main in build ${discovered.name}`)
+})
+
+test('finding page sets apart the branches outside the branch model, in the timeline and the table', async ({page, ontrack}) => {
+    // A project on the mock SCM whose branch model has only `main`
+    const project = await ontrack.createProject()
+    const mockSCMContext = createMockSCMContext(ontrack)
+    await mockSCMContext.configureProjectForMockSCM(project)
+    await project.setProperty("net.nemerosa.ontrack.extension.scm.branching.BranchingModelPropertyType", {
+        patterns: [{name: "Development", value: "main"}],
+    })
+    const feature = await project.createBranch("feature-x")
+    await mockSCMContext.configureBranchForMockSCM(feature, "feature/x")
+    const main = await project.createBranch("main")
+    await mockSCMContext.configureBranchForMockSCM(main, "main")
+
+    // Exposed on both, `feature-x` coming first by its name
+    const externalId = "CVE-2025-00001"
+    for (const branch of [feature, main]) {
+        const image = await createFindingsValidationStamp(branch, "SECURITY.IMAGE")
+        await scanWithFindings(branch, image, [finding({externalId, severity: "HIGH"})])
+    }
+    await login(page, ontrack)
+
+    const findingsPage = new ProjectFindingsPage(page, project)
+    await findingsPage.goTo()
+    await findingsPage.table().getByRole('link', {name: externalId, exact: true}).click()
+    const findingPage = new FindingPage(page, ontrack)
+    await findingPage.expectOnPage(externalId)
+
+    // The counting branch first, then the one outside the branch model, under its heading
+    await expect(findingPage.timelineNotCounting()).toHaveText('Outside the branch model, not counted')
+    expect(await findingPage.timelineOrder()).toEqual(['main-SECURITY.IMAGE', '---', 'feature-x-SECURITY.IMAGE'])
+    await expect(findingPage.exposureNotCounting()).toHaveText('Outside the branch model, not counted')
+    expect(await findingPage.exposureTableOrder()).toEqual(['main', 'Outside the branch model, not counted', 'feature-x'])
+
+    // Still exposed there, as a fact
+    await expect(findingPage.exposure('feature-x', 'SECURITY.IMAGE')).toContainText('Exposed')
 })
 
 test('finding page keeps long branch and build names of the timeline within their lane', async ({page, ontrack}) => {

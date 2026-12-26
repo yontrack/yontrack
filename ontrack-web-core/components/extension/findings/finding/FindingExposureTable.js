@@ -1,5 +1,5 @@
 import Link from "next/link";
-import {Empty, Space, Tooltip, Typography} from "antd";
+import {Empty, Space, theme, Tooltip, Typography} from "antd";
 import Table from "@components/common/table/Table";
 import {branchUri, validationStampUri} from "@components/common/Links";
 import PeriodBuild from "@components/extension/findings/finding/PeriodBuild";
@@ -14,7 +14,13 @@ import {
     exposureRows,
     formatExposureDuration,
     lastEndedPeriod,
+    OUTSIDE_BRANCH_MODEL_TITLE,
 } from "@components/extension/findings/findingsModel";
+
+/** Key of the row heading the branches outside the branch model */
+const NOT_COUNTING_KEY = 'not-counting'
+
+const isGroupRow = (row) => row.key === NOT_COUNTING_KEY
 
 const resolutionReasons = {
     ABSENT: 'no longer reported',
@@ -63,20 +69,26 @@ function BoundaryCell({boundary, reopening, shortName}) {
  * Read against a filter, it says as well whether a build matching it has been reached, and a reopened
  * exposure shows the last period which ended.
  *
+ * The branches outside the branch model of the project come last, greyed, under a row saying that
+ * they do not count toward the state of the finding.
+ *
  * @param exposures The exposures of the finding, with the boundaries of their periods under a filter
  * @param filter The filter they have been read against, if any
  */
 export default function FindingExposureTable({exposures, filter}) {
 
-    const rows = exposureRows(exposures).map(row => {
+    const {token} = theme.useToken()
+
+    const rows = exposureRows(exposures).flatMap(row => {
         const current = row.periods?.length ? row.periods[row.periods.length - 1] : null
         const ended = lastEndedPeriod(row.periods)
-        return {
+        const exposureRow = {
             ...row,
             current,
             ended,
             reopened: !!current?.ongoing && !!ended,
         }
+        return row.firstNotCounting ? [{key: NOT_COUNTING_KEY}, exposureRow] : [exposureRow]
     })
     const shortName = boundaryFilterShortName(filter)
 
@@ -85,7 +97,10 @@ export default function FindingExposureTable({exposures, filter}) {
             key: 'branch',
             title: 'Branch',
             onCell: (row) => ({rowSpan: row.branchRowSpan}),
-            render: (_, {branch}) => <Link href={branchUri(branch)}>{branch.name}</Link>,
+            render: (_, {branch, counts}) =>
+                <Link href={branchUri(branch)} style={counts ? undefined : {color: token.colorTextSecondary}}>
+                    {branch.name}
+                </Link>,
         },
         {
             key: 'validationStamp',
@@ -190,12 +205,27 @@ export default function FindingExposureTable({exposures, filter}) {
         },
     ]
 
+    // The group row spans the whole table, from its first cell, and renders nothing else
+    const groupColumns = columns.map((column, index) => ({
+        ...column,
+        onCell: (row) => isGroupRow(row) ?
+            {colSpan: index === 0 ? columns.length : 0} :
+            (column.onCell ? column.onCell(row) : {}),
+        render: (value, row, rowIndex) => isGroupRow(row) ?
+            (index === 0 ?
+                <Typography.Text type="secondary" strong data-testid="finding-exposure-not-counting">
+                    {OUTSIDE_BRANCH_MODEL_TITLE}
+                </Typography.Text> :
+                null) :
+            column.render(value, row, rowIndex),
+    }))
+
     return (
         <Table
             data-testid="finding-exposure"
             size="small"
             rowKey="key"
-            columns={columns}
+            columns={groupColumns}
             dataSource={rows}
             pagination={false}
             locale={{

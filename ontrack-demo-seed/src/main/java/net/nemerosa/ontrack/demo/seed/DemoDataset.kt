@@ -255,10 +255,15 @@ data class DemoPerson(
  * they outlive the projects the reset deletes.
  * @property issues Issues of the repository's issue service. Registered before any commit,
  * because the mock SCM links a commit to an issue as the commit comes in.
+ * @property branchingModel Branching model of the project, as its property gives it: the category
+ * of branch to the regular expression its SCM branches match. A project on the mock SCM has a branch
+ * model only when it has one, and its branches whose SCM branch matches none of them are outside of
+ * it. Empty for no branch model: every branch counts.
  */
 data class ScmSpec(
     val repository: String,
     val issues: List<IssueSpec> = emptyList(),
+    val branchingModel: Map<String, String> = emptyMap(),
 )
 
 /**

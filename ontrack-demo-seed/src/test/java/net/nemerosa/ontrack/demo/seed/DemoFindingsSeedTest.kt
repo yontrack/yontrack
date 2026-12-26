@@ -44,11 +44,12 @@ class DemoFindingsSeedTest {
         // A MEDIUM, invisible to the gating, the remediation time and the overdue findings
         assertEquals(FindingSeverity.MEDIUM, finding.severity)
         assertEquals(null, finding.acceptance)
+        // Also on the feature branch, which is outside the branch model and counts for nothing
         assertTrue(
-            project.branches.filter { it.name != DemoContent.MAIN }.none { branch ->
+            project.branches.filter { it.name != DemoContent.MAIN && inBranchModel(it) }.none { branch ->
                 branch.builds.any { it.reports(DemoContent.SECURITY_DEPENDENCIES, DemoContent.CVE_REOPENED) }
             },
-            "Reported on main only",
+            "Reported on main only, in the branch model",
         )
     }
 
@@ -97,10 +98,9 @@ class DemoFindingsSeedTest {
             release.builds.last().reports(DemoContent.SECURITY_DEPENDENCIES, DemoContent.CVE_FIXED_ON_MAIN),
             "The latest scan of the release branch still reports it",
         )
-        // Named as a release branch: the project has no SCM and so no branch model, which makes
-        // every branch count for the state of the findings - and the HIGH open for the project
-        assertTrue(project.scm == null)
-        assertTrue(release.name.startsWith("release-"))
+        // On a release branch of the SCM, so in the branch model: it counts for the state of the
+        // findings - and keeps the HIGH open for the project
+        assertTrue(inBranchModel(release), "The release branch is in the branch model")
 
         val finding = main.first().scans.flatMap { it.findings }.single { it.externalId == DemoContent.CVE_FIXED_ON_MAIN }
         assertEquals(FindingSeverity.HIGH, finding.severity)
@@ -150,8 +150,8 @@ class DemoFindingsSeedTest {
     }
 
     @Test
-    fun `every build of the security project is scanned on both stamps, on both branches, and its image on main`() {
-        assertEquals(2, project.branches.size)
+    fun `every build of the security project is scanned on both stamps, on every branch, and its image on main`() {
+        assertEquals(3, project.branches.size)
         project.branches.forEach { branch ->
             branch.builds.forEach { build ->
                 assertEquals(
@@ -189,6 +189,37 @@ class DemoFindingsSeedTest {
         assertEquals("trivy", build.scans.first().report.path("scanner").asString())
     }
 
+    /** Whether the SCM branch of a branch matches a pattern of the branching model of the project. */
+    private fun inBranchModel(branch: BranchSpec): Boolean {
+        val scmBranch = branch.scmBranch ?: return false
+        return project.scm?.branchingModel.orEmpty().values.any { it.toRegex().matches(scmBranch) }
+    }
+
+    @Test
+    fun `the demo shows a finding exposed on a branch outside the branch model, which counts for nothing`() {
+        assertTrue(inBranchModel(branch(DemoContent.MAIN)), "main is in the branch model")
+        assertTrue(inBranchModel(branch(DemoContent.SECURITY_RELEASE)), "The release branch is in the branch model")
+        val feature = branch(DemoContent.SECURITY_FEATURE)
+        assertEquals(false, inBranchModel(feature), "The feature branch is outside the branch model")
+        // The finding page of the reopened MEDIUM shows it exposed there, set apart from main
+        assertTrue(feature.builds.last().reports(DemoContent.SECURITY_DEPENDENCIES, DemoContent.CVE_REOPENED))
+        assertTrue(branch(DemoContent.MAIN).builds.last().reports(DemoContent.SECURITY_DEPENDENCIES, DemoContent.CVE_REOPENED))
+    }
+
+    @Test
+    fun `the seed gives the project its branching model, and scans the feature branch last`() {
+        val target = InMemoryDemoTarget()
+
+        seed(target).run(dataset)
+
+        val seeded = target.projects().single { it.name == DemoContent.SECURITY } as InMemoryDemoTarget.InMemoryProject
+        assertEquals(mapOf("Development" to "main", "Releases" to "release/.*"), seeded.branchingModel)
+        // Never where a finding is first seen: built after every build of the other branches
+        val (others, feature) = seeded.branches.partition { it.name != DemoContent.SECURITY_FEATURE }
+        val latestElsewhere = others.flatMap { it.builds }.maxOf { it.creation }
+        assertTrue(feature.single().builds.all { it.creation.isAfter(latestElsewhere) }, "The feature build is the latest")
+    }
+
     @Test
     fun `the release branch is scanned before main, since its builds are the oldest`() {
         val target = InMemoryDemoTarget()
@@ -196,7 +227,10 @@ class DemoFindingsSeedTest {
         seed(target).run(dataset)
 
         val project = target.projects().single { it.name == DemoContent.SECURITY } as InMemoryDemoTarget.InMemoryProject
-        assertEquals(listOf(DemoContent.SECURITY_RELEASE, DemoContent.MAIN), project.branches.map { it.name })
+        assertEquals(
+            listOf(DemoContent.SECURITY_RELEASE, DemoContent.MAIN, DemoContent.SECURITY_FEATURE),
+            project.branches.map { it.name },
+        )
         val oldestRelease = project.branches.first().builds.first().creation
         val oldestMain = project.branches.last().builds.first().creation
         assertTrue(oldestRelease.isBefore(oldestMain))

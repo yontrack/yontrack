@@ -82,11 +82,17 @@ object DemoContent {
     const val E2E_WIDGET_UUID = "1c1f9c3e-8bfa-4a1f-8a0b-4e2f0b0d1a15"
 
     /**
-     * The release branch of [SECURITY], where the HIGH fixed on [MAIN] is still exposed. Named as
-     * a release branch - the project has no SCM, so no branch model, and every branch counts for
-     * the state of its findings, which is what keeps that HIGH open for the project.
+     * The release branch of [SECURITY], where the HIGH fixed on [MAIN] is still exposed. On a release
+     * branch of the SCM, so in the branch model of the project: it counts for the state of its
+     * findings, which is what keeps that HIGH open for the project.
      */
     const val SECURITY_RELEASE = "release-2.3"
+
+    /**
+     * A feature branch of [SECURITY], outside its branch model: its findings are exposed there, and
+     * the finding page and the Security section set it apart, as not counted (#2301).
+     */
+    const val SECURITY_FEATURE = "feature-credit-notes-export"
 
     /** The findings widget of [SECURITY] on the demo dashboard - fixed, like [DASHBOARD_UUID]. */
     const val FINDINGS_PROJECT_WIDGET_UUID = "1c1f9c3e-8bfa-4a1f-8a0b-4e2f0b0d1a17"
@@ -1886,6 +1892,11 @@ object DemoContent {
      * The release branch is declared - and so scanned - FIRST, because its builds are the oldest:
      * a finding is first seen by the first scan reporting it, whatever the date of a later one,
      * and the release branch is where [CVE_FIXED_ON_MAIN] was reported first.
+     *
+     * [SECURITY_FEATURE] is outside the branch model of the project, on the mock SCM for it alone: its
+     * scan reports [CVE_REOPENED] and the usual findings, none of them counting for the project, so
+     * every reading above is unchanged. The finding page of [CVE_REOPENED] lists it last, greyed,
+     * under "Outside the branch model, not counted" (#2301).
      */
     private fun security() = ProjectSpec(
         name = SECURITY,
@@ -1893,10 +1904,20 @@ object DemoContent {
         // A product, so in the "Demo products" estate, whose security readings read its findings. Up
         // to GOLD, which it does not have: its delivery readings there are unknown, and say so.
         labels = listOf(LABEL_TEAM_APPS, LABEL_LANGUAGE_JAVA, LABEL_PORTFOLIO_PRODUCT),
+        // On the mock SCM for its branch model only (#2301): main and the release branches count, the
+        // feature branch does not
+        scm = ScmSpec(
+            repository = SECURITY,
+            branchingModel = mapOf(
+                "Development" to "main",
+                "Releases" to "release/.*",
+            ),
+        ),
         branches = listOf(
             BranchSpec(
                 name = SECURITY_RELEASE,
                 description = "Maintenance of the 2.3 line, still on spring-webmvc 6.1.12.",
+                scmBranch = "release/2.3",
                 promotionLevels = listOf(bronze),
                 validationStamps = securityStamps,
                 builds = listOf(
@@ -1918,6 +1939,7 @@ object DemoContent {
             BranchSpec(
                 name = MAIN,
                 description = "Main development branch.",
+                scmBranch = "main",
                 promotionLevels = listOf(bronze),
                 // The image scan on this branch only (#2299): 313 lists CVE_ACCEPTED once, reported by the
                 // dependency and the image scans, and CVE_REOPENED as new since 312
@@ -1948,6 +1970,21 @@ object DemoContent {
                         highFixed = true,
                         alsoReports = listOf(logbackJaninoEvaluator),
                         imageScan = true,
+                    ),
+                ),
+            ),
+            // Declared - and so scanned - last: none of its findings is first seen there
+            BranchSpec(
+                name = SECURITY_FEATURE,
+                description = "Export of the credit notes, branched off 2.4.4.",
+                scmBranch = "feature/credit-notes-export",
+                validationStamps = securityStamps,
+                builds = listOf(
+                    securityBuild(
+                        "316", "2.5.0-alpha.1", "Credit notes as CSV.", DaysAgo(1, hour = 15),
+                        highFixed = true,
+                        alsoReports = listOf(logbackJaninoEvaluator),
+                        promoted = false,
                     ),
                 ),
             ),

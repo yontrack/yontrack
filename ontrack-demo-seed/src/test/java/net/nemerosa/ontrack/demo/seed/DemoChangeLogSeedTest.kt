@@ -108,7 +108,8 @@ class DemoChangeLogSeedTest {
      */
     @Test
     fun `the change log of every project with an SCM is written by several people`() {
-        val projects = DemoContent.dataset(emptyList()).projects.filter { it.scm != null }
+        // A project on the mock SCM for its branch model only has no change log
+        val projects = DemoContent.dataset(emptyList()).projects.filter { it.scm != null && it.commits().isNotEmpty() }
 
         assertTrue(projects.isNotEmpty(), "The demo has projects with an SCM")
         projects.forEach { project ->

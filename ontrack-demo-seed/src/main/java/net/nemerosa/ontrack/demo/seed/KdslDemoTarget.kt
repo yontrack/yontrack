@@ -511,6 +511,9 @@ class KdslDemoTarget(private val ontrack: Ontrack) : DemoTarget {
         /** The not-granted medals of a project: `{"enabled": true}` shows them on its branches. */
         const val NOT_GRANTED_MEDALS_PROPERTY = "net.nemerosa.ontrack.extension.general.NotGrantedMedalsPropertyType"
 
+        /** The branching model of a project, which gives a project on the mock SCM its branch model. */
+        const val BRANCHING_MODEL_PROPERTY = "net.nemerosa.ontrack.extension.scm.branching.BranchingModelPropertyType"
+
         /**
          * How long the seed waits for the server to compute the assisted change of a build.
          */
@@ -721,6 +724,12 @@ private class KdslDemoProject(
             repository.repositoryIssue(key = issue.key, message = issue.summary, type = issue.type)
         }
         project.mockScmProjectProperty = scm.repository
+        if (scm.branchingModel.isNotEmpty()) {
+            project.setProperty(
+                KdslDemoTarget.BRANCHING_MODEL_PROPERTY,
+                mapOf("patterns" to scm.branchingModel.map { (name, value) -> mapOf("name" to name, "value" to value) }),
+            )
+        }
         this.scm = repository
     }
 

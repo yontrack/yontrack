@@ -127,6 +127,40 @@ describe('exposureRows', () => {
     it('has no row for a finding with no exposure', () => {
         expect(exposureRows()).toEqual([])
     })
+
+    it('puts the branches outside the branch model after the counting ones, the first of them heading its group', () => {
+        const feature = {id: 3, name: 'feature-x'}
+        const rows = exposureRows([
+            {branch: feature, validationStamp: image, state: 'EXPOSED', counts: false},
+            {branch: main, validationStamp: dast, state: 'EXPOSED', counts: true},
+            {branch: main, validationStamp: image, state: 'RESOLVED', counts: true},
+            {branch: release, validationStamp: image, state: 'ACCEPTED', counts: false},
+        ])
+        expect(rows.map(it => [it.key, it.branchRowSpan, it.counts, it.firstNotCounting])).toEqual([
+            ['1-11', 2, true, false],
+            ['1-10', 0, true, false],
+            ['3-10', 1, false, true],
+            ['2-10', 1, false, false],
+        ])
+    })
+
+    it('still heads the group when every branch is outside the branch model', () => {
+        const rows = exposureRows([
+            {branch: main, validationStamp: image, state: 'EXPOSED', counts: false},
+            {branch: release, validationStamp: image, state: 'EXPOSED', counts: false},
+        ])
+        expect(rows.map(it => [it.key, it.counts, it.firstNotCounting])).toEqual([
+            ['1-10', false, true],
+            ['2-10', false, false],
+        ])
+    })
+
+    it('has every branch counting when the exposures do not say', () => {
+        const rows = exposureRows([
+            {branch: main, validationStamp: image, state: 'EXPOSED'},
+        ])
+        expect(rows.map(it => [it.counts, it.firstNotCounting])).toEqual([[true, false]])
+    })
 })
 
 describe('acceptanceSummary', () => {

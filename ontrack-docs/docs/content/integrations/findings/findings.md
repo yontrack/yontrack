@@ -640,7 +640,11 @@ In the UI:
     * its **exposure per branch**: for the current period of each branch and stamp, the build it
       was discovered in, the build it was fixed in, and how long it has been exposed, with the
       earlier periods of a reopened finding. Its header links to the remediation time of the project
-      on its [scorecard](../../scorecard/scorecard.md#security-readings);
+      on its [scorecard](../../scorecard/scorecard.md#security-readings). In the timeline as in this
+      table, the branches outside the [branching model](#project-roll-up) of the project come last,
+      greyed, under *Outside the branch model, not counted*: the finding is still exposed there, but
+      they do not count toward its state in the project. A project without a branch model has every
+      branch counting, and nothing set apart;
     * its **history**, the most recent first: its discovery, its exposure on other branches, its
       fixes and reopenings with their builds, the changes of its acceptance — accepted, withdrawn,
       expired — and, between them, its observations, grouped, which expand into the scans.

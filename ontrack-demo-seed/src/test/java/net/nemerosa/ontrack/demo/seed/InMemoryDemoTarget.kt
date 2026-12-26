@@ -623,7 +623,12 @@ class InMemoryDemoTarget(
             scmRepositories[scm.repository] = repository
             scm.issues.forEach { repository.registerIssue(it) }
             scmRepositoryName = scm.repository
+            branchingModel = scm.branchingModel
         }
+
+        /** The branching model of the project, as [configureScm] set it: empty for none. */
+        var branchingModel: Map<String, String> = emptyMap()
+            private set
     }
 
     inner class InMemoryBranch(

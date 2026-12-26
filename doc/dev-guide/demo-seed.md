@@ -71,7 +71,7 @@ which for the demo means an environment variable in its Helm values:
 |---------|----------|------------|
 | **Simulated gate** node executor (`executorId: mock`), which the two staging slot workflows are built on | `ontrack.config.extension.workflows.mock.enabled` | `ONTRACK_CONFIG_EXTENSION_WORKFLOWS_MOCK_ENABLED` |
 | **Mock Jenkins** notification channel (`mock-jenkins`), which the two Jenkins jobs of the CANARY promotion workflow run on | `ontrack.config.extension.jenkins.mock.enabled` | `ONTRACK_CONFIG_EXTENSION_JENKINS_MOCK_ENABLED` |
-| **Mock SCM**, which the change logs of `petclinic`, `petclinic-vets` and `audit-trail-demo` are read from | `ontrack.config.extension.scm.mock.enabled` | `ONTRACK_CONFIG_EXTENSION_SCM_MOCK_ENABLED` |
+| **Mock SCM**, which the change logs of `petclinic`, `petclinic-vets` and `audit-trail-demo` are read from, and which gives `petclinic-billing` its branch model | `ontrack.config.extension.scm.mock.enabled` | `ONTRACK_CONFIG_EXTENSION_SCM_MOCK_ENABLED` |
 | **Mock deployment API**, which the GOLD promotions of `petclinic`'s `main` start their deployments on, through the `http` channel | `ontrack.config.extension.notifications.http.mock.enabled` | `ONTRACK_CONFIG_EXTENSION_NOTIFICATIONS_HTTP_MOCK_ENABLED` |
 
 The mock Jenkins needs no Jenkins configuration: a `mock-jenkins` node naming a configuration the
@@ -212,6 +212,11 @@ the warning in the log is the only signal.
 **mock** one: the seed registers the commits behind the demo's change logs itself, rather than
 pointing the projects at a real repository. A real Git configuration would trade a self-contained
 reset for one depending on credentials and network egress.
+
+`petclinic-billing` is on the mock SCM as well, without any commit, for its **branch model** alone
+(`ScmSpec.branchingModel`): a project on the mock SCM has one only when its branching model
+property says which, and its feature branch, outside of it, shows on the finding page as not
+counted (#2301).
 
 **A commit has an author.** A `CommitSpec` takes its message and a `DemoPerson`, and the author is
 required because the mock SCM otherwise shows `unknown`. The people are fictional, on `example.com`,

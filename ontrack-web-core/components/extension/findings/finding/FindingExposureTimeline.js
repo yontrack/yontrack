@@ -1,3 +1,4 @@
+import {Fragment} from "react";
 import Link from "next/link";
 import {Space, theme, Tooltip, Typography} from "antd";
 import {branchUri} from "@components/common/Links";
@@ -11,6 +12,7 @@ import {
     boundaryStepName,
     exposureTimeline,
     formatExposureDuration,
+    OUTSIDE_BRANCH_MODEL_TITLE,
 } from "@components/extension/findings/findingsModel";
 
 const LANE_HEIGHT = 44
@@ -24,6 +26,9 @@ const LABEL_GAP = 6
 
 /** Shortest a build of a label gets, in pixels: a couple of characters and an ellipsis. */
 const LABEL_BUILD_MIN_WIDTH = 24
+/** Opacity of the bars of a branch outside the branch model: still read, but greyed. Its name keeps a readable contrast. */
+const NOT_COUNTING_OPACITY = 0.5
+
 /** A tick closer than this to an end of the axis, in %, is aligned on that end rather than centred. */
 const TICK_EDGE = 3
 
@@ -167,6 +172,9 @@ const hatching = (token) => ({
  * Read against a filter, a period which ended is red until its scan fix, on a hollow dot, then hatched
  * until a matching build, on a solid dot: a solid dot then only ever means a fix in a matching build.
  *
+ * The lanes of the branches outside the branch model of the project come last, greyed, under a line
+ * saying that they do not count toward the state of the finding.
+ *
  * @param exposures The exposures of the finding, with the boundaries of their periods under a filter
  * @param filter The filter they have been read against, if any
  * @param now End of the axis
@@ -199,9 +207,25 @@ export default function FindingExposureTimeline({exposures, filter, now = new Da
             <div style={{minWidth: 640}}>
                 {
                     timeline.lanes.map(lane =>
+                        <Fragment key={lane.key}>
+                        {
+                            lane.firstNotCounting &&
+                            <div
+                                data-testid="finding-exposure-timeline-not-counting"
+                                style={{
+                                    marginTop: 8,
+                                    paddingTop: 4,
+                                    borderTop: `1px dashed ${token.colorBorderSecondary}`,
+                                }}
+                            >
+                                <Typography.Text type="secondary" strong style={{fontSize: 12}}>
+                                    {OUTSIDE_BRANCH_MODEL_TITLE}
+                                </Typography.Text>
+                            </div>
+                        }
                         <div
-                            key={lane.key}
                             data-testid={`finding-exposure-lane-${lane.branch.name}-${lane.validationStamp.name}`}
+                            data-counts={lane.counts ? 'true' : 'false'}
                             style={{display: 'flex', alignItems: 'center', height: LANE_HEIGHT}}
                         >
                             <div
@@ -209,7 +233,10 @@ export default function FindingExposureTimeline({exposures, filter, now = new Da
                                 style={{width: LABEL_WIDTH, flexShrink: 0, minWidth: 0, paddingRight: 12, lineHeight: 1.3}}
                             >
                                 <div style={ellipsis}>
-                                    <Link href={branchUri(lane.branch)} title={lane.branch.name}>{lane.branch.name}</Link>
+                                    <Link href={branchUri(lane.branch)} title={lane.branch.name}
+                                          style={lane.counts ? undefined : {color: token.colorTextSecondary}}>
+                                        {lane.branch.name}
+                                    </Link>
                                 </div>
                                 {
                                     lane.showStamp &&
@@ -222,7 +249,13 @@ export default function FindingExposureTimeline({exposures, filter, now = new Da
                                 }
                             </div>
                             <div data-testid="finding-exposure-track"
-                                 style={{position: 'relative', flex: 1, minWidth: 0, height: LANE_HEIGHT}}>
+                                 style={{
+                                     position: 'relative',
+                                     flex: 1,
+                                     minWidth: 0,
+                                     height: LANE_HEIGHT,
+                                     opacity: lane.counts ? undefined : NOT_COUNTING_OPACITY,
+                                 }}>
                                 {
                                     lane.bars.map((bar, index) =>
                                         <div key={index}>
@@ -299,6 +332,7 @@ export default function FindingExposureTimeline({exposures, filter, now = new Da
                                 }
                             </div>
                         </div>
+                        </Fragment>
                     )
                 }
                 <div style={{display: 'flex'}}>

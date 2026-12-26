@@ -61,6 +61,7 @@ const gqlFinding = gql`
                     id
                     name
                 }
+                counts
                 state
                 since
                 accepted

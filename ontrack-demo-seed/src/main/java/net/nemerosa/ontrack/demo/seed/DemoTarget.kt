@@ -302,7 +302,7 @@ interface DemoProject {
     /**
      * Points the project at a mock SCM repository, emptying whatever that repository held —
      * the mock SCM keeps its repositories on the server, where they outlive the projects the
-     * reset deletes — and declaring its issues.
+     * reset deletes — and declaring its issues and its branching model, if any.
      */
     fun configureScm(scm: ScmSpec)
 

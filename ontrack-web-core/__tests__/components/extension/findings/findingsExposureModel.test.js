@@ -120,6 +120,21 @@ describe('exposureTimeline', () => {
         expect(timeline.lanes.map(it => it.showStamp)).toEqual([true, true, false])
     })
 
+    it('puts the lanes of the branches outside the branch model last, the first of them heading its group', () => {
+        const feature = {id: 12, name: 'feature-x'}
+        const period = {startedAt: day(2), endedAt: null, ongoing: true, acceptedSpans: []}
+        const timeline = exposureTimeline([
+            {branch: feature, validationStamp: image, counts: false, periods: [period]},
+            {branch: main, validationStamp: image, counts: true, periods: [period]},
+            {branch: release, validationStamp: image, counts: false, periods: [period]},
+        ], now)
+        expect(timeline.lanes.map(it => [it.branch.name, it.counts, it.firstNotCounting])).toEqual([
+            ['main', true, false],
+            ['feature-x', false, true],
+            ['release-2.4', false, false],
+        ])
+    })
+
     it('gives the label of a period the room up to the next period of its lane, or to the end', () => {
         const timeline = exposureTimeline([
             {

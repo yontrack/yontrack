@@ -178,25 +178,49 @@ export function exposedBranches(exposures = []) {
 }
 
 /**
- * The exposure of a finding as the rows of a table, one per branch and stamp, in the order of the
- * exposures — by branch name then stamp name, as the server gives them. The first row of a branch
- * spans its other ones (`branchRowSpan`), which span none.
+ * Heading of the branches of a finding which do not count toward its state in its project, on the
+ * page of the finding.
+ */
+export const OUTSIDE_BRANCH_MODEL_TITLE = 'Outside the branch model, not counted'
+
+/**
+ * Whether an exposure is on a branch which counts toward the state of the finding in its project:
+ * enabled and matched by its branch model. An exposure which does not say counts.
+ */
+const isCountingExposure = (exposure) => exposure.counts !== false
+
+/**
+ * The exposure of a finding as the rows of a table, one per branch and stamp. The branches which
+ * count toward the state of the finding come first, then the ones outside the branch model of the
+ * project, each group in the order of the exposures — by branch name then stamp name, as the server
+ * gives them. The first row of a branch spans its other ones (`branchRowSpan`), which span none, and
+ * the first row outside the branch model heads its group (`firstNotCounting`).
  *
- * @param {Array} exposures The `exposures` of a finding, with their `branch` and `validationStamp`
- * @returns {Array} The exposures, each with a `key` and a `branchRowSpan`
+ * @param {Array} exposures The `exposures` of a finding, with their `branch`, `validationStamp` and `counts`
+ * @returns {Array} The exposures, each with a `key`, a `branchRowSpan`, `counts` and `firstNotCounting`
  */
 export function exposureRows(exposures = []) {
-    const counts = new Map()
-    exposures.forEach(({branch}) => counts.set(branch.id, (counts.get(branch.id) ?? 0) + 1))
+    const spans = new Map()
+    exposures.forEach(({branch}) => spans.set(branch.id, (spans.get(branch.id) ?? 0) + 1))
+    const ordered = [
+        ...exposures.filter(isCountingExposure),
+        ...exposures.filter(it => !isCountingExposure(it)),
+    ]
     const seen = new Set()
-    return exposures.map(exposure => {
+    let notCountingSeen = false
+    return ordered.map(exposure => {
         const branchId = exposure.branch.id
         const first = !seen.has(branchId)
         seen.add(branchId)
+        const counts = isCountingExposure(exposure)
+        const firstNotCounting = !counts && !notCountingSeen
+        if (!counts) notCountingSeen = true
         return {
             ...exposure,
             key: `${branchId}-${exposure.validationStamp.id}`,
-            branchRowSpan: first ? counts.get(branchId) : 0,
+            branchRowSpan: first ? spans.get(branchId) : 0,
+            counts,
+            firstNotCounting,
         }
     })
 }
@@ -272,7 +296,8 @@ export function earlierPeriodsSummary(periods = []) {
  * The exposure of a finding laid out on a time axis, from the start of its earliest period to
  * now: one lane per branch and stamp, in the order of the exposure table, each with a bar per
  * period and, over a bar, its stretches under an acceptance. Positions and widths are percentages
- * of the axis.
+ * of the axis. As in the table, the lanes of the branches outside the branch model of the project
+ * come last (`counts` false), the first of them heading its group (`firstNotCounting`).
  *
  * While a filter is active, a period which ended reads against its `boundary`:
  *
@@ -307,6 +332,8 @@ export function exposureTimeline(exposures = [], now = new Date(), {filtered = f
         branch: row.branch,
         validationStamp: row.validationStamp,
         showStamp: stamps.get(row.branch.id) > 1,
+        counts: row.counts,
+        firstNotCounting: row.firstNotCounting,
         bars: (row.periods ?? []).map((period, index) => {
             const from = time(period.startedAt)
             const to = period.endedAt ? time(period.endedAt) : end

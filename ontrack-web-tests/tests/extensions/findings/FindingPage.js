@@ -46,6 +46,36 @@ export class FindingPage {
     }
 
     /**
+     * The timeline from top to bottom: `branch/stamp` per lane, and `---` for the line heading the
+     * branches outside the branch model.
+     */
+    async timelineOrder() {
+        return this.timeline()
+            .locator('[data-testid^="finding-exposure-lane-"]:not([data-testid="finding-exposure-lane-name"]), [data-testid="finding-exposure-timeline-not-counting"]')
+            .evaluateAll(elements => elements.map(element => {
+                const testId = element.getAttribute('data-testid')
+                return testId === 'finding-exposure-timeline-not-counting' ? '---' : testId.substring('finding-exposure-lane-'.length)
+            }))
+    }
+
+    /**
+     * The exposure table from top to bottom: the text of the first cell of each row — the branch,
+     * or the heading of the branches outside the branch model.
+     */
+    async exposureTableOrder() {
+        return this.page.getByTestId('finding-exposure').locator('tbody tr.ant-table-row')
+            .evaluateAll(rows => rows.map(row => row.querySelector('td').textContent.trim()))
+    }
+
+    timelineNotCounting() {
+        return this.page.getByTestId('finding-exposure-timeline-not-counting')
+    }
+
+    exposureNotCounting() {
+        return this.page.getByTestId('finding-exposure-not-counting')
+    }
+
+    /**
      * Bounding boxes of the parts of a lane of the timeline: the lane itself, its name, its track
      * and the labels of its periods.
      */
