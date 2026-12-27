@@ -142,6 +142,19 @@ ontrack:
             value: acme-bot[bot]
 ```
 
+## Agent write modes
+
+The ceiling of the [write modes](../mcp/write-modes.md) of the agents - the highest mode an
+account may use through the MCP server - is under `ontrack.config.settings.agent-write-modes`:
+
+```yaml
+ontrack:
+  config:
+    settings:
+      agent-write-modes:
+        mcp: AUTO
+```
+
 ## Delivery scorecard and estates
 
 The settings of the [delivery scorecard](../scorecard/scorecard.md#settings) are under

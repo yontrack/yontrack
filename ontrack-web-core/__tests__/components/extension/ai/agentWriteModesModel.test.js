@@ -1,0 +1,19 @@
+import {agentWriteMode, agentWriteModes, isAboveCeiling} from "@components/extension/ai/agentWriteModesModel"
+
+describe('agentWriteModes', () => {
+    it('lists the modes from the most to the least restrictive', () => {
+        expect(agentWriteModes.map(it => it.value)).toEqual(['READ_ONLY', 'CONFIRM', 'AUTO'])
+    })
+
+    it('tells the modes above a ceiling', () => {
+        expect(isAboveCeiling('AUTO', 'CONFIRM')).toBe(true)
+        expect(isAboveCeiling('CONFIRM', 'CONFIRM')).toBe(false)
+        expect(isAboveCeiling('READ_ONLY', 'READ_ONLY')).toBe(false)
+        expect(isAboveCeiling('CONFIRM', 'READ_ONLY')).toBe(true)
+        expect(isAboveCeiling('READ_ONLY', 'AUTO')).toBe(false)
+    })
+
+    it('marks the confirm mode as available soon', () => {
+        expect(agentWriteMode('CONFIRM').label).toBe('Confirm (available soon)')
+    })
+})

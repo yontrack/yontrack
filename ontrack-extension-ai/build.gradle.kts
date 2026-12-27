@@ -11,6 +11,8 @@ dependencies {
     implementation(project(":ontrack-ui-graphql"))
     implementation(project(":ontrack-extension-queue"))
     implementation(project(":ontrack-repository-support"))
+    // The ceiling of the write modes of the agents, through CasC
+    implementation(project(":ontrack-extension-casc"))
     // Validation of the input of the tools against their schemas
     implementation("com.networknt:json-schema-validator")
 
@@ -27,6 +29,7 @@ dependencies {
     testImplementation(project(":ontrack-test-utils"))
     testImplementation(testFixtures(project(":ontrack-it-utils")))
     testImplementation(testFixtures(project(":ontrack-ui-graphql")))
+    testImplementation(testFixtures(project(":ontrack-extension-casc")))
     // The release property, as the display name of the builds looked up
     testImplementation(project(":ontrack-extension-general"))
 

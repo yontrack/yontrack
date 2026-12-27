@@ -39,20 +39,47 @@ class YontrackToolSupport(
      * @param operationName Operation to run, when the document holds several
      * @return The GraphQL response, `data` and `errors`, as GraphQL returns it
      */
-    fun execute(query: String, variables: Map<String, Any?>, operationName: String? = null): JsonNode {
-        val response = securityService.asReadOnly {
-            executionGraphQlService.getObject().execute(
-                DefaultExecutionGraphQlRequest(
-                    /* document = */ query,
-                    /* operationName = */ operationName,
-                    /* variables = */ variables.filterValues { it != null },
-                    /* extensions = */ null,
-                    /* id = */ UUID.randomUUID().toString(),
-                    /* locale = */ null,
-                )
-            ).block()
-        } ?: throw AIToolException("The query returned no response.")
+    fun execute(query: String, variables: Map<String, Any?>, operationName: String? = null): JsonNode =
+        securityService.asReadOnly { run(query, variables, operationName) }
+
+    private fun run(query: String, variables: Map<String, Any?>, operationName: String?): JsonNode {
+        val response = executionGraphQlService.getObject().execute(
+            DefaultExecutionGraphQlRequest(
+                /* document = */ query,
+                /* operationName = */ operationName,
+                /* variables = */ variables.filterValues { it != null },
+                /* extensions = */ null,
+                /* id = */ UUID.randomUUID().toString(),
+                /* locale = */ null,
+            )
+        ).block() ?: throw AIToolException("The query returned no response.")
         return response.toMap().asJson()
+    }
+
+    /**
+     * Runs a GraphQL mutation as the current user, **not** narrowed to read-only: what the write
+     * tools do (#2304), only ever through the agent-action service. The permissions - and, for an
+     * agent, the agent policy - apply as for any GraphQL mutation.
+     *
+     * @param mutation GraphQL document
+     * @param variables Values of its variables - a null one is left out
+     * @param field Field of the mutation, whose payload carries the user errors
+     * @return The payload of the mutation, as the GraphQL client of the sidecar gets it
+     * @throws AIToolException With the messages of the GraphQL errors, or of the user errors of the
+     * payload, as the sidecar joins them
+     */
+    fun mutate(mutation: String, variables: Map<String, Any?>, field: String): JsonNode {
+        val response = run(mutation, variables, null)
+        val errors = response.path("errors")
+        if (errors.isArray && errors.size() > 0) {
+            throw AIToolException(errors.values().joinToString("; ") { it.path("message").asString() })
+        }
+        val payload = response.path("data").path(field)
+        val userErrors = payload.path("errors")
+        if (userErrors.isArray && userErrors.size() > 0) {
+            throw AIToolException(userErrors.values().joinToString(", ") { it.path("message").asString() })
+        }
+        return payload
     }
 
     /**

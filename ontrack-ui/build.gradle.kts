@@ -48,6 +48,8 @@ dependencies {
     testImplementation(testFixtures(project(":ontrack-extension-queue")))
     // The type ids of the project, branch and build search documents, indexed by `ontrack-service`
     testImplementation(project(":ontrack-service"))
+    // Reading the agent actions recorded by the MCP server (#2304)
+    testImplementation(project(":ontrack-repository-support"))
     // Reading the CSV export of the events
     testImplementation("com.opencsv:opencsv")
 

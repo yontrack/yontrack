@@ -188,3 +188,60 @@ extend type Mutation {
     """Deletes an assistant session of the current user, with its steps. Its tokens stay in the daily budget of the user."""
     deleteAIAssistantSession(input: DeleteAIAssistantSessionInput!): DeletionPayload
 }
+
+"""A way an agent reaches the tools of Yontrack, each with its own write mode"""
+enum AgentChannel {
+    """The MCP server of Yontrack"""
+    MCP
+}
+
+"""What an account may do through a channel, from the most to the least restrictive"""
+enum AgentWriteMode {
+    """No write: only the read tools. The default."""
+    READ_ONLY
+    """Each write waits for the approval of a human. Not available yet: behaves as READ_ONLY."""
+    CONFIRM
+    """The writes run at once, each recorded as an agent action"""
+    AUTO
+}
+
+"""Write mode of an account on a channel"""
+type AgentWriteModeInfo {
+    """Channel"""
+    channel: AgentChannel!
+    """Mode chosen by the account - for an agent, by its owner. READ_ONLY when none was chosen."""
+    mode: AgentWriteMode!
+    """Ceiling of the channel, set by the administrators: no account goes above it"""
+    ceiling: AgentWriteMode!
+    """Mode which applies: the lowest of the mode and of the ceiling - READ_ONLY for a read-only token"""
+    effectiveMode: AgentWriteMode!
+}
+
+extend type Query {
+    """Write modes of the current user on every channel - or of one of its agents, for its owner or an administrator. Refused for an agent not visible to the current user."""
+    agentWriteModes(
+        """ID of an agent, null for the current user"""
+        agentId: Int
+    ): [AgentWriteModeInfo!]!
+}
+
+input SetAgentWriteModeInput {
+    """Channel"""
+    channel: AgentChannel!
+    """Mode, at most the ceiling of the channel"""
+    mode: AgentWriteMode!
+    """ID of an agent owned by the current user - any agent for an administrator. Null for the current user, who must not be an agent."""
+    agentId: Int
+}
+
+type SetAgentWriteModePayload implements PayloadInterface {
+    "List of errors"
+    errors: [PayloadUserError]
+    """The write mode, as saved"""
+    writeMode: AgentWriteModeInfo
+}
+
+extend type Mutation {
+    """Sets the write mode of the current user on a channel - or of one of its agents, for its owner or an administrator. A mode above the ceiling is refused."""
+    setAgentWriteMode(input: SetAgentWriteModeInput!): SetAgentWriteModePayload
+}

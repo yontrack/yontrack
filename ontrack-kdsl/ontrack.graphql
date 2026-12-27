@@ -311,6 +311,18 @@ type AgentPolicySlot {
   qualifier: String!
 }
 
+"Write mode of an account on a channel"
+type AgentWriteModeInfo {
+  "Ceiling of the channel, set by the administrators: no account goes above it"
+  ceiling: AgentWriteMode!
+  "Channel"
+  channel: AgentChannel!
+  "Mode which applies: the lowest of the mode and of the ceiling - READ_ONLY for a read-only token"
+  effectiveMode: AgentWriteMode!
+  "Mode chosen by the account - for an agent, by its owner. READ_ONLY when none was chosen."
+  mode: AgentWriteMode!
+}
+
 type ApplyDashboardsPayload implements PayloadInterface {
   "Dashboards that were created or updated"
   dashboards: [Dashboard!]!
@@ -5369,6 +5381,8 @@ type Mutation {
   selectDashboard(input: SelectDashboardInput!): SelectDashboardPayload
   "Sends a message to an assistant session of the current user: a new turn, processed after the previous ones. Returns at once, with the session running: poll its steps."
   sendAIAssistantMessage(input: SendAIAssistantMessageInput!): AIAssistantSessionPayload
+  "Sets the write mode of the current user on a channel - or of one of its agents, for its owner or an administrator. A mode above the ceiling is refused."
+  setAgentWriteMode(input: SetAgentWriteModeInput!): SetAgentWriteModePayload
   "Sets the auto versioning configuration for a branch"
   setAutoVersioningConfig(
     "Input for the mutation"
@@ -6815,6 +6829,11 @@ type Query {
     "Number of days of the window, ending now - 30 by default, at most 366"
     window: Int
   ): AgentActivityStats
+  "Write modes of the current user on every channel - or of one of its agents, for its owner or an administrator. Refused for an agent not visible to the current user."
+  agentWriteModes(
+    "ID of an agent, null for the current user"
+    agentId: Int
+  ): [AgentWriteModeInfo!]!
   "Registered agents: every agent for an administrator, only their own agents for any other user. An agent is an account of kind AGENT, owned by a person, acting with its own tokens."
   agents(
     "Restricts the list to the agent with this ID"
@@ -8187,6 +8206,13 @@ type ServiceConfiguration {
   data: JSON
   "ID of the service configuration"
   id: String
+}
+
+type SetAgentWriteModePayload implements PayloadInterface {
+  "List of errors"
+  errors: [PayloadUserError]
+  "The write mode, as saved"
+  writeMode: AgentWriteModeInfo
 }
 
 "Output type for the setAutoVersioningConfigByName mutation."
@@ -10575,6 +10601,22 @@ enum AccountKind {
   AGENT
   "A person, logging in through the identity provider or using their own API tokens"
   HUMAN
+}
+
+"A way an agent reaches the tools of Yontrack, each with its own write mode"
+enum AgentChannel {
+  "The MCP server of Yontrack"
+  MCP
+}
+
+"What an account may do through a channel, from the most to the least restrictive"
+enum AgentWriteMode {
+  "The writes run at once, each recorded as an agent action"
+  AUTO
+  "Each write waits for the approval of a human. Not available yet: behaves as READ_ONLY."
+  CONFIRM
+  "No write: only the read tools. The default."
+  READ_ONLY
 }
 
 "How the assisted change of a build was obtained: COMPUTED by Yontrack from the change log, SET_BY_CI, or UNKNOWN when it could not be computed (see its reason)."
@@ -13633,6 +13675,15 @@ input SendAIAssistantMessageInput {
   sessionId: String!
   "Message of the user"
   text: String!
+}
+
+input SetAgentWriteModeInput {
+  "ID of an agent owned by the current user - any agent for an administrator. Null for the current user, who must not be an agent."
+  agentId: Int
+  "Channel"
+  channel: AgentChannel!
+  "Mode, at most the ceiling of the channel"
+  mode: AgentWriteMode!
 }
 
 "Input type for the setAutoVersioningConfigByName mutation."

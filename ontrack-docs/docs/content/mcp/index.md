@@ -5,8 +5,11 @@ client - Claude, Claude Code, Cursor, any agent - connects to Yontrack and reads
 branches, builds, promotions, validations, deployments and change logs **as the user who connects**,
 with that user's rights and nothing more.
 
-The server is **read-only**: every tool runs as the caller narrowed to read-only, and a GraphQL
-mutation sent through `graphql_query` is refused.
+The server is **read-only by default**: its read tools run as the caller narrowed to read-only, and
+a GraphQL mutation sent through `graphql_query` is always refused. Agents may also write - create
+builds, record validations, promote - through dedicated write tools, under a
+[write mode](write-modes.md) each user chooses, within a ceiling set by the administrators, every
+write being recorded as an agent action.
 
 !!! note "The `yontrack-mcp` sidecar"
 
@@ -114,7 +117,9 @@ An authenticated caller without it gets a `403`.
 | `agent_policy` | What the agent behind the token may do on a project |
 | `graphql_query` | Any GraphQL query, read-only |
 
-Every tool carries the MCP annotation `readOnlyHint`. Links to pages of Yontrack in the results use
+Every tool carries the MCP annotation `readOnlyHint`. The [write tools](write-modes.md#write-tools)
+are listed only to the callers whose write mode allows writes. Links to pages of Yontrack in the
+results use
 the configured URL of the UI (`ontrack.config.url`).
 
 The server also serves one resource, `yontrack://schema`: the GraphQL schema of the instance, to

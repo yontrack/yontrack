@@ -147,6 +147,12 @@ class AIConfigProperties {
     @DurationUnit(ChronoUnit.MINUTES)
     var turnTimeout: Duration = Duration.ofMinutes(10)
 
+    @APIDescription(
+        "Agent actions: the writes the agents asked for through the MCP server, recorded whatever the " +
+                "write mode. Used with the AI assistant disabled as well."
+    )
+    var agentActions = AgentActionsProperties()
+
     @APIDescription("Options of the `anthropic` provider")
     var anthropic = AnthropicProperties()
 
@@ -158,6 +164,17 @@ class AIConfigProperties {
 
     @APIDescription("Options of the `mock` provider")
     var mock = MockProperties()
+
+    /**
+     * Agent actions (#2304).
+     */
+    class AgentActionsProperties {
+        @APIDescription(
+            "Agent actions older than this are deleted by a daily job. In days when no unit is given."
+        )
+        @DurationUnit(ChronoUnit.DAYS)
+        var retention: Duration = Duration.ofDays(30)
+    }
 
     /**
      * Where the `anthropic` provider calls Claude.

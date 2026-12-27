@@ -71,7 +71,7 @@ class AIToolExecutor(
      */
     fun execute(definition: AIAssistantDefinition, call: AIToolCall, sessionId: String): AIToolResult {
         val content = if (call.name in definition.tools) {
-            when (val outcome = run(call.name, call.arguments, "of the session $sessionId")) {
+            when (val outcome = run(call.name, "of the session $sessionId") { runTool(call.name, call.arguments) }) {
                 is AIToolOutcome.Success -> outcome.result.toString()
                 is AIToolOutcome.Failure -> errorContent(outcome.message)
             }
@@ -96,7 +96,24 @@ class AIToolExecutor(
      * @return Result of the call, or the reason of its failure, meant for the caller
      * @throws InterruptedException When the calling thread is interrupted while it waits
      */
-    fun call(name: String, arguments: JsonNode): AIToolOutcome = run(name, arguments, "called by its name")
+    fun call(name: String, arguments: JsonNode): AIToolOutcome =
+        run(name, "called by its name") { runTool(name, arguments) }
+
+    /**
+     * Runs a [write tool][AIWriteTool] as the current user, **not** narrowed to read-only, with the
+     * same timeout as a read tool (#2304). Its input must have been validated.
+     *
+     * Only for the [agent-action service][net.nemerosa.ontrack.extension.ai.agent.AgentActionService],
+     * which records the action before and its outcome after: never call it from an adapter. A write
+     * which does not answer in time is abandoned, and said to have failed - it may still complete.
+     *
+     * @param tool Write tool
+     * @param arguments Valid input of the call
+     * @return Result of the call, or the reason of its failure, meant for the caller
+     * @throws InterruptedException When the calling thread is interrupted while it waits
+     */
+    fun callWrite(tool: AIWriteTool, arguments: JsonNode): AIToolOutcome =
+        run(tool.name, "(write)") { AIToolOutcome.Success(tool.execute(arguments)) }
 
     /**
      * Runs the call on a virtual thread, as the current user, waiting for it at most
@@ -106,9 +123,9 @@ class AIToolExecutor(
      * @throws InterruptedException When the calling thread is interrupted while it waits: left to
      * the engine, for the redelivery to resume the turn
      */
-    private fun run(name: String, arguments: JsonNode, origin: String): AIToolOutcome {
+    private fun run(name: String, origin: String, code: () -> AIToolOutcome): AIToolOutcome {
         // Created on the calling thread, to carry its security context
-        val runner = securityService.runner { _: Unit -> runTool(name, arguments) }
+        val runner = securityService.runner { _: Unit -> code() }
         val task = FutureTask { runner(Unit) }
         Thread.ofVirtual().name("ai-tool").start(task)
         return try {

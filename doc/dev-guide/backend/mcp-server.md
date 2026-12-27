@@ -10,6 +10,7 @@ are `ontrack-docs/docs/content/mcp/`.
 |---|---|---|
 | Tools | `ontrack-extension-ai` | `AITool` beans, `AIToolRegistry`, `AIToolExecutor.call` |
 | The Yontrack tools (the sidecar's set) | `ontrack-extension-ai` | `tool/yontrack/*`, `YontrackToolSupport` |
+| Write modes, write tools, agent actions (#2304) | `ontrack-extension-ai` | `agent/*` (`AgentWriteModeService`, `AgentActionService`), `AIWriteTool`, `AIWriteToolRegistry`, `tool/yontrack/YontrackWriteTools` |
 | MCP adapter, transport, licence and permission | `ontrack-extension-mcp` | `MCPServerConfiguration`, `MCPToolAdapter`, `McpUse` |
 | Authentication, discovery metadata | `ontrack-ui` | `WebSecurityConfig`, `OAuthProtectedResources`, `OAuthProtectedResource` (model) |
 
@@ -41,6 +42,30 @@ The adapter gives the MCP tool the name, description and input schema of the `AI
 The SDK runs the handlers on the request thread (`immediateExecution(true)`): the security context
 set by the filters of the API is the caller's.
 
+## Adding a write tool
+
+1. Write it as an `AIWriteTool` bean in `ontrack-extension-ai` - not an `AITool`, which stays
+   read-only by contract. It gives a `summarize(input)` for a human, the `project(input)` the
+   action is about, and `destructive` for the MCP `destructiveHint`. A tool writing through GraphQL
+   uses `YontrackToolSupport.mutate`, which runs the mutation **not** narrowed, and fails with the
+   user errors of the payload.
+2. Add its name to `MCPToolAdapter.WRITE_TOOLS`.
+3. Cover it in `AgentActionIT` (an `EXECUTED` action, the entity created) and add it to
+   `MCPServerWriteHttpIT`.
+
+A write tool never runs directly: `MCPToolAdapter` hands every write call to
+`AgentActionService.run`, the only entry point. It resolves the effective mode (`min(ceiling,
+account mode)`, `READ_ONLY` for a read-only caller) on every call, refuses the write when the mode
+is not `AUTO` - recording nothing - then records the action `APPROVED` (by the mode, `DECIDED_BY`
+null), runs it through `AIToolExecutor.callWrite` (the timeout of the read tools, not narrowed),
+marks it `EXECUTED` or `FAILED` and posts its event. It is not transactional: the record is
+committed before the write runs.
+
+The tool list depends on the caller: the transport's context extractor resolves the effective mode
+of the request (`MCPToolAdapter.CONTEXT_WRITE_MODE`) and its `User-Agent` (the client name of the
+actions), and a tool filter (`MCPToolAdapter.isVisible`) hides the write tools unless the mode is
+`AUTO`. Nothing is kept between requests.
+
 ## Requests
 
 `MCPServerConfiguration` exists only with `ontrack.config.extension.mcp.enabled=true`. Its router
@@ -49,9 +74,8 @@ Authentication is the API's: an OIDC JWT, or an `X-Ontrack-Token` (agent session
 included). `ReadOnlyTokenSecurityFilter` lets a read-only token `POST /mcp`, the tools being
 read-only.
 
-Nothing is held between requests (ADR 0021): no MCP session, the tool list the same for every
-request, no `tools/list_changed`. A mode changing the tools per caller - the write modes - filters
-the list per request.
+Nothing is held between requests (ADR 0021): no MCP session, no `tools/list_changed`. The write
+modes filter the list per request.
 
 ## Discovery
 
@@ -83,3 +107,7 @@ being used. No `spring-ai-starter-*`, no `spring-ai-autoconfigure-*`.
 | `MCPServerHttpIT`, `MCPServerJwtHttpIT`, `MCPServerDisabledHttpIT` | `ontrack-ui` | Over HTTP: transport, permission, licence, discovery, JWT, flag off |
 | `AgentPolicyFunctionsTest`, `ReadOnlyTokenPolicyTest` | `ontrack-ui`, `ontrack-model` | `McpUse` allowed to agents and read-only tokens |
 | `ACCDSLMCPServer` | `ontrack-kdsl-acceptance` | An MCP client against the KDSL stack, token and Keycloak JWT |
+| `AgentWriteModeTest`, `AgentWriteModeIT`, `AgentWriteModeSettingsCascIT` | `ontrack-extension-ai` | Mode resolution, the modes through GraphQL, the ceiling through CasC |
+| `AgentActionIT` | `ontrack-extension-ai` | Each write tool in `auto`, refusals, events, the purge |
+| `MCPServerWriteHttpIT` | `ontrack-ui` | The write tools over HTTP: listing per mode, a write recorded, the ceiling lowered |
+| `ACCDSLMCPWriteModes` | `ontrack-kdsl-acceptance` | The write modes against the KDSL stack |

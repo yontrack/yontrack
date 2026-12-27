@@ -9,6 +9,7 @@ import PageSection from "@components/common/PageSection";
 import UserAccountCommand from "@components/core/admin/userProfile/UserAccountCommand";
 import UserProfileGroups from "@components/core/admin/userProfile/UserProfileGroups";
 import UserProfileTitle from "@components/core/admin/userProfile/UserProfileTitle";
+import AgentWriteModes from "@components/extension/ai/AgentWriteModes";
 
 export default function UserProfileView() {
     return (
@@ -29,6 +30,9 @@ export default function UserProfileView() {
                 </PageSection>
                 <PageSection title="Groups" padding={true}>
                     <UserProfileGroups/>
+                </PageSection>
+                <PageSection title="Agent write mode" padding={true}>
+                    <AgentWriteModes/>
                 </PageSection>
             </MainPage>
         </>

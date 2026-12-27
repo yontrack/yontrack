@@ -18,6 +18,7 @@ import Link from "next/link";
 import {homeBreadcrumbs} from "@components/common/Breadcrumbs";
 import AccountKindTag from "@components/common/actors/AccountKindTag";
 import AgentActivity from "@components/core/admin/agents/AgentActivity";
+import AgentWriteModes from "@components/extension/ai/AgentWriteModes";
 
 /**
  * Page of an agent, for its owner and the administrators: its details and its tokens, and its
@@ -120,6 +121,9 @@ function AgentDetails({agent, admin, refresh, listUri}) {
             </PageSection>
             <PageSection title="Tokens" padding={true}>
                 <AgentTokens agent={agent} refresh={refresh}/>
+            </PageSection>
+            <PageSection title="Agent write mode" padding={true}>
+                <AgentWriteModes agentId={Number(agent.id)}/>
             </PageSection>
         </Space>
     )
