@@ -6,6 +6,8 @@ import {FaRegUser} from "react-icons/fa";
 import HomeLink from "@components/common/HomeLink";
 import SearchPaletteButton from "@components/search/palette/SearchPaletteButton";
 import Image from "next/image";
+import AgentActionsBadge from "@components/extension/ai/actions/AgentActionsBadge";
+import {AGENT_ACTIONS_PAGE} from "@components/extension/ai/actions/agentActionsModel";
 
 const {Text} = Typography;
 
@@ -67,6 +69,7 @@ export default function NavBar() {
                 </div>
                 <div className="ot-navbar-actions">
                     <SearchPaletteButton/>
+                    <AgentActionsBadge href={AGENT_ACTIONS_PAGE} className="ot-navbar-agent-actions"/>
                     <NavBarText text={user?.fullName ?? user?.email}/>
                     <Avatar icon={<FaRegUser id="user-menu"/>}
                             onClick={openUserMenu}

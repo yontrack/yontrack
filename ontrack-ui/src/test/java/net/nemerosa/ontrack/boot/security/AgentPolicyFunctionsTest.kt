@@ -106,4 +106,12 @@ class AgentPolicyFunctionsTest {
         assertTrue(mcpUse in AgentPolicy.allowedFunctions, "Allowed to the agents (#2303)")
         assertTrue(mcpUse in ReadOnlyTokenPolicy.allowedFunctions, "Allowed to the read-only tokens (#2303)")
     }
+
+    @Test
+    fun `The audit of the agent actions is denied to the agents and allowed to the read-only tokens`() {
+        val audit = "net.nemerosa.ontrack.extension.ai.security.AgentActionsAudit"
+        assertTrue(audit in functions, "AgentActionsAudit found")
+        assertTrue(audit in AgentPolicy.deniedFunctions, "Denied to the agents (#2305)")
+        assertTrue(audit in ReadOnlyTokenPolicy.allowedFunctions, "Allowed to the read-only tokens (#2305)")
+    }
 }

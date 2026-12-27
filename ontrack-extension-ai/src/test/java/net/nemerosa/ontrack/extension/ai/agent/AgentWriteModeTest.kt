@@ -47,9 +47,9 @@ class AgentWriteModeTest {
     }
 
     @Test
-    fun `Only auto lets the writes run, until the confirm mode exists`() {
+    fun `Confirm and auto offer the writes, read-only does not`() {
         assertFalse(AgentWriteMode.READ_ONLY.writes)
-        assertFalse(AgentWriteMode.CONFIRM.writes)
+        assertTrue(AgentWriteMode.CONFIRM.writes)
         assertTrue(AgentWriteMode.AUTO.writes)
     }
 

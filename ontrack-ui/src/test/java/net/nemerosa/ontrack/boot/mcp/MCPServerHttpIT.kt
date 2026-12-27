@@ -68,7 +68,7 @@ class MCPServerHttpIT : AbstractMCPHttpIT() {
                 "get_promotion_level_image", "get_promotion_runs", "get_build_links",
                 "search", "search_commits", "search_issues",
                 "build_readiness", "changes_since_deployed", "deployments", "dependency_builds_at_level",
-                "agent_policy", "graphql_query",
+                "agent_policy", "graphql_query", "get_pending_action",
             ).sorted(),
             names.sorted(),
         )

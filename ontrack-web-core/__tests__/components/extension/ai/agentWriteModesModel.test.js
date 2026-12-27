@@ -13,7 +13,8 @@ describe('agentWriteModes', () => {
         expect(isAboveCeiling('READ_ONLY', 'AUTO')).toBe(false)
     })
 
-    it('marks the confirm mode as available soon', () => {
-        expect(agentWriteMode('CONFIRM').label).toBe('Confirm (available soon)')
+    it('offers the confirm mode as any other', () => {
+        expect(agentWriteMode('CONFIRM').label).toBe('Confirm')
+        expect(agentWriteMode('CONFIRM').description).toContain('Agent actions')
     })
 })

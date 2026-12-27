@@ -142,6 +142,7 @@ nav:
   - MCP server:
       - Overview: content/mcp/index.md
       - Write modes: content/mcp/write-modes.md
+      - Confirm mode and agent actions: content/mcp/agent-actions.md
       - Connecting a client: content/mcp/clients.md
       - Registering an OIDC client: content/mcp/oidc.md
   - AI assistant:

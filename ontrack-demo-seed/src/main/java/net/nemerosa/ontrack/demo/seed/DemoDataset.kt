@@ -62,6 +62,40 @@ data class DemoDataset(
      * deleted, since a group may have members the instance maps to it.
      */
     val groups: List<AccountGroupSpec> = emptyList(),
+    /**
+     * Writes of an agent through the MCP server of the instance (#2305), before the estates: some run at once,
+     * in the `auto` write mode, and are in the history of the agent actions; the others are left
+     * waiting for the approval of the account the seed runs as, in the `confirm` mode. Left out, with
+     * a line saying why, where the MCP server is not available ([DemoCapability.MCP_SERVER]).
+     */
+    val agentWrites: AgentWritesSpec? = null,
+)
+
+/**
+ * Writes of an agent through the MCP server (#2305), with its token and in one of its sessions, through
+ * the real `/mcp` end point. The seed raises the ceiling of the write modes to `auto`, sets the mode of
+ * the agent to `auto` and runs [auto], then sets the mode of the agent and the ceiling to `confirm` and
+ * runs [confirm] - which stay pending: the page of the agent actions and its badge show them.
+ *
+ * @property session The agent - one of [DemoDataset.agents] - and its session
+ * @property auto Writes run at once, in the `auto` mode
+ * @property confirm Writes left pending, in the `confirm` mode
+ */
+data class AgentWritesSpec(
+    val session: AgentSessionSpec,
+    val auto: List<AgentWriteSpec>,
+    val confirm: List<AgentWriteSpec>,
+)
+
+/**
+ * A call of a write tool of the MCP server.
+ *
+ * @property tool Name of the write tool - `create_build`, `promote_build`...
+ * @property arguments Its arguments, as the tool takes them
+ */
+data class AgentWriteSpec(
+    val tool: String,
+    val arguments: Map<String, String>,
 )
 
 /**
@@ -196,6 +230,13 @@ enum class DemoCapability(val display: String) {
      * entry.
      */
     TRAIL_TAMPERING("trail tampering"),
+
+    /**
+     * The MCP server of the instance (#2305): `ontrack.config.extension.mcp.enabled`
+     * (`ONTRACK_CONFIG_EXTENSION_MCP_ENABLED`) and the licensed feature `extension.ai`, which the
+     * writes of an agent go through - see [DemoDataset.agentWrites].
+     */
+    MCP_SERVER("the MCP server"),
 }
 
 /**

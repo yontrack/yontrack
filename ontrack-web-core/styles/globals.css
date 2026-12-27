@@ -1042,6 +1042,16 @@ button.ot-validation-stamp-filter-edition {
     text-overflow: ellipsis;
 }
 
+/* The count of the pending agent actions (#2305): never shrinks, a 32px target around its icon */
+.ot-navbar-agent-actions {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    min-height: 32px;
+}
+
 /* The trigger itself. Last to give way, and in practice never. */
 .ot-navbar-avatar {
     flex-shrink: 0;
@@ -1156,4 +1166,19 @@ button.ot-validation-stamp-filter-edition {
 
 .ot-promotion-superseded-badge {
     background: var(--ot-fg-superseded);
+}
+
+/* The arguments of an agent action (#2305), on the desktop page and the mobile screen alike */
+.ot-agent-action-json {
+    margin: 0;
+    max-height: 20em;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-size: 0.85em;
+}
+
+/* The agent action an agent linked its user to */
+.ot-agent-action-highlight > td {
+    background: var(--ant-color-warning-bg, #fffbe6);
 }

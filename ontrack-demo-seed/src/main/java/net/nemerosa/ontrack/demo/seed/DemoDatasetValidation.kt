@@ -74,6 +74,21 @@ fun DemoDataset.validate() {
         }
     }
 
+    // The writes through the MCP server: by an agent of the dataset
+    agentWrites?.let { writes ->
+        if (writes.session.agent !in agentSlugs) {
+            problems += "The writes through the MCP server are by the agent ${writes.session.agent}, which the dataset does not declare."
+        }
+        if (writes.auto.isEmpty() && writes.confirm.isEmpty()) {
+            problems += "The writes through the MCP server declare no write."
+        }
+        (writes.auto + writes.confirm).forEach { write ->
+            if (write.tool !in AGENT_WRITE_TOOLS) {
+                problems += "The MCP server has no write tool ${write.tool}."
+            }
+        }
+    }
+
     /**
      * What the server would make of an agent session: an agent it knows, an identifier it keeps, and
      * a link it does not drop - it drops one which is not an absolute `https` URL, with a warning only.
@@ -1000,3 +1015,11 @@ private fun isAbsoluteHttps(link: String): Boolean =
  * A `type/subtype` media type, without parameters - what the server keeps of a declared one.
  */
 private val MEDIA_TYPE = Regex("[a-z0-9][a-z0-9.+-]*/[a-z0-9][a-z0-9.+-]*")
+
+/**
+ * The write tools of the MCP server (#2304)
+ */
+private val AGENT_WRITE_TOOLS = setOf(
+    "create_project", "create_branch", "create_build", "create_validation_stamp",
+    "create_validation_run", "create_promotion_level", "promote_build", "set_build_links",
+)

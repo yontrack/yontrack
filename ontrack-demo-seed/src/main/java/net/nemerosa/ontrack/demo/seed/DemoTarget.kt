@@ -193,6 +193,12 @@ interface DemoTarget {
      * overwritten.
      */
     fun saveDashboard(dashboard: DemoDashboard)
+
+    /**
+     * Sets the ceiling of the write modes of the MCP channel (#2305), a global setting: `READ_ONLY`,
+     * `CONFIRM` or `AUTO`.
+     */
+    fun setAgentWriteCeiling(ceiling: String)
 }
 
 /**
@@ -203,6 +209,17 @@ interface DemoToken {
 
     /** Revokes the token: nothing created through it can be changed through it any more. */
     fun revoke()
+
+    /**
+     * Calls a tool of the MCP server of the instance through this token (#2305), on the real `/mcp`
+     * end point.
+     *
+     * @param tool Name of the tool
+     * @param arguments Arguments of the call
+     * @return The first content of the result, as JSON
+     * @throws IllegalStateException When the tool answers with an error
+     */
+    fun callMcpTool(tool: String, arguments: Map<String, String>): JsonNode
 }
 
 /**
@@ -228,6 +245,12 @@ interface DemoAgent {
      * acts through none of them.
      */
     fun generateToken(name: String, readOnly: Boolean = false): DemoAgentToken
+
+    /**
+     * Sets the write mode of the agent on the MCP channel (#2305), as its owner - the account the seed
+     * runs as: `READ_ONLY`, `CONFIRM` or `AUTO`, at most the ceiling.
+     */
+    fun setWriteMode(mode: String)
 }
 
 /**

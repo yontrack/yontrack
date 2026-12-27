@@ -25,9 +25,8 @@ enum class AgentWriteMode(val label: String) {
     READ_ONLY("read-only"),
 
     /**
-     * Each write waits for the approval of a human. Accepted and stored, but it behaves as
-     * [READ_ONLY] until the confirm mode is implemented, in its own issue: its write tools are not
-     * listed, and a write is refused.
+     * Each write waits for the approval of a human (#2305): the write tools are listed, a call is
+     * recorded as a pending agent action, and Yontrack runs it once its owner approves it.
      */
     CONFIRM("confirm"),
 
@@ -35,10 +34,10 @@ enum class AgentWriteMode(val label: String) {
     AUTO("auto");
 
     /**
-     * Whether the write tools are offered and run in this mode. Only [AUTO] for now: the
-     * [CONFIRM] mode comes with its own issue.
+     * Whether the write tools are offered in this mode: [CONFIRM] and [AUTO]. In [CONFIRM], a write
+     * waits for an approval; in [AUTO], it runs at once.
      */
-    val writes: Boolean get() = this == AUTO
+    val writes: Boolean get() = this != READ_ONLY
 
     companion object {
 

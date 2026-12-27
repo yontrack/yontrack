@@ -11,6 +11,7 @@ are `ontrack-docs/docs/content/mcp/`.
 | Tools | `ontrack-extension-ai` | `AITool` beans, `AIToolRegistry`, `AIToolExecutor.call` |
 | The Yontrack tools (the sidecar's set) | `ontrack-extension-ai` | `tool/yontrack/*`, `YontrackToolSupport` |
 | Write modes, write tools, agent actions (#2304) | `ontrack-extension-ai` | `agent/*` (`AgentWriteModeService`, `AgentActionService`), `AIWriteTool`, `AIWriteToolRegistry`, `tool/yontrack/YontrackWriteTools` |
+| Confirm mode: pending actions, approval, expiry, audit (#2305) | `ontrack-extension-ai` | `AgentActionService.approve/reject/expire`, `AgentActionExpiryJob`, `AgentActionController`, `GetPendingActionYontrackTool`, `AgentActionsAudit`, `AgentChannelAvailability` |
 | MCP adapter, transport, licence and permission | `ontrack-extension-mcp` | `MCPServerConfiguration`, `MCPToolAdapter`, `McpUse` |
 | Authentication, discovery metadata | `ontrack-ui` | `WebSecurityConfig`, `OAuthProtectedResources`, `OAuthProtectedResource` (model) |
 
@@ -56,15 +57,38 @@ set by the filters of the API is the caller's.
 A write tool never runs directly: `MCPToolAdapter` hands every write call to
 `AgentActionService.run`, the only entry point. It resolves the effective mode (`min(ceiling,
 account mode)`, `READ_ONLY` for a read-only caller) on every call, refuses the write when the mode
-is not `AUTO` - recording nothing - then records the action `APPROVED` (by the mode, `DECIDED_BY`
-null), runs it through `AIToolExecutor.callWrite` (the timeout of the read tools, not narrowed),
-marks it `EXECUTED` or `FAILED` and posts its event. It is not transactional: the record is
-committed before the write runs.
+is `READ_ONLY` - recording nothing. In `AUTO`, it records the action `APPROVED` (by the mode,
+`DECIDED_BY` null), runs it through `AIToolExecutor.callWrite` (the timeout of the read tools, not
+narrowed), marks it `EXECUTED` or `FAILED` and posts its event. It is not transactional: the record
+is committed before the write runs.
+
+In `CONFIRM` (#2305), it records the action `PENDING`, with its `EXPIRES` (`agent-actions.expiry`)
+and the `ACTOR` of the call (V119), runs nothing, and returns `AgentActionPending` as the outcome -
+the adapter adds the instructions for the model as a second text content. `approve(id)`:
+
+- refuses an agent, a read-only caller, anyone but the owner (`OWNER_ID`) - an administrator too;
+- refuses an expired action, marking it `EXPIRED` at once, and a requester now in `READ_ONLY`
+  (resolved as the requester), leaving it `PENDING`;
+- decides with a conditional `UPDATE ... WHERE STATUS = 'PENDING' AND EXPIRES > now`, so that two
+  replicas never both decide - single use;
+- checks the stored hash, then runs the stored call through `AuthenticationStorageService.withAccountId`,
+  as the requester with its stored actor (an agent: its owner's grants, narrowed by `AgentPolicy`).
+
+`AgentActionExpiryJob` (every minute, a cluster job) marks the overdue ones `EXPIRED`. Every
+transition posts its event: `agent_action_approved`, `_rejected`, `_expired`, `_executed`, `_failed`.
+
+`get_pending_action` is an `AITool` - read-only, in every mode - returning an action the caller asked
+for itself (`ACCOUNT_ID`). It looks the service up through an `ObjectProvider`: the service runs the
+write tools through the tool executor, which lists the tools.
+
+The pages, their menu entries and the badge show only while an `AgentChannelAvailability` bean says
+its channel is available - `MCPChannelAvailability`, in `ontrack-extension-mcp`: the flag and the
+licence.
 
 The tool list depends on the caller: the transport's context extractor resolves the effective mode
 of the request (`MCPToolAdapter.CONTEXT_WRITE_MODE`) and its `User-Agent` (the client name of the
 actions), and a tool filter (`MCPToolAdapter.isVisible`) hides the write tools unless the mode is
-`AUTO`. Nothing is kept between requests.
+`CONFIRM` or `AUTO`. Nothing is kept between requests.
 
 ## Requests
 
@@ -111,3 +135,6 @@ being used. No `spring-ai-starter-*`, no `spring-ai-autoconfigure-*`.
 | `AgentActionIT` | `ontrack-extension-ai` | Each write tool in `auto`, refusals, events, the purge |
 | `MCPServerWriteHttpIT` | `ontrack-ui` | The write tools over HTTP: listing per mode, a write recorded, the ceiling lowered |
 | `ACCDSLMCPWriteModes` | `ontrack-kdsl-acceptance` | The write modes against the KDSL stack |
+| `AgentActionConfirmIT` | `ontrack-extension-ai` | Confirm mode: pending, approval once, owner only, rejection, expiry, mode lowered, failure, agents, `get_pending_action`, audit, history |
+| `ACCDSLMCPConfirmMode` | `ontrack-kdsl-acceptance` | `promote_build` pending over MCP, approved through GraphQL, then executed |
+| `agent-actions.spec.js`, `mobile.spec.js` | `ontrack-web-tests` | Approve and reject from the page, the badge, the mobile pending screen |

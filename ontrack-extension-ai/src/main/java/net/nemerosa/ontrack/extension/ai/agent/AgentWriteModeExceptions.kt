@@ -23,3 +23,35 @@ class AgentWriteModeAgentNotFoundException(agentId: Int) :
  */
 class AgentWriteModeSelfAgentException :
     InputException("An agent does not set its own write mode: its owner does, on the page of the agent.")
+
+/**
+ * An agent action which does not exist, or which the current user may not see or decide: an
+ * administrator does not decide for someone else (#2305)
+ */
+class AgentActionNotFoundException(id: String) :
+    NotFoundException("Agent action not found or not yours: $id")
+
+/**
+ * An agent action decided by an agent, or by a read-only caller: only a person, in Yontrack,
+ * decides
+ */
+class AgentActionDecisionByAgentException :
+    InputException("An agent action is approved or rejected by its owner, a person, in Yontrack - not by an agent nor through a read-only token.")
+
+/**
+ * An agent action already decided
+ */
+class AgentActionAlreadyDecidedException(status: AgentActionStatus) :
+    InputException("The agent action is already ${status.name.lowercase()}: it is decided once only.")
+
+/**
+ * An agent action decided after its expiry
+ */
+class AgentActionExpiredException :
+    InputException("The agent action has expired: it can no longer be approved. Ask the agent to do it again.")
+
+/**
+ * An agent action approved after the write mode of its requester was lowered to read-only
+ */
+class AgentActionWritesNotEnabledException(mode: AgentWriteMode) :
+    InputException("Writes are no longer enabled for the requester of the action (mode: ${mode.label}): it cannot run.")

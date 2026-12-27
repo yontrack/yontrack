@@ -15,6 +15,7 @@ const {addSlotWorkflow} = require("@ontrack/extensions/environments/workflows");
 const {createPipeline} = require("../extensions/environments/pipelineFixtures");
 const {labelDisplay} = require("../support/labels");
 const {provisionAgentBuild} = require("./agents/agentBadges");
+const {agentActionStatus, createPendingAgentAction} = require("@ontrack/extensions/ai/agentActions");
 
 /**
  * The mobile UI.
@@ -32,6 +33,7 @@ const {provisionAgentBuild} = require("./agents/agentBadges");
  * | Promote a build | "a build is promoted from a phone, required fields and all" |
  * | Deploy a build, with approval and override | "a build is deployed from a phone…", "a blocked deployment is overridden from a phone…" |
  * | See a deployment through, or kill it | "a deployment is completed from a phone…", "a deployment is cancelled from a phone…" |
+ * | Approve what an agent asked for | "a pending agent action is approved from a phone, through the badge of the header", "a pending agent action is rejected from a phone" |
  * | See what a workflow did, and where it got stuck | "a promotion carries the workflows it set off…" (promotions, the run itself), "a deployment draws its slot's workflows…" (deployments) |
  *
  * And the shell they all run inside, which has five behaviours of its own: the
@@ -549,6 +551,59 @@ test.describe('the mobile UI on a phone', () => {
         await expect(actor).toContainText(`by ${agent.displayName}, owned by ${owner}`)
 
         await expectNoSidewaysScroll(page)
+    })
+
+    test('a pending agent action is approved from a phone, through the badge of the header', async ({page, ontrack}) => {
+        // #2305: an agent asks, the user approves from wherever they are
+        try {
+            const project = await ontrack.createProject()
+            const branch = await project.createBranch()
+            const {id, summary} = await createPendingAgentAction(ontrack, branch, generate("b-"))
+
+            await page.setViewportSize({width: 375, height: 812})
+            await signInOnPhone(page, ontrack)
+            await page.goto(`${ontrack.connection.ui}/mobile`)
+            const badge = page.getByTestId('agent-actions-badge')
+            await expect(badge).toBeVisible()
+            await badge.click()
+            await expect(page).toHaveURL(/\/mobile\/agent-actions$/)
+
+            const card = page.getByTestId(`mobile-agent-action-${id}`)
+            await expect(card).toBeVisible()
+            await expect(card.getByTestId('mobile-agent-action-summary')).toHaveText(summary)
+            await expect(card.getByTestId('mobile-agent-action-expires')).toContainText('Expires in')
+            // The arguments, on demand
+            await expect(card.getByTestId('agent-action-arguments')).toHaveCount(0)
+            await card.getByTestId('mobile-agent-action-arguments-toggle').click()
+            await expect(card.getByTestId('agent-action-arguments')).toContainText(branch.name)
+            await expectNoSidewaysScroll(page)
+
+            await card.getByTestId('mobile-agent-action-approve').click()
+            await expect(card).not.toBeVisible()
+            expect(await agentActionStatus(ontrack, id)).toBe('EXECUTED')
+        } finally {
+            await ontrack.settings.agentWriteModes.saveSettings({mcp: 'READ_ONLY'})
+        }
+    })
+
+    test('a pending agent action is rejected from a phone, the desktop link landing on its screen', async ({page, ontrack}) => {
+        try {
+            const project = await ontrack.createProject()
+            const branch = await project.createBranch()
+            const {id} = await createPendingAgentAction(ontrack, branch, generate("b-"))
+
+            await signInOnPhone(page, ontrack)
+            // The link an agent gives its user, followed from a phone
+            await page.goto(`${ontrack.connection.ui}/extension/ai/agent-actions?id=${id}`)
+            await expect(page).toHaveURL(/\/mobile\/agent-actions/)
+
+            const card = page.getByTestId(`mobile-agent-action-${id}`)
+            await card.getByTestId('mobile-agent-action-reject').click()
+            await expect(card).not.toBeVisible()
+            expect(await agentActionStatus(ontrack, id)).toBe('REJECTED')
+        } finally {
+            await ontrack.settings.agentWriteModes.saveSettings({mcp: 'READ_ONLY'})
+        }
     })
 
     test('the build actions are gated by what the user may do', async ({page, ontrack}) => {

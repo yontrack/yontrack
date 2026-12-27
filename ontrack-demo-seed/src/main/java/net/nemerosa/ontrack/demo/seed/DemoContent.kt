@@ -427,6 +427,9 @@ object DemoContent {
      */
     const val AGENT_CLAUDE = "claude-code-demo"
 
+    /** The build of `petclinic-vets` an agent creates through the MCP server (#2305) */
+    const val VETS_MCP_BUILD = "210"
+
     /** The registered agent of Codex: it asks for the deployment of [VETS_BLOCKED] to staging. */
     const val AGENT_CODEX = "codex-demo"
 
@@ -503,6 +506,7 @@ object DemoContent {
         dashboards = listOf(dashboard(), configurableWidgetsDashboard()),
         estates = estates(),
         agents = agents(),
+        agentWrites = agentWrites(),
         httpConfigurations = listOf(HttpConfigurationSpec(DEPLOYMENTS_CONFIG)),
         groups = listOf(
             AccountGroupSpec(
@@ -2467,6 +2471,50 @@ object DemoContent {
     private val vetsSessionReviewed = agentSession(AGENT_CLAUDE, "vets-$VETS_REVIEWED")
     private val vetsSessionBlocked = agentSession(AGENT_CLAUDE, "vets-$VETS_BLOCKED")
     private val vetsSessionDeploy = agentSession(AGENT_CODEX, "vets-deploy-$VETS_BLOCKED")
+    private val vetsSessionMcp = agentSession(AGENT_CLAUDE, "vets-mcp-$VETS_MCP_BUILD")
+
+    /**
+     * What [AGENT_CLAUDE] does through the MCP server of the instance (#2305): in `auto`, it creates
+     * the build [VETS_MCP_BUILD] of `petclinic-vets` and validates it - two executed agent actions in
+     * the history - then, in `confirm`, asks to promote it to [BRONZE], which waits for the approval of
+     * its owner, the account the seed runs as: the *Agent actions* page and the badge of the top bar
+     * show it. BRONZE admits agents, so that the approval runs.
+     */
+    private fun agentWrites() = AgentWritesSpec(
+        session = vetsSessionMcp,
+        auto = listOf(
+            AgentWriteSpec(
+                tool = "create_build",
+                arguments = mapOf(
+                    "project" to VETS,
+                    "branch" to MAIN,
+                    "name" to VETS_MCP_BUILD,
+                    "description" to "Built by Claude Code, through the MCP server of Yontrack.",
+                ),
+            ),
+            AgentWriteSpec(
+                tool = "create_validation_run",
+                arguments = mapOf(
+                    "project" to VETS,
+                    "branch" to MAIN,
+                    "build" to VETS_MCP_BUILD,
+                    "validationStamp" to BUILD,
+                    "status" to "PASSED",
+                ),
+            ),
+        ),
+        confirm = listOf(
+            AgentWriteSpec(
+                tool = "promote_build",
+                arguments = mapOf(
+                    "project" to VETS,
+                    "branch" to MAIN,
+                    "build" to VETS_MCP_BUILD,
+                    "promotion" to BRONZE,
+                ),
+            ),
+        ),
+    )
 
     /**
      * A commit message written with Claude Code, as Claude Code writes its trailers: Claude as a

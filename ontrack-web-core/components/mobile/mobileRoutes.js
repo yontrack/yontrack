@@ -35,6 +35,13 @@ export const MOBILE_PROJECTS = `${MOBILE_PREFIX}/projects`
 export const MOBILE_ACCOUNT = `${MOBILE_PREFIX}/account`
 
 /**
+ * The agent actions waiting for the approval of the user (#2305): approving
+ * from a phone is a primary use case of the confirm mode. The pending ones
+ * only - the history and the audit stay on the desktop UI.
+ */
+export const MOBILE_AGENT_ACTIONS = `${MOBILE_PREFIX}/agent-actions`
+
+/**
  * One project's screen: its branches.
  *
  * @param {string|number} id
@@ -103,6 +110,8 @@ export const DESKTOP_HOME = '/'
  */
 const EQUIVALENTS = {
     [DESKTOP_HOME]: MOBILE_HOME,
+    // The link an agent gives its user for a write to approve (#2305)
+    '/extension/ai/agent-actions': MOBILE_AGENT_ACTIONS,
 }
 
 /**
@@ -282,6 +291,8 @@ const DESCRIPTIONS = [
     [/^\/extension\/audit-trail\/status$/, 'the audit trail status'],
     // No agent activity in the mobile UI: no dashboards, no Information menu (#2035)
     [/^\/extension\/agents\/actions$/, 'the latest agent actions'],
+    // No audit of the agent actions in the mobile UI: an audit tool, desktop-only (#2305)
+    [/^\/extension\/ai\/agent-actions-audit$/, 'the audit of the agent actions'],
     [/^\/extension\//, 'an extension page'],
     [/^\/core\/admin\//, 'an administration page'],
     [/^\/core\/config\//, 'a configuration page'],

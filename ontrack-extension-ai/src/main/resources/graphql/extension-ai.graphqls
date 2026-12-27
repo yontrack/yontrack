@@ -199,7 +199,7 @@ enum AgentChannel {
 enum AgentWriteMode {
     """No write: only the read tools. The default."""
     READ_ONLY
-    """Each write waits for the approval of a human. Not available yet: behaves as READ_ONLY."""
+    """Each write waits for the approval of a human: it is recorded as a pending agent action, which Yontrack runs once its owner approves it"""
     CONFIRM
     """The writes run at once, each recorded as an agent action"""
     AUTO
@@ -244,4 +244,150 @@ type SetAgentWriteModePayload implements PayloadInterface {
 extend type Mutation {
     """Sets the write mode of the current user on a channel - or of one of its agents, for its owner or an administrator. A mode above the ceiling is refused."""
     setAgentWriteMode(input: SetAgentWriteModeInput!): SetAgentWriteModePayload
+}
+
+"""Status of an agent action"""
+enum AgentActionStatus {
+    """Waiting for the approval of its owner (confirm mode)"""
+    PENDING
+    """Approved - by its owner, or by the auto mode - and about to run"""
+    APPROVED
+    """Rejected by its owner (confirm mode): it never runs"""
+    REJECTED
+    """Not decided in time (confirm mode): it never runs"""
+    EXPIRED
+    """Run, and succeeded"""
+    EXECUTED
+    """Run, and failed"""
+    FAILED
+}
+
+"""A write an agent asked for through a channel - the MCP server - whatever the write mode"""
+type AgentAction {
+    """ID of the action"""
+    id: String!
+    """Channel of the call"""
+    channel: AgentChannel!
+    """Name of the write tool"""
+    tool: String!
+    """Arguments of the call: what runs on approval"""
+    arguments: JSON
+    """The action, for a human"""
+    summary: String!
+    """Name of the client, when known"""
+    clientName: String
+    """Agent session given by the agent, if any"""
+    agentSession: String
+    """Link to the agent session, if any"""
+    agentSessionLink: String
+    """Status"""
+    status: AgentActionStatus!
+    """When the action was asked for: UTC, ISO 8601"""
+    created: String!
+    """When a pending action expires: UTC, ISO 8601. Null in auto mode."""
+    expiresAt: String
+    """When the action was decided - or expired: UTC, ISO 8601"""
+    decided: String
+    """Who decided, by email. Null when the auto mode did, or no one yet."""
+    decidedBy: String
+    """When the action ran: UTC, ISO 8601"""
+    executed: String
+    """Result of the action, once executed"""
+    result: String
+    """Error of the action, once failed"""
+    error: String
+    """Account which asked for the action - the agent, or the person - by its email"""
+    account: String!
+    """Display name of the account which asked for the action"""
+    accountName: String!
+    """Whether the account which asked for the action is an agent"""
+    agent: Boolean!
+    """Account accountable for the action - the owner of the agent, or the person - by its email"""
+    owner: String!
+    """Name of the project of the action, if any"""
+    project: String
+}
+
+"""Offset and size of a page of agent actions"""
+type AgentActionPageRequest {
+    """Index of the first action"""
+    offset: Int!
+    """Number of actions at most"""
+    size: Int!
+}
+
+"""Position of a page of agent actions"""
+type AgentActionPageInfo {
+    """Number of actions matching the filter"""
+    totalSize: Int!
+    """The next page, null when this one is the last"""
+    nextPage: AgentActionPageRequest
+}
+
+"""A page of agent actions"""
+type AgentActionPage {
+    """The actions of the page, the most recent first"""
+    pageItems: [AgentAction!]!
+    """Position of the page"""
+    pageInfo: AgentActionPageInfo!
+}
+
+"""The agent actions of the current user, for the badge of the top bar"""
+type AgentActionsSummary {
+    """Whether an agent channel - the MCP server - is available on this instance"""
+    available: Boolean!
+    """Number of the pending actions of the current user, and of the agents it owns, not expired"""
+    pendingCount: Int!
+}
+
+"""Filter of the audit of the agent actions"""
+input AgentActionAuditFilterInput {
+    """Part of the email or of the name of the account accountable for the actions"""
+    owner: String
+    """Part of the email or of the name of the agent which asked for the actions"""
+    agent: String
+    """Status of the actions"""
+    status: AgentActionStatus
+    """Name of the project of the actions"""
+    project: String
+}
+
+extend type Query {
+    """Whether an agent channel is available, and the number of pending actions of the current user"""
+    agentActionsSummary: AgentActionsSummary!
+    """Pending actions of the current user, and of the agents it owns, not expired - the most recent first"""
+    pendingAgentActions: [AgentAction!]!
+    """Actions of the current user, and of the agents it owns, over the last 7 days - the most recent first"""
+    agentActionsHistory(
+        """Only this status"""
+        status: AgentActionStatus
+    ): [AgentAction!]!
+    """Every agent action kept, for the audit: requires the AgentActionsAudit function. Read-only."""
+    agentActionsAudit(
+        """Filter"""
+        filter: AgentActionAuditFilterInput
+        """Index of the first action"""
+        offset: Int = 0
+        """Number of actions at most - 200 at most"""
+        size: Int = 20
+    ): AgentActionPage!
+}
+
+input AgentActionDecisionInput {
+    """ID of a pending agent action of the current user, or of one of its agents"""
+    id: String!
+}
+
+type AgentActionPayload implements PayloadInterface {
+    "List of errors"
+    errors: [PayloadUserError]
+    """The action, as decided - and, once approved, as run"""
+    action: AgentAction
+}
+
+extend type Mutation {
+    """Approves a pending agent action, and runs it - the stored call, as its requester. Only its owner, a person, decides, once."""
+    approveAgentAction(input: AgentActionDecisionInput!): AgentActionPayload
+    """Rejects a pending agent action: it never runs. Only its owner, a person, decides, once."""
+    rejectAgentAction(input: AgentActionDecisionInput!): AgentActionPayload
 }

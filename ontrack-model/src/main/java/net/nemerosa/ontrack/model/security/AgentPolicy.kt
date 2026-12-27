@@ -134,6 +134,8 @@ object AgentPolicy {
         "$AUTO_VERSIONING.AutoVersioningReschedule",
         // Using the AI assistant: every turn calls a model and costs money, for people only
         "net.nemerosa.ontrack.extension.ai.security.AssistantUse",
+        // Auditing the agent actions of everyone (#2305): an agent sees only those it asked for
+        "net.nemerosa.ontrack.extension.ai.security.AgentActionsAudit",
     )
 
     /**

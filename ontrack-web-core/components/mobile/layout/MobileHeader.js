@@ -14,6 +14,9 @@
  * so the tap target is the header row rather than the glyph, with a chevron
  * marking it as a door.
  *
+ * The count of the pending agent actions (#2305) sits between the two, linking
+ * to their screen - shown only when something waits for the user.
+ *
  * Everything else the desktop header offers behind the user menu -
  * administration, configurations, GraphiQL - has no mobile counterpart and is
  * not smuggled in here. The account screen is who you are, what you can set
@@ -32,7 +35,8 @@ import Image from "next/image"
 import {useContext} from "react"
 import {FaChevronRight} from "react-icons/fa"
 import {UserContext} from "@components/providers/UserProvider"
-import {MOBILE_ACCOUNT, MOBILE_HOME} from "@components/mobile/mobileRoutes"
+import {MOBILE_ACCOUNT, MOBILE_AGENT_ACTIONS, MOBILE_HOME} from "@components/mobile/mobileRoutes"
+import AgentActionsBadge from "@components/extension/ai/actions/AgentActionsBadge"
 
 /*
  * Each mark's own aspect ratio, at the height the header gives it. Next compares
@@ -76,6 +80,11 @@ export default function MobileHeader() {
                     data-testid="mobile-wordmark"
                 />
             </Link>
+            {/*
+              The pending agent actions, as on the desktop top bar (#2305):
+              nothing at all when none is pending.
+            */}
+            <AgentActionsBadge href={MOBILE_AGENT_ACTIONS} className="ot-mobile-agent-actions"/>
             {
                 name ?
                     <Link

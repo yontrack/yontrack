@@ -2,17 +2,26 @@ package net.nemerosa.ontrack.extension.ai.agent
 
 import net.nemerosa.ontrack.common.Time
 import net.nemerosa.ontrack.extension.ai.AIConfigProperties
+import net.nemerosa.ontrack.extension.ai.security.AgentActionsAudit
 import net.nemerosa.ontrack.extension.ai.tool.AIToolExecutor
 import net.nemerosa.ontrack.extension.ai.tool.AIToolOutcome
 import net.nemerosa.ontrack.extension.ai.tool.AIWriteToolRegistry
+import net.nemerosa.ontrack.json.asJson
 import net.nemerosa.ontrack.model.events.EventPostService
+import net.nemerosa.ontrack.model.security.Account
+import net.nemerosa.ontrack.model.security.AccountService
+import net.nemerosa.ontrack.model.security.AuthenticationStorageService
 import net.nemerosa.ontrack.model.security.SecurityService
+import net.nemerosa.ontrack.model.structure.ID
+import net.nemerosa.ontrack.model.structure.Project
 import net.nemerosa.ontrack.model.structure.StructureService
+import net.nemerosa.ontrack.model.support.OntrackConfigProperties
 import org.springframework.stereotype.Service
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.node.JsonNodeFactory
 import java.security.MessageDigest
 import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import java.util.*
 
 /**
@@ -20,6 +29,7 @@ import java.util.*
  *
  * Not transactional: the action is committed before the write runs - on a thread of its own, in a
  * transaction of its own - so that a write never runs unrecorded, and its outcome is committed after.
+ * A decision is a conditional update of its row, so that two replicas never both decide an action.
  */
 @Service
 class AgentActionServiceImpl(
@@ -31,6 +41,9 @@ class AgentActionServiceImpl(
     private val structureService: StructureService,
     private val eventPostService: EventPostService,
     private val config: AIConfigProperties,
+    private val accountService: AccountService,
+    private val authenticationStorageService: AuthenticationStorageService,
+    private val ontrackConfigProperties: OntrackConfigProperties,
 ) : AgentActionService {
 
     override fun run(
@@ -54,8 +67,10 @@ class AgentActionServiceImpl(
         }
         // Recording
         val project = writeTool.project(arguments)?.let { structureService.findProjectByNameIfAuthorized(it) }
-        val agentSession = securityService.currentActor?.agentSession
+        val actor = securityService.currentActor
+        val agentSession = actor?.agentSession
         val now = Time.now()
+        val confirm = mode == AgentWriteMode.CONFIRM
         val action = AgentAction(
             id = UUID.randomUUID().toString(),
             accountId = account.id(),
@@ -69,18 +84,198 @@ class AgentActionServiceImpl(
             agentSession = agentSession?.id,
             agentSessionLink = agentSession?.link,
             projectId = project?.id(),
-            // Approved by the auto mode itself, no one deciding
-            status = AgentActionStatus.APPROVED,
+            // Confirm: waiting for its owner. Auto: approved by the mode itself, no one deciding
+            status = if (confirm) AgentActionStatus.PENDING else AgentActionStatus.APPROVED,
             created = now,
-            decided = now,
+            decided = if (confirm) null else now,
             decidedBy = null,
             executed = null,
             result = null,
             error = null,
+            expires = if (confirm) now.plus(config.agentActions.expiry) else null,
+            actor = actor,
         )
         repository.create(action)
+        if (confirm) {
+            return pending(action)
+        }
         // Running, as the caller - not narrowed to read-only
-        val outcome = toolExecutor.callWrite(writeTool, arguments)
+        val outcome = execute(action, account.email, project)
+        return AgentActionResult(outcome = outcome, actionId = action.id)
+    }
+
+    override fun approve(id: String): AgentActionRecord {
+        val (action, decider) = decidable(id)
+        // The requester, as it was when it asked: its effective mode must still allow writes
+        val requester = securityService.asAdmin { accountService.getAccount(ID.of(action.accountId)) }
+        var mode = AgentWriteMode.READ_ONLY
+        asRequester(action, requester) { mode = writeModeService.getEffectiveMode(action.channel) }
+        if (!mode.writes) {
+            throw AgentActionWritesNotEnabledException(mode)
+        }
+        val now = Time.now()
+        if (!repository.decide(id, AgentActionStatus.APPROVED, now, decider.id())) {
+            throw notDecidable(id)
+        }
+        val project = project(action)
+        val approved = action.copy(status = AgentActionStatus.APPROVED, decided = now, decidedBy = decider.id())
+        eventPostService.post(AgentActionEvents.decided(approved, requester.email, project, decider.email))
+        // What was approved is what runs
+        if (hash(action.tool, action.arguments) != action.hash) {
+            val executed = Time.now()
+            val error = "The arguments of the action do not match what was asked for: it is not run."
+            repository.markRun(id, AgentActionStatus.FAILED, executed, null, error)
+            eventPostService.post(
+                AgentActionEvents.run(
+                    approved.copy(status = AgentActionStatus.FAILED, executed = executed, error = error),
+                    requester.email,
+                    project,
+                )
+            )
+        } else {
+            asRequester(action, requester) { execute(approved, requester.email, project) }
+        }
+        return repository.findRecordById(id) ?: throw AgentActionNotFoundException(id)
+    }
+
+    override fun reject(id: String): AgentActionRecord {
+        val (action, decider) = decidable(id)
+        val now = Time.now()
+        if (!repository.decide(id, AgentActionStatus.REJECTED, now, decider.id())) {
+            throw notDecidable(id)
+        }
+        val requester = securityService.asAdmin { accountService.getAccount(ID.of(action.accountId)) }
+        eventPostService.post(
+            AgentActionEvents.decided(
+                action.copy(status = AgentActionStatus.REJECTED, decided = now, decidedBy = decider.id()),
+                requester.email,
+                project(action),
+                decider.email,
+            )
+        )
+        return repository.findRecordById(id) ?: throw AgentActionNotFoundException(id)
+    }
+
+    override fun expire(): Int = expire(Time.now())
+
+    /**
+     * Marks expired the pending actions past their expiry at [now]
+     */
+    fun expire(now: LocalDateTime): Int =
+        repository.findExpired(now).count { expireOne(it, now) }
+
+    private fun expireOne(action: AgentAction, now: LocalDateTime): Boolean {
+        val expired = repository.expire(action.id, now)
+        if (expired) {
+            val requester = securityService.asAdmin { accountService.getAccount(ID.of(action.accountId)) }
+            eventPostService.post(
+                AgentActionEvents.decided(
+                    action.copy(status = AgentActionStatus.EXPIRED, decided = now),
+                    requester.email,
+                    project(action),
+                    decidedBy = null,
+                )
+            )
+        }
+        return expired
+    }
+
+    override fun findRequestedAction(id: String): AgentActionRecord? {
+        val account = securityService.currentUser?.account ?: return null
+        return repository.findRecordById(id)?.takeIf { it.action.accountId == account.id() }
+    }
+
+    override fun getPendingActions(): List<AgentActionRecord> {
+        val account = currentAccount() ?: return emptyList()
+        return repository.findRecords(account.id(), account.isAgent, pendingAt = Time.now())
+    }
+
+    override fun getPendingCount(): Int {
+        val account = currentAccount() ?: return 0
+        return repository.countPending(account.id(), account.isAgent, Time.now())
+    }
+
+    override fun getHistory(status: AgentActionStatus?): List<AgentActionRecord> {
+        val account = currentAccount() ?: return emptyList()
+        return repository.findRecords(
+            accountId = account.id(),
+            agent = account.isAgent,
+            status = status,
+            since = Time.now().minusDays(HISTORY_DAYS),
+        )
+    }
+
+    override fun audit(filter: AgentActionAuditFilter, offset: Int, size: Int): AgentActionPage {
+        securityService.checkGlobalFunction(AgentActionsAudit::class.java)
+        return repository.audit(filter, offset.coerceAtLeast(0), size.coerceIn(1, MAX_AUDIT_SIZE))
+    }
+
+    override fun purge(): Int = purge(Time.now())
+
+    /**
+     * Deletes the actions created before [now] minus the retention period
+     */
+    fun purge(now: LocalDateTime): Int =
+        repository.deleteBefore(now.minus(config.agentActions.retention))
+
+    private fun currentAccount(): Account? = securityService.currentUser?.account
+
+    /**
+     * The action, if the current user may decide it now - its owner, a person, not read-only - and
+     * the current account
+     */
+    private fun decidable(id: String): Pair<AgentAction, Account> {
+        securityService.checkAuthenticated()
+        val user = securityService.currentUser ?: throw AgentActionNotFoundException(id)
+        val account = user.account ?: throw AgentActionNotFoundException(id)
+        if (account.isAgent || user.readOnly != null) {
+            throw AgentActionDecisionByAgentException()
+        }
+        val action = repository.findById(id)
+            ?.takeIf { it.ownerId == account.id() }
+            ?: throw AgentActionNotFoundException(id)
+        if (action.status != AgentActionStatus.PENDING) {
+            throw AgentActionAlreadyDecidedException(action.status)
+        }
+        val now = Time.now()
+        if (action.expires != null && action.expires <= now) {
+            // Refused even before the job marks it
+            expireOne(action, now)
+            throw AgentActionExpiredException()
+        }
+        return action to account
+    }
+
+    /**
+     * Why a conditional decision did not apply: decided by someone else meanwhile, or expired
+     */
+    private fun notDecidable(id: String): Exception {
+        val status = repository.findById(id)?.status ?: return AgentActionNotFoundException(id)
+        return if (status == AgentActionStatus.PENDING) {
+            AgentActionExpiredException()
+        } else {
+            AgentActionAlreadyDecidedException(status)
+        }
+    }
+
+    /**
+     * Runs some code as the requester of an action, with the actor it called with
+     */
+    private fun asRequester(action: AgentAction, requester: Account, code: () -> Unit) {
+        authenticationStorageService.withAccountId(requester.email, action.actor, code)
+    }
+
+    /**
+     * Runs an approved action as the current user - not narrowed to read-only - records its outcome
+     * and posts its event
+     */
+    private fun execute(action: AgentAction, accountName: String, project: Project?): AIToolOutcome {
+        val writeTool = writeToolRegistry.findTool(action.tool)
+        val outcome = if (writeTool == null) {
+            AIToolOutcome.Failure("No tool named `${action.tool}`.")
+        } else {
+            toolExecutor.callWrite(writeTool, action.arguments)
+        }
         val executed = Time.now()
         val ran = when (outcome) {
             is AIToolOutcome.Success -> action.copy(
@@ -96,17 +291,35 @@ class AgentActionServiceImpl(
             )
         }
         repository.markRun(ran.id, ran.status, executed, ran.result, ran.error)
-        eventPostService.post(AgentActionEvents.run(ran, account.email, project))
-        return AgentActionResult(outcome = outcome, actionId = action.id)
+        eventPostService.post(AgentActionEvents.run(ran, accountName, project))
+        return outcome
     }
 
-    override fun purge(): Int = purge(Time.now())
+    private fun project(action: AgentAction): Project? =
+        action.projectId?.let { securityService.asAdmin { structureService.findProjectByID(ID.of(it)) } }
+
+    private fun pending(action: AgentAction): AgentActionResult {
+        val url = actionUrl(action.id)
+        val pending = AgentActionPending(
+            status = "pending",
+            id = action.id,
+            summary = action.summary,
+            url = url,
+            expiresAt = action.expires!!.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME),
+        )
+        return AgentActionResult(
+            outcome = AIToolOutcome.Success(pending.asJson()),
+            actionId = action.id,
+            pending = true,
+            instructions = pendingInstructions(url),
+        )
+    }
 
     /**
-     * Deletes the actions created before [now] minus the retention period
+     * Page of the agent actions in the UI, on this action
      */
-    fun purge(now: LocalDateTime): Int =
-        repository.deleteBefore(now.minus(config.agentActions.retention))
+    private fun actionUrl(id: String): String =
+        "${ontrackConfigProperties.url.trimEnd('/')}$ACTIONS_PAGE?id=$id"
 
     private fun truncate(text: String): String = AIToolExecutor.truncate(text, config.toolResultMaxSize)
 
@@ -116,6 +329,13 @@ class AgentActionServiceImpl(
 
         private const val MAX_SUMMARY = 500
         private const val MAX_CLIENT_NAME = 200
+        private const val HISTORY_DAYS = 7L
+        private const val MAX_AUDIT_SIZE = 200
+
+        /**
+         * Path of the page of the agent actions in the UI
+         */
+        const val ACTIONS_PAGE = "/extension/ai/agent-actions"
 
         /**
          * What a caller whose mode does not allow writes is told
@@ -127,6 +347,14 @@ class AgentActionServiceImpl(
                     } else {
                         "Change it in your Yontrack profile."
                     }
+
+        /**
+         * What the model is told of a pending action
+         */
+        fun pendingInstructions(url: String): String =
+            "This write was not run: it waits for the approval of the user, in Yontrack. " +
+                    "Ask the user to approve it at $url before it expires, then check it with the " +
+                    "`get_pending_action` tool, giving its id. You cannot approve it yourself."
 
         /**
          * SHA-256 of the tool and of its canonical arguments, in hexadecimal

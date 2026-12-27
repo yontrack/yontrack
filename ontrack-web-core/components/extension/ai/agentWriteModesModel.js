@@ -1,6 +1,6 @@
 /**
- * The write modes of the agents (#2304), from the most to the least restrictive, with what each
- * one means. `CONFIRM` is stored but behaves as `READ_ONLY` until the confirm mode ships.
+ * The write modes of the agents (#2304, #2305), from the most to the least restrictive, with what
+ * each one means.
  */
 export const agentWriteModes = [
     {
@@ -10,8 +10,8 @@ export const agentWriteModes = [
     },
     {
         value: 'CONFIRM',
-        label: 'Confirm (available soon)',
-        description: 'Each write waits for your approval. Not available yet: it behaves as read-only.',
+        label: 'Confirm',
+        description: 'Each write waits for your approval, on the Agent actions page, before Yontrack runs it.',
     },
     {
         value: 'AUTO',

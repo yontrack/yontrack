@@ -25,8 +25,8 @@ import kotlin.test.assertTrue
 
 /**
  * The write tools run through the agent-action service (#2304): in `auto` mode, each write creates
- * its entity and an `EXECUTED` action; a refusal gives a `FAILED` action; any other mode refuses
- * the write and records nothing. The AI assistant is disabled (the default).
+ * its entity and an `EXECUTED` action; a refusal gives a `FAILED` action; the read-only mode refuses
+ * the write and records nothing. The confirm mode is `AgentActionConfirmIT`. The AI assistant is disabled (the default).
  *
  * Not transactional: a tool runs on a thread of its own, and must find what the test created.
  */
@@ -257,9 +257,9 @@ class AgentActionIT : AbstractQLKTITSupport() {
     }
 
     @Test
-    fun `In read-only and confirm modes, a write is refused and not recorded`() {
+    fun `In read-only mode, a write is refused and not recorded`() {
         withCeiling {
-            listOf(AgentWriteMode.READ_ONLY, AgentWriteMode.CONFIRM).forEach { mode ->
+            listOf(AgentWriteMode.READ_ONLY).forEach { mode ->
                 val account = writer(mode = mode)
                 val name = uid("p-")
                 val result = account.write("create_project", "name" to name)

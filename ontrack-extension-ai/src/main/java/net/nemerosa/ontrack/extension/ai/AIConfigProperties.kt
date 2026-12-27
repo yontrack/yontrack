@@ -166,7 +166,7 @@ class AIConfigProperties {
     var mock = MockProperties()
 
     /**
-     * Agent actions (#2304).
+     * Agent actions (#2304, #2305).
      */
     class AgentActionsProperties {
         @APIDescription(
@@ -174,6 +174,14 @@ class AIConfigProperties {
         )
         @DurationUnit(ChronoUnit.DAYS)
         var retention: Duration = Duration.ofDays(30)
+
+        @APIDescription(
+            "In the `confirm` write mode, how long an agent action waits for the approval of its owner. " +
+                    "Past it, the action can no longer be approved, and a job marks it expired. In minutes " +
+                    "when no unit is given."
+        )
+        @DurationUnit(ChronoUnit.MINUTES)
+        var expiry: Duration = Duration.ofMinutes(10)
     }
 
     /**

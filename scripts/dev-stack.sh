@@ -431,6 +431,10 @@ ds_backend_up() {
     # data inside the test, and would only pay for the writes. Here it means that a
     # "restart backend" after a Kotlin change keeps whatever was seeded.
     #
+    # ONTRACK_CONFIG_EXTENSION_MCP_ENABLED switches the MCP server on (ADR 0026), which the demo
+    # seed writes through with an agent token (#2305). Not in the "dev" profile: the integration
+    # tests run on it and test the server switched off.
+    #
     # The ONTRACK_EXTENSION_AUDITTRAIL_STORAGE_* assignments point the audit trail at the
     # instance's MinIO bucket (#1962). They contain no spaces, so the word splitting of the
     # unquoted substitution is what turns them into separate arguments of `env`.
@@ -451,6 +455,7 @@ ds_backend_up() {
             ONTRACK_CONFIG_TEMPLATING_ERRORS=LOGGING_STACK \
             ONTRACK_EXTENSION_JIRA_CLIENT_TYPE=mock \
             ONTRACK_CONFIG_EXTENSION_SCM_MOCK_PERSISTENT=true \
+            ONTRACK_CONFIG_EXTENSION_MCP_ENABLED=true \
             $(ds_storage_env "$DS_URL_MINIO") \
         "$DS_TOPLEVEL/gradlew" -p "$DS_TOPLEVEL" --no-daemon :ontrack-ui:bootRun
 

@@ -3,6 +3,12 @@ import {render, screen} from "@testing-library/react"
 import {UserContext} from "@components/providers/UserProvider"
 import MobileHeader from "@components/mobile/layout/MobileHeader"
 
+// The badge of the agent actions asks the API: it has tests of its own
+jest.mock("../../../components/extension/ai/actions/AgentActionsBadge", () => ({
+    __esModule: true,
+    default: ({href}) => <a data-testid="agent-actions-badge" href={href}/>,
+}))
+
 const renderAs = (user) => render(
     <UserContext.Provider value={user}>
         <MobileHeader/>
@@ -88,5 +94,10 @@ describe('the mobile header', () => {
             renderAs({fullName: "Administrator"})
             expect(screen.getByTestId('mobile-user-chevron')).toHaveAttribute('aria-hidden', 'true')
         })
+    })
+
+    it('carries the badge of the pending agent actions, linking to their mobile screen', () => {
+        renderAs({})
+        expect(screen.getByTestId('agent-actions-badge')).toHaveAttribute('href', '/mobile/agent-actions')
     })
 })

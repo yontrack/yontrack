@@ -125,6 +125,8 @@ export default function UserMenu({userMenu}) {
         'extension/scorecard/estates': <FaLayerGroup/>,
         'extension/scorecard/scorecards': <FaTable/>,
         'extension/agents/actions': <FaRobot/>,
+        'extension/ai/agent-actions': <FaRobot/>,
+        'extension/ai/agent-actions-audit': <FaRobot/>,
     }
 
     useEffect(() => {

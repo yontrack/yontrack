@@ -1,6 +1,9 @@
 package net.nemerosa.ontrack.demo.seed
 
 import net.nemerosa.ontrack.json.asJson
+import net.nemerosa.ontrack.json.parseAsJson
+import net.nemerosa.ontrack.kdsl.connector.Connector
+import net.nemerosa.ontrack.kdsl.spec.settings.SettingsInterface
 import net.nemerosa.ontrack.json.getTextField
 import net.nemerosa.ontrack.kdsl.connector.graphql.schema.type.AuditTrailStorageState
 import net.nemerosa.ontrack.kdsl.connector.support.DefaultConnector
@@ -174,7 +177,38 @@ class KdslDemoTarget(private val ontrack: Ontrack) : DemoTarget {
             DemoCapability.AUDIT_TRAIL -> auditTrailLicence
             DemoCapability.EVIDENCE -> auditTrailLicence ?: evidenceStorage() ?: auditTrailRest
             DemoCapability.TRAIL_TAMPERING -> tamperingSwitch() ?: auditTrailRest
+            DemoCapability.MCP_SERVER -> mcpServer()
         }
+
+    /**
+     * Asked of the OAuth metadata of `/mcp`, which the instance publishes only while its MCP server is
+     * enabled and licensed - and which needs no authentication.
+     */
+    private fun mcpServer(): String? =
+        try {
+            val metadata = ontrack.connector.get(
+                MCP_METADATA_PATH,
+                headers = mapOf("Accept" to "application/json"),
+                noAuth = true,
+            ).body.asJson()
+            if (metadata.has("resource")) {
+                null
+            } else {
+                "its OAuth metadata of /mcp does not answer from here as the backend would"
+            }
+        } catch (ex: Exception) {
+            "it is not enabled (ontrack.config.extension.mcp.enabled, ONTRACK_CONFIG_EXTENSION_MCP_ENABLED), " +
+                    "the licence does not enable the licensed feature \"AI\" (extension.ai), or /mcp is not " +
+                    "routed to the backend: ${ex.message}"
+        }
+
+    override fun setAgentWriteCeiling(ceiling: String) {
+        SettingsInterface(
+            connector = ontrack.connector,
+            id = AGENT_WRITE_MODES_SETTINGS,
+            type = AgentWriteModeSettings::class,
+        ).set(AgentWriteModeSettings(mcp = ceiling))
+    }
 
     /**
      * Why the licence does not allow the audit trail, `null` when it does.
@@ -598,6 +632,12 @@ class KdslDemoTarget(private val ontrack: Ontrack) : DemoTarget {
          */
         const val KEYS_PATH = "${AUDIT_TRAIL_REST}keys"
 
+        /** The OAuth protected resource metadata of the MCP server (RFC 9728) */
+        const val MCP_METADATA_PATH = "/.well-known/oauth-protected-resource/mcp"
+
+        /** ID of the settings holding the ceilings of the agent write modes */
+        const val AGENT_WRITE_MODES_SETTINGS = "agent-write-modes"
+
         /**
          * The global message the instance shows while the demonstration tampering switch is on -
          * `AuditTrailMessage` on the server side, and the one outward sign of the switch.
@@ -620,7 +660,50 @@ private class KdslDemoToken(
 ) : DemoToken {
 
     override fun revoke() = revoker()
+
+    override fun callMcpTool(tool: String, arguments: Map<String, String>): JsonNode {
+        val result = mcpCall(ontrack.connector, "tools/call", mapOf("name" to tool, "arguments" to arguments))
+        val text = result.path("content").path(0).path("text").asString("")
+        check(!result.path("isError").asBoolean(false)) { "The MCP tool $tool failed: $text" }
+        return runCatching { text.parseAsJson() }.getOrElse { mapOf("text" to text).asJson() }
+    }
 }
+
+/**
+ * Settings of the ceilings of the agent write modes (#2305), as the API takes them
+ */
+@com.fasterxml.jackson.annotation.JsonIgnoreProperties(ignoreUnknown = true)
+data class AgentWriteModeSettings(
+    val mcp: String = "READ_ONLY",
+)
+
+/**
+ * One JSON-RPC call of the MCP server, `POST /mcp`, through a connector - its token and its session
+ * headers. The server is stateless: no initialisation is needed.
+ *
+ * @return The `result` of the answer
+ */
+private fun mcpCall(connector: Connector, method: String, params: Map<String, Any?>): JsonNode {
+    val body = mapOf("jsonrpc" to "2.0", "id" to 1, "method" to method, "params" to params).asJson().toString()
+    val response = connector.post(
+        "/mcp",
+        headers = mapOf(
+            "Content-Type" to "application/json",
+            "Accept" to "application/json, text/event-stream",
+            "MCP-Protocol-Version" to MCP_PROTOCOL_VERSION,
+            "User-Agent" to "yontrack-demo-seed",
+        ),
+        body = body,
+    )
+    val text = response.body.asText().trim()
+    val json = if (text.startsWith("{")) text.parseAsJson() else
+        text.lines().first { it.startsWith("data:") }.removePrefix("data:").trim().parseAsJson()
+    check(!json.has("error")) { "The MCP server refused $method: ${json.path("error")}" }
+    return json.path("result")
+}
+
+/** The MCP protocol version the seed speaks */
+private const val MCP_PROTOCOL_VERSION = "2025-06-18"
 
 private class KdslDemoAgent(
     private val admin: Ontrack,
@@ -630,6 +713,23 @@ private class KdslDemoAgent(
     override val identifier: String get() = agent.email
 
     override fun delete() = agent.delete()
+
+    override fun setWriteMode(mode: String) {
+        val query = """
+            mutation(${'$'}mode: AgentWriteMode!, ${'$'}agentId: Int) {
+                setAgentWriteMode(input: { channel: MCP, mode: ${'$'}mode, agentId: ${'$'}agentId }) {
+                    errors { message }
+                }
+            }
+        """.trimIndent()
+        val response = admin.connector.post(
+            "/graphql",
+            headers = mapOf("Content-Type" to "application/json"),
+            body = mapOf("query" to query, "variables" to mapOf("mode" to mode, "agentId" to agent.id)).asJson().toString(),
+        ).body.asJson()
+        val errors = response.path("errors").values() + response.path("data").path("setAgentWriteMode").path("errors").values()
+        check(errors.isEmpty()) { "The write mode of ${agent.email} could not be set to $mode: $errors" }
+    }
 
     override fun generateToken(name: String, readOnly: Boolean): DemoAgentToken {
         val value = agent.generateToken(name, readOnly = readOnly)

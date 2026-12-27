@@ -36,10 +36,13 @@ import tools.jackson.databind.JsonNode
  * - an error result (`isError`) holding the reason of a failure.
  *
  * The [write tools][net.nemerosa.ontrack.extension.ai.tool.AIWriteTool] named by [WRITE_TOOLS] are
- * listed only when the effective write mode of the caller allows writes - `auto` (#2304) - see
+ * listed only when the effective write mode of the caller allows writes - `confirm` or `auto` - see
  * [isVisible]. A write call runs through the [agent-action service][AgentActionService], never
- * directly: the mode is resolved again, the action recorded, run as the caller **not** narrowed, and
- * its outcome recorded; a write the mode no longer allows is refused with an error result.
+ * directly: the mode is resolved again, the action recorded and, in `auto` (#2304), run as the caller
+ * **not** narrowed, and its outcome recorded; a write the mode no longer allows is refused with an
+ * error result. In `confirm` (#2305), nothing runs: the result is the pending action, as JSON,
+ * followed by a text asking the model to have the user approve it in Yontrack and to check it with
+ * `get_pending_action`.
  */
 @Component
 class MCPToolAdapter(
@@ -104,15 +107,24 @@ class MCPToolAdapter(
     /**
      * Calls a write tool, through the agent-action service
      */
-    fun callWrite(name: String, arguments: JsonNode, clientName: String?): McpSchema.CallToolResult =
-        result(
-            agentActionService.run(
-                channel = AgentChannel.MCP,
-                tool = name,
-                arguments = arguments,
-                context = AgentActionContext(clientName = clientName),
-            ).outcome
+    fun callWrite(name: String, arguments: JsonNode, clientName: String?): McpSchema.CallToolResult {
+        val result = agentActionService.run(
+            channel = AgentChannel.MCP,
+            tool = name,
+            arguments = arguments,
+            context = AgentActionContext(clientName = clientName),
         )
+        val outcome = result.outcome
+        return if (result.pending && outcome is AIToolOutcome.Success) {
+            // Pending: the action, and what the model is asked to do
+            McpSchema.CallToolResult.builder()
+                .addTextContent(outcome.result.toPrettyString())
+                .addTextContent(result.instructions ?: "")
+                .build()
+        } else {
+            result(outcome)
+        }
+    }
 
     /**
      * Calls a tool, as the caller narrowed to read-only
@@ -172,6 +184,8 @@ class MCPToolAdapter(
             "dependency_builds_at_level",
             "agent_policy",
             "graphql_query",
+            // What became of a write waiting for an approval (#2305)
+            "get_pending_action",
         )
 
         /**

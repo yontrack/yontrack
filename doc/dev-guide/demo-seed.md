@@ -636,6 +636,33 @@ fetched, and a link to a real service would lead nowhere.
 `InMemoryDemoTarget` enforces the agent policy, the two gates and the computation of the assisted
 change from the trailers, so that a dataset the server would refuse fails in the unit tests.
 
+### The agent actions
+
+The confirm mode of the MCP server (#2305) is shown on `petclinic-vets`, and
+`DemoAgentActionsSeedTest` pins it (`DemoDataset.agentWrites`). `claude-code-demo[agent]` writes
+through the **real `/mcp` end point**, with its token, in the session `vets-mcp-210`:
+
+- the seed raises the ceiling of the agent write modes to `AUTO` and sets the mode of the agent to
+  `AUTO` - a mode is never above the ceiling - then the agent creates the build `210` and validates
+  it on `BUILD`: two **executed** actions in the history;
+- the seed sets the mode of the agent, then the ceiling, to `CONFIRM`, and the agent asks to promote
+  `210` to `BRONZE`: a **pending** action, which the *Agent actions* page and the badge of the top bar
+  show to the account the seed runs as, its owner. `BRONZE` admits agents, so that approving it
+  promotes.
+
+The writes come after the deployments and before the estates and the scorecards, which read the build
+they create. A pending action expires after `ontrack.config.extension.ai.agent-actions.expiry` (10
+minutes by default): past it, the page shows it in the history, expired.
+
+The MCP server is a static property, which the seed cannot set: where it is not available - disabled,
+not licensed (`extension.ai`), or `/mcp` not routed to the backend - the writes are left out, with a
+`Leaving out the writes of the agents` line, the probe being the OAuth metadata of `/mcp`. The dev
+stack enables it (`scripts/dev-stack.sh`, not the `dev` profile, which the integration tests run on).
+The public demo instance is meant to keep its agents read-only: that is a choice of its configuration,
+not of the seed - it leaves `ONTRACK_CONFIG_EXTENSION_MCP_ENABLED` unset, and the seed then leaves
+the writes out, the ceiling untouched. An instance enabling the server gets the ceiling at `CONFIRM`
+from the seed.
+
 ### The configurable widgets
 
 A second shared dashboard, "Configurable widgets" (`DemoContent.CONFIGURABLE_DASHBOARD_UUID`), shows

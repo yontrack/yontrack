@@ -24,10 +24,10 @@ test('the agent write mode on the profile, limited by the ceiling', async ({page
         const auto = page.locator('.ant-select-item-option').filter({hasText: 'Auto'})
         await expect(auto).toHaveClass(/ant-select-item-option-disabled/)
 
-        // Confirm, within the ceiling, marked as available soon
-        await page.locator('.ant-select-item-option').filter({hasText: 'Confirm (available soon)'}).click()
-        await expect(select).toContainText("Confirm (available soon)")
-        await expect(page.getByTestId("agent-write-mode-MCP-description")).toContainText("Not available yet")
+        // Confirm, within the ceiling (#2305)
+        await page.locator('.ant-select-item-option').filter({hasText: 'Confirm'}).click()
+        await expect(select).toContainText("Confirm")
+        await expect(page.getByTestId("agent-write-mode-MCP-description")).toContainText("Agent actions page")
         await expect(page.getByTestId("agent-write-mode-MCP-effective")).toContainText("Confirm")
     } finally {
         await ontrack.settings.agentWriteModes.setMode('READ_ONLY')

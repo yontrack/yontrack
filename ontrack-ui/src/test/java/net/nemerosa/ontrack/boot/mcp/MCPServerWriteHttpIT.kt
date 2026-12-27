@@ -23,8 +23,9 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * The write modes of the MCP server over HTTP (#2304): the write tools listed only in `auto`, a
- * write recorded as an agent action, and the ceiling lowered taking effect on the next request.
+ * The write modes of the MCP server over HTTP (#2304, #2305): the write tools listed in `confirm`
+ * and `auto` only, a write recorded as an agent action - run in `auto`, pending in `confirm` - and
+ * the ceiling lowered taking effect on the next request.
  */
 @SpringBootTest(
     classes = [Application::class],
@@ -134,12 +135,12 @@ class MCPServerWriteHttpIT : AbstractMCPHttpIT() {
             val account = writer(AgentWriteMode.AUTO)
             val client = client(account, "test-client/1.0")
             assertTrue("create_project" in toolNames(client))
-            setCeiling(AgentWriteMode.CONFIRM)
+            setCeiling(AgentWriteMode.READ_ONLY)
             assertFalse("create_project" in toolNames(client))
             val result = client.callTool("create_project", mapOf("name" to "p"))
             assertTrue(result.path("isError").asBoolean())
             assertEquals(
-                "Writes are not enabled for your account on this channel (mode: confirm). Change it in your Yontrack profile.",
+                "Writes are not enabled for your account on this channel (mode: read-only). Change it in your Yontrack profile.",
                 result.path("content").path(0).path("text").asString(),
             )
             assertTrue(agentActionRepository.findByAccount(account.id()).isEmpty())
@@ -152,6 +153,40 @@ class MCPServerWriteHttpIT : AbstractMCPHttpIT() {
             val account = writer(AgentWriteMode.AUTO)
             val client = MCPHttpClient.token(port, token(account, readOnly = true))
             assertFalse("create_project" in toolNames(client))
+        }
+    }
+
+    @Test
+    fun `In confirm mode, the write tools are listed, a write returns a pending action and changes nothing`() {
+        lateinit var branch: Branch
+        asAdmin { project { branch = branch() } }
+        withCeiling(AgentWriteMode.CONFIRM) {
+            val account = writer(AgentWriteMode.CONFIRM)
+            val client = client(account, "test-client/1.0")
+            val names = toolNames(client)
+            assertTrue("create_build" in names && "get_pending_action" in names, "$names")
+            val result = client.callTool(
+                "create_build",
+                mapOf("project" to branch.project.name, "branch" to branch.name, "name" to "1.0"),
+            )
+            assertFalse(result.path("isError").asBoolean(false), "$result")
+            val pending = result.path("content").path(0).path("text").asString().parseAsJson()
+            assertEquals("pending", pending.path("status").asString())
+            assertEquals("Create the build 1.0 on the branch ${branch.name} of ${branch.project.name}", pending.path("summary").asString())
+            val id = pending.path("id").asString()
+            assertTrue(pending.path("url").asString().endsWith("/extension/ai/agent-actions?id=$id"), "$pending")
+            assertTrue(pending.path("expiresAt").asString().isNotBlank())
+            val instructions = result.path("content").path(1).path("text").asString()
+            assertTrue("get_pending_action" in instructions && "approve" in instructions, instructions)
+            // Nothing created
+            assertEquals(null, asAdmin { structureService.findBuildByName(branch.project.name, branch.name, "1.0").orElse(null) })
+            val action = agentActionRepository.findByAccount(account.id()).single()
+            assertEquals(AgentActionStatus.PENDING, action.status)
+            // get_pending_action
+            val status = client.callTool("get_pending_action", mapOf("id" to id))
+            assertFalse(status.path("isError").asBoolean(false), "$status")
+            val json = status.path("content").path(0).path("text").asString().parseAsJson()
+            assertEquals("pending", json.path("status").asString())
         }
     }
 }

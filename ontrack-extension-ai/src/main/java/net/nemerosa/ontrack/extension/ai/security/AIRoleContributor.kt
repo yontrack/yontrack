@@ -3,6 +3,7 @@ package net.nemerosa.ontrack.extension.ai.security
 import net.nemerosa.ontrack.model.security.GlobalFunction
 import net.nemerosa.ontrack.model.security.RoleContributor
 import net.nemerosa.ontrack.model.security.RoleDefinition
+import net.nemerosa.ontrack.model.security.Roles
 import org.springframework.stereotype.Component
 
 /**
@@ -33,5 +34,7 @@ class AIRoleContributor : RoleContributor {
     override val globalFunctionContributionsForGlobalRoles: Map<String, List<Class<out GlobalFunction>>> get() =
         mapOf(
             AI_ASSISTANT_USER to listOf(AssistantUse::class.java),
+            // The audit of the agent actions (#2305): the administrators only
+            Roles.GLOBAL_ADMINISTRATOR to listOf(AgentActionsAudit::class.java),
         )
 }

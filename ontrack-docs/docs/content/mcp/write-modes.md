@@ -7,7 +7,7 @@ the **write mode** of the account, for the MCP server.
 | Mode | What the agents may do |
 |---|---|
 | **Read-only** | Only read: no write tool is listed. The default. |
-| **Confirm** | Each write waits for the approval of a human. *Available soon*: it can be chosen already, and behaves as read-only until then. |
+| **Confirm** | Each write waits for the approval of a human, in Yontrack: see [Confirm mode](agent-actions.md). |
 | **Auto** | Writes run at once, each one recorded as an [agent action](#agent-actions). |
 
 A mode never widens what an account may do: a write runs with the **permissions of the caller** -
@@ -68,7 +68,7 @@ same names, inputs and outputs:
 They carry the MCP annotations `readOnlyHint: false` and `destructiveHint: false` - none of them
 deletes nor overwrites anything.
 
-They are listed by `tools/list` only when the mode in effect is **auto**. The server is stateless:
+They are listed by `tools/list` only when the mode in effect is **confirm** or **auto**. The server is stateless:
 the list is computed for each request, and a client which listed the tools before the mode changed
 gets, when it calls one, the error result:
 
@@ -87,7 +87,8 @@ the name of the client (its `User-Agent`), the [agent session](../agents/index.m
 gave one, and the project the arguments name, when there is one.
 
 In auto mode, an action is then run, and marked **executed** - with its result - or **failed** -
-with its error. Results and errors are cut as the results of the tools are
+with its error. In confirm mode, it is recorded **pending**, and runs only once its owner approves
+it - see [Confirm mode](agent-actions.md). Results and errors are cut as the results of the tools are
 (`ontrack.config.extension.ai.tool-result-max-size`).
 
 Each one posts an event, on its project when there is one, to which notifications can be
@@ -97,6 +98,9 @@ subscribed - none is by default:
 |---|---|
 | `agent_action_executed` | A write has run and succeeded |
 | `agent_action_failed` | A write has run and failed: refused by the permissions or the agent policy, invalid, or not answering in time |
+| `agent_action_approved` | A pending write was approved by its owner (confirm mode) |
+| `agent_action_rejected` | A pending write was rejected by its owner (confirm mode) |
+| `agent_action_expired` | A pending write was not decided in time (confirm mode) |
 
 The agent actions are kept **30 days**, then deleted by a daily job. The retention is a static
 configuration property:

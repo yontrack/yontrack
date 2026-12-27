@@ -92,6 +92,19 @@ html, body {
  * minimum - and the padding widens it past the text. 13px of text with no
  * affordance is a label; the chevron is what says it opens something.
  */
+/* The count of the pending agent actions (#2305), between the brand and the name: a 44px
+   target, which never shrinks, and which pushes the name rather than the brand. */
+.ot-mobile-agent-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    min-width: 44px;
+    min-height: 44px;
+    margin-left: auto;
+    -webkit-tap-highlight-color: transparent;
+}
+
 .ot-mobile-user {
     display: flex;
     align-items: center;

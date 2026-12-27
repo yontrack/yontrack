@@ -25,6 +25,7 @@ object AgentActionEvents {
     const val EVENT_TOOL = "TOOL"
     const val EVENT_SUMMARY = "SUMMARY"
     const val EVENT_ERROR = "ERROR"
+    const val EVENT_DECIDED_BY = "DECIDED_BY"
 
     private val COMMON_CONTEXT = arrayOf(
         eventProject("Project of the action, when the arguments resolve to one - otherwise, no project"),
@@ -56,6 +57,76 @@ object AgentActionEvents {
             eventValue(EVENT_ERROR, "Why the action failed"),
         ),
     )
+
+    val AGENT_ACTION_APPROVED: EventType = SimpleEventType(
+        id = "agent_action_approved",
+        template = $$"""
+            Agent action of ${$$EVENT_ACCOUNT} through ${$$EVENT_CHANNEL} approved by ${$$EVENT_DECIDED_BY}: ${$$EVENT_SUMMARY}.
+        """.trimIndent(),
+        description = "When the owner of a write an agent asked for through a channel, in the confirm mode, " +
+                "approves it: Yontrack runs it next.",
+        context = eventContext(
+            *COMMON_CONTEXT,
+            eventValue(EVENT_DECIDED_BY, "Account which approved the action, by its email"),
+        ),
+    )
+
+    val AGENT_ACTION_REJECTED: EventType = SimpleEventType(
+        id = "agent_action_rejected",
+        template = $$"""
+            Agent action of ${$$EVENT_ACCOUNT} through ${$$EVENT_CHANNEL} rejected by ${$$EVENT_DECIDED_BY}: ${$$EVENT_SUMMARY}.
+        """.trimIndent(),
+        description = "When the owner of a write an agent asked for through a channel, in the confirm mode, " +
+                "rejects it: it never runs.",
+        context = eventContext(
+            *COMMON_CONTEXT,
+            eventValue(EVENT_DECIDED_BY, "Account which rejected the action, by its email"),
+        ),
+    )
+
+    val AGENT_ACTION_EXPIRED: EventType = SimpleEventType(
+        id = "agent_action_expired",
+        template = $$"""
+            Agent action of ${$$EVENT_ACCOUNT} through ${$$EVENT_CHANNEL} expired: ${$$EVENT_SUMMARY}.
+        """.trimIndent(),
+        description = "When a write an agent asked for through a channel, in the confirm mode, was not " +
+                "decided in time: it never runs.",
+        context = eventContext(*COMMON_CONTEXT),
+    )
+
+    /**
+     * Event of a decision on a pending action, or of its expiry
+     *
+     * @param action The action, as decided
+     * @param accountName Email of the account which asked for it
+     * @param project Project of the action, if any
+     * @param decidedBy Email of the account which decided, null for an expiry
+     */
+    fun decided(action: AgentAction, accountName: String, project: Project?, decidedBy: String?): Event {
+        val type = when (action.status) {
+            AgentActionStatus.APPROVED -> AGENT_ACTION_APPROVED
+            AgentActionStatus.REJECTED -> AGENT_ACTION_REJECTED
+            AgentActionStatus.EXPIRED -> AGENT_ACTION_EXPIRED
+            else -> error("No decision event for the status ${action.status}")
+        }
+        val builder = common(Event.of(type), action, accountName, project)
+        if (decidedBy != null && type != AGENT_ACTION_EXPIRED) {
+            builder.with(EVENT_DECIDED_BY, decidedBy)
+        }
+        return builder.build()
+    }
+
+    private fun common(builder: Event.EventBuilder, action: AgentAction, accountName: String, project: Project?): Event.EventBuilder {
+        if (project != null) {
+            builder.withProject(project)
+        }
+        return builder
+            .with(EVENT_ACTION, action.id)
+            .with(EVENT_ACCOUNT, accountName)
+            .with(EVENT_CHANNEL, action.channel.name)
+            .with(EVENT_TOOL, action.tool)
+            .with(EVENT_SUMMARY, action.summary)
+    }
 
     /**
      * Event for an action which ran
@@ -99,5 +170,8 @@ class AgentActionEventsRegistration(
     override fun start() {
         eventFactory.register(AgentActionEvents.AGENT_ACTION_EXECUTED)
         eventFactory.register(AgentActionEvents.AGENT_ACTION_FAILED)
+        eventFactory.register(AgentActionEvents.AGENT_ACTION_APPROVED)
+        eventFactory.register(AgentActionEvents.AGENT_ACTION_REJECTED)
+        eventFactory.register(AgentActionEvents.AGENT_ACTION_EXPIRED)
     }
 }

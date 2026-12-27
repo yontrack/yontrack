@@ -87,9 +87,15 @@ class DemoSeed(
             "This instance would not publish the widget definitions of the dataset. Nothing was deleted.\n" +
                     refusedWidgetDefinitions.joinToString("\n")
         }
+        // The writes through the MCP server: left out where the server is not available
+        val agentWrites = dataset.agentWrites?.takeIf {
+            capabilities.available(DemoCapability.MCP_SERVER) { reason ->
+                log("Leaving out the writes of the agents: ${DemoCapability.MCP_SERVER.display} is not available on this instance - $reason")
+            }
+        }
         val now = LocalDateTime.now(clock)
         reset(dataset)
-        create(dataset, now, evidence, httpMockUrl, groups)
+        create(dataset.copy(agentWrites = agentWrites), now, evidence, httpMockUrl, groups)
     }
 
     /**
@@ -251,6 +257,7 @@ class DemoSeed(
         val agentTokens = dataset.agents.associate { spec ->
             log("Registering agent ${spec.identifier}")
             val agent = target.registerAgent(spec)
+            registeredAgents[spec.slug] = agent
             if (spec.readOnlyToken) {
                 agent.generateToken(AGENT_READ_ONLY_TOKEN, readOnly = true)
             }
@@ -261,9 +268,44 @@ class DemoSeed(
         }
     }
 
+    /** The agents registered by this run, by slug */
+    private val registeredAgents = mutableMapOf<String, DemoAgent>()
+
     private fun DemoDataset.agentSessions(): List<AgentSessionSpec> =
         (projects.flatMap { project -> project.branches.flatMap { branch -> branch.builds.mapNotNull { it.agent } } } +
-                deployments.mapNotNull { it.agent }).distinct()
+                deployments.mapNotNull { it.agent } + listOfNotNull(agentWrites?.session)).distinct()
+
+    /**
+     * The writes of an agent through the MCP server (#2305): at once in `auto`, then left pending in
+     * `confirm` - the mode of the agent cannot be above the ceiling, so the ceiling goes up first and
+     * down last.
+     */
+    private fun agentWrites(spec: AgentWritesSpec, tokens: Map<String, DemoToken>) {
+        val agent = registeredAgents.getValue(spec.session.agent)
+        val token = tokens.getValue(sessionKey(spec.session))
+        log("Setting the ceiling of the agent write modes to AUTO")
+        target.setAgentWriteCeiling("AUTO")
+        log("Setting the write mode of ${agent.identifier} to AUTO")
+        agent.setWriteMode("AUTO")
+        spec.auto.forEach { write ->
+            log("Calling ${write.tool} through the MCP server as ${agent.identifier}, in auto")
+            val result = token.callMcpTool(write.tool, write.arguments)
+            check(result.path("status").asString("") != "pending") {
+                "${write.tool} was left pending in the auto mode: $result"
+            }
+        }
+        log("Setting the write mode of ${agent.identifier} to CONFIRM")
+        agent.setWriteMode("CONFIRM")
+        log("Setting the ceiling of the agent write modes to CONFIRM")
+        target.setAgentWriteCeiling("CONFIRM")
+        spec.confirm.forEach { write ->
+            log("Calling ${write.tool} through the MCP server as ${agent.identifier}, in confirm")
+            val result = token.callMcpTool(write.tool, write.arguments)
+            check(result.path("status").asString("") == "pending") {
+                "${write.tool} was not left pending in the confirm mode: $result"
+            }
+        }
+    }
 
     private fun create(
         dataset: DemoDataset,
@@ -460,6 +502,11 @@ class DemoSeed(
                         "failed after ${run.attempts} attempt(s): ${run.message}"
             }
         }
+
+        // The writes of an agent through the MCP server, once every build they name exists, and before
+        // the estates and the scorecards, which read the build it creates. The pending ones expire after
+        // `ontrack.config.extension.ai.agent-actions.expiry`.
+        dataset.agentWrites?.let { agentWrites(it, tokens) }
 
         dataset.dashboards.forEach { dashboard ->
             dashboard.widgetDefinitions.forEach { log("Saving widget definition ${it.name}") }

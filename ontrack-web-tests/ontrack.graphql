@@ -252,6 +252,91 @@ type AddSlotWorkflowPayload implements Payload {
   slotWorkflow: SlotWorkflow
 }
 
+"A write an agent asked for through a channel - the MCP server - whatever the write mode"
+type AgentAction {
+  "Account which asked for the action - the agent, or the person - by its email"
+  account: String!
+  "Display name of the account which asked for the action"
+  accountName: String!
+  "Whether the account which asked for the action is an agent"
+  agent: Boolean!
+  "Agent session given by the agent, if any"
+  agentSession: String
+  "Link to the agent session, if any"
+  agentSessionLink: String
+  "Arguments of the call: what runs on approval"
+  arguments: JSON
+  "Channel of the call"
+  channel: AgentChannel!
+  "Name of the client, when known"
+  clientName: String
+  "When the action was asked for: UTC, ISO 8601"
+  created: String!
+  "When the action was decided - or expired: UTC, ISO 8601"
+  decided: String
+  "Who decided, by email. Null when the auto mode did, or no one yet."
+  decidedBy: String
+  "Error of the action, once failed"
+  error: String
+  "When the action ran: UTC, ISO 8601"
+  executed: String
+  "When a pending action expires: UTC, ISO 8601. Null in auto mode."
+  expiresAt: String
+  "ID of the action"
+  id: String!
+  "Account accountable for the action - the owner of the agent, or the person - by its email"
+  owner: String!
+  "Name of the project of the action, if any"
+  project: String
+  "Result of the action, once executed"
+  result: String
+  "Status"
+  status: AgentActionStatus!
+  "The action, for a human"
+  summary: String!
+  "Name of the write tool"
+  tool: String!
+}
+
+"A page of agent actions"
+type AgentActionPage {
+  "Position of the page"
+  pageInfo: AgentActionPageInfo!
+  "The actions of the page, the most recent first"
+  pageItems: [AgentAction!]!
+}
+
+"Position of a page of agent actions"
+type AgentActionPageInfo {
+  "The next page, null when this one is the last"
+  nextPage: AgentActionPageRequest
+  "Number of actions matching the filter"
+  totalSize: Int!
+}
+
+"Offset and size of a page of agent actions"
+type AgentActionPageRequest {
+  "Index of the first action"
+  offset: Int!
+  "Number of actions at most"
+  size: Int!
+}
+
+type AgentActionPayload implements PayloadInterface {
+  "The action, as decided - and, once approved, as run"
+  action: AgentAction
+  "List of errors"
+  errors: [PayloadUserError]
+}
+
+"The agent actions of the current user, for the badge of the top bar"
+type AgentActionsSummary {
+  "Whether an agent channel - the MCP server - is available on this instance"
+  available: Boolean!
+  "Number of the pending actions of the current user, and of the agents it owns, not expired"
+  pendingCount: Int!
+}
+
 "How much of the delivery the agents drive, over a window of days, across the projects the current user can see."
 type AgentActivityStats {
   "Builds created in the window whose assisted change has at least one assistant"
@@ -4318,6 +4403,8 @@ type Mutation {
   ): AddSlotWorkflowPayload
   "Applies a YAML list of dashboard definitions, creating or updating SHARED dashboards"
   applyDashboards(input: ApplyDashboardsInput!): ApplyDashboardsPayload!
+  "Approves a pending agent action, and runs it - the stored call, as its requester. Only its owner, a person, decides, once."
+  approveAgentAction(input: AgentActionDecisionInput!): AgentActionPayload
   "Bulk update of a promotion level"
   bulkUpdatePromotionLevelById(
     "Input for the mutation"
@@ -5268,6 +5355,8 @@ type Mutation {
     "Input for the mutation"
     input: RegisterAgentInput
   ): RegisterAgentPayload
+  "Rejects a pending agent action: it never runs. Only its owner, a person, decides, once."
+  rejectAgentAction(input: AgentActionDecisionInput!): AgentActionPayload
   "Reload the configuration from the CasC files"
   reloadCasc: ReloadCascPayload
   "Renames an existing subscription"
@@ -6820,6 +6909,22 @@ type Query {
     "Events at or before this time (UTC, inclusive)"
     to: LocalDateTime
   ): EventAgentActionsPaginated
+  "Every agent action kept, for the audit: requires the AgentActionsAudit function. Read-only."
+  agentActionsAudit(
+    "Filter"
+    filter: AgentActionAuditFilterInput,
+    "Index of the first action"
+    offset: Int = 0,
+    "Number of actions at most - 200 at most"
+    size: Int = 20
+  ): AgentActionPage!
+  "Actions of the current user, and of the agents it owns, over the last 7 days - the most recent first"
+  agentActionsHistory(
+    "Only this status"
+    status: AgentActionStatus
+  ): [AgentAction!]!
+  "Whether an agent channel is available, and the number of pending actions of the current user"
+  agentActionsSummary: AgentActionsSummary!
   "How much of the delivery the agents drive over a window of days: builds, promotions and deployments by agents, and the assisted share of the builds - across the projects the caller can see. Requires the Agent governance licence (`extension.agents`)."
   agentActivityStats(
     "Labels the projects must all carry, as `category:name` (`name` for a label without a category) - no restriction when empty or absent"
@@ -7213,6 +7318,8 @@ type Query {
     "Size of the page"
     size: Int = 20
   ): ProjectPaginated
+  "Pending actions of the current user, and of the agents it owns, not expired - the most recent first"
+  pendingAgentActions: [AgentAction!]!
   "List of permission targets"
   permissionTargets(
     "ID of the project to grant a role on. When set, the search needs the management of the permissions of this project instead of the global management of the accounts."
@@ -10603,6 +10710,22 @@ enum AccountKind {
   HUMAN
 }
 
+"Status of an agent action"
+enum AgentActionStatus {
+  "Approved - by its owner, or by the auto mode - and about to run"
+  APPROVED
+  "Run, and succeeded"
+  EXECUTED
+  "Not decided in time (confirm mode): it never runs"
+  EXPIRED
+  "Run, and failed"
+  FAILED
+  "Waiting for the approval of its owner (confirm mode)"
+  PENDING
+  "Rejected by its owner (confirm mode): it never runs"
+  REJECTED
+}
+
 "A way an agent reaches the tools of Yontrack, each with its own write mode"
 enum AgentChannel {
   "The MCP server of Yontrack"
@@ -10613,7 +10736,7 @@ enum AgentChannel {
 enum AgentWriteMode {
   "The writes run at once, each recorded as an agent action"
   AUTO
-  "Each write waits for the approval of a human. Not available yet: behaves as READ_ONLY."
+  "Each write waits for the approval of a human: it is recorded as a pending agent action, which Yontrack runs once its owner approves it"
   CONFIRM
   "No write: only the read tools. The default."
   READ_ONLY
@@ -11222,6 +11345,23 @@ input AddSlotWorkflowInput {
   trigger: SlotPipelineStatus!
   "workflowYaml field"
   workflowYaml: String!
+}
+
+"Filter of the audit of the agent actions"
+input AgentActionAuditFilterInput {
+  "Part of the email or of the name of the agent which asked for the actions"
+  agent: String
+  "Part of the email or of the name of the account accountable for the actions"
+  owner: String
+  "Name of the project of the actions"
+  project: String
+  "Status of the actions"
+  status: AgentActionStatus
+}
+
+input AgentActionDecisionInput {
+  "ID of a pending agent action of the current user, or of one of its agents"
+  id: String!
 }
 
 input ApplyDashboardsInput {

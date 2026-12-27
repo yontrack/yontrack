@@ -65,6 +65,10 @@ The same role grants `McpUse`, the use of the [MCP server](../mcp/index.md) of Y
 `AssistantUse`, it is also allowed to an agent whose owner holds it, and to a read-only token whose
 account holds it: the MCP server calls no model, and only reads.
 
+The administrators also hold `AgentActionsAudit`, the read-only [audit of the agent
+actions](../mcp/agent-actions.md#the-audit) of everyone. No other built-in role grants it; it is
+never allowed to an agent, and allowed to a read-only token whose account holds it.
+
 A **PARTICIPANT** can view all projects, and can add comments to all validation runs.
 
 A **READ_ONLY** can view all projects, but cannot perform any action on them.

@@ -5,6 +5,7 @@ import {
     mobileBuildUri,
     mobileDeploymentUri,
     MOBILE_ACCOUNT,
+    MOBILE_AGENT_ACTIONS,
     MOBILE_HOME,
     mobileEquivalent,
     mobileProjectUri,
@@ -145,6 +146,14 @@ describe('mobileEquivalent', () => {
         expect(mobileEquivalent('/extension/agents/actions')).toBeNull()
         expect(isRedirectExempt('/extension/agents/actions')).toBe(false)
         expect(describeDesktopRoute('/extension/agents/actions')).toEqual('the latest agent actions')
+    })
+
+    it('maps the agent actions to their mobile screen, and leaves their audit desktop-only', () => {
+        // #2305: approving from a phone is a primary use case of the confirm mode
+        expect(mobileEquivalent('/extension/ai/agent-actions')).toEqual(MOBILE_AGENT_ACTIONS)
+        expect(MOBILE_AGENT_ACTIONS).toEqual('/mobile/agent-actions')
+        expect(mobileEquivalent('/extension/ai/agent-actions-audit')).toBeNull()
+        expect(describeDesktopRoute('/extension/ai/agent-actions-audit')).toEqual('the audit of the agent actions')
     })
 
     it('leaves the widget library desktop-only', () => {

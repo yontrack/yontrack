@@ -1,5 +1,6 @@
 package net.nemerosa.ontrack.demo.seed
 
+import net.nemerosa.ontrack.json.asJson
 import tools.jackson.databind.JsonNode
 import java.security.MessageDigest
 import java.time.LocalDateTime
@@ -162,7 +163,36 @@ class InMemoryDemoTarget(
         override fun revoke() {
             tokens -= name
         }
+
+        override fun callMcpTool(tool: String, arguments: Map<String, String>): JsonNode =
+            error("The seed writes through the MCP server as an agent only")
     }
+
+    /**
+     * Ceiling of the write modes of the MCP channel, `READ_ONLY` until the seed sets it
+     */
+    var agentWriteCeiling: String = "READ_ONLY"
+        private set
+
+    override fun setAgentWriteCeiling(ceiling: String) {
+        require(ceiling in WRITE_MODES) { "Unknown write mode $ceiling" }
+        journal += "agent write ceiling $ceiling"
+        agentWriteCeiling = ceiling
+    }
+
+    /**
+     * An agent action, as the MCP server records it (#2305)
+     */
+    data class InMemoryAgentAction(
+        val agent: String,
+        val session: String,
+        val tool: String,
+        val arguments: Map<String, String>,
+        val status: String,
+    )
+
+    /** The agent actions, in the order they were asked for */
+    val agentActions = mutableListOf<InMemoryAgentAction>()
 
     /**
      * Registered agents, held by the instance: they are accounts, and outlive the projects the reset
@@ -192,6 +222,22 @@ class InMemoryDemoTarget(
 
         override fun delete() {
             agents -= this
+            // As the server: the actions of an account go with it
+            agentActions.removeIf { it.agent == identifier }
+        }
+
+        /** Write mode of the agent on the MCP channel */
+        var writeMode: String = "READ_ONLY"
+            private set
+
+        override fun setWriteMode(mode: String) {
+            require(mode in WRITE_MODES) { "Unknown write mode $mode" }
+            // As the server: never above the ceiling
+            require(WRITE_MODES.indexOf(mode) <= WRITE_MODES.indexOf(agentWriteCeiling)) {
+                "The write mode $mode of $identifier is above the ceiling $agentWriteCeiling"
+            }
+            journal += "agent write mode $identifier $mode"
+            writeMode = mode
         }
 
         override fun generateToken(name: String, readOnly: Boolean): DemoAgentToken {
@@ -218,6 +264,20 @@ class InMemoryDemoTarget(
     ) : DemoToken {
         override fun revoke() {
             agent.tokens -= name
+        }
+
+        /**
+         * A write tool, as the MCP server takes it: refused in read-only, pending in confirm, run in
+         * auto - the effective mode being the lowest of the ceiling and of the mode of the agent
+         */
+        override fun callMcpTool(tool: String, arguments: Map<String, String>): JsonNode {
+            require(name in agent.tokens) { "The token $name of ${agent.identifier} is revoked" }
+            val mode = WRITE_MODES[minOf(WRITE_MODES.indexOf(agentWriteCeiling), WRITE_MODES.indexOf(agent.writeMode))]
+            check(mode != "READ_ONLY") { "Writes are not enabled for ${agent.identifier} (mode: read-only)" }
+            val status = if (mode == "CONFIRM") "pending" else "executed"
+            agentActions += InMemoryAgentAction(agent.identifier, session.id, tool, arguments, status)
+            journal += "agent action ${agent.identifier} $tool $status"
+            return mapOf("status" to status, "tool" to tool).asJson()
         }
     }
 
@@ -351,6 +411,11 @@ class InMemoryDemoTarget(
             agent.tokens.sorted().forEach { add("  token $it${if (it in agent.readOnlyTokens) " read-only" else ""}") }
         }
         httpConfigurations.forEach { (name, url) -> add("http configuration $name $url") }
+        add("agent write ceiling $agentWriteCeiling")
+        agents.forEach { agent -> add("agent write mode ${agent.identifier} ${agent.writeMode}") }
+        agentActions.forEach { action ->
+            add("agent action ${action.agent} ${action.tool} ${action.arguments} ${action.status} session ${action.session}")
+        }
         accountGroups.forEach { (name, description) -> add("account group $name \"$description\"") }
         projects.forEach { project ->
             add("project ${project.name} \"${project.description}\"")
@@ -1748,3 +1813,6 @@ private fun InMemoryDemoTarget.runWorkflow(
  */
 private fun qualifierSuffix(qualifier: String): String =
     qualifier.takeIf { it.isNotBlank() }?.let { " [$it]" } ?: ""
+
+/** The write modes, from the most to the least restrictive */
+private val WRITE_MODES = listOf("READ_ONLY", "CONFIRM", "AUTO")

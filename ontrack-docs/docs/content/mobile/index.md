@@ -79,6 +79,14 @@ A build screen also tells an [agent](../agents/index.md#telling-an-agent-from-a-
 person: its header says when the build's commits were written with assistants, and each
 promotion made by an agent names the agent and its owner.
 
+**Approve what an agent asked for.**
+:   In the confirm [write mode](../mcp/write-modes.md) of the MCP server, a write an agent asks
+    for waits for your approval. A badge in the header counts the actions waiting for you, and
+    opens their screen: for each one, its summary, its tool, when it expires, its arguments on
+    demand, and *Approve* or *Reject*. The link an agent gives you lands there too. Their
+    history and their audit stay on the desktop UI - see
+    [Confirm mode and agent actions](../mcp/agent-actions.md).
+
 ## What it deliberately does not do
 
 Everything else, and on purpose. Notably:
