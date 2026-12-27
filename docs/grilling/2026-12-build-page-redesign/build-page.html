@@ -1,0 +1,774 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build page — Workspace (C)</title>
+<style>
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --surface-2: #f2f4f7; --border: #e3e6eb; --border-strong: #cdd2da;
+  --text: #1b1f24; --text-2: #4a525d; --text-3: #6b7480; --link: #1f5fbf; --focus: #2f6fe0;
+  --ok: #1a7f37; --ok-bg: #e7f5ec; --fail: #c62828; --fail-bg: #fdecec; --warn: #9a6700; --warn-bg: #fff6dc;
+  --info: #1f5fbf; --info-bg: #e8f0fd; --run: #6a3fbf; --run-bg: #f1ebfc; --muted-bg: #eef0f3;
+  --gold: #b8860b; --silver: #7d8590; --bronze: #a0522d; --release: #2b6cb0;
+  --lv-qa: #0f766e; --lv-perf: #6d28d9; --lv-sec: #be185d; --lv-prod: #1e3a8a;
+  --geek: #1d39c4; --geek-bg: #f0f5ff; --ot-not-granted: #808080; --ot-failed: #CF1322; --ot-in-flight: #0958D9; --ot-stuck: #AD6800; --ot-scheduled: #4A6382; --ot-superseded: #6B7280;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+  --radius: 8px;
+}
+:root[data-theme="dark"] {
+  --bg: #0f1216; --surface: #161a20; --surface-2: #1c2129; --border: #2a3039; --border-strong: #3a424d;
+  --text: #e6e9ee; --text-2: #b3bac4; --text-3: #8a939f; --link: #7aa7f0; --focus: #7aa7f0;
+  --ok: #4ac26b; --ok-bg: #12301c; --fail: #f47067; --fail-bg: #3a1717; --warn: #e0b341; --warn-bg: #352a0c;
+  --info: #7aa7f0; --info-bg: #15253f; --run: #b392f0; --run-bg: #261c3d; --muted-bg: #222830;
+  --gold: #e0b341; --silver: #a8b0ba; --bronze: #d08a5c; --release: #7aa7f0;
+  --lv-qa: #5eead4; --lv-perf: #c4b5fd; --lv-sec: #f9a8d4; --lv-prod: #93c5fd;
+  --geek: #a5b4fc; --geek-bg: #1c2240; --ot-not-granted: #8c8c8c; --ot-failed: #E84749; --ot-in-flight: #7aa7f0; --ot-stuck: #e0b341; --ot-scheduled: #93a8c4; --ot-superseded: #9ca3af;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--text); font: 14px/1.5 var(--sans); }
+a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.mono { font-family: var(--mono); font-size: 12.5px; }
+.muted { color: var(--text-3); }
+.sm { font-size: 12.5px; }
+
+/* top bar */
+.topbar { position: sticky; top: 0; z-index: 5; background: var(--surface); border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 12px; padding: 8px 24px; }
+.logo { font-weight: 700; letter-spacing: .2px; }
+.crumbs { color: var(--text-3); font-size: 13px; display: flex; gap: 6px; flex-wrap: wrap; }
+.crumbs a { color: var(--text-2); }
+.spacer { flex: 1; }
+.btn { font: inherit; font-size: 13px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text);
+  padding: 4px 10px; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.btn:hover { background: var(--surface-2); }
+.btn.primary { background: var(--link); border-color: var(--link); color: #fff; }
+:root[data-theme="dark"] .btn.primary { color: #0f1216; }
+.btn.danger { color: var(--fail); border-color: color-mix(in srgb, var(--fail) 45%, var(--border)); }
+.btn.ghost { border-color: transparent; background: transparent; }
+.btn.small { padding: 2px 8px; font-size: 12px; }
+
+/* header */
+.page { max-width: 1320px; margin: 0 auto; padding: 20px 24px 60px; }
+.head { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+.head h1 { margin: 0; font-size: 24px; font-weight: 650; font-family: var(--mono); letter-spacing: -.3px; }
+.head .sub { margin-top: 6px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; color: var(--text-2); font-size: 13px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-size: 12px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text-2); white-space: nowrap; }
+.chip.ok { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
+.chip.fail { background: var(--fail-bg); color: var(--fail); border-color: transparent; }
+.chip.warn { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
+.chip.info { background: var(--info-bg); color: var(--info); border-color: transparent; }
+.chip.run { background: var(--run-bg); color: var(--run); border-color: transparent; }
+.chip.muted { background: var(--muted-bg); color: var(--text-2); border-color: transparent; }
+.summary { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.newidea { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .4px; color: var(--run);
+  border: 1px dashed var(--run); border-radius: 4px; padding: 0 5px; margin-left: 6px; white-space: nowrap; }
+
+/* layout */
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+.side { position: sticky; top: 60px; display: flex; flex-direction: column; gap: 12px; max-height: calc(100vh - 76px); overflow: auto; padding-bottom: 4px; }
+@media (max-width: 960px) { .layout { grid-template-columns: 1fr; } .side { position: static; max-height: none; order: -1; } }
+main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+/* cards */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.card > header { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.card.collapsed > header { border-bottom-color: transparent; }
+.card.collapsed > .body { display: none; }
+.card > header h2 { margin: 0; font-size: 14.5px; font-weight: 620; display: flex; align-items: center; gap: 8px; }
+.toggle { background: none; border: 0; color: var(--text-3); cursor: pointer; padding: 2px; font-size: 12px; width: 20px; }
+.card.collapsed .toggle .ch { display: inline-block; transform: rotate(-90deg); }
+.count { font-size: 11.5px; font-weight: 600; background: var(--muted-bg); color: var(--text-2); padding: 0 7px; border-radius: 999px; }
+.card .body { padding: 12px 14px; }
+.cond { font-size: 11px; color: var(--text-3); border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; }
+.hdr-actions { margin-left: auto; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+
+/* readiness ladder */
+.ladder { list-style: none; margin: 0; padding: 0; }
+.ladder > li + li { border-top: 1px solid var(--border); }
+.pl-row { display: grid; grid-template-columns: 30px minmax(90px, 130px) 118px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 34px; padding: 2px 6px; border-radius: 6px; }
+.pl-row:hover { background: var(--surface-2); }
+.pl-name { color: var(--text); font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ng .pl-name { color: var(--text-2); font-weight: 550; }
+.pl-chip { font-size: 11px; font-weight: 600; letter-spacing: .2px; }
+.pl-fact { color: var(--text-3); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-fact .chip { font-size: 11px; padding: 0 6px; }
+.pl-act { display: flex; gap: 2px; align-items: center; }
+.ib { width: 22px; height: 22px; font-size: 12px !important; display: inline-grid; place-items: center; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--text-2); cursor: pointer; font-size: 13px; padding: 0; text-decoration: none !important; }
+.ib:hover:not([disabled]) { background: var(--muted-bg); border-color: var(--border); }
+.ib[disabled] { opacity: .4; cursor: not-allowed; }
+.ib.tint { color: var(--link); background: var(--info-bg); border-color: color-mix(in srgb, var(--link) 40%, transparent); }
+.lv-icon { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 10.5px; font-weight: 700; color: #fff; flex: none; }
+.lv-icon.bronze { background: var(--bronze); } .lv-icon.silver { background: var(--silver); }
+.lv-icon.gold { background: var(--gold); } .lv-icon.release { background: var(--release); }
+.lv-icon.qa { background: var(--lv-qa); } .lv-icon.perf { background: var(--lv-perf); }
+.lv-icon.sec { background: var(--lv-sec); } .lv-icon.docs { background: var(--lv-qa); } .lv-icon.prod { background: var(--lv-prod); }
+.lv-icon { border-radius: 5px; }
+.lv-icon.sm16 { width: 16px; height: 16px; font-size: 9px; display: inline-grid; vertical-align: -3px; }
+.stamp-ic.sm16 { width: 16px; height: 16px; font-size: 9px; display: inline-grid; vertical-align: -3px; }
+.lv-icon.soak { background: var(--lv-perf); } .lv-icon.docs { background: var(--lv-qa); }
+.pl-trig { font: inherit; background: none; border: 0; padding: 0; cursor: pointer; color: inherit; border-radius: 6px; }
+.medal { position: relative; display: inline-flex; border-radius: 6px; padding: 1px; }
+.medal.m-missing .lv-icon, .medal.m-failed .lv-icon, .medal.m-blocked .lv-icon, .medal.m-pending .lv-icon, .medal.m-scheduled .lv-icon, .medal.m-superseded .lv-icon { filter: grayscale(1); opacity: .45; }
+.medal.m-missing { outline: 1px dashed var(--ot-not-granted); outline-offset: 1px; }
+.medal.m-pending { outline: 1px dashed var(--ot-in-flight); outline-offset: 1px; }
+.medal.m-scheduled { outline: 1px dashed var(--ot-scheduled); outline-offset: 1px; }
+.medal.m-superseded { outline: 1px dashed var(--ot-superseded); outline-offset: 1px; }
+.medal.m-failed { box-shadow: 0 0 0 2px var(--ot-failed); }
+.medal.m-blocked { box-shadow: 0 0 0 2px var(--ot-stuck); }
+.mbadge { position: absolute; top: -6px; right: -6px; width: 13px; height: 13px; border-radius: 50%; font-size: 8px; line-height: 13px; text-align: center; color: #fff; }
+.b-failed { background: var(--ot-failed); } .b-blocked { background: var(--ot-stuck); } .b-scheduled { background: var(--ot-scheduled); } .b-superseded { background: var(--ot-superseded); }
+.tag { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; line-height: 18px; padding: 0 7px; border-radius: 4px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text-2); white-space: nowrap; }
+.tag.t-error { color: var(--fail); background: var(--fail-bg); border-color: color-mix(in srgb, var(--fail) 45%, transparent); }
+.tag.t-warning { color: var(--warn); background: var(--warn-bg); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+.tag.t-processing, .tag.t-blue { color: var(--info); background: var(--info-bg); border-color: color-mix(in srgb, var(--info) 45%, transparent); }
+.tag.t-geekblue { color: var(--geek); background: var(--geek-bg); border-color: color-mix(in srgb, var(--geek) 45%, transparent); }
+.tag.t-default { color: var(--text-3); }
+.plpop { position: fixed; z-index: 1000; max-width: min(34em, calc(100vw - 16px)); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 8px; box-shadow: 0 8px 28px rgba(0,0,0,.18); padding: 10px 12px; font-size: 13px; }
+.plpop.hidden { display: none; }
+.popt { display: flex; gap: 6px; align-items: center; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--border); }
+.popc { display: flex; flex-direction: column; gap: 6px; }
+.apc { display: flex; flex-direction: column; gap: 6px; max-width: 32em; }
+.cl { display: flex; flex-direction: column; gap: 4px; }
+.cond-row { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; color: var(--text); }
+a.cond-row:hover { text-decoration: none; background: var(--surface-2); border-radius: 4px; }
+.mt { display: flex; flex-direction: column; gap: 2px; margin: 0 0 2px 24px; font-size: 12px; }
+.mt code { background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; align-self: flex-start; }
+.fv { grid-template-columns: 80px 1fr; }
+:root[data-theme="dark"] .lv-icon { color: #0f1216; }
+.missing { margin: 0; padding: 0; list-style: none; }
+@media (max-width: 600px) { .pl-row { grid-template-columns: 30px minmax(0,1fr) auto; } .pl-row > span:nth-child(3) { grid-column: 3; grid-row: 1; } .pl-fact { grid-column: 2 / 3; grid-row: 2; } .pl-act { grid-column: 3; grid-row: 2; justify-self: end; } }
+
+/* validations */
+.vgroup { border: 1px solid var(--border); border-radius: 6px; margin-bottom: 8px; }
+.vgroup > summary { border-radius: 6px 6px 0 0; }
+.vgroup:not([open]) > summary { border-radius: 6px; }
+.vgroup > summary { list-style: none; cursor: pointer; padding: 7px 10px; display: flex; gap: 8px; align-items: center; background: var(--surface-2); font-weight: 600; font-size: 13px; }
+.vgroup > summary::-webkit-details-marker { display: none; }
+.vgroup > summary .caret { color: var(--text-3); transition: transform .15s; display: inline-block; }
+.vgroup:not([open]) > summary .caret { transform: rotate(-90deg); }
+.vrow { display: grid; grid-template-columns: minmax(160px, 1.2fr) minmax(120px, 1fr) 110px 90px; gap: 10px; align-items: center; padding: 7px 10px; border-top: 1px solid var(--border); font-size: 13px; }
+.vrow .stamp { display: flex; gap: 6px; align-items: center; font-weight: 550; }
+.stamp-ic { width: 18px; height: 18px; border-radius: 4px; background: var(--muted-bg); display: grid; place-items: center; font-size: 10px; color: var(--text-2); flex: none; }
+.vdesc { grid-column: 1 / -1; color: var(--text-2); font-size: 12.5px; margin-top: -4px; }
+@media (max-width: 640px) { .vrow { grid-template-columns: 1fr 1fr; } }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; font-weight: 600; color: var(--text-3); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+td { padding: 7px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.tablewrap { overflow-x: auto; }
+.filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 6px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; border: 0; background: var(--surface); color: var(--text-2); padding: 3px 10px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--surface-2); color: var(--text); font-weight: 600; }
+.seg button + button { border-left: 1px solid var(--border-strong); }
+
+/* findings */
+.sev { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.sevbar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; margin: 4px 0 12px; background: var(--muted-bg); }
+.sevbar span { display: block; }
+.finding { display: grid; grid-template-columns: 92px 140px 170px 1fr auto; gap: 10px; padding: 6px 0; border-top: 1px solid var(--border); font-size: 13px; align-items: center; }
+@media (max-width: 640px) { .finding { grid-template-columns: 1fr 1fr; } }
+
+/* environments */
+.journey { display: flex; align-items: stretch; gap: 0; flex-wrap: wrap; }
+.slot { flex: 1 1 150px; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; background: var(--surface); cursor: pointer; min-width: 140px; }
+.slot:hover { border-color: var(--border-strong); }
+.slot .env { font-weight: 600; display: flex; justify-content: space-between; gap: 6px; }
+.arrow { align-self: center; color: var(--text-3); padding: 0 6px; }
+
+/* deps */
+.deps { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 720px) { .deps { grid-template-columns: 1fr; } }
+.deps h3 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--text-3); font-weight: 600; display: flex; gap: 6px; align-items: center; }
+.tree { list-style: none; margin: 0; padding: 0; }
+.tree li { padding: 6px 0 6px 14px; border-left: 1px solid var(--border-strong); position: relative; font-size: 13px; }
+.tree li::before { content: ""; position: absolute; left: 0; top: 16px; width: 10px; border-top: 1px solid var(--border-strong); }
+.tree .proj { font-weight: 600; }
+.mini-pl { display: inline-flex; gap: 3px; margin-left: 4px; vertical-align: middle; }
+.mini-pl i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+/* activity */
+.feed { list-style: none; margin: 0; padding: 0; }
+.feed li { display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); font-size: 13px; }
+.feed li:first-child { border-top: 0; }
+.feed .ic { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; background: var(--muted-bg); color: var(--text-2); }
+.feed .ic.ok { background: var(--ok-bg); color: var(--ok); } .feed .ic.fail { background: var(--fail-bg); color: var(--fail); }
+.feed .ic.run { background: var(--run-bg); color: var(--run); } .feed .ic.info { background: var(--info-bg); color: var(--info); }
+.kind { font-size: 11px; color: var(--text-3); text-transform: uppercase; letter-spacing: .4px; margin-right: 6px; }
+.agent-box { border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; margin-bottom: 12px; background: var(--surface-2); }
+
+/* side panel */
+.side .card .body { padding: 10px 14px; }
+.kv { display: grid; grid-template-columns: 92px 1fr; gap: 6px 10px; font-size: 13px; margin: 0; }
+.kv dt { color: var(--text-3); }
+.kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.banner { display: flex; gap: 8px; padding: 8px 10px; border-radius: 6px; font-size: 13px; background: var(--warn-bg); color: var(--text); border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent); }
+.banner b { color: var(--warn); }
+.side h4 { margin: 12px 0 6px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .5px; color: var(--text-3); font-weight: 600; }
+.nav2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.nav2 a { border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; display: block; font-size: 12px; color: var(--text-2); }
+.nav2 a:hover { background: var(--surface-2); text-decoration: none; }
+.nav2 .mono { color: var(--text); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.links { list-style: none; margin: 0; padding: 0; }
+.links li a { display: flex; gap: 8px; padding: 5px 4px; border-radius: 4px; color: var(--text); font-size: 13px; }
+.links li a:hover { background: var(--surface-2); text-decoration: none; }
+.who { display: flex; gap: 8px; align-items: center; }
+.avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--info-bg); color: var(--info); display: grid; place-items: center; font-weight: 700; font-size: 12px; flex: none; }
+.adminrow { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* rationale */
+.chrome { position: relative; border: 1px dashed var(--border-strong); border-radius: var(--radius); padding: 14px 12px 8px; margin-bottom: 16px; background: var(--surface); }
+.chrome-tag { position: absolute; top: -9px; left: 12px; background: var(--bg); padding: 0 6px; font-size: 11px; color: var(--text-3); text-transform: uppercase; letter-spacing: .4px; }
+.chrome-bar { display: flex; justify-content: space-between; flex-wrap: wrap; column-gap: 8px; row-gap: 6px; align-items: center; }
+.chrome-bar .crumbs { align-items: center; font-size: 14px; }
+.chrome-title { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; color: var(--text); }
+.cmds { display: flex; flex-wrap: wrap; gap: 4px; }
+.cmd { font: inherit; font-size: 13px; background: none; border: 0; color: var(--text); padding: 3px 7px; border-radius: 6px; cursor: pointer; position: relative; }
+.cmd:hover { background: var(--surface-2); }
+.dot { position: absolute; top: 3px; right: 1px; width: 6px; height: 6px; border-radius: 50%; background: var(--link); }
+.chrome-desc { color: var(--text-3); font-size: 13px; margin-top: 6px; }
+.sidenav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12.5px; }
+.sidenav a { color: var(--text-2); }
+.qlinks { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12.5px; margin-top: 6px; }
+.rationale { background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--run); border-radius: var(--radius); padding: 12px 16px; margin-bottom: 18px; font-size: 13px; }
+.rationale summary { cursor: pointer; font-weight: 650; }
+.rationale ul { margin: 8px 0 0; padding-left: 18px; color: var(--text-2); }
+.rationale li { margin: 3px 0; }
+.popover { position: fixed; left: 0; top: 0; z-index: 1000; width: 230px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 8px; padding: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.12); display: flex; flex-wrap: wrap; gap: 4px; }
+.popover.hidden { display: none; }
+.vstatus { cursor: pointer; font: inherit; font-size: 12px; }
+.qf { font: inherit; font-size: 12px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-2); border-radius: 999px; padding: 1px 9px; cursor: pointer; display: inline-flex; gap: 4px; align-items: center; }
+.qf[aria-pressed="true"] { font-weight: 600; box-shadow: inset 0 0 0 1px currentColor; }
+.qf.fail[aria-pressed="true"] { background: var(--fail-bg); color: var(--fail); border-color: var(--fail); }
+.qf.warn[aria-pressed="true"] { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
+.qf.run[aria-pressed="true"] { background: var(--run-bg); color: var(--run); border-color: var(--run); }
+.qf.ok[aria-pressed="true"] { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
+.qf.muted[aria-pressed="true"], .qf[data-all][aria-pressed="true"] { background: var(--muted-bg); color: var(--text); border-color: var(--text-3); }
+.menu { position: absolute; right: 0; top: 30px; z-index: 4; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 8px; padding: 4px; box-shadow: 0 6px 20px rgba(0,0,0,.12); min-width: 170px; }
+.menu button { display: block; width: 100%; text-align: left; font: inherit; font-size: 13px; background: none; border: 0; color: var(--text); padding: 5px 8px; border-radius: 4px; cursor: pointer; }
+.menu button:hover { background: var(--surface-2); }
+.blocking { margin-top: 6px; font-size: 12px; border-top: 1px dashed var(--border); padding-top: 6px; color: var(--text-2); }
+.empty { text-align: center; color: var(--text-3); padding: 14px; font-size: 13px; border: 1px dashed var(--border); border-radius: 6px; }
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <span class="logo">Yontrack</span>
+  <span class="spacer"></span>
+  <button class="btn ghost" id="themeBtn" aria-label="Toggle dark mode">◐ <span id="themeLbl">Dark</span></button>
+  <span class="cond">existing nav bar, unchanged</span>
+</div>
+
+<div class="page">
+
+<details class="rationale" open>
+  <summary>Design rationale — build page: two-column workspace</summary>
+  <ul>
+    <li><b>Only the content is redesigned.</b> The page chrome (nav bar, breadcrumbs with the build title, decorations and badges, description, and the command toolbar) is drawn as it is in MainPage today and does not change, <i>except</i> that the navigation commands (Previous, Next, Links, Change log, Audit trail) move out of the command bar into the build navigation section at the top of the side panel, so they are not shown twice. The bar keeps Details, Tools, Edit, Reset layout, Delete, Close.</li>
+    <li><b>Rule 1: every promotion level of the branch is always visible</b>, granted and not granted. The <i>Promotions</i> section sits at the top of the main column, has no collapse toggle and no "show more"; 10 levels fit in ~340px because each is a single ~34px row: medal, name (the link to the promotion level page), status, one muted fact, compact 22px icon actions with tooltips (★ "Promote to &lt;LEVEL&gt;", ↻ re-promote, delete), light enough to sit on every row. Not-granted rows use the real states and medals of the branch view (<code>notGrantedPromotionStates.js</code>): Failed (red ring + ✕), Blocked (amber ring + hourglass), Pending (dashed blue), Scheduled (clock badge), Superseded (grey arrow badge), Missing (dashed grey), and a plain "Not granted" for a level without auto promotion. No invented READY state.</li>
+    <li><b>Rule 2: details on demand = the same popover as the branch view.</b> Hovering or focusing the medal or the status (click on touch) opens, for a level not granted, <code>NotGrantedPromotionLevelTitle</code> + <code>NotGrantedPromotionLevelContent</code> (description, "Auto promotion conditions": summary, Validations with run status / Failed / Running / Waiting / Stuck / Scheduled + manual trigger / Superseded / Not run, Promotions, include/exclude, auto-revoke, or "No auto promotion condition"); for a granted level, the existing <code>PromotionRunPopover</code> (Promoted by + actor badge, timestamp, description, field values, the same conditions block). It is a page-level fixed layer, so no card clips it; GOLD's is open as a preview. No inline expansion.</li>
+    <li><b>Main column = "what happened to this build, and what's next"</b>: Promotions → Build links (Dependencies / Consumers, next to the promotions they share) → Validations → Findings → Environments → Activity.</li>
+    <li><b>Side panel = "what this build is"</b>: compact previous/next build links and quick links (Change log, Links graph, Audit trail) at the top, then today's <i>Details</i> drawer content made visible (message, creator + agent badge, commit, label, CI run, run info, meta-info, other properties).</li>
+    <li><b>Validations grouped by status</b>, failures first and expanded, passes collapsed; <b>status quick filters</b> (toggle chips with icon + text + count, <code>aria-pressed</code>, several at once, "All" resets) filter both the grouped and the table view and replace the status dropdown; the quick status-change popover is a single page-level fixed layer that flips upward when there is no room below, so no card edge can clip it; a <i>Table</i> toggle restores today's filterable, paginated table. Validate stays in its section header; Promote stays on the promotion rows.</li>
+    <li><b>Every other section is collapsible with a count</b>; conditional sections (Environments, Findings, Agents/Assisted, Audit) carry a "conditional" tag — use the toggles below to see them disappear.</li>
+    <li><b>Newer features</b>: not-granted states (Failed / Blocked / Scheduled / Pending / Superseded / Missing) with the auto promotion conditions popover; quick status-transition popover on validation status; actor badges (✦ agent) on promotion/validation runs; finding components + Export SARIF/HTML/CSV; "What's blocking" on the prod slot; build links labelled Dependencies / Consumers.</li>
+    <li><b>New idea, flagged</b>: the merged <i>Activity</i> feed (notifications + agent actions + promotion/validation events in one chronology). "Assisted by" stays its own block since it comes from commit trailers, not events.</li>
+    <li>antd mapping: <code>Card</code> with 1px border, <code>Collapse</code>, <code>List</code> rows for the ladder, <code>Descriptions</code> (1 col) for metadata, <code>Tag</code>, <code>Segmented</code>, <code>Affix</code> for the sticky panel.</li>
+  </ul>
+  <div class="filters" style="margin-top:10px">
+    <span class="muted sm">Preview conditional sections:</span>
+    <label class="sm"><input type="checkbox" data-cond="env" checked> Environments</label>
+    <label class="sm"><input type="checkbox" data-cond="findings" checked> Findings (scanned)</label>
+    <label class="sm"><input type="checkbox" data-cond="agents" checked> Agents</label>
+  </div>
+</details>
+
+<div class="chrome" aria-label="Existing page chrome">
+  <span class="chrome-tag">existing chrome (MainPageBar) — unchanged, except navigation commands moved to the build navigation section</span>
+  <div class="chrome-bar">
+    <nav class="crumbs" aria-label="Breadcrumb">
+      <a href="#">Home</a><span>/</span><a href="#">payments-api</a><span>/</span><a href="#">main</a><span>/</span>
+      <span aria-current="page" class="chrome-title">
+        <b class="mono">4.12.3-build-1287</b>
+        <span class="chip info">🏷 4.12.3</span>
+        <a class="chip" href="#">⚙ GitHub run #8812</a>
+        <span class="chip" data-c="env">▲ staging</span>
+        <span class="chip warn">⚠ Message</span>
+        <span class="chip run" data-c="agents">✦ AI-assisted</span>
+        <span class="chip muted" data-c="agents">by release-bot</span>
+      </span>
+    </nav>
+    <div class="cmds">
+      <button class="cmd">☰ Details<span class="dot" aria-label="has properties"></span></button>
+      <button class="cmd">🛠 Tools ▾</button>
+      <button class="cmd">✎ Edit</button>
+      <button class="cmd">⟲ Reset layout</button>
+      <button class="cmd">🗑 Delete</button>
+      <button class="cmd">✕ Close</button>
+    </div>
+  </div>
+  <div class="chrome-desc">Hotfix for idempotency keys on refunds, see <a href="#">PAY-2231</a>. · <span>Created by release-bot, 26 Dec 2026 14:15</span></div>
+</div>
+
+<div class="layout">
+<main>
+
+  <!-- PROMOTIONS -->
+  <section class="card" id="sec-promo">
+    <header>
+      <h2>Promotions <span class="count">3 / 10 granted</span></h2>
+      <span class="cond" title="No collapse toggle; no level is ever folded away">always shown · every level</span>
+      <div class="hdr-actions"><span class="chip ok">✓ 3 granted</span><span class="tag t-error">✕ 1</span><span class="tag t-warning">⏳ 1</span><span class="tag t-processing">◌ 1</span><span class="tag t-geekblue">🕒 1</span><span class="tag">○ 3</span><a class="sm" href="#">Promotion levels</a></div>
+    </header>
+    <div class="body" id="b-promo" style="padding:4px 8px">
+      <ol class="ladder">
+        <li class="pl">
+          <div class="pl-row">
+            <button class="pl-trig medal-trig" data-pop="pop-bronze" aria-haspopup="dialog" aria-expanded="false" aria-label="BRONZE: granted — show conditions"><span class="medal "><span class="lv-icon bronze" aria-hidden="true">B</span></span></button>
+            <a class="pl-name" href="#" title="Promotion level page">BRONZE</a>
+            <span><button class="pl-trig chip-trig" data-pop="pop-bronze" tabindex="-1" aria-hidden="true"><span class="chip ok pl-chip">✓ GRANTED</span></button></span>
+            <span class="pl-fact">Dec 26, 14:31</span>
+            <span class="pl-act"><button class="ib" aria-label="Re-promote BRONZE" title="Re-promote BRONZE">↻</button><button class="ib" aria-label="Delete BRONZE promotion" title="Delete promotion">🗑</button></span>
+          </div>
+        </li>
+        <li class="pl">
+          <div class="pl-row">
+            <button class="pl-trig medal-trig" data-pop="pop-silver" aria-haspopup="dialog" aria-expanded="false" aria-label="SILVER: granted — show conditions"><span class="medal "><span class="lv-icon silver" aria-hidden="true">S</span></span></button>
+            <a class="pl-name" href="#" title="Promotion level page">SILVER</a>
+            <span><button class="pl-trig chip-trig" data-pop="pop-silver" tabindex="-1" aria-hidden="true"><span class="chip ok pl-chip">✓ GRANTED</span></button></span>
+            <span class="pl-fact">Dec 26, 15:02 <span class="chip run" title="Actor badge: done by an agent">✦ by release-bot</span></span>
+            <span class="pl-act"><button class="ib" aria-label="Re-promote SILVER" title="Re-promote SILVER">↻</button><button class="ib" aria-label="Delete SILVER promotion" title="Delete promotion">🗑</button></span>
+          </div>
+        </li>
+        <li class="pl ng">
+          <div class="pl-row">
+            <button class="pl-trig medal-trig" data-pop="pop-gold" aria-haspopup="dialog" aria-expanded="false" aria-label="GOLD: failed — show conditions"><span class="medal m-failed"><span class="lv-icon gold" aria-hidden="true">G</span><span class="mbadge b-failed" aria-hidden="true">✕</span></span></button>
+            <a class="pl-name" href="#" title="Promotion level page">GOLD</a>
+            <span><button class="pl-trig chip-trig" data-pop="pop-gold" tabindex="-1" aria-hidden="true"><span class="tag pl-chip t-error">✕ Failed</span></button></span>
+            <span class="pl-fact">1/4 validations passed</span>
+            <span class="pl-act"><button class="ib" aria-label="Promote to GOLD" title="Promote to GOLD">★</button><span class="ib" aria-hidden="true"></span></span>
+          </div>
+        </li>
+        <li class="pl ng">
+          <div class="pl-row">
+            <button class="pl-trig medal-trig" data-pop="pop-qa" aria-haspopup="dialog" aria-expanded="false" aria-label="QA-SIGNOFF: pending — show conditions"><span class="medal m-pending"><span class="lv-icon qa" aria-hidden="true">Q</span></span></button>
+            <a class="pl-name" href="#" title="Promotion level page">QA-SIGNOFF</a>
+            <span><button class="pl-trig chip-trig" data-pop="pop-qa" tabindex="-1" aria-hidden="true"><span class="tag pl-chip t-processing">◌ Pending</span></button></span>
+            <span class="pl-fact">load-test running</span>
+            <span class="pl-act"><button class="ib" aria-label="Promote to QA-SIGNOFF" title="Promote to QA-SIGNOFF">★</button><span class="ib" aria-hidden="true"></span></span>
+          </div>
+        </li>
+        <li class="pl">
+          <div class="pl-row">
+            <button class="pl-trig medal-trig" data-pop="pop-perf" aria-haspopup="dialog" aria-expanded="false" aria-label="PERF-OK: granted — show conditions"><span class="medal "><span class="lv-icon perf" aria-hidden="true">P</span></span></button>
+            <a class="pl-name" href="#" title="Promotion level page">PERF-OK</a>
+            <span><button class="pl-trig chip-trig" data-pop="pop-perf" tabindex="-1" aria-hidden="true"><span class="chip ok pl-chip">✓ GRANTED</span></button></span>
+            <span class="pl-fact">Dec 26, 15:05</span>
+            <span class="pl-act"><button class="ib" aria-label="Re-promote PERF-OK" title="Re-promote PERF-OK">↻</button><button class="ib" aria-label="Delete PERF-OK promotion" title="Delete promotion">🗑</button></span>
+          </div>
+        </li>
+        <li class="pl ng">
+          <div class="pl-row">
+            <button class="pl-trig medal-trig" data-pop="pop-sec" aria-haspopup="dialog" aria-expanded="false" aria-label="SECURITY-OK: blocked — show conditions"><span class="medal m-blocked"><span class="lv-icon sec" aria-hidden="true">X</span><span class="mbadge b-blocked" aria-hidden="true">⏳</span></span></button>
+            <a class="pl-name" href="#" title="Promotion level page">SECURITY-OK</a>
+            <span><button class="pl-trig chip-trig" data-pop="pop-sec" tabindex="-1" aria-hidden="true"><span class="tag pl-chip t-warning">⏳ Blocked</span></button></span>
+            <span class="pl-fact">sbom-upload stuck</span>
+            <span class="pl-act"><button class="ib" aria-label="Promote to SECURITY-OK" title="Promote to SECURITY-OK">★</button><span class="ib" aria-hidden="true"></span></span>
+          </div>
+        </li>
+        <li class="pl ng">
+          <div class="pl-row">
+            <button class="pl-trig medal-trig" data-pop="pop-soak" aria-haspopup="dialog" aria-expanded="false" aria-label="SOAK-OK: scheduled — show conditions"><span class="medal m-scheduled"><span class="lv-icon soak" aria-hidden="true">N</span><span class="mbadge b-scheduled" aria-hidden="true">🕒</span></span></button>
+            <a class="pl-name" href="#" title="Promotion level page">SOAK-OK</a>
+            <span><button class="pl-trig chip-trig" data-pop="pop-soak" tabindex="-1" aria-hidden="true"><span class="tag pl-chip t-geekblue">🕒 Scheduled</span></button></span>
+            <span class="pl-fact">nightly-soak scheduled</span>
+            <span class="pl-act"><button class="ib" aria-label="Promote to SOAK-OK" title="Promote to SOAK-OK">★</button><span class="ib" aria-hidden="true"></span></span>
+          </div>
+        </li>
+        <li class="pl ng">
+          <div class="pl-row">
+            <button class="pl-trig medal-trig" data-pop="pop-release" aria-haspopup="dialog" aria-expanded="false" aria-label="RELEASE: missing — show conditions"><span class="medal m-missing"><span class="lv-icon release" aria-hidden="true">R</span></span></button>
+            <a class="pl-name" href="#" title="Promotion level page">RELEASE</a>
+            <span><button class="pl-trig chip-trig" data-pop="pop-release" tabindex="-1" aria-hidden="true"><span class="tag pl-chip ">○ Missing</span></button></span>
+            <span class="pl-fact">0/3 promotions granted</span>
+            <span class="pl-act"><button class="ib" aria-label="Promote to RELEASE" title="Promote to RELEASE">★</button><span class="ib" aria-hidden="true"></span></span>
+          </div>
+        </li>
+        <li class="pl ng">
+          <div class="pl-row">
+            <button class="pl-trig medal-trig" data-pop="pop-prod" aria-haspopup="dialog" aria-expanded="false" aria-label="PROD-READY: superseded — show conditions"><span class="medal m-superseded"><span class="lv-icon prod" aria-hidden="true">★</span><span class="mbadge b-superseded" aria-hidden="true">↪</span></span></button>
+            <a class="pl-name" href="#" title="Promotion level page">PROD-READY</a>
+            <span><button class="pl-trig chip-trig" data-pop="pop-prod" tabindex="-1" aria-hidden="true"><span class="tag pl-chip t-default">↪ Superseded</span></button></span>
+            <span class="pl-fact">runs went to build-1288</span>
+            <span class="pl-act"><button class="ib" aria-label="Promote to PROD-READY" title="Promote to PROD-READY">★</button><span class="ib" aria-hidden="true"></span></span>
+          </div>
+        </li>
+        <li class="pl ng">
+          <div class="pl-row">
+            <button class="pl-trig medal-trig" data-pop="pop-docs" aria-haspopup="dialog" aria-expanded="false" aria-label="DOCS-OK: not granted — show conditions"><span class="medal m-missing"><span class="lv-icon docs" aria-hidden="true">D</span></span></button>
+            <a class="pl-name" href="#" title="Promotion level page">DOCS-OK</a>
+            <span><button class="pl-trig chip-trig" data-pop="pop-docs" tabindex="-1" aria-hidden="true"><span class="tag pl-chip ">Not granted</span></button></span>
+            <span class="pl-fact">plain level · manual</span>
+            <span class="pl-act"><button class="ib" aria-label="Promote to DOCS-OK" title="Promote to DOCS-OK">★</button><span class="ib" aria-hidden="true"></span></span>
+          </div>
+        </li>
+      </ol>
+      <p class="sm muted" style="margin:6px 6px 4px">One row per level (~34px). Hover or focus the medal or the status (click on touch) for the same popover as the branch view; the GOLD one is open as a preview.</p>
+      <div class="pl-tpl" id="pop-bronze" hidden><div class="popc"><span>Promoted by <b>yontrack</b></span><span class="muted">2026 Dec 26, 14:31:07</span><b>Auto promotion conditions</b><div class="apc"><span>2/2 validations passed</span><b>Validations</b><div class="cl"><a class="cond-row" href="#" title="Open the validation run"><span class="stamp-ic sm16">B</span> build <span class="chip ok">✓ PASSED</span></a><a class="cond-row" href="#" title="Open the validation run"><span class="stamp-ic sm16">U</span> unit-tests <span class="chip ok">✓ PASSED</span></a></div></div></div></div>
+      <div class="pl-tpl" id="pop-silver" hidden><div class="popc"><span>Promoted <span class="chip run" title="Actor badge: done by an agent">✦ by release-bot</span></span><span class="muted">2026 Dec 26, 15:02:44</span><span>Integration suite green on staging</span><b>Auto promotion conditions</b><div class="apc"><span>2/2 validations passed · 1/1 promotion granted</span><b>Validations</b><div class="cl"><a class="cond-row" href="#" title="Open the validation run"><span class="stamp-ic sm16">C</span> contract-tests <span class="chip ok">✓ PASSED</span></a><a class="cond-row" href="#" title="Open the validation run"><span class="stamp-ic sm16">L</span> lint <span class="chip ok">✓ PASSED</span></a></div><b>Promotions</b><div class="cl"><a class="cond-row" href="#"><span class="lv-icon bronze sm16" aria-hidden="true">B</span> BRONZE</a></div><span class="muted">Revoked when a prerequisite is no longer valid</span></div></div></div>
+      <div class="pl-tpl" id="pop-gold" hidden><div class="popt"><span class="lv-icon gold sm16" aria-hidden="true">G</span> <b>GOLD</b> <span class="tag t-error">Failed</span></div><div class="popc"><span>Ready for production traffic in one region.</span><b>Auto promotion conditions</b><div class="apc"><span>1/4 validations passed · 1/1 promotion granted</span><b>Validations</b><div class="cl"><a class="cond-row" href="#" title="Open the validation run"><span class="stamp-ic sm16">E</span> e2e-checkout <span class="chip fail">✕ FAILED</span> <span class="tag t-error">Failed</span></a><a class="cond-row" href="#" title="Open the validation run"><span class="stamp-ic sm16">S</span> security-scan <span class="chip fail">✕ FAILED</span> <span class="tag t-error">Failed</span></a><span class="cond-row"><span style="opacity:.5"><span class="stamp-ic sm16">D</span> dast-scan</span> <span class="tag">Not run</span></span><a class="cond-row" href="#" title="Open the validation run"><span class="stamp-ic sm16">P</span> performance-p95 <span class="chip ok">✓ PASSED</span></a></div><b>Promotions</b><div class="cl"><a class="cond-row" href="#"><span class="lv-icon silver sm16" aria-hidden="true">S</span> SILVER</a></div></div></div></div>
+      <div class="pl-tpl" id="pop-qa" hidden><div class="popt"><span class="lv-icon qa sm16" aria-hidden="true">Q</span> <b>QA-SIGNOFF</b> <span class="tag t-processing">Pending</span></div><div class="popc"><span>QA regression pass.</span><b>Auto promotion conditions</b><div class="apc"><span>1/2 validations passed · 1/1 promotion granted</span><b>Validations</b><div class="cl"><a class="cond-row" href="#" title="Open the validation run"><span class="stamp-ic sm16">C</span> contract-tests <span class="chip ok">✓ PASSED</span></a><span class="cond-row"><span style="opacity:.5"><span class="stamp-ic sm16">L</span> load-test</span> <span class="tag t-processing">Running</span></span></div><b>Promotions</b><div class="cl"><a class="cond-row" href="#"><span class="lv-icon silver sm16" aria-hidden="true">S</span> SILVER</a></div></div></div></div>
+      <div class="pl-tpl" id="pop-perf" hidden><div class="popc"><span>Promoted by <b>d.martin</b></span><span class="muted">2026 Dec 26, 15:05:12</span><span>p95 within budget after the cache fix</span><dl class="kv fv"><dt>p95_ms</dt><dd>184</dd><dt>baseline</dt><dd class="mono">4.12.2-build-1279</dd></dl><span class="muted sm">(plain level: no "Auto promotion conditions" block)</span></div></div>
+      <div class="pl-tpl" id="pop-sec" hidden><div class="popt"><span class="lv-icon sec sm16" aria-hidden="true">X</span> <b>SECURITY-OK</b> <span class="tag t-warning">Blocked</span></div><div class="popc"><span>Supply-chain checks.</span><b>Auto promotion conditions</b><div class="apc"><span>1/2 validations passed</span><b>Validations</b><div class="cl"><a class="cond-row" href="#" title="Open the validation run"><span class="stamp-ic sm16">L</span> license-check <span class="chip ok">✓ PASSED</span></a><span class="cond-row"><span style="opacity:.5"><span class="stamp-ic sm16">S</span> sbom-upload</span> <span class="tag t-warning">Stuck</span></span></div></div></div></div>
+      <div class="pl-tpl" id="pop-soak" hidden><div class="popt"><span class="lv-icon soak sm16" aria-hidden="true">N</span> <b>SOAK-OK</b> <span class="tag t-geekblue">Scheduled</span></div><div class="popc"><span>Survives the nightly 8h soak run.</span><b>Auto promotion conditions</b><div class="apc"><span>0/1 validation passed · 1/1 promotion granted</span><b>Validations</b><div class="cl"><span class="cond-row"><span style="opacity:.5"><span class="stamp-ic sm16">N</span> nightly-soak</span> <span class="tag t-geekblue">Scheduled</span></span><span class="mt"><span class="muted">Needed earlier? Trigger it by hand:</span><code class="mono">gh workflow run soak.yml</code> <a href="#">Open the job</a></span></div><b>Promotions</b><div class="cl"><a class="cond-row" href="#"><span class="lv-icon silver sm16" aria-hidden="true">S</span> SILVER</a></div></div></div></div>
+      <div class="pl-tpl" id="pop-release" hidden><div class="popt"><span class="lv-icon release sm16" aria-hidden="true">R</span> <b>RELEASE</b> <span class="tag ">Missing</span></div><div class="popc"><span>Candidate for a public release.</span><b>Auto promotion conditions</b><div class="apc"><span>0/3 promotions granted</span><b>Promotions</b><div class="cl"><span class="cond-row"><span style="opacity:.5"><span class="lv-icon gold sm16" aria-hidden="true">G</span> GOLD</span> <span class="tag">Not granted</span></span><span class="cond-row"><span style="opacity:.5"><span class="lv-icon qa sm16" aria-hidden="true">Q</span> QA-SIGNOFF</span> <span class="tag">Not granted</span></span><span class="cond-row"><span style="opacity:.5"><span class="lv-icon sec sm16" aria-hidden="true">X</span> SECURITY-OK</span> <span class="tag">Not granted</span></span></div><span class="muted">Include <code class="mono">4\.12\..*</code> · Exclude <code class="mono">.*-rc.*</code></span><span class="muted">Revoked when a prerequisite is no longer valid</span></div></div></div>
+      <div class="pl-tpl" id="pop-prod" hidden><div class="popt"><span class="lv-icon prod sm16" aria-hidden="true">★</span> <b>PROD-READY</b> <span class="tag t-default">Superseded</span></div><div class="popc"><span>Canary in production passed.</span><b>Auto promotion conditions</b><div class="apc"><span>0/1 validation passed · 0/1 promotion granted</span><b>Validations</b><div class="cl"><span class="cond-row"><span style="opacity:.5"><span class="stamp-ic sm16">S</span> smoke-prod-canary</span> <span class="tag t-default">Superseded</span></span></div><b>Promotions</b><div class="cl"><span class="cond-row"><span style="opacity:.5"><span class="lv-icon release sm16" aria-hidden="true">R</span> RELEASE</span> <span class="tag">Not granted</span></span></div></div></div></div>
+      <div class="pl-tpl" id="pop-docs" hidden><div class="popt"><span class="lv-icon docs sm16" aria-hidden="true">D</span> <b>DOCS-OK</b> <span class="tag ">Not granted</span></div><div class="popc"><span>Release notes and API docs reviewed.</span><span class="muted">No auto promotion condition</span></div></div>
+
+    </div>
+  </section>
+
+  <!-- BUILD LINKS -->
+  <section class="card" id="sec-deps">
+    <header>
+      <button class="toggle" aria-expanded="true" aria-controls="b-deps"><span class="ch">▾</span></button>
+      <h2>Build links <span class="count">5 · 2</span></h2>
+      <div class="hdr-actions"><input class="btn small" placeholder="Filter project" aria-label="Filter by project" style="width:130px"><a class="btn small" href="#">⎇ Links graph</a></div>
+    </header>
+    <div class="body" id="b-deps">
+      <div class="deps">
+        <div>
+          <h3>↓ Dependencies <span class="count">5</span> <span style="text-transform:none;font-weight:400">(builds this one uses)</span></h3>
+          <ul class="tree">
+            <li><span class="proj">ledger-core</span> <a class="mono" href="#">2.8.0-412</a><span class="mini-pl"><i style="background:var(--bronze)" title="BRONZE"></i><i style="background:var(--silver)" title="SILVER"></i><i style="background:var(--gold)" title="GOLD"></i></span></li>
+            <li><span class="proj">fx-rates</span> <a class="mono" href="#">1.4.2-88</a><span class="mini-pl"><i style="background:var(--bronze)" title="BRONZE"></i><i style="background:var(--silver)" title="SILVER"></i></span></li>
+            <li><span class="proj">auth-sdk</span> <span class="chip muted">qualifier: java</span> <a class="mono" href="#">7.1.0-203</a><span class="mini-pl"><i style="background:var(--release)" title="RELEASE"></i></span></li>
+            <li><span class="proj">notification-lib</span> <a class="mono" href="#">0.9.12-61</a><span class="mini-pl"><i style="background:var(--bronze)" title="BRONZE"></i></span></li>
+            <li><span class="proj">common-schemas</span> <a class="mono" href="#">3.3.1-19</a><span class="mini-pl"><i style="background:var(--release)" title="RELEASE"></i></span></li>
+          </ul>
+        </div>
+        <div>
+          <h3>↑ Consumers <span class="count">2</span> <span style="text-transform:none;font-weight:400">(builds using this one)</span></h3>
+          <ul class="tree">
+            <li><span class="proj">checkout-web</span> <a class="mono" href="#">5.20.0-1902</a><span class="mini-pl"><i style="background:var(--bronze)" title="BRONZE"></i></span></li>
+            <li><span class="proj">platform-bundle</span> <span class="chip muted">qualifier: eu</span> <a class="mono" href="#">2026.12-14</a><span class="mini-pl"></span> <span class="sm muted">no promotion</span></li>
+          </ul>
+          <p class="sm muted" style="margin:8px 0 0">Paginated past 10; empty state: "No consumers yet."</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VALIDATIONS -->
+  <section class="card" id="sec-val">
+    <header>
+      <button class="toggle" aria-expanded="true" aria-controls="b-val"><span class="ch">▾</span></button>
+      <h2>Validations <span class="count">9 runs · 1 not run</span></h2>
+      <div class="hdr-actions">
+        <div class="seg" role="group" aria-label="View mode">
+          <button aria-pressed="true" data-view="grouped">Grouped</button>
+          <button aria-pressed="false" data-view="table">Table</button>
+        </div>
+        <button class="btn small">✓ Validate</button>
+      </div>
+    </header>
+    <div class="body" id="b-val">
+      <div class="filters" role="group" aria-label="Filter by status">
+        <button class="qf" data-all aria-pressed="true">All</button>
+        <button class="qf fail" data-st="FAILED" aria-pressed="false">✕ FAILED <b>2</b></button>
+        <button class="qf warn" data-st="WARNING" aria-pressed="false">⚠ WARNING <b>1</b></button>
+        <button class="qf run" data-st="RUNNING" aria-pressed="false">⏳ RUNNING <b>1</b></button>
+        <button class="qf ok" data-st="PASSED" aria-pressed="false">✓ PASSED <b>5</b></button>
+        <button class="qf muted" data-st="NOTRUN" aria-pressed="false">○ NOT RUN <b>1</b></button>
+        <span class="sm muted">several can be on at once</span>
+      </div>
+      <div id="v-grouped">
+        <details class="vgroup" data-g="FAILED" open>
+          <summary><span class="caret">▾</span><span style="color:var(--fail)">✕ Failed</span><span class="count">2</span></summary>
+          <div class="vrow" data-st="FAILED"><span class="stamp"><span class="stamp-ic">E</span>e2e-checkout</span><span><button class="chip fail vstatus" data-trans="🔍 INVESTIGATING|💬 EXPLAINED|⚑ DEFECTIVE" data-stamp="e2e-checkout" aria-haspopup="dialog" aria-expanded="false" title="Change status">✕ FAILED ▾</button> <span class="sm muted">142/150 tests</span></span><span class="sm muted">15:20 · 11m 08s</span><span class="sm">ci-runner</span><span class="vdesc">8 failures in <code class="mono">RefundFlowSpec</code> · <a href="#">run info</a> · 🔔 1</span></div>
+          <div class="vrow" data-st="FAILED"><span class="stamp"><span class="stamp-ic">S</span>security-scan</span><span><button class="chip fail vstatus" data-trans="🔍 INVESTIGATING|💬 EXPLAINED|⚑ DEFECTIVE" data-stamp="security-scan" aria-haspopup="dialog" aria-expanded="false" title="Change status">✕ FAILED ▾</button> <span class="sm muted">1 critical</span></span><span class="sm muted">15:12 · 3m 40s</span><span class="sm"><span class="chip run" title="Actor badge">✦ by scanner-bot</span></span><span class="vdesc">See Findings below · <a href="#">run info</a></span></div>
+        </details>
+        <details class="vgroup" data-g="WARNING" open>
+          <summary><span class="caret">▾</span><span style="color:var(--warn)">⚠ Warning</span><span class="count">1</span></summary>
+          <div class="vrow" data-st="WARNING"><span class="stamp"><span class="stamp-ic">C</span>coverage</span><span><button class="chip warn vstatus" data-trans="🔍 INVESTIGATING|💬 EXPLAINED" data-stamp="coverage" aria-haspopup="dialog" aria-expanded="false" title="Change status">⚠ WARNING ▾</button> <span class="sm muted">78.4% (min 80%)</span></span><span class="sm muted">14:44 · 52s</span><span class="sm">ci-runner</span></div>
+        </details>
+        <details class="vgroup" data-g="RUNNING" open>
+          <summary><span class="caret">▾</span><span style="color:var(--run)">⏳ Running</span><span class="count">1</span></summary>
+          <div class="vrow" data-st="RUNNING"><span class="stamp"><span class="stamp-ic">L</span>load-test</span><span><span class="chip run">⏳ RUNNING</span> <span class="sm muted"></span></span><span class="sm muted">15:31 · 4m…</span><span class="sm">ci-runner</span></div>
+        </details>
+        <details class="vgroup" data-g="PASSED">
+          <summary><span class="caret">▾</span><span style="color:var(--ok)">✓ Passed</span><span class="count">5</span><span class="sm muted" style="font-weight:400">build, unit-tests, lint, contract-tests, performance-p95</span></summary>
+          <div class="vrow" data-st="PASSED"><span class="stamp"><span class="stamp-ic">B</span>build</span><span><button class="chip ok vstatus" data-trans="⚑ DEFECTIVE" data-stamp="build" aria-haspopup="dialog" aria-expanded="false" title="Change status">✓ PASSED ▾</button> <span class="sm muted"></span></span><span class="sm muted">14:22 · 6m 42s</span><span class="sm">ci-runner</span></div>
+          <div class="vrow" data-st="PASSED"><span class="stamp"><span class="stamp-ic">U</span>unit-tests</span><span><button class="chip ok vstatus" data-trans="⚑ DEFECTIVE" data-stamp="unit-tests" aria-haspopup="dialog" aria-expanded="false" title="Change status">✓ PASSED ▾</button> <span class="sm muted">2,318/2,318</span></span><span class="sm muted">14:29 · 2m 10s</span><span class="sm">ci-runner</span></div>
+          <div class="vrow" data-st="PASSED"><span class="stamp"><span class="stamp-ic">L</span>lint</span><span><button class="chip ok vstatus" data-trans="⚑ DEFECTIVE" data-stamp="lint" aria-haspopup="dialog" aria-expanded="false" title="Change status">✓ PASSED ▾</button> <span class="sm muted"></span></span><span class="sm muted">14:23 · 18s</span><span class="sm">ci-runner</span></div>
+          <div class="vrow" data-st="PASSED"><span class="stamp"><span class="stamp-ic">C</span>contract-tests</span><span><button class="chip ok vstatus" data-trans="⚑ DEFECTIVE" data-stamp="contract-tests" aria-haspopup="dialog" aria-expanded="false" title="Change status">✓ PASSED ▾</button> <span class="sm muted">64/64</span></span><span class="sm muted">14:41 · 1m 02s</span><span class="sm">ci-runner</span></div>
+          <div class="vrow" data-st="PASSED"><span class="stamp"><span class="stamp-ic">P</span>performance-p95</span><span><button class="chip ok vstatus" data-trans="⚑ DEFECTIVE" data-stamp="performance-p95" aria-haspopup="dialog" aria-expanded="false" title="Change status">✓ PASSED ▾</button> <span class="sm muted">p95 184 ms</span></span><span class="sm muted">15:00 · 8m 30s</span><span class="sm"><span class="chip run" title="Actor badge">✦ by release-bot</span></span></div>
+        </details>
+        <details class="vgroup" data-g="NOTRUN" open>
+          <summary><span class="caret">▾</span><span style="color:var(--text-3)">○ Not run yet</span><span class="count">1</span></summary>
+          <div class="vrow" data-st="NOTRUN"><span class="stamp"><span class="stamp-ic">D</span>dast-scan</span><span><span class="chip muted">○ NOT RUN</span> <span class="sm muted"></span></span><span class="sm muted">—</span><span class="sm muted">required by GOLD</span><span><button class="btn small">✓ Validate</button></span></div>
+        </details>
+        <p class="sm muted" style="margin:4px 0 0">Also possible groups: Defective, Investigating, Explained, Fixed — shown only when non-empty. Click a ▾ status chip to change the status.</p>
+      </div>
+
+      <div id="v-table" class="hidden">
+        <div class="filters">
+          <select class="btn small" aria-label="Stamp filter"><option>All stamps</option></select>
+          <select class="btn small" aria-label="Sort"><option>Sort: by stamp</option><option>Sort: by run time</option></select>
+          <button class="btn small ghost">Reset filters</button>
+        </div>
+        <div class="tablewrap"><table>
+          <thead><tr><th>Stamp</th><th>Status</th><th>Data</th><th>Run</th><th>By</th><th></th></tr></thead>
+          <tbody>
+            <tr data-st="FAILED"><td>e2e-checkout</td><td><button class="chip fail vstatus" data-trans="🔍 INVESTIGATING|💬 EXPLAINED|⚑ DEFECTIVE" data-stamp="e2e-checkout" aria-haspopup="dialog" aria-expanded="false" title="Change status">✕ FAILED ▾</button></td><td>142/150 tests</td><td class="sm">15:20 · 11m 08s</td><td>ci-runner</td><td>🔔 1</td></tr>
+            <tr data-st="FAILED"><td>security-scan</td><td><button class="chip fail vstatus" data-trans="🔍 INVESTIGATING|💬 EXPLAINED|⚑ DEFECTIVE" data-stamp="security-scan" aria-haspopup="dialog" aria-expanded="false" title="Change status">✕ FAILED ▾</button></td><td>1 critical</td><td class="sm">15:12 · 3m 40s</td><td><span class="chip run" title="Actor badge">✦ by scanner-bot</span></td><td></td></tr>
+            <tr data-st="WARNING"><td>coverage</td><td><button class="chip warn vstatus" data-trans="🔍 INVESTIGATING|💬 EXPLAINED" data-stamp="coverage" aria-haspopup="dialog" aria-expanded="false" title="Change status">⚠ WARNING ▾</button></td><td>78.4% (min 80%)</td><td class="sm">14:44 · 52s</td><td>ci-runner</td><td></td></tr>
+            <tr data-st="RUNNING"><td>load-test</td><td><span class="chip run">⏳ RUNNING</span></td><td>—</td><td class="sm">15:31 · 4m…</td><td>ci-runner</td><td></td></tr>
+            <tr data-st="PASSED"><td>build</td><td><button class="chip ok vstatus" data-trans="⚑ DEFECTIVE" data-stamp="build" aria-haspopup="dialog" aria-expanded="false" title="Change status">✓ PASSED ▾</button></td><td>—</td><td class="sm">14:22 · 6m 42s</td><td>ci-runner</td><td></td></tr>
+            <tr data-st="PASSED"><td>unit-tests</td><td><button class="chip ok vstatus" data-trans="⚑ DEFECTIVE" data-stamp="unit-tests" aria-haspopup="dialog" aria-expanded="false" title="Change status">✓ PASSED ▾</button></td><td>2,318/2,318</td><td class="sm">14:29 · 2m 10s</td><td>ci-runner</td><td></td></tr>
+            <tr data-st="PASSED"><td>lint</td><td><button class="chip ok vstatus" data-trans="⚑ DEFECTIVE" data-stamp="lint" aria-haspopup="dialog" aria-expanded="false" title="Change status">✓ PASSED ▾</button></td><td>—</td><td class="sm">14:23 · 18s</td><td>ci-runner</td><td></td></tr>
+            <tr data-st="PASSED"><td>contract-tests</td><td><button class="chip ok vstatus" data-trans="⚑ DEFECTIVE" data-stamp="contract-tests" aria-haspopup="dialog" aria-expanded="false" title="Change status">✓ PASSED ▾</button></td><td>64/64</td><td class="sm">14:41 · 1m 02s</td><td>ci-runner</td><td></td></tr>
+            <tr data-st="PASSED"><td>performance-p95</td><td><button class="chip ok vstatus" data-trans="⚑ DEFECTIVE" data-stamp="performance-p95" aria-haspopup="dialog" aria-expanded="false" title="Change status">✓ PASSED ▾</button></td><td>p95 184 ms</td><td class="sm">15:00 · 8m 30s</td><td><span class="chip run" title="Actor badge">✦ by release-bot</span></td><td></td></tr>
+            <tr data-st="NOTRUN"><td>dast-scan</td><td><span class="chip muted">○ NOT RUN</span></td><td>—</td><td class="sm">—</td><td>—</td><td></td></tr>
+          </tbody>
+        </table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FINDINGS -->
+  <section class="card" id="sec-findings" data-c="findings">
+    <header>
+      <button class="toggle" aria-expanded="true" aria-controls="b-find"><span class="ch">▾</span></button>
+      <h2>Findings <span class="count">23</span></h2>
+      <span class="cond">conditional: build was scanned</span>
+      <div class="hdr-actions" style="position:relative"><button class="btn small" id="expBtn" aria-haspopup="menu" aria-expanded="false">⤓ Export ▾</button><div class="menu hidden" id="expMenu" role="menu"><span class="sm muted" style="display:block;padding:4px 8px">Export filtered findings</span><button role="menuitem">SARIF (.sarif)</button><button role="menuitem">HTML report</button><button role="menuitem">CSV</button></div><a class="sm" href="#">See all 23 →</a></div>
+    </header>
+    <div class="body" id="b-find">
+      <div class="sev">
+        <span class="chip fail">⛨ CRITICAL 1</span><span class="chip fail" style="opacity:.85">▲ HIGH 3</span><span class="chip warn">◆ MEDIUM 8</span><span class="chip muted">▽ LOW 9</span><span class="chip info">ⓘ INFO 2</span>
+        <span class="sm" style="margin-left:auto"><select class="btn small" aria-label="Filter by component" style="margin-right:8px"><option>All components</option><option>openssl</option><option>jackson-databind</option></select><b>4 new</b> <span class="muted">since</span> <a class="mono" href="#">4.12.2-build-1279</a></span>
+      </div>
+      <div class="sevbar" aria-hidden="true">
+        <span style="width:4%;background:var(--fail)"></span><span style="width:13%;background:color-mix(in srgb,var(--fail) 60%,var(--warn))"></span><span style="width:35%;background:var(--warn)"></span><span style="width:39%;background:var(--silver)"></span><span style="width:9%;background:var(--info)"></span>
+      </div>
+      <div class="finding"><span class="chip fail">⛨ CRITICAL</span><span class="mono">CVE-2026-31842</span><span class="chip muted mono" title="Component">⬡ jackson-databind 2.15.0</span><span class="mono muted">pom.xml</span><span class="sm muted">security-scan</span></div>
+      <div class="finding"><span class="chip fail" style="opacity:.85">▲ HIGH</span><span class="mono">CVE-2026-28810</span><span class="chip muted mono" title="Component">⬡ openssl 3.0.8</span><span class="mono muted">Dockerfile:3 (base image)</span><span class="sm muted">security-scan</span></div>
+      <div class="finding"><span class="chip warn">◆ MEDIUM</span><span class="mono">SAST-SQLI-0042</span><span class="sm muted">— no component</span><span class="mono muted">RefundRepository.kt:118</span><span class="sm muted">security-scan, sast</span></div>
+      <div class="finding"><span class="chip muted">▽ LOW</span><span class="mono">GHSA-7x3q-…</span><span class="chip muted mono" title="Component">⬡ commons-text 1.11.0</span><span class="mono muted">build.gradle.kts</span><span class="sm muted">security-scan</span></div>
+    </div>
+  </section>
+
+  <!-- ENVIRONMENTS -->
+  <section class="card" id="sec-env" data-c="env">
+    <header>
+      <button class="toggle" aria-expanded="true" aria-controls="b-env"><span class="ch">▾</span></button>
+      <h2>Environments <span class="count">3 slots</span></h2>
+      <span class="cond">conditional: may view environments</span>
+      <div class="hdr-actions"><span class="sm muted">refreshed 12s ago</span><button class="btn small ghost" aria-label="Refresh">↻</button><button class="btn small">Deploy…</button></div>
+    </header>
+    <div class="body" id="b-env">
+      <div class="journey">
+        <div class="slot" tabindex="0" role="button"><div class="env">dev <span class="chip ok">✓ Deployed</span></div><div class="sm muted">26 Dec, 14:40 · #57</div></div>
+        <span class="arrow" aria-hidden="true">→</span>
+        <div class="slot" tabindex="0" role="button"><div class="env">staging <span class="chip run">◌ Running</span></div><div class="sm muted">started 15:28 · #31</div></div>
+        <span class="arrow" aria-hidden="true">→</span>
+        <div class="slot" tabindex="0" role="button"><div class="env">prod <span class="chip muted">⊘ Not eligible</span></div><div class="blocking"><b>What's blocking</b><br>✕ promotion GOLD not granted<br>✕ admission rule: no open CRITICAL finding</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ACTIVITY -->
+  <section class="card" id="sec-act">
+    <header>
+      <button class="toggle" aria-expanded="true" aria-controls="b-act"><span class="ch">▾</span></button>
+      <h2>Activity <span class="count">14</span> <span class="newidea">new idea: merged feed</span></h2>
+      <div class="hdr-actions">
+        <div class="seg" role="group" aria-label="Activity filter">
+          <button aria-pressed="true" data-f="all">All</button>
+          <button aria-pressed="false" data-f="notif">Notifications</button>
+          <button aria-pressed="false" data-f="agent">Agents</button>
+          <button aria-pressed="false" data-f="run">Runs</button>
+        </div>
+      </div>
+    </header>
+    <div class="body" id="b-act">
+      <div class="agent-box" data-c="agents">
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap"><b>✦ Assisted by</b><span class="chip run">Claude Code — 3 of 7 commits</span><span class="chip run">Copilot — 1 of 7 commits</span><span class="cond">conditional: from commit trailers</span></div>
+        <div class="sm muted" style="margin-top:4px">Kept separate from the feed: this is a property of the commits, not an event in time.</div>
+      </div>
+      <ul class="feed" id="feed">
+        <li data-k="run"><span class="ic run">◌</span><div><span class="kind">validation</span><b>load-test</b> started by ci-runner</div><span class="sm muted">15:31</span></li>
+        <li data-k="notif"><span class="ic fail">!</span><div><span class="kind">notification</span>slack <span class="mono">#payments-ci</span> · validation e2e-checkout FAILED · <span class="chip fail">✕ ERROR</span> <span class="sm muted">channel_not_found</span></div><span class="sm muted">15:20</span></li>
+        <li data-k="run"><span class="ic fail">✕</span><div><span class="kind">validation</span><b>e2e-checkout</b> FAILED by ci-runner</div><span class="sm muted">15:20</span></li>
+        <li data-k="run"><span class="ic fail">✕</span><div><span class="kind">validation</span><b>security-scan</b> FAILED by scanner-bot</div><span class="sm muted">15:12</span></li>
+        <li data-k="agent"><span class="ic run">✦</span><div><span class="kind">agent action</span><b>release-bot</b> promoted to <b>SILVER</b> <span class="sm muted">via MCP, confirm mode — approved by d.martin</span></div><span class="sm muted">15:02</span></li>
+        <li data-k="notif"><span class="ic ok">✓</span><div><span class="kind">notification</span>webhook <span class="mono">deploy-hook</span> · promotion SILVER · <span class="chip ok">✓ OK</span></div><span class="sm muted">15:02</span></li>
+        <li data-k="notif"><span class="ic ok">✓</span><div><span class="kind">notification</span>mail <span class="mono">release-team</span> · promotion SILVER · <span class="chip ok">✓ OK</span></div><span class="sm muted">15:02</span></li>
+        <li data-k="run"><span class="ic ok">✓</span><div><span class="kind">validation</span><b>performance-p95</b> PASSED</div><span class="sm muted">15:00</span></li>
+        <li data-k="run"><span class="ic ok">B</span><div><span class="kind">promotion</span>auto-promoted to <b>BRONZE</b></div><span class="sm muted">14:31</span></li>
+        <li data-k="agent"><span class="ic run">✦</span><div><span class="kind">agent action</span><b>release-bot</b> created the build</div><span class="sm muted">14:15</span></li>
+      </ul>
+      <div style="display:flex; justify-content:center; margin-top:8px"><button class="btn small">Load more</button></div>
+    </div>
+  </section>
+
+</main>
+
+<!-- SIDE PANEL -->
+<aside class="side" aria-label="Build details">
+  <div class="card"><div class="body" style="padding:8px 14px">
+    <div class="sidenav" aria-label="Build navigation"><a href="#" aria-label="Previous build 4.12.3-build-1286">‹ <span class="mono">1286</span></a><span class="muted">·</span><a href="#" aria-label="Next build 4.12.3-build-1288"><span class="mono">1288</span> ›</a><span class="muted" style="margin-left:auto">build navigation</span><span class="cond" title="Previous, Next, Links, Change log and Audit trail moved here from the command bar">moved from command bar</span></div>
+    <div class="qlinks"><a href="#" title="Change log since build-1286">≡ Change log</a><a href="#">⎇ Links graph</a><a href="#" title="Shown if authorized">⛉ Audit trail</a></div>
+  </div></div>
+  <div class="card">
+    <div class="body">
+      <div class="banner" role="note"><span aria-hidden="true">⚠</span><div><b>Warning</b> — Do not deploy to prod before the refund migration (PAY-2240) runs.</div></div>
+      <h4>Created</h4>
+      <div class="who"><span class="avatar" aria-hidden="true">RB</span><div class="sm"><b>release-bot</b> <span class="chip muted" data-c="agents">agent</span><br><span class="muted">26 Dec 2026, 14:15 · signed by ci-runner</span></div></div>
+      <h4>Build</h4>
+      <dl class="kv">
+        <dt>Commit</dt><dd><a class="mono" href="#">9f3c2ab</a> <button class="btn small ghost" aria-label="Copy commit">⧉</button></dd>
+        <dt>Release</dt><dd><span class="chip info">4.12.3</span></dd>
+        <dt>CI</dt><dd><a href="#">GitHub run #8812</a> <span class="sm muted">ci.yml</span></dd>
+        <dt>Duration</dt><dd>6m 42s</dd>
+        <dt>Source</dt><dd class="mono">github-workflow</dd>
+        <dt>Trigger</dt><dd>push <span class="muted">· main</span></dd>
+      </dl>
+      <h4>Meta-info <span class="count">3</span></h4>
+      <dl class="kv">
+        <dt class="mono">image</dt><dd class="mono"><a href="#">ghcr.io/…/payments-api:4.12.3</a></dd>
+        <dt class="mono">jdk</dt><dd class="mono">25</dd>
+        <dt class="mono">helm</dt><dd class="mono">chart 1.31.0</dd>
+      </dl>
+      <details style="margin-top:8px"><summary class="sm muted" style="cursor:pointer">More properties (auto-versioning, link display, release validation…)</summary>
+        <dl class="kv" style="margin-top:6px">
+          <dt>Auto-vers.</dt><dd class="sm">from ledger-core@GOLD → <span class="mono">gradle.properties</span></dd>
+          <dt>Release val.</dt><dd class="sm">e2e-checkout</dd>
+          <dt>Assisted req.</dt><dd class="sm">No</dd>
+        </dl>
+      </details>
+    </div>
+  </div>
+
+</aside>
+</div>
+</div>
+
+<div class="plpop hidden" id="plPop" role="dialog" aria-label="Promotion level conditions"></div>
+<div class="popover hidden" id="qsPop" role="dialog" aria-label="Change status">
+  <span class="sm muted" style="display:block;width:100%;margin-bottom:4px">Change status of <b id="qsStamp"></b></span>
+  <span id="qsBtns" style="display:flex;flex-wrap:wrap;gap:4px"></span>
+  <input class="btn small" style="width:100%;margin-top:6px" placeholder="Description (optional)" aria-label="Description">
+</div>
+<script>
+(function () {
+  var root = document.documentElement, lbl = document.getElementById('themeLbl');
+  try { var s = localStorage.getItem('mock-theme'); if (s) root.dataset.theme = s; } catch (e) {}
+  if (!localStorage.getItem && window.matchMedia('(prefers-color-scheme: dark)').matches) root.dataset.theme = 'dark';
+  function sync() { lbl.textContent = root.dataset.theme === 'dark' ? 'Light' : 'Dark'; }
+  sync();
+  document.getElementById('themeBtn').onclick = function () {
+    root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark'; sync();
+    try { localStorage.setItem('mock-theme', root.dataset.theme); } catch (e) {}
+  };
+  document.querySelectorAll('.card > header .toggle').forEach(function (b) {
+    b.onclick = function () { var c = b.closest('.card'); var col = c.classList.toggle('collapsed'); b.setAttribute('aria-expanded', !col); };
+  });
+  document.querySelectorAll('[data-view]').forEach(function (b) {
+    b.onclick = function () {
+      document.querySelectorAll('[data-view]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); });
+      document.getElementById('v-grouped').classList.toggle('hidden', b.dataset.view !== 'grouped');
+      document.getElementById('v-table').classList.toggle('hidden', b.dataset.view !== 'table');
+    };
+  });
+  document.querySelectorAll('[data-f]').forEach(function (b) {
+    b.onclick = function () {
+      document.querySelectorAll('[data-f]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); });
+      document.querySelectorAll('#feed li').forEach(function (li) { li.classList.toggle('hidden', b.dataset.f !== 'all' && li.dataset.k !== b.dataset.f); });
+    };
+  });
+  // quick status popover: one shared, fixed-positioned layer (never clipped by a card), flips up when no room below
+  var qp = document.getElementById('qsPop'), anchor = null;
+  function place() {
+    if (!anchor) return;
+    var r = anchor.getBoundingClientRect(), h = qp.offsetHeight, w = qp.offsetWidth;
+    var top = r.bottom + 6; if (top + h > window.innerHeight - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+    var left = Math.min(r.left, window.innerWidth - w - 8);
+    qp.style.top = top + 'px'; qp.style.left = Math.max(8, left) + 'px';
+  }
+  function closeQs() { if (anchor) anchor.setAttribute('aria-expanded', 'false'); anchor = null; qp.classList.add('hidden'); }
+  document.querySelectorAll('.vstatus').forEach(function (b) {
+    b.onclick = function (e) {
+      e.stopPropagation();
+      if (anchor === b) { closeQs(); return; }
+      closeQs(); anchor = b; b.setAttribute('aria-expanded', 'true');
+      document.getElementById('qsStamp').textContent = b.dataset.stamp;
+      document.getElementById('qsBtns').innerHTML = b.dataset.trans.split('|').map(function (t) { return '<button class="btn small">' + t + '</button>'; }).join('');
+      qp.classList.remove('hidden'); place(); qp.querySelector('button').focus();
+    };
+  });
+  qp.addEventListener('click', function (e) { e.stopPropagation(); });
+  document.addEventListener('click', closeQs);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && anchor) { var a = anchor; closeQs(); a.focus(); } });
+  window.addEventListener('scroll', place, true); window.addEventListener('resize', place);
+  // status quick filters (grouped + table views)
+  var sel = {};
+  function applyFilter() {
+    var any = Object.keys(sel).length > 0;
+    document.querySelectorAll('#b-val .vrow[data-st], #b-val tr[data-st]').forEach(function (el) { el.classList.toggle('hidden', any && !sel[el.dataset.st]); });
+    document.querySelectorAll('.vgroup').forEach(function (g) { var vis = g.querySelectorAll('.vrow:not(.hidden)').length; g.classList.toggle('hidden', vis === 0); if (any && vis) g.open = true; });
+    document.querySelectorAll('.qf').forEach(function (q) { q.setAttribute('aria-pressed', q.hasAttribute('data-all') ? !any : !!sel[q.dataset.st]); });
+    closeQs();
+  }
+  document.querySelectorAll('.qf').forEach(function (q) {
+    q.onclick = function () { if (q.hasAttribute('data-all')) sel = {}; else if (sel[q.dataset.st]) delete sel[q.dataset.st]; else sel[q.dataset.st] = true; applyFilter(); };
+  });
+  var eb=document.getElementById('expBtn'), em=document.getElementById('expMenu');
+  eb.onclick=function(){var h=em.classList.toggle('hidden'); eb.setAttribute('aria-expanded',!h);};
+  // promotion popover: same content as the branch view, one fixed layer (never clipped), hover/focus/click
+  var pp = document.getElementById('plPop'), pAnchor = null, pPinned = false, pTimer = null;
+  function pPlace() {
+    if (!pAnchor) return;
+    var r = pAnchor.getBoundingClientRect(), h = pp.offsetHeight, w = pp.offsetWidth;
+    var top = r.bottom + 6; if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
+    pp.style.top = top + 'px'; pp.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+  }
+  function pOpen(t, pin) {
+    clearTimeout(pTimer);
+    if (pAnchor && pAnchor !== t) pClose();
+    var mt = t.closest('.pl-row').querySelector('.medal-trig');
+    pAnchor = t; pPinned = pPinned || !!pin; mt.setAttribute('aria-expanded', 'true');
+    pp.innerHTML = document.getElementById(t.dataset.pop).innerHTML; pp.classList.remove('hidden'); pPlace();
+  }
+  function pClose() { clearTimeout(pTimer); if (pAnchor) pAnchor.closest('.pl-row').querySelector('.medal-trig').setAttribute('aria-expanded', 'false'); pAnchor = null; pPinned = false; pp.classList.add('hidden'); }
+  function pLater() { if (pPinned) return; pTimer = setTimeout(pClose, 180); }
+  document.querySelectorAll('.pl-trig').forEach(function (t) {
+    t.addEventListener('mouseenter', function () { if (!pPinned) pOpen(t); });
+    t.addEventListener('mouseleave', pLater);
+    t.addEventListener('focus', function () { pOpen(t); });
+    t.addEventListener('blur', pLater);
+    t.addEventListener('click', function (e) { e.stopPropagation(); if (pAnchor === t && pPinned) pClose(); else { pClose(); pOpen(t, true); } });
+  });
+  pp.addEventListener('mouseenter', function () { clearTimeout(pTimer); });
+  pp.addEventListener('mouseleave', pLater);
+  pp.addEventListener('click', function (e) { e.stopPropagation(); });
+  document.addEventListener('click', pClose);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && pAnchor) { var a = pAnchor.closest('.pl-row').querySelector('.medal-trig'); pClose(); a.focus(); } });
+  window.addEventListener('scroll', pPlace, true); window.addEventListener('resize', pPlace);
+  // preview: GOLD's popover open on load
+  var g = document.querySelector('.medal-trig[data-pop="pop-gold"]'); if (g) setTimeout(function () { pOpen(g, true); }, 50);
+  document.querySelectorAll('[data-cond]').forEach(function (cb) {
+    cb.onchange = function () { document.querySelectorAll('[data-c="' + cb.dataset.cond + '"]').forEach(function (el) { el.classList.toggle('hidden', !cb.checked); }); };
+  });
+})();
+</script>
+</body>
+</html>
