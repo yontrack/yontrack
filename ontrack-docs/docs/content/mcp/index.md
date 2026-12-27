@@ -61,6 +61,20 @@ When it is not - or when the licence does not allow it - both are not found (`40
 
 The server is **stateless**: it keeps no MCP session, and any replica answers any request.
 
+## Protocol versions
+
+`POST /mcp` serves both eras of the MCP protocol, on the same path, with the same tools, resource and
+instructions:
+
+* the **2025** versions, for the clients which start with `initialize`;
+* the **2026-07-28** version, for the clients which send the `Mcp-Method` header, or
+  `MCP-Protocol-Version: 2026-07-28`. Such a client discovers the server with `server/discover`; a
+  version the server does not speak is answered with the error `-32022` and the supported versions,
+  so that the client falls back to `initialize`.
+
+The two differ in one point only: on 2026-07-28, a client with form elicitation lets its user
+approve a write of the confirm mode [in the client](agent-actions.md#approving-in-the-client).
+
 ## Permission
 
 Using the server needs the `McpUse` global function, held by:

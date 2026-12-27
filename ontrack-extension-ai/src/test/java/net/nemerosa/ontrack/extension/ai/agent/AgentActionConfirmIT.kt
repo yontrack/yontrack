@@ -355,6 +355,34 @@ class AgentActionConfirmIT : AbstractQLKTITSupport() {
     }
 
     @Test
+    fun `The pending response of a write gives the action, and is found again while it is pending`() {
+        val branch = newBranch()
+        withCeiling {
+            val account = writer()
+            val result = account.write("create_build", "project" to branch.project.name, "branch" to branch.name, "name" to "1.0")
+            val id = assertNotNull(result.actionId)
+            val pending = assertNotNull(result.pendingAction)
+            assertEquals(id, pending.id)
+            assertEquals("pending", pending.status)
+            assertEquals("Create the build 1.0 on the branch ${branch.name} of ${branch.project.name}", pending.summary)
+            // Found again, as the requester
+            val again = assertNotNull(asFixedAccount(account).call { agentActionService.findPending(id) })
+            assertTrue(again.pending)
+            assertEquals(id, again.actionId)
+            val found = assertNotNull(again.pendingAction)
+            // The expiry read back from the database, at its precision
+            assertEquals(pending.copy(expiresAt = pending.expiresAt.take(19)), found.copy(expiresAt = found.expiresAt.take(19)))
+            assertEquals(result.instructions, again.instructions)
+            assertEquals(id, assertIs<AIToolOutcome.Success>(again.outcome).result.path("id").asString())
+            // Not by someone else
+            assertNull(asFixedAccount(writer()).call { agentActionService.findPending(id) })
+            // Not once decided
+            asFixedAccount(account).call { agentActionService.reject(id) }
+            assertNull(asFixedAccount(account).call { agentActionService.findPending(id) })
+        }
+    }
+
+    @Test
     fun `get_pending_action returns the caller's own actions only`() {
         val branch = newBranch()
         withCeiling {

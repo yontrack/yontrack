@@ -7,7 +7,7 @@ the **write mode** of the account, for the MCP server.
 | Mode | What the agents may do |
 |---|---|
 | **Read-only** | Only read: no write tool is listed. The default. |
-| **Confirm** | Each write waits for the approval of a human, in Yontrack: see [Confirm mode](agent-actions.md). |
+| **Confirm** | Each write waits for the approval of a human, in Yontrack - or in the MCP client when it supports it: see [Confirm mode](agent-actions.md). |
 | **Auto** | Writes run at once, each one recorded as an [agent action](#agent-actions). |
 
 A mode never widens what an account may do: a write runs with the **permissions of the caller** -

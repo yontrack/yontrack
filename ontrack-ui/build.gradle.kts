@@ -60,6 +60,12 @@ dependencies {
     // The MCP server over HTTP (#2303): the licence of the AI features, and the role granting it
     testImplementation(project(":ontrack-extension-license"))
     testImplementation(project(":ontrack-extension-ai"))
+    // The 2026-07-28 client of the MCP Java SDK, for the tests of the MCP server (#2306)
+    testImplementation("io.modelcontextprotocol.sdk:mcp-core")
+    testImplementation("io.modelcontextprotocol.sdk:mcp-json-jackson3") {
+        // As in ontrack-extension-mcp: its json-schema-validator lifts Jackson past the Spring Boot BOM
+        exclude(group = "com.networknt")
+    }
 
     // List of extensions to include in core
     runtimeOnly(project(":ontrack-extension-general"))

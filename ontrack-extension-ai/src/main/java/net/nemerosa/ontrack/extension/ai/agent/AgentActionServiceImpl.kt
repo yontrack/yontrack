@@ -185,6 +185,12 @@ class AgentActionServiceImpl(
         return repository.findRecordById(id)?.takeIf { it.action.accountId == account.id() }
     }
 
+    override fun findPending(id: String): AgentActionResult? =
+        findRequestedAction(id)
+            ?.action
+            ?.takeIf { it.status == AgentActionStatus.PENDING }
+            ?.let { pending(it) }
+
     override fun getPendingActions(): List<AgentActionRecord> {
         val account = currentAccount() ?: return emptyList()
         return repository.findRecords(account.id(), account.isAgent, pendingAt = Time.now())
@@ -312,6 +318,7 @@ class AgentActionServiceImpl(
             actionId = action.id,
             pending = true,
             instructions = pendingInstructions(url),
+            pendingAction = pending,
         )
     }
 

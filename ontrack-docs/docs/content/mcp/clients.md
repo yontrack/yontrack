@@ -80,8 +80,9 @@ public client whose redirect URI is `cursor://anysphere.cursor-mcp/oauth/callbac
 ## Any other client
 
 A client which speaks the Streamable HTTP transport, and either OAuth with a pre-registered client
-or custom headers, connects the same way. The server is stateless: it gives no `Mcp-Session-Id`,
-and every request is answered on its own.
+or custom headers, connects the same way - on the 2025 or the 2026-07-28 version of the protocol
+(see [Protocol versions](index.md#protocol-versions)). The server is stateless: it gives no
+`Mcp-Session-Id`, and every request is answered on its own.
 
 A client which only speaks `stdio` uses the
 [`yontrack-mcp`](https://github.com/yontrack/yontrack-mcp) sidecar instead.

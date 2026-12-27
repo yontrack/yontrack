@@ -1,9 +1,10 @@
 # Confirm mode and agent actions
 
 In the **confirm** [write mode](write-modes.md), an agent may ask for a write through the
-[MCP server](index.md), but nothing runs until a person approves it **in Yontrack**. The model cannot
-approve it: there is no tool to do so, and Yontrack does not rely on the approval prompt of the
-client, which a client may skip.
+[MCP server](index.md), but nothing runs until a person approves it - **in Yontrack**, or, with a
+client which supports it, [**in the MCP client**](#approving-in-the-client) through a form Yontrack
+sends. The model cannot approve it: there is no tool to do so, and Yontrack does not rely on the
+tool-call approval prompt of the client, which a client may skip.
 
 ## What the agent gets
 
@@ -54,6 +55,62 @@ ontrack:
 Through the GraphQL API, `pendingAgentActions` lists the pending actions of the current user,
 `agentActionsHistory(status)` its actions of the last 7 days, and the `approveAgentAction` and
 `rejectAgentAction` mutations decide one, by its `id`.
+
+## Approving in the client
+
+A client on the **2026-07-28** version of the MCP protocol which declares **form elicitation** gets
+the approval in the client: in confirm mode, a write still records its pending action first, then
+the call answers with a form instead of the pending response. The client shows it to its user:
+
+* the summary of the action, the tool, when it expires, and the link to the action in Yontrack;
+* *Accept* or *Decline* - nothing else to fill in.
+
+The client then sends the same call again with the answer, and Yontrack decides the action through
+the same path as the page - the owner, the write mode and the expiry checked:
+
+| Answer | What happens | What the call returns |
+|---|---|---|
+| Accept | The action is approved and runs | Its status, `executed` with its result, or `failed` with its error |
+| Decline | The action is rejected, and never runs | Its status, `rejected` |
+| Cancel (the form dismissed) | Nothing: the action stays pending | The pending response, to approve in Yontrack |
+
+An answer is bound to the account which asked and to the call - the same tool and arguments - by a
+signed request state, which expires with the action. An answer sent again, or after the action was
+decided on the page, returns the current status of the action, as `get_pending_action` does: an
+action never runs twice. Any replica of Yontrack takes the answer: nothing waits on the server.
+
+Every other caller gets the pending response, and approves on the
+[*Agent actions* page](#the-agent-actions-page):
+
+* a client on the **2025** protocol, or one which does not declare form elicitation;
+* an **agent** account - its owner approves, in Yontrack;
+* an instance whose confidential store holds no key for the request state and cannot store one -
+  see below.
+
+The request state is signed with an HMAC key kept in the
+[confidential store](../generated/configurations/net.nemerosa.ontrack.model.support.OntrackConfigProperties.md)
+of the instance (`ontrack.config.key-store`), under the name `mcp.request-state.hmac`, so that every
+replica opens what another signed:
+
+* with a writable store - `file`, `jdbc`, `vault` - the key is **generated** on first use, and stored;
+* with the read-only `secret` store, **provision** it as the file `mcp.request-state.hmac` of the store
+  directory (`ontrack.config.file-key-store.directory`), 32 random bytes:
+
+    ```bash
+    openssl rand -out mcp.request-state.hmac 32
+    ```
+
+    and add it to the secret which already holds the encryption key. Until then, the approval in the
+    client is off - every client approves on the page - and a warning is logged. Yontrack looks for
+    the key again every minute: a key mounted after the start is found without a restart.
+
+!!! note "Clients approving in the client"
+
+    At the time of writing (December 2026), the clients known to speak 2026-07-28 with form
+    elicitation are claude.ai, Claude Code, the GitHub Copilot CLI and Goose, as well as the clients
+    built on the MCP Python SDK 2.x. VS Code / Copilot Chat, Gemini CLI, Cline, Zed and Codex use
+    the 2025 protocol by default, and approve on the page. This list changes with the clients: when
+    a client gets a form, it approves in the client; when it gets the pending response, on the page.
 
 ## The *Agent actions* page
 

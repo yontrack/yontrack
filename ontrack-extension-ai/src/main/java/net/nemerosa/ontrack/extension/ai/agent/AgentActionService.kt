@@ -22,12 +22,15 @@ data class AgentActionContext(
  * @property pending Whether the write waits for an approval (`confirm` mode): the outcome is then the
  * pending action, and [instructions] tell the model what to do next
  * @property instructions What the caller - the model - is asked to do, for a pending action
+ * @property pendingAction The pending action, for a channel which asks for the approval itself
+ * (#2306) - null unless [pending]
  */
 data class AgentActionResult(
     val outcome: AIToolOutcome,
     val actionId: String?,
     val pending: Boolean = false,
     val instructions: String? = null,
+    val pendingAction: AgentActionPending? = null,
 )
 
 /**
@@ -104,6 +107,16 @@ interface AgentActionService {
      * @return Number of actions marked
      */
     fun expire(): Int
+
+    /**
+     * The pending response of an action the current user asked for, as [run] returned it - while the
+     * action is still pending (#2306)
+     *
+     * @param id ID of the action
+     * @return The pending response, null when the action does not exist, was asked for by someone
+     * else, or is not pending any more
+     */
+    fun findPending(id: String): AgentActionResult?
 
     /**
      * An action the current user asked for - as an agent, or as a person
