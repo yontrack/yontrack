@@ -58,7 +58,8 @@ A read-only token holds only these functions of its owner:
 * the environments and the slots (`EnvironmentList`, `SlotView`);
 * the SCM catalog (`SCMCatalogAccessFunction`);
 * the audit of the events, the notification recordings and the workflows (`EventsAudit`,
-  `NotificationRecordingAccess`, `WorkflowAudit`).
+  `NotificationRecordingAccess`, `WorkflowAudit`);
+* the [MCP server](../mcp/index.md) of Yontrack (`McpUse`), which only reads.
 
 Every other function is denied, including those gating both reads and writes (`AccountManagement`,
 `GlobalSettings`, `ApplicationManagement`), and the use of the AI assistant (`AssistantUse`). The read-only token of an administrator therefore cannot

@@ -53,9 +53,9 @@ class ReadOnlyTokenSecurityFilter(
 
         /**
          * The `POST` end points which are really reads. A mutation sent to `/graphql` is refused by
-         * the GraphQL layer.
+         * the GraphQL layer. The tools of the MCP server, `/mcp`, run narrowed to read-only (#2303).
          */
-        private val readPosts = setOf("/graphql", "/rest/search")
+        private val readPosts = setOf("/graphql", "/rest/search", "/mcp")
     }
 
 }

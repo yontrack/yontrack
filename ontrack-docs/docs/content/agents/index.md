@@ -452,6 +452,7 @@ including the functions which extensions add later.
 | `ValidationRunCreate`, `ValidationRunStatusChange`, `ValidationRunStatusCommentEditOwn` | the owner holds it |
 | `PromotionRunCreate` | the owner holds it, on a promotion level which admits agents |
 | `SlotPipelineCreate`, `SlotPipelineStart`, `SlotPipelineFinish`, `SlotPipelineData`, `SlotPipelineWorkflowRun` | the owner holds it, in a slot which admits agents |
+| `McpUse`, the [MCP server](../mcp/index.md) of Yontrack | the owner holds it |
 
 Never granted, whatever the owner may do: `SlotPipelineOverride`, `SlotPipelineCancel`,
 `SlotPipelineDelete`, the creation, edition and deletion of projects, branches, promotion levels,

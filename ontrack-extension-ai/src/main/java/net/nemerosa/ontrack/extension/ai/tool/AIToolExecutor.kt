@@ -10,6 +10,7 @@ import net.nemerosa.ontrack.model.security.SecurityService
 import org.slf4j.LoggerFactory
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.stereotype.Component
+import tools.jackson.databind.JsonNode
 import java.time.Duration
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
@@ -17,7 +18,24 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
 /**
- * Runs the tool calls of the model, for the engine.
+ * Outcome of a tool called by its name, [AIToolExecutor.call].
+ */
+sealed interface AIToolOutcome {
+
+    /**
+     * The tool returned its [result]
+     */
+    data class Success(val result: JsonNode) : AIToolOutcome
+
+    /**
+     * The call failed, for a reason meant for the caller: a tool error, an invalid input, a refused
+     * access, a timeout. An unexpected error is logged, and only said to have happened.
+     */
+    data class Failure(val message: String) : AIToolOutcome
+}
+
+/**
+ * Runs the tool calls of the model, for the engine - and of the MCP server, by name.
  *
  * Never throws for a call: whatever happens - a tool the assistant does not list, an invalid input,
  * a tool error, a refused write - is a result returned to the model, `{"error": "..."}`, so that it
@@ -52,7 +70,14 @@ class AIToolExecutor(
      * @return Result of the call, truncated
      */
     fun execute(definition: AIAssistantDefinition, call: AIToolCall, sessionId: String): AIToolResult {
-        val content = runWithTimeout(definition, call, sessionId)
+        val content = if (call.name in definition.tools) {
+            when (val outcome = run(call.name, call.arguments, "of the session $sessionId")) {
+                is AIToolOutcome.Success -> outcome.result.toString()
+                is AIToolOutcome.Failure -> errorContent(outcome.message)
+            }
+        } else {
+            errorContent("The tool `${call.name}` is not available to this assistant.")
+        }
         return AIToolResult(
             toolCallId = call.id,
             name = call.name,
@@ -61,26 +86,40 @@ class AIToolExecutor(
     }
 
     /**
+     * Calls a registered tool by its name, outside of any assistant: what the MCP server does
+     * (#2303). The tool runs as the current user - the caller narrows it to read-only - with the
+     * same validation of its input and the same timeout as for an assistant. The result is not
+     * truncated: the caller fits it to [AIConfigProperties.toolResultMaxSize] in its own format.
+     *
+     * @param name Name of the tool
+     * @param arguments Input of the call
+     * @return Result of the call, or the reason of its failure, meant for the caller
+     * @throws InterruptedException When the calling thread is interrupted while it waits
+     */
+    fun call(name: String, arguments: JsonNode): AIToolOutcome = run(name, arguments, "called by its name")
+
+    /**
      * Runs the call on a virtual thread, as the current user, waiting for it at most
      * [AIConfigProperties.toolTimeout].
      *
+     * @param origin Where the call comes from, for the logs
      * @throws InterruptedException When the calling thread is interrupted while it waits: left to
      * the engine, for the redelivery to resume the turn
      */
-    private fun runWithTimeout(definition: AIAssistantDefinition, call: AIToolCall, sessionId: String): String {
+    private fun run(name: String, arguments: JsonNode, origin: String): AIToolOutcome {
         // Created on the calling thread, to carry its security context
-        val runner = securityService.runner { _: Unit -> run(definition, call) }
+        val runner = securityService.runner { _: Unit -> runTool(name, arguments) }
         val task = FutureTask { runner(Unit) }
         Thread.ofVirtual().name("ai-tool").start(task)
         return try {
             task.get(config.toolTimeout.toNanos(), TimeUnit.NANOSECONDS)
         } catch (_: TimeoutException) {
             task.cancel(true)
-            logger.warn("The AI tool `${call.name}` of the session $sessionId did not answer within ${config.toolTimeout}: abandoned")
-            errorContent(timeoutMessage(call.name, config.toolTimeout))
+            logger.warn("The AI tool `$name` $origin did not answer within ${config.toolTimeout}: abandoned")
+            AIToolOutcome.Failure(timeoutMessage(name, config.toolTimeout))
         } catch (ex: ExecutionException) {
             when (val cause = ex.cause) {
-                is Exception -> errorContent(errorMessage(call, cause))
+                is Exception -> AIToolOutcome.Failure(errorMessage(name, cause))
                 null -> throw ex
                 else -> throw cause
             }
@@ -90,26 +129,26 @@ class AIToolExecutor(
         }
     }
 
-    private fun run(definition: AIAssistantDefinition, call: AIToolCall): String {
-        val tool = call.name.takeIf { it in definition.tools }?.let { toolRegistry.findTool(it) }
-            ?: return errorContent("The tool `${call.name}` is not available to this assistant.")
-        val problems = toolRegistry.validateInput(tool.name, call.arguments)
+    private fun runTool(name: String, arguments: JsonNode): AIToolOutcome {
+        val tool = toolRegistry.findTool(name)
+            ?: return AIToolOutcome.Failure("No tool named `$name`.")
+        val problems = toolRegistry.validateInput(tool.name, arguments)
         if (problems.isNotEmpty()) {
-            return errorContent("Invalid input for the tool `${tool.name}`: ${problems.joinToString("; ")}")
+            return AIToolOutcome.Failure("Invalid input for the tool `${tool.name}`: ${problems.joinToString("; ")}")
         }
-        return tool.execute(call.arguments).toString()
+        return AIToolOutcome.Success(tool.execute(arguments))
     }
 
     /**
      * The messages of our own exceptions, and of the refusals, are meant for the model. Any other is
      * logged, and not sent.
      */
-    private fun errorMessage(call: AIToolCall, any: Exception): String =
+    private fun errorMessage(name: String, any: Exception): String =
         when (any) {
             is BaseException, is AccessDeniedException -> any.message ?: any::class.java.simpleName
             else -> {
-                logger.error("The AI tool `${call.name}` failed", any)
-                "The tool `${call.name}` failed on an unexpected error."
+                logger.error("The AI tool `$name` failed", any)
+                "The tool `$name` failed on an unexpected error."
             }
         }
 

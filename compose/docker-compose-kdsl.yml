@@ -166,6 +166,8 @@ services:
       ONTRACK_CONFIG_EXTENSION_AI_DEFAULTMODEL: mock-small
       ONTRACK_CONFIG_EXTENSION_AI_MOCK_SCRIPTFILE: /yontrack/ai/mock-scripts.json
       ONTRACK_CONFIG_EXTENSION_AI_MAXTURNSPERSESSION: "5"
+      # ... the MCP server (#2303), covered by the same `extension.ai` licensed feature
+      ONTRACK_CONFIG_EXTENSION_MCP_ENABLED: "true"
     volumes:
       - ./ai/mock-scripts.json:/yontrack/ai/mock-scripts.json:ro
 

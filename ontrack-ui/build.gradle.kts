@@ -55,6 +55,9 @@ dependencies {
     testImplementation(project(":ontrack-extension-config"))
     testImplementation(project(":ontrack-extension-casc"))
     testImplementation(project(":ontrack-extension-general"))
+    // The MCP server over HTTP (#2303): the licence of the AI features, and the role granting it
+    testImplementation(project(":ontrack-extension-license"))
+    testImplementation(project(":ontrack-extension-ai"))
 
     // List of extensions to include in core
     runtimeOnly(project(":ontrack-extension-general"))
@@ -92,6 +95,7 @@ dependencies {
     runtimeOnly(project(":ontrack-extension-audit-trail"))
     runtimeOnly(project(":ontrack-extension-agents"))
     runtimeOnly(project(":ontrack-extension-ai"))
+    runtimeOnly(project(":ontrack-extension-mcp"))
 }
 
 // `project.version` only ever holds the base version (6.0.1, 6.0.0-beta.7). The release-candidate

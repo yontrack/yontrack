@@ -63,6 +63,8 @@ object AgentPolicy {
         "$ENVIRONMENTS.SlotPipelineData",
         // The workflows of a slot run when its pipelines change state: never on their own
         "$ENVIRONMENTS.SlotPipelineWorkflowRun",
+        // Reading through the MCP server of Yontrack (ADR 0026): an agent is its very client
+        "net.nemerosa.ontrack.extension.mcp.security.McpUse",
     )
 
     /**

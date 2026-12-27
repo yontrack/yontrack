@@ -50,6 +50,8 @@ object ReadOnlyTokenPolicy {
         EventsAudit::class.java.name,
         "$NOTIFICATIONS.recording.NotificationRecordingAccess",
         "$WORKFLOWS.WorkflowAudit",
+        // Reading through the MCP server of Yontrack, which is read-only (ADR 0026)
+        "net.nemerosa.ontrack.extension.mcp.security.McpUse",
     )
 
     /**

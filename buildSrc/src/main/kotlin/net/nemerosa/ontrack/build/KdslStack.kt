@@ -263,6 +263,8 @@ data class KdslStackInstance(
         "ontrack.acceptance.connection.url" to ontrackUrl,
         "ontrack.acceptance.connection.mgt.url" to ontrackManagementUrl,
         "ontrack.acceptance.influxdb.url" to influxdbUrl,
+        // A bearer JWT for the MCP server (#2303)
+        "ontrack.acceptance.keycloak.url" to keycloakUrl,
     )
 
     /**

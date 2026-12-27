@@ -52,6 +52,14 @@ object ACCProperties {
         val token: String? by optionalFromEnv()
     }
 
+    /**
+     * The Keycloak of the stack, for a bearer JWT from the `ontrack` realm (#2303)
+     */
+    object Keycloak {
+        @DefaultValue("http://localhost:8008")
+        val url: String by fromEnv()
+    }
+
     object InfluxDB {
         @DefaultValue("http://localhost:8086")
         val url: String by fromEnv()

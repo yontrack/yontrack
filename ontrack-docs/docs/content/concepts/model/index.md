@@ -305,7 +305,8 @@ it what it can do about each item:
 An agent reads which promotion levels and slots admit it, for a whole project, in
 [its own policy](../../agents/index.md#reading-your-own-policy).
 
-The [Yontrack MCP server](https://github.com/yontrack/yontrack-mcp) and the
+The [MCP server](../../mcp/index.md) of Yontrack (`build_readiness`), the
+[`yontrack-mcp` sidecar](https://github.com/yontrack/yontrack-mcp) and the
 [Yontrack CLI](https://github.com/yontrack/yontrack-cli) read the same field.
 
 ## Properties

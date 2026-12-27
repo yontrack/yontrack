@@ -98,4 +98,12 @@ class AgentPolicyFunctionsTest {
             )
         }
     }
+
+    @Test
+    fun `The MCP server is allowed to the agents and to the read-only tokens`() {
+        val mcpUse = "net.nemerosa.ontrack.extension.mcp.security.McpUse"
+        assertTrue(mcpUse in functions, "McpUse found")
+        assertTrue(mcpUse in AgentPolicy.allowedFunctions, "Allowed to the agents (#2303)")
+        assertTrue(mcpUse in ReadOnlyTokenPolicy.allowedFunctions, "Allowed to the read-only tokens (#2303)")
+    }
 }

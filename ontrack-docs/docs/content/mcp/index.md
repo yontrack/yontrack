@@ -1,0 +1,121 @@
+# MCP server
+
+Yontrack serves the [Model Context Protocol](https://modelcontextprotocol.io) (MCP) itself: an MCP
+client - Claude, Claude Code, Cursor, any agent - connects to Yontrack and reads its projects,
+branches, builds, promotions, validations, deployments and change logs **as the user who connects**,
+with that user's rights and nothing more.
+
+The server is **read-only**: every tool runs as the caller narrowed to read-only, and a GraphQL
+mutation sent through `graphql_query` is refused.
+
+!!! note "The `yontrack-mcp` sidecar"
+
+    The [`yontrack-mcp`](https://github.com/yontrack/yontrack-mcp) sidecar remains, unchanged, for
+    Yontrack 5 and for the clients which only speak `stdio`. The embedded server has the same tools,
+    with the same names, inputs and outputs - but where the sidecar calls Yontrack with one shared
+    token, the embedded server acts as each user.
+
+## Enabling the server
+
+The server is **off by default**. It is enabled by a static configuration property, which needs a
+restart:
+
+```yaml
+ontrack:
+  config:
+    extension:
+      mcp:
+        enabled: true
+```
+
+or, as an environment variable, `ONTRACK_CONFIG_EXTENSION_MCP_ENABLED=true`. See the
+[reference](../generated/configurations/net.nemerosa.ontrack.extension.mcp.MCPConfigProperties.md).
+
+- The server calls no model: it is **independent of the [AI assistant](../ai-assistant/index.md)**,
+  which can stay disabled, and needs no model provider.
+- It is covered by the `extension.ai` feature of the [licence](../appendix/licensing.md). Without
+  it, the server answers as if it were not enabled.
+- The limits of the tool calls are those of the AI assistant:
+  `ontrack.config.extension.ai.tool-timeout` (30 seconds by default) for a call to answer, and
+  `ontrack.config.extension.ai.tool-result-max-size` for the size of its result.
+
+When the server is enabled, the backend serves:
+
+| Path | What |
+|---|---|
+| `POST /mcp` | The MCP server, on the Streamable HTTP transport |
+| `GET /.well-known/oauth-protected-resource` and `GET /.well-known/oauth-protected-resource/mcp` | Its OAuth discovery metadata (RFC 9728) |
+
+When it is not - or when the licence does not allow it - both are not found (`404`).
+
+!!! note "Behind a proxy"
+
+    These paths are on the backend, next to `/graphql`: a proxy or an Ingress in front of
+    Yontrack must route them to it. The URL of the server given in its discovery metadata is the
+    one of the request, as the backend sees it: behind a proxy, the backend must honour its
+    `X-Forwarded-*` headers (`server.forward-headers-strategy`, which Spring Boot sets by default
+    on Kubernetes).
+
+The server is **stateless**: it keeps no MCP session, and any replica answers any request.
+
+## Permission
+
+Using the server needs the `McpUse` global function, held by:
+
+- the administrators;
+- the accounts and groups given the **AI_ASSISTANT_USER** [role](../security/roles.md).
+
+An authenticated caller without it gets a `403`.
+
+`McpUse` is also allowed to:
+
+- an [agent](../agents/index.md) whose owner holds it - what the agent reads is still bounded by
+  its owner's rights and the agent policy;
+- a [read-only token](../security/tokens.md) whose account holds it.
+
+## Authentication
+
+`/mcp` accepts the same credentials as the rest of the API:
+
+- an **OIDC access token** (JWT), as `Authorization: Bearer <token>`, issued by the identity
+  provider Yontrack is configured with. A client finds where to get one through the **discovery**:
+  a `401` from `/mcp` carries
+  `WWW-Authenticate: Bearer resource_metadata="<backend>/.well-known/oauth-protected-resource/mcp"`,
+  whose `authorization_servers` is the configured issuer
+  (`spring.security.oauth2.resourceserver.jwt.issuer-uri`). The MCP client needs a client of its own
+  at the identity provider: see [Registering an OIDC client](oidc.md).
+- a Yontrack **token**, as `X-Ontrack-Token: <token>` - the token of an account, a
+  [read-only token](../security/tokens.md), or the token of an [agent](../agents/index.md). An agent
+  may send its session headers, `X-Yontrack-Agent-Session` and `X-Yontrack-Agent-Session-Link`, as
+  for any API call.
+
+[Connecting a client](clients.md) shows both, for claude.ai, Claude Code and Cursor.
+
+## Tools
+
+| Tool | What it does |
+|---|---|
+| `list_projects` | Projects, optionally filtered by name |
+| `list_branches` | Branches of a project |
+| `list_builds` | Builds of a branch |
+| `find_build` | A build by its project, branch and name |
+| `get_build_duration` | Time from the creation of a build to its first promotion to a level |
+| `list_validation_stamps` | Validation stamps of a branch |
+| `get_validation_runs` | Validation runs of a build |
+| `list_promotion_levels` | Promotion levels of a branch |
+| `get_promotion_level_image` | Image of a promotion level |
+| `get_promotion_runs` | Promotion runs of a build |
+| `get_build_links` | Builds a build uses, and builds using it |
+| `search`, `search_commits`, `search_issues` | Full-text search |
+| `build_readiness` | Is a build ready for a promotion level or a slot, and what is missing |
+| `changes_since_deployed` | Commits, issues and dependency changes since what is deployed |
+| `deployments` | What is deployed where for a project |
+| `dependency_builds_at_level` | Builds of a project at a promotion level |
+| `agent_policy` | What the agent behind the token may do on a project |
+| `graphql_query` | Any GraphQL query, read-only |
+
+Every tool carries the MCP annotation `readOnlyHint`. Links to pages of Yontrack in the results use
+the configured URL of the UI (`ontrack.config.url`).
+
+The server also serves one resource, `yontrack://schema`: the GraphQL schema of the instance, to
+write the queries of `graphql_query`.

@@ -124,6 +124,13 @@ class ReadOnlyTokenPolicyTest {
         )
     }
 
+    @Test
+    fun `The MCP server is allowed, the AI assistant is not`() {
+        // The functions of the extensions, by name: not visible from the model
+        assertTrue("net.nemerosa.ontrack.extension.mcp.security.McpUse" in ReadOnlyTokenPolicy.allowedFunctions)
+        assertTrue("net.nemerosa.ontrack.extension.ai.security.AssistantUse" in ReadOnlyTokenPolicy.deniedFunctions)
+    }
+
     private interface UndecidedFunction : GlobalFunction
 
 }

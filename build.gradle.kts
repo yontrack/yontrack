@@ -346,6 +346,9 @@ configure(javaProjects) {
     // Anthropic SDK backend for Claude on Microsoft Foundry: the version of anthropic-java-core
     // that spring-ai-anthropic brings (3.18.0 for Spring AI 2.1.1). Move them together.
     val anthropicSdkVersion = "3.18.0"
+    // MCP Java SDK, for the MCP server (#2303): the version of mcp-core that mcp-spring-webmvc of
+    // Spring AI brings (2.2.1 for Spring AI 2.1.1). Move them together.
+    val mcpSdkVersion = "2.2.1"
 
     // The BOMs. The Spring Boot one is what io.spring.dependency-management imported; the other two
     // are the BOMs it imports itself, restated at the versions this build wants, in place of the
@@ -385,6 +388,10 @@ configure(javaProjects) {
         "io.fabric8:kubernetes-server-mock:$fabric8Version",
         // Claude on Microsoft Foundry, for the AI assistant (#2245). Not in the Spring AI BOM.
         "com.anthropic:anthropic-java-foundry:$anthropicSdkVersion",
+        // The MCP Java SDK, for the MCP server (#2303, ADR 0026). Not in the Spring AI BOM: the
+        // version its `mcp-spring-webmvc` is built on (2.2.1 for Spring AI 2.1.1). Move them together.
+        "io.modelcontextprotocol.sdk:mcp-core:$mcpSdkVersion",
+        "io.modelcontextprotocol.sdk:mcp-json-jackson3:$mcpSdkVersion",
 
         "io.jsonwebtoken:jjwt-api:$jjwtVersion",
         "io.jsonwebtoken:jjwt-impl:$jjwtVersion",

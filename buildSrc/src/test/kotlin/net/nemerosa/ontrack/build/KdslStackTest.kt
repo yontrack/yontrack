@@ -219,6 +219,7 @@ class KdslStackTest {
             instance.ontrackPort,
             instance.ontrackManagementPort,
             instance.influxdbPort,
+            instance.keycloakPort,
         ).forEach { port ->
             assertTrue(properties.contains(port.toString()), "no property points at port $port")
         }

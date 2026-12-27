@@ -19,6 +19,7 @@ import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.security.oauth2.jwt.JwtTypeValidator
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter
 import org.springframework.security.web.SecurityFilterChain
+import org.springframework.security.web.context.SecurityContextHolderFilter
 import org.springframework.security.web.util.matcher.OrRequestMatcher
 import org.springframework.security.web.util.matcher.RequestMatcher
 import org.springframework.web.context.support.WebApplicationContextUtils
@@ -29,6 +30,7 @@ class WebSecurityConfig(
     private val tokenSecurityFilter: TokenSecurityFilter,
     private val readOnlyTokenSecurityFilter: ReadOnlyTokenSecurityFilter,
     private val ontrackConfigProperties: OntrackConfigProperties,
+    private val oauthProtectedResources: OAuthProtectedResources,
 ) {
 
     private val logger: Logger = LoggerFactory.getLogger(WebSecurityConfig::class.java)
@@ -90,9 +92,18 @@ class WebSecurityConfig(
 
     /**
      * API login
+     *
+     * The OAuth metadata of the protected resources - the MCP server, `/mcp` (#2303) - is served by
+     * the resource server, before any authentication, and only for the available ones: see
+     * [OAuthProtectedResources]. `/mcp` itself accepts the same credentials as the rest of the API.
      */
     @Bean
     fun apiWebSecurity(http: HttpSecurity): SecurityFilterChain {
+        http.oauth2ResourceServer { resourceServer ->
+            resourceServer.protectedResourceMetadata { metadata ->
+                metadata.protectedResourceMetadataCustomizer(oauthProtectedResources::customize)
+            }
+        }
         http {
             authorizeHttpRequests {
                 authorize("/hook/secured/**", permitAll)
@@ -104,7 +115,10 @@ class WebSecurityConfig(
             sessionManagement { sessionCreationPolicy = SessionCreationPolicy.STATELESS }
             oauth2ResourceServer {
                 jwt { }
+                authenticationEntryPoint = oauthProtectedResources.entryPoint
             }
+            // Before the metadata filter of the resource server
+            addFilterBefore<SecurityContextHolderFilter>(oauthProtectedResources.guard)
             addFilterAfter<BearerTokenAuthenticationFilter>(tokenSecurityFilter)
             addFilterAfter<TokenSecurityFilter>(readOnlyTokenSecurityFilter)
             addFilterAfter<ReadOnlyTokenSecurityFilter>(webSecurityFilter)
