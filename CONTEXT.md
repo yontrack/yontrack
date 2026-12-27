@@ -788,3 +788,32 @@ or on Microsoft Foundry), Amazon Bedrock, an OpenAI-compatible endpoint, or the
 allowed models. "Provider" for short, where no other provider is meant.
 _Avoid_: vendor, backend, LLM host. Yontrack is the host: it calls the provider. A
 *search provider* and the *identity provider* are unrelated.
+
+### Embedded MCP server
+
+**MCP server**:
+The Model Context Protocol endpoint Yontrack serves itself (`POST /mcp`, ADR 0026),
+through which an MCP client - claude.ai, Claude Code, Cursor, an agent - reads and,
+when its mode allows, writes, as the user or agent account that calls it. The
+`yontrack-mcp` sidecar is the *standalone MCP server*.
+_Avoid_: MCP alone for the endpoint, connector (the client's name for it).
+
+**Channel**:
+A way an agent reaches Yontrack's tools, each with its own mode: `mcp` (the MCP
+server), later `chat` (an in-app chat).
+_Avoid_: transport (the MCP wire protocol), surface.
+
+**Write mode**:
+What an account may do through a channel: `read-only` (the default), `confirm`
+(each write waits for a human approval) or `auto` (writes run at once). An
+administrator sets the ceiling; a user, or the owner of an agent, chooses within it.
+It never widens what the account may do.
+_Avoid_: permission, access level. Permissions decide *what* an account may do;
+the mode decides whether an agent does it alone.
+
+**Agent action**:
+One write an agent asked for through a channel, recorded whatever the mode:
+`pending` until approved, rejected or expired in `confirm` mode, then `executed` or
+`failed`. Yontrack runs the stored call itself; the model never approves one.
+_Avoid_: pending change, request, proposal. A *proposal* is what an AI assistant
+produces for the user to save.
