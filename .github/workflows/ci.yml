@@ -929,6 +929,7 @@ jobs:
               ontrack-extension-scm
               ontrack-extension-workflows
               ontrack-extension-stash
+              ontrack-extension-mcp
           - shard: 5
             modules: >-
               ontrack-extension-github
