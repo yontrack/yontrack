@@ -33,6 +33,10 @@ export class FindingPage {
         return this.page.getByTestId('finding-exposure').locator('tbody tr.ant-table-row')
     }
 
+    exposureRow(branch, validationStamp) {
+        return this.exposureRows().filter({has: this.exposure(branch, validationStamp)})
+    }
+
     observations() {
         return this.page.getByTestId('finding-observation')
     }
