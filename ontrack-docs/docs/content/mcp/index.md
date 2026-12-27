@@ -108,6 +108,36 @@ An authenticated caller without it gets a `403`.
 
 [Connecting a client](clients.md) shows both, for claude.ai, Claude Code and Cursor.
 
+## Allowed origins
+
+Against DNS rebinding - a web page making the browser of a user call a Yontrack it can reach - the
+server checks the `Origin` header of each request, on both protocol eras:
+
+- a request **without** `Origin` is accepted: it comes from a non-browser client - the connector
+  backend of claude.ai, Claude Code, Cursor, an SDK, a CI script;
+- a request **with** an `Origin` is accepted only when it is the UI URL (`ontrack.config.url`) or
+  one of `ontrack.config.extension.mcp.allowed-origins`. Any other is forbidden (`403`).
+
+The origins are compared on their scheme, host and port only: `https://yontrack.example.com/` and
+`https://YONTRACK.example.com:443` are the same origin. The URL the request was sent to does not
+count: under DNS rebinding, it is the foreign origin itself.
+
+Add an origin only for an MCP client running **in a browser** - a web-based MCP inspector, an agent
+UI calling Yontrack from the page - with the origin it is served from:
+
+```yaml
+ontrack:
+  config:
+    extension:
+      mcp:
+        allowed-origins:
+          - https://inspector.example.com
+          - http://localhost:6274
+```
+
+or, as environment variables, `ONTRACK_CONFIG_EXTENSION_MCP_ALLOWED_ORIGINS_0=https://inspector.example.com`,
+and so on.
+
 ## Tools
 
 | Tool | What it does |

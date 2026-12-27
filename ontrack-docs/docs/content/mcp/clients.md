@@ -84,5 +84,8 @@ or custom headers, connects the same way - on the 2025 or the 2026-07-28 version
 (see [Protocol versions](index.md#protocol-versions)). The server is stateless: it gives no
 `Mcp-Session-Id`, and every request is answered on its own.
 
+A client running in a browser sends an `Origin` header, which the server checks: its origin must be
+[allowed](index.md#allowed-origins).
+
 A client which only speaks `stdio` uses the
 [`yontrack-mcp`](https://github.com/yontrack/yontrack-mcp) sidecar instead.

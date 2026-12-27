@@ -111,11 +111,12 @@ action from the client. Each era has a thin adapter, and a tool is never defined
 The 2026-07-28 API of the SDK is marked unstable until its 3.0: keep it in the `modern` package, and
 expect to rework it then (ADR 0027). Its `ToolsFeature` gets a no-op `JsonSchemaValidator` - the
 input is validated by the tool layer, as `validateToolInputs(false)` does on 2025 - and its transport
-a no-op `ServerHttpHeaderValidator`, as the 2025 transport checks no `Origin` either.
+`ServerHttpHeaderValidator.NOOP`: the `Origin` is checked in front of both eras (see *Requests*), and
+the SDK's default validator would refuse any `Origin` and check the `Host`.
 
 `MCPServerConfiguration.mcpRouterFunction` routes each `POST /mcp`: the `Mcp-Method` header or
 `MCP-Protocol-Version: 2026-07-28` to the 2026-07-28 router function, anything else to the 2025 one;
-the licence and `McpUse` filter stands in front of both. The 2026-07-28 server answers
+the licence, `Origin` and `McpUse` filter stands in front of both. The 2026-07-28 server answers
 `server/discover` (listing `2026-07-28`) and `-32022` to another version.
 
 ## Approval in the client (2026-07-28)
@@ -145,7 +146,20 @@ Nothing waits on the server: no polling, no session.
 ## Requests
 
 `MCPServerConfiguration` exists only with `ontrack.config.extension.mcp.enabled=true`. Its router
-function filters each request before either SDK stack: no `extension.ai` licence, `404`; no `McpUse`, `403`.
+function filters each request before either SDK stack, in this order: no `extension.ai` licence,
+`404`; an `Origin` not allowed, `403` with a JSON-RPC error (`-32600`, `id` null); no `McpUse`, `403`.
+
+The `Origin` check (`MCPOrigins`, #2306) is the MCP specification's defence against DNS rebinding:
+no `Origin` is accepted (a non-browser client); a present one must equal, normalised to
+`scheme://host[:port]` (lower case, default port dropped, path ignored), the UI URL
+(`ontrack.config.url`) or an entry of `ontrack.config.extension.mcp.allowed-origins`. The `Host` is
+not checked. There is no configured backend URL, and the base URL of the request is deliberately
+not an allowed origin: under DNS rebinding, it is the attacker's origin - an operator adds the
+backend URL to `allowed-origins` if a browser client is served from it. It is one filter rather
+than the SDK's `DefaultServerTransportSecurityValidator` on each transport: that validator compares
+exact strings and also checks the `Host` - the 2025 transport keeps its default, a no-op
+`ServerTransportSecurityValidator`. The
+`/.well-known/oauth-protected-resource*` metadata is not concerned.
 Authentication is the API's: an OIDC JWT, or an `X-Ontrack-Token` (agent session headers
 included). `ReadOnlyTokenSecurityFilter` lets a read-only token `POST /mcp`, the tools being
 read-only.
@@ -193,6 +207,7 @@ client of `MCPServerModernHttpIT`. The KDSL acceptance tests speak the protocol 
 | `AgentActionConfirmIT` | `ontrack-extension-ai` | Confirm mode: pending, approval once, owner only, rejection, expiry, mode lowered, failure, agents, `get_pending_action`, audit, history |
 | `ACCDSLMCPConfirmMode` | `ontrack-kdsl-acceptance` | `promote_build` pending over MCP, approved through GraphQL, then executed |
 | `MCPRequestStateCodecTest`, `MCPRequestStateCodecIT` | `ontrack-extension-mcp` | The request state: key generated and shared through the store, bound to the account and tool, expiry, the read-only store |
+| `MCPOriginsTest`, `MCPServerOriginHttpIT` | `ontrack-extension-mcp`, `ontrack-ui` | The `Origin` check: normalisation, and over HTTP on both eras - none, the UI URL, a configured origin accepted; a foreign one `403` |
 | `MCPServerModernHttpIT` | `ontrack-ui` | The 2026-07-28 era with the SDK's modern client: discovery, tools per mode, accept / decline / cancel, replay, another account, expiry, no capability, agents, `-32022`, the checks in front |
 | `ACCDSLMCPApprovalInClient` | `ontrack-kdsl-acceptance` | A 2026-07-28 client: `promote_build` form, accepted, executed in the retry |
 | `agent-actions.spec.js`, `mobile.spec.js` | `ontrack-web-tests` | Approve and reject from the page, the badge, the mobile pending screen |

@@ -28,6 +28,14 @@ class MCPConfigProperties {
     )
     var enabled: Boolean = false
 
+    @APIDescription(
+        "Origins, besides the UI URL (`ontrack.config.url`), from which a browser may call the MCP " +
+                "server - for a browser-based MCP client, as `https://host[:port]`. A request with " +
+                "any other `Origin` header is forbidden (`403`), against DNS rebinding; a request " +
+                "without one - a non-browser client - is not concerned. Empty by default."
+    )
+    var allowedOrigins: List<String> = emptyList()
+
     companion object {
         /**
          * Prefix of the properties
