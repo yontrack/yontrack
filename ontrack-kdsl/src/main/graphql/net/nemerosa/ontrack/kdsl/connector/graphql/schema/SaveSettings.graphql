@@ -1,0 +1,5 @@
+mutation SaveSettings($id: String!, $values: JSON!) {
+    saveSettings(input: {id: $id, values: $values}) {
+        ...PayloadInterfaceUserErrors
+    }
+}

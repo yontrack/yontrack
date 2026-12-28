@@ -208,8 +208,9 @@ class KdslDemoTarget(private val ontrack: Ontrack) : DemoTarget {
             id = AGENT_WRITE_MODES_SETTINGS,
             type = AgentWriteModeSettings::class,
         ).let { settings ->
-            // The ceiling of the chat is kept
-            settings.set(settings.get().copy(mcp = ceiling))
+            // The ceiling of the chat is kept. Through GraphQL: the chart routes /graphql to the
+            // backend, but not /rest/settings
+            settings.save(settings.read().copy(mcp = ceiling))
         }
     }
 
@@ -219,8 +220,9 @@ class KdslDemoTarget(private val ontrack: Ontrack) : DemoTarget {
             id = AGENT_WRITE_MODES_SETTINGS,
             type = AgentWriteModeSettings::class,
         ).let { settings ->
-            // The ceiling first: a mode is never above it
-            settings.set(settings.get().copy(chat = mode))
+            // The ceiling first: a mode is never above it. Through GraphQL: the chart routes
+            // /graphql to the backend, but not /rest/settings
+            settings.save(settings.read().copy(chat = mode))
         }
         val query = """
             mutation(${'$'}mode: AgentWriteMode!) {
