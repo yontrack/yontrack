@@ -103,6 +103,34 @@
       }
     },
     {
+      "text": "I can record it: here is the change, waiting for your approval.",
+      "toolCalls": [
+        {
+          "id": "demo-3",
+          "name": "create_validation_run",
+          "arguments": {
+            "project": "petclinic",
+            "branch": "main",
+            "build": "106",
+            "validationStamp": "SECURITY.SCAN",
+            "status": "PASSED",
+            "description": "Re-run passed in the CI."
+          }
+        }
+      ],
+      "usage": {
+        "inputTokens": 4300,
+        "outputTokens": 120
+      }
+    },
+    {
+      "text": "The card above says what became of the change. Approved, the security scan of build **106** of **petclinic / main** is now recorded as passed - see the [home page](/) for the project. Declined, nothing was changed.\n\n_This demo answers from a script: the questions you type are not read. Its changes wait for your approval because the write mode of the chat is **Confirm changes** - see the badge in the header._",
+      "usage": {
+        "inputTokens": 4600,
+        "outputTokens": 110
+      }
+    },
+    {
       "text": "I can only help with Yontrack: its projects, branches, builds, promotions and validations. Ask me about those.",
       "usage": {
         "inputTokens": 2700,

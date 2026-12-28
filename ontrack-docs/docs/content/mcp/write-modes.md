@@ -4,6 +4,10 @@ Through the [MCP server](index.md), agents read Yontrack. They may also **write*
 branches and builds, record validations, promote, link builds - but only under an explicit choice:
 the **write mode** of the account, for the MCP server.
 
+The [AI chat](../ai-assistant/chat.md#making-changes) of the UI writes with the same tools and the
+same modes, through a **channel of its own**: each channel - the MCP server, the AI chat - has its
+own ceiling and its own mode per account, independent of each other.
+
 | Mode | What the agents may do |
 |---|---|
 | **Read-only** | Only read: no write tool is listed. The default. |
@@ -17,8 +21,9 @@ do fails, as it would through the GraphQL API.
 
 ## The ceiling
 
-An administrator sets the **ceiling** of the MCP server: no account goes above it, whatever it
-chose. It is **read-only** by default - so that, out of the box, no agent writes.
+An administrator sets the **ceiling** of each channel - the MCP server, the AI chat: no account goes
+above it, whatever it chose. It is **read-only** by default - so that, out of the box, no agent
+writes, nor the chat.
 
 The ceiling is a global setting, under *Settings* > *Agent write modes*, or through
 [CasC](../configuration/casc.md):
@@ -29,6 +34,7 @@ ontrack:
     settings:
       agent-write-modes:
         mcp: AUTO
+        chat: CONFIRM
 ```
 
 The values are `READ_ONLY`, `CONFIRM` and `AUTO`. Lowering the ceiling takes effect at once, for
@@ -37,17 +43,19 @@ the ceiling is raised.
 
 ## Choosing a mode
 
-Each user chooses its mode on its **profile** page, under *Agent write mode*: the modes above the
-ceiling cannot be chosen. The page shows the mode chosen, the ceiling, and the mode in effect - the
+Each user chooses its mode on its **profile** page, under *Agent write mode* - one row per channel,
+*MCP server* and *AI chat*: the modes above the ceiling cannot be chosen. The page shows the mode chosen, the ceiling, and the mode in effect - the
 lowest of the two.
 
 The mode of an **agent** is chosen by its **owner** - or an administrator - on the page of the
-agent, with the same select. An agent never sets its own mode.
+agent, with the same select - for the MCP server only: an agent does not use the AI chat. An agent
+never sets its own mode.
 
 A [read-only token](../security/tokens.md) is always read-only, whatever the mode of its account.
 
 Through the GraphQL API, the `agentWriteModes` query gives the modes of the current user - or of
-one of its agents, with `agentId` - and the `setAgentWriteMode` mutation sets one.
+one of its agents, with `agentId` - and the `setAgentWriteMode` mutation sets one, for a `channel`:
+`MCP` or `CHAT`.
 
 ## Write tools
 

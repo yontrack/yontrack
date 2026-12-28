@@ -240,3 +240,79 @@ test('Save as widget opens the widget designer on a new draft made of the chart'
     expect(data.widgetDefinition.variables).toEqual([{name: "project", default: project.name}])
     expect(data.widgetDefinition.view.blocks[0].type).toBe("ChartLine")
 })
+
+/**
+ * The changes of the chat (#2311): the signed-in user in a write mode of the chat, within its ceiling.
+ * The script `chat-write` asks for the build `1.0` on `main` of the project its first message names.
+ */
+const withChatMode = async (ontrack, mode, code) => {
+    await ontrack.settings.agentWriteModes.saveSettings({chat: mode})
+    try {
+        await ontrack.settings.agentWriteModes.setMode(mode, 'CHAT')
+        await code()
+    } finally {
+        await ontrack.settings.agentWriteModes.setMode('READ_ONLY', 'CHAT')
+        await ontrack.settings.agentWriteModes.saveSettings({})
+    }
+}
+
+const askForBuild = async (page, ontrack) => {
+    const project = await ontrack.createProject()
+    await project.createBranch('main')
+    await login(page, ontrack)
+    await page.goto(`${ontrack.connection.ui}/`)
+    await page.getByTestId("ask-ai").click()
+    await expect(drawer(page)).toBeVisible()
+    return project
+}
+
+test('in confirm mode, the badge says so, and a change waits on its card until approved', async ({page, ontrack}) => {
+    await withChatMode(ontrack, 'CONFIRM', async () => {
+        const project = await askForBuild(page, ontrack)
+        const badge = drawer(page).getByTestId("ai-chat-mode")
+        await expect(badge).toHaveText("Confirm changes")
+        await expect(badge).toHaveAttribute("href", "/core/admin/userProfile")
+
+        await sendMessage(page, `[mock:chat-write] ${project.name}`)
+        const card = drawer(page).getByTestId("ai-chat-action")
+        await expect(card).toBeVisible({timeout: 30000})
+        await expect(card).toContainText("Approval needed")
+        await expect(card).toContainText("create_build")
+        await expect(card.getByTestId("ai-chat-action-summary")).toHaveText(`Create the build 1.0 on the branch main of ${project.name}`)
+        await expect(card.getByTestId("ai-chat-action-arguments")).toContainText(project.name)
+        await expect(card.getByTestId("ai-chat-action-expires")).toContainText("expires in")
+
+        await card.getByTestId("ai-chat-action-approve").click()
+        const executed = drawer(page).getByTestId("ai-chat-action-executed")
+        await expect(executed).toContainText("Approved by you", {timeout: 30000})
+        await expect(card).toHaveCount(0)
+        // The follow-up turn
+        await expect(drawer(page).getByTestId("ai-chat-reply").last())
+            .toContainText("I have taken the outcome of the change into account.", {timeout: 30000})
+    })
+})
+
+test('in confirm mode, a declined change shows as declined, nothing changed', async ({page, ontrack}) => {
+    await withChatMode(ontrack, 'CONFIRM', async () => {
+        const project = await askForBuild(page, ontrack)
+        await sendMessage(page, `[mock:chat-write] ${project.name}`)
+        const card = drawer(page).getByTestId("ai-chat-action")
+        await expect(card).toBeVisible({timeout: 30000})
+        await card.getByTestId("ai-chat-action-decline").click()
+        await expect(drawer(page).getByTestId("ai-chat-action-declined"))
+            .toContainText("Declined by you", {timeout: 30000})
+        await expect(drawer(page).getByTestId("ai-chat-reply").last())
+            .toContainText("I have taken the outcome of the change into account.", {timeout: 30000})
+    })
+})
+
+test('in auto mode, a change is made at once and shows as done', async ({page, ontrack}) => {
+    await withChatMode(ontrack, 'AUTO', async () => {
+        const project = await askForBuild(page, ontrack)
+        await expect(drawer(page).getByTestId("ai-chat-mode")).toHaveText("Auto changes")
+        await sendMessage(page, `[mock:chat-write] ${project.name}`)
+        await expect(drawer(page).getByTestId("ai-chat-action-executed"))
+            .toContainText(`Done - Create the build 1.0 on the branch main of ${project.name}`, {timeout: 30000})
+        await expect(drawer(page).getByTestId("ai-chat-action")).toHaveCount(0)
+    })
+})

@@ -6,6 +6,7 @@ import {gql} from "graphql-request";
 
 export const agentActionFields = `
     id
+    channel
     tool
     arguments
     summary

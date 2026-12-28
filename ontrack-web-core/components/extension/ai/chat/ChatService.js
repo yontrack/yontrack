@@ -1,6 +1,7 @@
 import {gql} from "graphql-request";
 import {callGraphQL} from "@components/services/GraphQL";
 import {CHAT_ASSISTANT} from "@components/extension/ai/chat/chatModel";
+import {agentActionFields} from "@components/extension/ai/actions/agentActionsGraphQL";
 
 /**
  * The calls of the AI chat (#2309). None of them throws: a refusal - a user error of a payload or
@@ -48,6 +49,11 @@ const gqlSteps = `
     context {
         type
         id
+    }
+    # The change of a step (#2311)
+    actionId
+    agentAction {
+        ${agentActionFields}
     }
 `
 
@@ -266,5 +272,29 @@ export const loadContextName = async (context) => {
         return entity.displayName || entity.name || null
     } catch (ignored) {
         return null
+    }
+}
+
+/**
+ * The effective write mode of the user on the chat (#2311): `READ_ONLY`, `CONFIRM` or `AUTO`.
+ *
+ * @return `{mode}` or `{refusal}`
+ */
+export const loadChatMode = async () => {
+    try {
+        const data = await callGraphQL({
+            query: gql`
+                query ChatMode {
+                    agentWriteModes {
+                        channel
+                        effectiveMode
+                    }
+                }
+            `,
+        })
+        const chat = (data?.agentWriteModes ?? []).find(it => it.channel === 'CHAT')
+        return {mode: chat?.effectiveMode ?? 'READ_ONLY'}
+    } catch (error) {
+        return {refusal: messageOf(error)}
     }
 }

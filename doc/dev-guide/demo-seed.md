@@ -715,17 +715,23 @@ dashboard — `/?dashboard=1c1f9c3e-8bfa-4a1f-8a0b-4e2f0b0d1a02` — and the lib
 
 ### The AI chat
 
-The chat (#2309) has nothing for the seed to write: a conversation belongs to the user who has it,
-and the assistant is enabled by the deployment, not through the API. What the demo shows of it is
-the configuration of the instance:
+The chat (#2309) has little for the seed to write: a conversation belongs to the user who has it,
+and the assistant is enabled by the deployment, not through the API - only its write mode is seeded
+(#2311). What the demo shows of it is the configuration of the instance:
 
 - **On the development stack** - where the demo is seeded locally - `scripts/dev-stack.sh` enables
   the assistant on the `mock` provider, with `compose/ai/demo-chat-script.json`. Whatever is typed in
   _Ask AI_, a conversation replays its `default` script: a tool call reading `petclinic / main`, a
   readiness answer as a Markdown table, then a live line chart (#2310) of the validation runs of
   `petclinic / main` per day, passed or not - the seeded runs are backdated over the last two weeks - then
-  an off-topic question declined. Nothing leaves the machine. `ChartIT` checks that the chart of
-  the script validates against the schema.
+  a change (#2311): a passed `SECURITY.SCAN` of build `106` of `petclinic / main`, waiting for an
+  approval on its card, and the answer to its outcome - then an off-topic question declined. Nothing
+  leaves the machine. `ChartIT` checks that the chart of the script validates against the schema,
+  `ChatWriteIT` that its change is a valid call of a write tool.
+- **The chat asks before it changes anything**: the seed sets the ceiling of the chat channel, then
+  the chat write mode of the account it runs as - the one the demo is visited with - to `CONFIRM`
+  (`DemoDataset.chatWriteMode`), whatever the MCP server, keeping the ceiling of the MCP server as it
+  is. The header of the chat shows _Confirm changes_. `DemoAgentActionsSeedTest` pins it.
 - **On the public demo** the assistant stays disabled until its Helm values enable it - the
   `ONTRACK_CONFIG_EXTENSION_AI_*` variables of the development stack, the script mounted in the
   pod. The seed checks nothing of it: the chat being absent leaves the rest of the demo intact.

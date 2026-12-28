@@ -41,11 +41,11 @@ back, for that page. A conversation is not tied to a page: it carries on across 
 
 ## What it does
 
-* **It only reads.** It reads Yontrack with the tools of the
+* **It reads as you.** It reads Yontrack with the tools of the
   [MCP server](../mcp/index.md) which only read - projects, branches, builds, validations,
   promotions, links, searches, build readiness, deployments, changes - and with GraphQL queries,
-  all of them **as you, narrowed to read-only**: it sees what you may see, nothing else, and it
-  changes nothing.
+  all of them **as you, narrowed to read-only**: it sees what you may see, nothing else.
+* **It changes nothing unless you allow it** - see [Making changes](#making-changes) below.
 * **It stays on topic.** A question about anything else than the data of Yontrack is declined in
   one sentence, which still uses your [budget](using.md#limits).
 * **It links what it mentions** to its page in Yontrack, and says when data is missing rather than
@@ -85,6 +85,51 @@ question, unless you ask for more.
   saves a widget.
 
 Tables stay Markdown: only a trend or a distribution is drawn.
+
+## Making changes
+
+Ask the chat to change something - _"the rerun passed in Jenkins, record it"_, _"promote this build
+to GOLD"_, _"create a branch release-2.0"_ - and it can, with the write tools of the
+[MCP server](../mcp/write-modes.md#write-tools): create a project, a branch, a build, a validation
+stamp or a promotion level, record a validation run, promote a build, link builds. Only under the
+**write mode of the chat**, the same three modes as for the MCP server:
+
+| Mode | What the chat may do |
+|---|---|
+| **Read-only** | Only read: no write tool is offered. The default. |
+| **Confirm** | Each change waits for your approval, on a card of the conversation. |
+| **Auto** | Changes are made at once, each one recorded as an [agent action](../mcp/agent-actions.md). |
+
+* **The chat has its own mode**, independent of the one of the MCP server: you may write at once in
+  your MCP client and confirm each change in the UI. You choose it on your **profile**, under
+  *Agent write mode*, row *AI chat*, within the **ceiling** of the chat set by the administrators -
+  read-only by default, see [Write modes](../mcp/write-modes.md#the-ceiling).
+* **The header of the chat** - the panel and the full page - shows the mode in effect, _Read-only_,
+  _Confirm changes_ or _Auto changes_, linking to your profile.
+* **A change runs as you**, with your permissions, not narrowed to read-only: a change you may not
+  make through the API fails the same way here. The mode is checked again for each change: lowered
+  while the assistant works, the change is refused.
+
+### Approving a change
+
+In the confirm mode, a change the assistant asks for stops its answer on an **approval card**: the
+tool, what it does - _"Validate the build 106 of petclinic/main on SECURITY.SCAN with the status
+PASSED"_ - its arguments, by the names of the entities, the time left before it expires, and
+**Approve** / **Decline**.
+
+* **Approve**: Yontrack makes the change it recorded - the assistant cannot approve, nor change it
+  after asking. The card becomes _Approved by you_, with what was done, or the reason it failed.
+* **Decline**: nothing is changed; the card says so.
+* Either way, **the assistant answers again**, told of the outcome - _"All required validations now
+  pass…"_. That answer counts against the limits and the budget of the conversation, as any other.
+* **You may keep chatting** meanwhile: the card stays actionable until you decide, or until it
+  expires - after 10 minutes by default (`ontrack.config.extension.ai.agent-actions.expiry`). An
+  expired change shows as expired, and the assistant does not answer again.
+* The change is also on the **[Agent actions](../mcp/agent-actions.md#the-agent-actions-page)**
+  page, and on its [phone screen](../mcp/agent-actions.md#on-a-phone), as an action of the _AI chat_
+  channel, linking back to the conversation: approving it there has the same effect.
+
+In the auto mode, the change is made at once, and shows in the conversation as done - or failed.
 
 ## Limits
 

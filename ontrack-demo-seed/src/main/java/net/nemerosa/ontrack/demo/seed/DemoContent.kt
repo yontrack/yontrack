@@ -507,6 +507,7 @@ object DemoContent {
         estates = estates(),
         agents = agents(),
         agentWrites = agentWrites(),
+        chatWriteMode = "CONFIRM",
         httpConfigurations = listOf(HttpConfigurationSpec(DEPLOYMENTS_CONFIG)),
         groups = listOf(
             AccountGroupSpec(

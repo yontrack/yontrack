@@ -114,23 +114,27 @@ replica opens what another signed:
 
 ## The *Agent actions* page
 
-The *Agent actions* entry of the user menu - shown while the MCP server is enabled - opens the page of
-the agent actions of the current user and of the agents it owns:
+The *Agent actions* entry of the user menu - shown while the MCP server or the
+[AI chat](../ai-assistant/chat.md#making-changes) is enabled - opens the page of the agent actions of
+the current user and of the agents it owns. An action has a **channel**: *MCP server*, or *AI chat*
+for a change asked for in the chat - whose agent session is its conversation, approved here or on
+its card with the same effect:
 
 * **Pending** - for each action, its summary, its tool, its arguments (expand the row), who asked for
-  it, the name of the client, the link to the agent session, when it was asked for, when it expires,
+  it, its channel, the name of the client, the link to the agent session, when it was asked for, when it expires,
   and the *Approve* and *Reject* buttons. The URL an agent gives its user shows its action first.
 * **History** - the actions of the last 7 days, whatever their mode, filtered by status, with who
   decided and, expanding the row, their result or their error.
 
 The **top bar** shows the number of pending actions of the current user, linking to the page. It is
-hidden when nothing is pending, or when the MCP server is disabled.
+hidden when nothing is pending, or when neither the MCP server nor the AI chat is enabled.
 
 ## On a phone
 
 Approving from a phone is a primary use case: the agent runs on a laptop or in a pipeline, asks, and
 its user approves from wherever they are. The [mobile UI](../mobile/index.md) has a page of the
-**pending** actions - summary, tool, expiry, the arguments on demand, *Approve* and *Reject* - reached
+**pending** actions - summary, tool, who asked and through which channel, expiry, the arguments on
+demand, *Approve* and *Reject* - reached
 from the same badge in its header, and from the link an agent gives. The history and the audit stay on
 the desktop UI.
 

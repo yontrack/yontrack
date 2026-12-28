@@ -32,12 +32,14 @@ interface AgentWriteModeService {
 
     /**
      * Effective mode of the current user on a channel: the lowest of the ceiling and of its mode,
-     * and [AgentWriteMode.READ_ONLY] for a read-only user or no user at all.
+     * and [AgentWriteMode.READ_ONLY] for a read-only user or no user at all - or for an agent, on a
+     * channel agents do not use.
      */
     fun getEffectiveMode(channel: AgentChannel): AgentWriteMode
 
     /**
-     * Modes of the current user - or of one of the agents it manages - on every channel.
+     * Modes of the current user - or of one of the agents it manages - on every channel: for an agent,
+     * on the [channels agents use][AgentChannel.agents] only.
      *
      * @param agentId ID of an agent owned by the current user, or any agent for an administrator.
      * Null for the current user itself.
@@ -57,6 +59,8 @@ interface AgentWriteModeService {
      * @throws AgentWriteModeAboveCeilingException When the mode is above the ceiling
      * @throws AgentWriteModeAgentNotFoundException When the agent is not visible to the current user
      * @throws AgentWriteModeSelfAgentException When the current user is an agent setting its own mode
+     * @throws AgentWriteModeAgentChannelException When the account is an agent, and the channel is not
+     * one agents use
      */
     fun setWriteMode(channel: AgentChannel, mode: AgentWriteMode, agentId: Int? = null): AgentWriteModeInfo
 }

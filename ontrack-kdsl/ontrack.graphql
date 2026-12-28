@@ -146,6 +146,10 @@ type AIAssistantSessionPayload implements PayloadInterface {
 
 "Step of an assistant session, stored as soon as it happens"
 type AIAssistantSessionStep {
+  "ID of the agent action of a change: of a pending action, of an action outcome, and of the tool results of a change made at once (auto mode)"
+  actionId: String
+  "The agent action of a change, as it is now - null when there is none, or when it is no longer kept"
+  agentAction: AgentAction
   "Cap which ended the turn, for a cap reached"
   cap: AIAssistantCap
   "What the message of the user was sent about, if anything - the page the user was on, say"
@@ -256,7 +260,7 @@ type AddSlotWorkflowPayload implements Payload {
   slotWorkflow: SlotWorkflow
 }
 
-"A write an agent asked for through a channel - the MCP server - whatever the write mode"
+"A write an agent asked for through a channel - the MCP server or the AI chat - whatever the write mode"
 type AgentAction {
   "Account which asked for the action - the agent, or the person - by its email"
   account: String!
@@ -335,7 +339,7 @@ type AgentActionPayload implements PayloadInterface {
 
 "The agent actions of the current user, for the badge of the top bar"
 type AgentActionsSummary {
-  "Whether an agent channel - the MCP server - is available on this instance"
+  "Whether an agent channel - the MCP server or the AI chat - is available on this instance"
   available: Boolean!
   "Number of the pending actions of the current user, and of the agents it owns, not expired"
   pendingCount: Int!
@@ -10719,12 +10723,16 @@ enum AIAssistantSessionState {
 
 "Kind of a step of an assistant session"
 enum AIAssistantSessionStepKind {
+  "What became of a change the user decided - executed, failed or declined: the first step of the follow-up turn it starts. See agentAction."
+  ACTION_OUTCOME
   "A cap was reached: the turn is over, the text says which cap, in words for the user"
   CAP_REACHED
   "The turn failed: it is over"
   ERROR
   "Reply of the model to one call: a text, tool calls, or both"
   MODEL_REPLY
+  "A change waits for the approval of the user (confirm mode): the turn is over. See agentAction."
+  PENDING_ACTION
   "Results of the tools called by the previous model reply"
   TOOL_RESULTS
   "Message of the user, the first step of a turn"
@@ -10757,6 +10765,8 @@ enum AgentActionStatus {
 
 "A way an agent reaches the tools of Yontrack, each with its own write mode"
 enum AgentChannel {
+  "The AI chat of the UI - used by people, never by agents"
+  CHAT
   "The MCP server of Yontrack"
   MCP
 }

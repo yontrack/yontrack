@@ -11,7 +11,7 @@ export const agentWriteModes = [
     {
         value: 'CONFIRM',
         label: 'Confirm',
-        description: 'Each write waits for your approval, on the Agent actions page, before Yontrack runs it.',
+        description: 'Each write waits for your approval, on the Agent actions page - or, for the AI chat, on a card of the conversation - before Yontrack runs it.',
     },
     {
         value: 'AUTO',
@@ -35,4 +35,13 @@ export const agentWriteMode = (mode) => agentWriteModes.find(it => it.value === 
 /**
  * Names of the channels
  */
-export const agentChannelLabel = (channel) => channel === 'MCP' ? 'MCP server' : channel
+export const agentChannelLabel = (channel) => {
+    switch (channel) {
+        case 'MCP':
+            return 'MCP server'
+        case 'CHAT':
+            return 'AI chat'
+        default:
+            return channel
+    }
+}

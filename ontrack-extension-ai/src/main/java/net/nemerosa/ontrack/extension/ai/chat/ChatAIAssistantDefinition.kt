@@ -1,5 +1,6 @@
 package net.nemerosa.ontrack.extension.ai.chat
 
+import net.nemerosa.ontrack.extension.ai.agent.AgentChannel
 import net.nemerosa.ontrack.extension.ai.session.AIAssistantDefinition
 import net.nemerosa.ontrack.extension.ai.session.AIAssistantSessionContext
 import net.nemerosa.ontrack.extension.ai.widgets.WidgetListBlocksAITool
@@ -18,7 +19,9 @@ import org.springframework.stereotype.Component
 
 /**
  * The chat (#2309): answers the questions of the user about the data of this Yontrack instance,
- * read-only, with the read tools of the MCP server of Yontrack.
+ * with the read tools of the MCP server of Yontrack - and makes changes with its write tools (#2311),
+ * when the write mode of the user on the [chat channel][AgentChannel.CHAT] allows it: each one waits
+ * for the approval of the user in `confirm`, on a card of the conversation.
  *
  * A conversation is about no context: it carries across pages. Each message may be sent with the
  * page the user is on - a project, a branch, a build, a promotion level or a validation stamp,
@@ -58,6 +61,11 @@ class ChatAIAssistantDefinition(
           per question, unless asked otherwise. The chart reads its data itself, live: never write its
           data in your reply, comment on it in a few words.
         - Be concise: answer the question, then stop.
+        - Change something only when the user asks for it, with your write tools, if you have any - one
+          change per call, with the names of the entities. In confirm mode, the change waits for the
+          approval of the user on a card of the conversation: say so in one sentence and stop - you will
+          be told whether it was made. Without write tools, say that the chat is read-only for the user,
+          and that the write mode of the chat is set in their profile.
 
         The page the user is on when they send a message, if any, is given after these
         instructions: "this build", "this branch" and the like refer to it.
@@ -70,6 +78,15 @@ class ChatAIAssistantDefinition(
     override val tools = TOOLS
 
     override val oneSessionPerContext = false
+
+    /** The writes go through the chat channel, with its own mode (#2311) */
+    override val writeChannel = AgentChannel.CHAT
+
+    /** The write tools of the MCP server (#2311) */
+    override val writeTools = WRITE_TOOLS
+
+    /** The full page of the conversation, which the agent actions link to */
+    override fun sessionPath(sessionId: String): String = "/ai/chat/$sessionId"
 
     /**
      * A conversation is not tied to a page.
@@ -124,7 +141,7 @@ class ChatAIAssistantDefinition(
         /** ID of the assistant */
         const val ID = "chat"
 
-        /** Scope of the chat. "When allowed" is inert until the chat has write tools (#2311). */
+        /** Scope of the chat: "when allowed" is when the write mode of the chat channel allows writes (#2311). */
         const val SCOPE = "answering questions about the data in this Yontrack instance (projects, branches, " +
                 "builds, promotions, validations, deployments, changes) and, when allowed, making changes to it " +
                 "through your tools"
@@ -172,6 +189,18 @@ class ChatAIAssistantDefinition(
             // Charts (#2310): the options of the chart blocks, and the chart itself
             WidgetListBlocksAITool.NAME,
             RenderChartAITool.NAME,
+        )
+
+        /** Write tools of the chat: those of the MCP server (#2311) */
+        val WRITE_TOOLS = listOf(
+            "create_project",
+            "create_branch",
+            "create_build",
+            "create_validation_stamp",
+            "create_validation_run",
+            "create_promotion_level",
+            "promote_build",
+            "set_build_links",
         )
     }
 }

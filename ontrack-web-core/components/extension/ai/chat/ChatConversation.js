@@ -4,7 +4,8 @@ import {FaChevronDown, FaChevronRight, FaCog, FaPaperPlane, FaPlus, FaTimes} fro
 import LoadingContainer from "@components/common/LoadingContainer";
 import CloseableAlert from "@components/common/CloseableAlert";
 import dynamic from "next/dynamic";
-import {chatItems, contextTypeLabel} from "@components/extension/ai/chat/chatModel";
+import {chatItems, contextTypeLabel, hasPendingAction} from "@components/extension/ai/chat/chatModel";
+import {ChatActionOutcome, ChatPendingAction} from "@components/extension/ai/chat/ChatAction";
 import {hasTurn, lastStepNumber, mergeSteps, refusedByTurnsCap, TURNS_CAP} from "@components/dashboards/designer/assistant/designerConversation";
 import {
     loadChat,
@@ -126,7 +127,12 @@ function ToolsLine({item}) {
                         <li key={call.id}>
                             <Typography.Text code>{call.name}</Typography.Text>{" "}
                             <Typography.Text type={call.status === 'failed' ? "warning" : "secondary"}>
-                                {call.status === 'running' ? "running…" : call.status === 'failed' ? `failed: ${call.message}` : "done"}
+                                {
+                                    call.status === 'running' ? "running…"
+                                        : call.status === 'failed' ? `failed: ${call.message}`
+                                            : call.status === 'pending' ? "waits for your approval"
+                                                : "done"
+                                }
                             </Typography.Text>
                         </li>
                     ))}
@@ -149,6 +155,9 @@ function ToolsLine({item}) {
  * - Reaching the cap on the turns offers a new conversation (`onNewConversation`), with the message
  *   the cap refused.
  * - No call failing breaks the page: a failure is shown in the conversation.
+ * - A change waiting for the approval of the user (#2311) is a card, Approve or Decline: the decision
+ *   starts a follow-up turn, which is then polled. While a change is pending, the conversation is
+ *   polled more slowly, for a decision made on the page of the agent actions.
  *
  * @param sessionId Conversation to resume, none for a new one
  * @param onSessionChange Called with the ID of the conversation once it is started
@@ -237,10 +246,13 @@ export default function ChatConversation({
 
     const sessionId = session?.id
     const running = session?.state === 'RUNNING'
+    const items = chatItems(steps)
+    const waiting = !running && hasPendingAction(items)
+    const polling = running || waiting
 
-    // Polling of the running turn
+    // Polling of the running turn - and, more slowly, of a pending change
     useEffect(() => {
-        if (!sessionId || !running) return
+        if (!sessionId || !polling) return
         let active = true
         const timer = setTimeout(async () => {
             const result = await pollConversation(sessionId, lastStepNumber(steps))
@@ -259,16 +271,24 @@ export default function ChatConversation({
                 setBudget(result.budget)
             }
             setPolls(count => count + 1)
-        }, pollInterval)
+        }, running ? pollInterval : pollInterval * 5)
         return () => {
             active = false
             clearTimeout(timer)
         }
         // The steps are read when the poll runs, and change only through it
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [sessionId, running, polls])
+    }, [sessionId, polling, polls])
 
-    const items = chatItems(steps)
+    // Once a change is decided on its card, its follow-up turn is fetched at once
+    const onActionDecided = async () => {
+        if (!sessionId) return
+        const result = await pollConversation(sessionId, lastStepNumber(steps))
+        if (!mounted.current || result.refusal || !result.session) return
+        setSteps(previous => mergeSteps(previous, result.session.steps))
+        setSession(result.session)
+        setBudget(result.budget)
+    }
 
     useEffect(() => {
         bottom.current?.scrollIntoView?.({block: 'nearest'})
@@ -322,6 +342,10 @@ export default function ChatConversation({
                 return <ToolsLine key={item.key} item={item}/>
             case "chart":
                 return <ChatChart key={item.key} item={item}/>
+            case "action":
+                return <ChatPendingAction key={item.key} item={item} onDecided={onActionDecided}/>
+            case "outcome":
+                return <ChatActionOutcome key={item.key} item={item}/>
             case "error":
                 return (
                     <Alert
@@ -392,7 +416,8 @@ export default function ChatConversation({
                         items.length === 0 && ready &&
                         <Typography.Text type="secondary" data-testid="ai-chat-empty">
                             Ask about the data of Yontrack: is a build ready, what changed since a deployment,
-                            which validations fail most. The assistant reads it as you - it changes nothing.
+                            which validations fail most. The assistant reads it as you, and changes nothing
+                            unless the write mode of the chat - in its header - allows it.
                         </Typography.Text>
                     }
                     {items.map(renderItem)}

@@ -19,6 +19,12 @@ class AgentWriteModeAgentNotFoundException(agentId: Int) :
     NotFoundException("Agent not found or not yours: $agentId")
 
 /**
+ * A mode set for an agent on a channel agents do not use - the chat (#2311)
+ */
+class AgentWriteModeAgentChannelException(channel: AgentChannel) :
+    InputException("An agent does not use the ${channel.name} channel: it has no write mode for it.")
+
+/**
  * An agent setting its own mode
  */
 class AgentWriteModeSelfAgentException :

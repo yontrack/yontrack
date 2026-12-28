@@ -4,6 +4,7 @@ import {Button, Drawer, Space, Tooltip} from "antd";
 import {FaExpandAlt, FaPlus} from "react-icons/fa";
 import {AIChatContext, useAIChatAvailability} from "@components/extension/ai/chat/aiChatContext";
 import ChatConversation from "@components/extension/ai/chat/ChatConversation";
+import ChatModeBadge from "@components/extension/ai/chat/ChatModeBadge";
 import {CHAT_PAGE, chatPagePath, isChatShortcut, pageContext} from "@components/extension/ai/chat/chatModel";
 
 /**
@@ -71,6 +72,7 @@ export function AIChatProvider({children}) {
                     styles={{body: {display: 'flex', flexDirection: 'column', paddingTop: 12}}}
                     extra={
                         <Space size={4}>
+                            {opened && <ChatModeBadge/>}
                             <Tooltip title="New conversation">
                                 <Button
                                     type="text"

@@ -20,18 +20,23 @@ import org.springframework.stereotype.Component
  * without rewriting their choices.
  *
  * @property mcp Ceiling of the MCP server
+ * @property chat Ceiling of the AI chat of the UI (#2311)
  */
 @APIDescription("Ceiling of the write modes of the agents, per channel: no account goes above it, whatever it chose.")
 data class AgentWriteModeSettings(
     @APILabel("MCP server")
     @APIDescription("Highest write mode an account may use through the MCP server: READ_ONLY (the default), CONFIRM or AUTO.")
     val mcp: AgentWriteMode = DEFAULT,
+    @APILabel("AI chat")
+    @APIDescription("Highest write mode a user may use through the AI chat of the UI: READ_ONLY (the default), CONFIRM or AUTO.")
+    val chat: AgentWriteMode = DEFAULT,
 ) {
     /**
      * Ceiling of a channel
      */
     fun ceiling(channel: AgentChannel): AgentWriteMode = when (channel) {
         AgentChannel.MCP -> mcp
+        AgentChannel.CHAT -> chat
     }
 
     companion object {
@@ -50,6 +55,7 @@ class AgentWriteModeSettingsProvider(
             val values = settingsRepository.values(AgentWriteModeSettings::class.java)
             return AgentWriteModeSettings(
                 mcp = values.getEnum(AgentWriteModeSettings::mcp, AgentWriteModeSettings.DEFAULT),
+                chat = values.getEnum(AgentWriteModeSettings::chat, AgentWriteModeSettings.DEFAULT),
             )
         }
 
@@ -69,6 +75,7 @@ class AgentWriteModeSettingsManager(
 
     override fun doSaveSettings(settings: AgentWriteModeSettings) {
         settingsRepository.setEnum<AgentWriteModeSettings, AgentWriteMode>(settings::mcp)
+        settingsRepository.setEnum<AgentWriteModeSettings, AgentWriteMode>(settings::chat)
     }
 
     override val id: String get() = ID

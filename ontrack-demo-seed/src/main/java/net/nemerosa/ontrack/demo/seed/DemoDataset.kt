@@ -69,6 +69,12 @@ data class DemoDataset(
      * a line saying why, where the MCP server is not available ([DemoCapability.MCP_SERVER]).
      */
     val agentWrites: AgentWritesSpec? = null,
+    /**
+     * Write mode of the AI chat (#2311) of the account the seed runs as - the one the demo is visited
+     * with - and the ceiling of the chat channel: `CONFIRM`, so that a change asked for in the chat
+     * waits for an approval on its card. Null to leave both as they are.
+     */
+    val chatWriteMode: String? = null,
 )
 
 /**

@@ -353,6 +353,44 @@ class AIAssistantSessionRepository(
         text: String,
         time: LocalDateTime,
         context: AIAssistantSessionContext? = null,
+    ): AIAssistantSession? =
+        addTurn(
+            sessionId = sessionId,
+            kind = AIAssistantSessionStepKind.USER_MESSAGE,
+            text = text,
+            time = time,
+            data = AIAssistantSessionStepData(context = context),
+        )
+
+    /**
+     * Stores the outcome of a pending write as the first step of a new turn (#2311), and marks the
+     * session as running.
+     *
+     * @param actionId ID of the agent action
+     * @param text What the model is told of the outcome
+     * @return The session, as updated, null if it does not exist any longer
+     */
+    @Transactional
+    fun addActionOutcome(
+        sessionId: String,
+        actionId: String,
+        text: String,
+        time: LocalDateTime,
+    ): AIAssistantSession? =
+        addTurn(
+            sessionId = sessionId,
+            kind = AIAssistantSessionStepKind.ACTION_OUTCOME,
+            text = text,
+            time = time,
+            data = AIAssistantSessionStepData(actionId = actionId),
+        )
+
+    private fun addTurn(
+        sessionId: String,
+        kind: AIAssistantSessionStepKind,
+        text: String,
+        time: LocalDateTime,
+        data: AIAssistantSessionStepData,
     ): AIAssistantSession? {
         val session = lockSession(sessionId) ?: return null
         val turn = session.lastTurn + 1
@@ -361,10 +399,10 @@ class AIAssistantSessionRepository(
             sessionId = sessionId,
             number = number,
             turn = turn,
-            kind = AIAssistantSessionStepKind.USER_MESSAGE,
+            kind = kind,
             time = time,
             text = text,
-            data = AIAssistantSessionStepData(context = context),
+            data = data,
         )
         namedParameterJdbcTemplate!!.update(
             """
@@ -553,6 +591,7 @@ class AIAssistantSessionRepository(
             outputTokens = rs.getLong("OUTPUT_TOKENS"),
             cap = data.cap,
             context = data.context,
+            actionId = data.actionId,
         )
     }
 

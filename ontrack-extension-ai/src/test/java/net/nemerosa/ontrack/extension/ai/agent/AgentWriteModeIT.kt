@@ -165,4 +165,82 @@ class AgentWriteModeIT : AbstractQLKTITSupport() {
             }
         }
     }
+
+    private fun allModes(agentId: Int? = null): Map<String, JsonNode> =
+        run(
+            """
+                query(${'$'}agentId: Int) {
+                    agentWriteModes(agentId: ${'$'}agentId) { channel mode ceiling effectiveMode }
+                }
+            """,
+            mapOf("agentId" to agentId),
+        ).path("agentWriteModes").values().associateBy { it.path("channel").asString() }
+
+    private fun setChannelMode(channel: AgentChannel, mode: AgentWriteMode, agentId: Int? = null): JsonNode =
+        run(
+            """
+                mutation(${'$'}channel: AgentChannel!, ${'$'}mode: AgentWriteMode!, ${'$'}agentId: Int) {
+                    setAgentWriteMode(input: { channel: ${'$'}channel, mode: ${'$'}mode, agentId: ${'$'}agentId }) {
+                        errors { message }
+                        writeMode { channel mode ceiling effectiveMode }
+                    }
+                }
+            """,
+            mapOf("channel" to channel.name, "mode" to mode.name, "agentId" to agentId),
+        ).path("setAgentWriteMode")
+
+    @Test
+    fun `The chat has its own mode and ceiling, independent of the MCP ones`() {
+        withSettings<AgentWriteModeSettings> {
+            asAdmin {
+                settingsManagerService.saveSettings(
+                    AgentWriteModeSettings(mcp = AgentWriteMode.AUTO, chat = AgentWriteMode.CONFIRM)
+                )
+            }
+            asFixedAccount(account()).call {
+                assertEquals(listOf("MCP", "CHAT"), allModes().keys.toList())
+                // AUTO in the MCP client, CONFIRM in the UI
+                assertEquals(0, setChannelMode(AgentChannel.MCP, AgentWriteMode.AUTO).path("errors").size())
+                val chat = setChannelMode(AgentChannel.CHAT, AgentWriteMode.CONFIRM)
+                assertEquals(0, chat.path("errors").size())
+                assertEquals("CHAT", chat.path("writeMode").path("channel").asString())
+                assertEquals(AgentWriteMode.AUTO, agentWriteModeService.getEffectiveMode(AgentChannel.MCP))
+                assertEquals(AgentWriteMode.CONFIRM, agentWriteModeService.getEffectiveMode(AgentChannel.CHAT))
+                // Above the ceiling of the chat, which is not the one of the MCP server
+                assertEquals(
+                    "The write mode auto is above the ceiling of the CHAT channel (confirm), set by the administrators.",
+                    setChannelMode(AgentChannel.CHAT, AgentWriteMode.AUTO).path("errors").path(0).path("message").asString(),
+                )
+                val modes = allModes()
+                assertEquals("AUTO", modes.getValue("MCP").path("effectiveMode").asString())
+                assertEquals("CONFIRM", modes.getValue("CHAT").path("effectiveMode").asString())
+                assertEquals("CONFIRM", modes.getValue("CHAT").path("ceiling").asString())
+            }
+        }
+    }
+
+    @Test
+    fun `An agent has no mode for the chat, which it does not use`() {
+        val owner = account()
+        val agent = agentTestSupport.registerAgent(owner)
+        withSettings<AgentWriteModeSettings> {
+            asAdmin {
+                settingsManagerService.saveSettings(
+                    AgentWriteModeSettings(mcp = AgentWriteMode.AUTO, chat = AgentWriteMode.AUTO)
+                )
+            }
+            asFixedAccount(owner).call {
+                assertEquals(listOf("MCP"), allModes(agentId = agent.account.id()).keys.toList())
+                assertEquals(
+                    "An agent does not use the CHAT channel: it has no write mode for it.",
+                    setChannelMode(AgentChannel.CHAT, AgentWriteMode.AUTO, agentId = agent.account.id())
+                        .path("errors").path(0).path("message").asString(),
+                )
+            }
+            agentTestSupport.withToken(agent.token) {
+                assertEquals(listOf("MCP"), allModes().keys.toList())
+                assertEquals(AgentWriteMode.READ_ONLY, agentWriteModeService.getEffectiveMode(AgentChannel.CHAT))
+            }
+        }
+    }
 }

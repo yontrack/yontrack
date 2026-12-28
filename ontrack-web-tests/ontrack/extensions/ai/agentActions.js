@@ -115,3 +115,39 @@ export const agentActionStatus = async (ontrack, id) => {
     )
     return data.agentActionsHistory.find(it => it.id === id)?.status
 }
+
+/**
+ * A change the current user asks for in the AI chat (#2311), waiting for its approval: the chat in
+ * the confirm mode - its ceiling raised - the script `chat-write` asking for the build `1.0` on the
+ * branch `main` of the project. The caller resets the ceiling.
+ *
+ * @return `{id, sessionId}` of the pending action
+ */
+export const createPendingChatAction = async (ontrack, projectName) => {
+    await ontrack.settings.agentWriteModes.saveSettings({chat: 'CONFIRM'})
+    await ontrack.settings.agentWriteModes.setMode('CONFIRM', 'CHAT')
+    const started = await graphQLCall(
+        ontrack.connection,
+        `mutation { startAIAssistantSession(input: {assistant: "chat"}) { session { id } } }`
+    )
+    const sessionId = started.startAIAssistantSession.session.id
+    await graphQLCall(
+        ontrack.connection,
+        `mutation Send($id: String!, $text: String!) { sendAIAssistantMessage(input: {sessionId: $id, text: $text}) { errors { message } } }`,
+        {id: sessionId, text: `[mock:chat-write] ${projectName}`}
+    )
+    for (let attempt = 0; attempt < 60; attempt++) {
+        const data = await graphQLCall(
+            ontrack.connection,
+            `query S($id: String!) { aiAssistantSession(id: $id) { state steps { kind actionId } } }`,
+            {id: sessionId}
+        )
+        const session = data.aiAssistantSession
+        const pending = session.steps.find(step => step.kind === 'PENDING_ACTION')
+        if (session.state === 'IDLE' && pending) {
+            return {id: pending.actionId, sessionId}
+        }
+        await new Promise(resolve => setTimeout(resolve, 500))
+    }
+    throw new Error(`No pending action in the conversation ${sessionId}`)
+}

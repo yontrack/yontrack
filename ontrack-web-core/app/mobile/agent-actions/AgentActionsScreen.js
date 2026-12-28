@@ -2,7 +2,7 @@
 
 /**
  * The pending agent actions (#2305): the writes the agents asked for through
- * the MCP server, waiting for the approval of the user - its own, and those of
+ * the MCP server - and the changes asked for in the AI chat (#2311) - waiting for the approval of the user - its own, and those of
  * the agents it owns.
  *
  * Approving from a phone is a primary use case of the confirm mode: an agent
@@ -26,6 +26,7 @@ import {pendingAgentActionsQuery} from "@components/extension/ai/actions/agentAc
 import {expiresIn, requester} from "@components/extension/ai/actions/agentActionsModel"
 import useAgentActionDecision from "@components/extension/ai/actions/useAgentActionDecision"
 import AgentActionArguments from "@components/extension/ai/actions/AgentActionArguments"
+import {agentChannelLabel} from "@components/extension/ai/agentWriteModesModel"
 
 export default function MobileAgentActionsScreen() {
 
@@ -77,8 +78,8 @@ function MobileAgentAction({action, decision}) {
         <Card size="small" data-testid={`mobile-agent-action-${action.id}`}>
             <Space orientation="vertical" size={8} style={{width: '100%'}}>
                 <Typography.Text strong data-testid="mobile-agent-action-summary">{action.summary}</Typography.Text>
-                <Typography.Text type="secondary">
-                    <Typography.Text code>{action.tool}</Typography.Text> - {requester(action)}
+                <Typography.Text type="secondary" data-testid="mobile-agent-action-requester">
+                    <Typography.Text code>{action.tool}</Typography.Text> - {requester(action)} - {agentChannelLabel(action.channel)}
                 </Typography.Text>
                 <Typography.Text type="secondary" data-testid="mobile-agent-action-expires">
                     Expires {expiresIn(action.expiresAt)}

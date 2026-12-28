@@ -80,4 +80,16 @@ class DemoAgentActionsSeedTest {
         val ex = kotlin.runCatching { dataset.validate() }.exceptionOrNull()
         assertTrue(ex?.message?.contains("by the agent nobody, which the dataset does not declare") == true, ex?.message)
     }
+
+    @Test
+    fun `the AI chat of the seeding account is left in confirm, within its ceiling, whatever the MCP server`() {
+        listOf(
+            InMemoryDemoTarget(),
+            InMemoryDemoTarget(unavailableCapabilities = mapOf(DemoCapability.MCP_SERVER to "it is not enabled")),
+        ).forEach { target ->
+            DemoSeed(target, clock, log = {}).run(DemoContent.dataset(emptyList()))
+            assertEquals("CONFIRM", target.chatWriteCeiling)
+            assertEquals("CONFIRM", target.chatWriteMode)
+        }
+    }
 }

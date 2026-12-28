@@ -2,11 +2,21 @@ package net.nemerosa.ontrack.extension.ai.agent
 
 /**
  * A way an agent reaches the tools of Yontrack, each with its own [write mode][AgentWriteMode]
- * (ADR 0026): the MCP server now, an in-app chat later.
+ * (ADR 0026): the MCP server, and the chat of the UI (#2311).
+ *
+ * @property agents Whether agents use the channel - and so whether the owner of an agent sets a mode
+ * for it
  */
-enum class AgentChannel {
+enum class AgentChannel(val agents: Boolean) {
     /** The MCP server of Yontrack, `POST /mcp` */
-    MCP,
+    MCP(agents = true),
+
+    /**
+     * The AI chat of the UI (#2311): a person, never an agent - an agent does not use the assistant.
+     * Its own mode, independent of the MCP one: a user may write at once in its MCP client and confirm
+     * each change in the UI.
+     */
+    CHAT(agents = false),
 }
 
 /**

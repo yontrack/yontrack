@@ -14,7 +14,9 @@ import net.nemerosa.ontrack.json.asJson
 object AIAssistantSessionMessages {
 
     /**
-     * Messages sent to the model, from the stored steps, in order. The errors and the caps reached are not sent.
+     * Messages sent to the model, from the stored steps, in order. The errors, the caps reached and
+     * the pending actions are not sent; the outcome of an action is, as a message from Yontrack
+     * (#2311).
      *
      * The result of each tool call is stored as a step of its own: the results of the calls of a
      * model reply are sent as **one** message, in the order of the calls, as the providers expect.
@@ -47,6 +49,10 @@ object AIAssistantSessionMessages {
                 AIAssistantSessionStepKind.ERROR -> {}
                 // A cap reached is for the user, not for the model
                 AIAssistantSessionStepKind.CAP_REACHED -> {}
+                // The tool result of the write says it is pending
+                AIAssistantSessionStepKind.PENDING_ACTION -> {}
+                // What became of a pending write: its text is written by Yontrack
+                AIAssistantSessionStepKind.ACTION_OUTCOME -> messages += AIUserMessage(step.text ?: "")
             }
         }
         return messages

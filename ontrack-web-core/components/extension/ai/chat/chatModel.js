@@ -137,6 +137,12 @@ const parseResult = (content) => {
  *   line: a `render_chart` call whose result says it is valid. Its `definition` -
  *   `{query, variables, view}` - is the arguments of the call: the data is never stored, the UI runs
  *   the query to show it;
+ * - `{key, kind: "action", actionId, action}` - a change waiting for the approval of the user (#2311),
+ *   its card offering Approve and Decline: the `agentAction` of a `PENDING_ACTION` step, null when it
+ *   is no longer kept. Left out once the conversation has its outcome;
+ * - `{key, kind: "outcome", actionId, action, auto}` - what became of a change: the outcome of a
+ *   decision, first step of its follow-up turn, or a change made at once (`auto`, the tool results of
+ *   the call carrying its action);
  * - `{key, kind: "error", text}` - a turn which failed;
  * - `{key, kind: "cap", text, cap}` - a turn stopped by a cap.
  *
@@ -147,6 +153,11 @@ export const chatItems = (steps) => {
     ;(steps ?? [])
         .filter(step => step.kind === 'TOOL_RESULTS')
         .forEach(step => (step.toolResults ?? []).forEach(result => results.set(result.toolCallId, result)))
+
+    // The actions whose outcome the conversation has
+    const decided = new Set(
+        (steps ?? []).filter(step => step.kind === 'ACTION_OUTCOME' && step.actionId).map(step => step.actionId)
+    )
 
     const items = []
     ;(steps ?? []).forEach(step => {
@@ -164,6 +175,7 @@ export const chatItems = (steps) => {
                     const result = results.get(call.id)
                     const parsed = result ? parseResult(result.content) : null
                     let error = parsed?.error ?? null
+                    const pending = !error && parsed?.status === 'pending'
                     if (result && !error && call.name === RENDER_CHART_TOOL) {
                         if (parsed?.valid === true) {
                             charts.push(chartItem(key, call))
@@ -174,7 +186,7 @@ export const chatItems = (steps) => {
                     return {
                         id: call.id,
                         name: call.name,
-                        status: !result ? "running" : error ? "failed" : "done",
+                        status: !result ? "running" : error ? "failed" : pending ? "pending" : "done",
                         message: error,
                     }
                 })
@@ -184,6 +196,20 @@ export const chatItems = (steps) => {
                 items.push(...charts)
                 break
             }
+            case 'PENDING_ACTION':
+                if (!decided.has(step.actionId)) {
+                    items.push({key, kind: "action", actionId: step.actionId, action: step.agentAction ?? null})
+                }
+                break
+            case 'ACTION_OUTCOME':
+                items.push({key, kind: "outcome", actionId: step.actionId, action: step.agentAction ?? null, auto: false})
+                break
+            case 'TOOL_RESULTS':
+                // A change made at once (auto, #2311)
+                if (step.actionId) {
+                    items.push({key, kind: "outcome", actionId: step.actionId, action: step.agentAction ?? null, auto: true})
+                }
+                break
             case 'ERROR':
                 items.push({key, kind: "error", text: step.text ?? "The turn failed."})
                 break
@@ -228,3 +254,50 @@ export const chartWidgetContent = (chart) => ({
     description: "",
     ...chart.definition,
 })
+
+/**
+ * Whether a conversation has a change waiting for the approval of the user, not expired (#2311): its
+ * outcome may come from elsewhere - the page of the agent actions - so the conversation is polled.
+ *
+ * @param items Items of `chatItems`
+ * @param now Now, in milliseconds
+ */
+export const hasPendingAction = (items, now = Date.now()) =>
+    (items ?? []).some(item =>
+        item.kind === 'action' &&
+        item.action?.status === 'PENDING' &&
+        !isExpired(item.action, now)
+    )
+
+/**
+ * Whether a pending action is past its expiry
+ */
+export const isExpired = (action, now = Date.now()) =>
+    !!action?.expiresAt && parseUTC(action.expiresAt).getTime() <= now
+
+/**
+ * The arguments of a change, for a human: `[{name, value}]` in their order, a value which is not a
+ * text written as JSON. The write tools take the names of the entities, never their IDs.
+ */
+export const actionArguments = (action) =>
+    Object.entries(action?.arguments ?? {}).map(([name, value]) => ({
+        name,
+        value: typeof value === 'string' ? value : JSON.stringify(value),
+    }))
+
+/**
+ * The write modes of the chat (#2311), as its badge shows them
+ */
+export const chatModeLabel = (mode) => {
+    switch (mode) {
+        case 'CONFIRM':
+            return "Confirm changes"
+        case 'AUTO':
+            return "Auto changes"
+        default:
+            return "Read-only"
+    }
+}
+
+/** Page where the user sets the write mode of the chat */
+export const CHAT_MODE_PAGE = "/core/admin/userProfile"

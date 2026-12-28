@@ -32,6 +32,8 @@ class ACCDSLMCPWriteModes : AbstractACCDSLTestSupport() {
     @JsonIgnoreProperties(ignoreUnknown = true)
     data class AgentWriteModeSettings(
         val mcp: String = "READ_ONLY",
+        // Kept as it is by the tests of the MCP server (#2311)
+        val chat: String = "READ_ONLY",
     )
 
     private val ceiling: SettingsInterface<AgentWriteModeSettings>

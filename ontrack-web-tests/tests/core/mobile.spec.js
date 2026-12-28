@@ -15,7 +15,7 @@ const {addSlotWorkflow} = require("@ontrack/extensions/environments/workflows");
 const {createPipeline} = require("../extensions/environments/pipelineFixtures");
 const {labelDisplay} = require("../support/labels");
 const {provisionAgentBuild} = require("./agents/agentBadges");
-const {agentActionStatus, createPendingAgentAction} = require("@ontrack/extensions/ai/agentActions");
+const {agentActionStatus, createPendingAgentAction, createPendingChatAction} = require("@ontrack/extensions/ai/agentActions");
 
 /**
  * The mobile UI.
@@ -572,6 +572,7 @@ test.describe('the mobile UI on a phone', () => {
             await expect(card).toBeVisible()
             await expect(card.getByTestId('mobile-agent-action-summary')).toHaveText(summary)
             await expect(card.getByTestId('mobile-agent-action-expires')).toContainText('Expires in')
+            await expect(card.getByTestId('mobile-agent-action-requester')).toContainText('MCP server')
             // The arguments, on demand
             await expect(card.getByTestId('agent-action-arguments')).toHaveCount(0)
             await card.getByTestId('mobile-agent-action-arguments-toggle').click()
@@ -583,6 +584,31 @@ test.describe('the mobile UI on a phone', () => {
             expect(await agentActionStatus(ontrack, id)).toBe('EXECUTED')
         } finally {
             await ontrack.settings.agentWriteModes.saveSettings({mcp: 'READ_ONLY'})
+        }
+    })
+
+    test('a change asked for in the AI chat is approved from a phone, its channel named', async ({page, ontrack}) => {
+        // #2311: the chat records its changes as agent actions of the CHAT channel
+        try {
+            const project = await ontrack.createProject()
+            await project.createBranch('main')
+            const {id} = await createPendingChatAction(ontrack, project.name)
+
+            await page.setViewportSize({width: 375, height: 812})
+            await signInOnPhone(page, ontrack)
+            await page.goto(`${ontrack.connection.ui}/mobile/agent-actions`)
+            const card = page.getByTestId(`mobile-agent-action-${id}`)
+            await expect(card).toBeVisible()
+            await expect(card.getByTestId('mobile-agent-action-summary')).toHaveText(`Create the build 1.0 on the branch main of ${project.name}`)
+            await expect(card.getByTestId('mobile-agent-action-requester')).toContainText('AI chat')
+            await expectNoSidewaysScroll(page)
+
+            await card.getByTestId('mobile-agent-action-approve').click()
+            await expect(card).not.toBeVisible()
+            expect(await agentActionStatus(ontrack, id)).toBe('EXECUTED')
+        } finally {
+            await ontrack.settings.agentWriteModes.setMode('READ_ONLY', 'CHAT')
+            await ontrack.settings.agentWriteModes.saveSettings({})
         }
     })
 

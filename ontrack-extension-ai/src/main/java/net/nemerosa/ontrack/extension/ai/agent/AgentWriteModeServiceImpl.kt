@@ -24,6 +24,9 @@ class AgentWriteModeServiceImpl(
     override fun getEffectiveMode(channel: AgentChannel): AgentWriteMode {
         val user = securityService.currentUser ?: return AgentWriteMode.READ_ONLY
         val account = user.account ?: return AgentWriteMode.READ_ONLY
+        if (account.isAgent && !channel.agents) {
+            return AgentWriteMode.READ_ONLY
+        }
         return AgentWriteMode.effective(
             ceiling = getCeiling(channel),
             account = repository.findMode(account.id(), channel),
@@ -34,11 +37,17 @@ class AgentWriteModeServiceImpl(
     @Transactional(readOnly = true)
     override fun getWriteModes(agentId: Int?): List<AgentWriteModeInfo> {
         val account = target(agentId, setting = false)
-        return AgentChannel.entries.map { info(account, it, current = agentId == null) }
+        // An agent has a mode only for the channels agents use
+        return AgentChannel.entries
+            .filter { it.agents || !account.isAgent }
+            .map { info(account, it, current = agentId == null) }
     }
 
     override fun setWriteMode(channel: AgentChannel, mode: AgentWriteMode, agentId: Int?): AgentWriteModeInfo {
         val account = target(agentId, setting = true)
+        if (account.isAgent && !channel.agents) {
+            throw AgentWriteModeAgentChannelException(channel)
+        }
         val ceiling = getCeiling(channel)
         if (mode > ceiling) {
             throw AgentWriteModeAboveCeilingException(channel, mode, ceiling)

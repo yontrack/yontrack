@@ -3,6 +3,7 @@ package net.nemerosa.ontrack.extension.ai.tool
 import com.networknt.schema.Schema
 import com.networknt.schema.SchemaRegistry
 import com.networknt.schema.SpecificationVersion
+import net.nemerosa.ontrack.extension.ai.provider.AIToolDeclaration
 import org.springframework.stereotype.Component
 import tools.jackson.databind.JsonNode
 
@@ -41,6 +42,16 @@ class AIWriteToolRegistry(
      * Gets a write tool by its name, null when there is none
      */
     fun findTool(name: String): AIWriteTool? = index[name]?.first
+
+    /**
+     * Declarations of write tools, as sent to the model by an assistant allowed to write (#2311).
+     *
+     * @param names Names of registered write tools
+     */
+    fun getDeclarations(names: List<String>): List<AIToolDeclaration> =
+        names.mapNotNull { index[it]?.first }.map {
+            AIToolDeclaration(name = it.name, description = it.description, inputSchema = it.inputSchema)
+        }
 
     /**
      * Validates the input of a call against the schema of the tool.

@@ -199,6 +199,13 @@ interface DemoTarget {
      * `CONFIRM` or `AUTO`.
      */
     fun setAgentWriteCeiling(ceiling: String)
+
+    /**
+     * Sets the ceiling of the write modes of the AI chat channel (#2311), then the chat write mode of
+     * the account the seed runs as, to [mode]: `READ_ONLY`, `CONFIRM` or `AUTO`. The ceiling of the MCP
+     * channel is left as it is.
+     */
+    fun setChatWriteMode(mode: String)
 }
 
 /**

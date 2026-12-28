@@ -207,7 +207,35 @@ class KdslDemoTarget(private val ontrack: Ontrack) : DemoTarget {
             connector = ontrack.connector,
             id = AGENT_WRITE_MODES_SETTINGS,
             type = AgentWriteModeSettings::class,
-        ).set(AgentWriteModeSettings(mcp = ceiling))
+        ).let { settings ->
+            // The ceiling of the chat is kept
+            settings.set(settings.get().copy(mcp = ceiling))
+        }
+    }
+
+    override fun setChatWriteMode(mode: String) {
+        SettingsInterface(
+            connector = ontrack.connector,
+            id = AGENT_WRITE_MODES_SETTINGS,
+            type = AgentWriteModeSettings::class,
+        ).let { settings ->
+            // The ceiling first: a mode is never above it
+            settings.set(settings.get().copy(chat = mode))
+        }
+        val query = """
+            mutation(${'$'}mode: AgentWriteMode!) {
+                setAgentWriteMode(input: { channel: CHAT, mode: ${'$'}mode }) {
+                    errors { message }
+                }
+            }
+        """.trimIndent()
+        val response = ontrack.connector.post(
+            "/graphql",
+            headers = mapOf("Content-Type" to "application/json"),
+            body = mapOf("query" to query, "variables" to mapOf("mode" to mode)).asJson().toString(),
+        ).body.asJson()
+        val errors = response.path("errors").values() + response.path("data").path("setAgentWriteMode").path("errors").values()
+        check(errors.isEmpty()) { "The write mode of the AI chat could not be set to $mode: $errors" }
     }
 
     /**
@@ -675,6 +703,7 @@ private class KdslDemoToken(
 @com.fasterxml.jackson.annotation.JsonIgnoreProperties(ignoreUnknown = true)
 data class AgentWriteModeSettings(
     val mcp: String = "READ_ONLY",
+    val chat: String = "READ_ONLY",
 )
 
 /**

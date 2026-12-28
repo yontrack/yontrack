@@ -12,9 +12,11 @@ import {agentActionStatuses, expiresIn, requester} from "@components/extension/a
 import AgentActionStatusTag from "@components/extension/ai/actions/AgentActionStatusTag";
 import useAgentActionDecision from "@components/extension/ai/actions/useAgentActionDecision";
 import AgentActionArguments from "@components/extension/ai/actions/AgentActionArguments";
+import {agentChannelLabel} from "@components/extension/ai/agentWriteModesModel";
 
 /**
- * *Agent actions* (#2305): the writes the agents asked for through the MCP server, for the current user
+ * *Agent actions* (#2305): the writes the agents asked for through the MCP server - and the AI chat
+ * (#2311) - for the current user
  * and the agents it owns - those waiting for its approval, then the history of the last 7 days.
  *
  * @param highlight ID of an action to show first - the link an agent gives its user
@@ -54,6 +56,11 @@ const commonColumns = [
         key: 'requester',
         title: 'Asked by',
         render: (_, action) => requester(action),
+    },
+    {
+        key: 'channel',
+        title: 'Channel',
+        render: (_, action) => <Typography.Text data-testid="agent-action-channel">{agentChannelLabel(action.channel)}</Typography.Text>,
     },
     {
         key: 'client',

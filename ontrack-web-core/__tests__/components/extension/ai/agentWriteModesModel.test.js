@@ -1,4 +1,4 @@
-import {agentWriteMode, agentWriteModes, isAboveCeiling} from "@components/extension/ai/agentWriteModesModel"
+import {agentWriteMode, agentWriteModes, isAboveCeiling, agentChannelLabel} from "@components/extension/ai/agentWriteModesModel"
 
 describe('agentWriteModes', () => {
     it('lists the modes from the most to the least restrictive', () => {
@@ -17,4 +17,10 @@ describe('agentWriteModes', () => {
         expect(agentWriteMode('CONFIRM').label).toBe('Confirm')
         expect(agentWriteMode('CONFIRM').description).toContain('Agent actions')
     })
+})
+
+test("the names of the channels", () => {
+    expect(agentChannelLabel("MCP")).toBe("MCP server")
+    expect(agentChannelLabel("CHAT")).toBe("AI chat")
+    expect(agentChannelLabel("OTHER")).toBe("OTHER")
 })

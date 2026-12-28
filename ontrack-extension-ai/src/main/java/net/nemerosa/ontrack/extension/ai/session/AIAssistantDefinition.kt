@@ -1,6 +1,8 @@
 package net.nemerosa.ontrack.extension.ai.session
 
+import net.nemerosa.ontrack.extension.ai.agent.AgentChannel
 import net.nemerosa.ontrack.extension.ai.tool.AIToolRegistry
+import net.nemerosa.ontrack.extension.ai.tool.AIWriteToolRegistry
 import net.nemerosa.ontrack.model.exceptions.InputException
 import org.springframework.stereotype.Component
 import tools.jackson.databind.JsonNode
@@ -48,6 +50,36 @@ interface AIAssistantDefinition {
      * to any other tool is answered with an error.
      */
     val tools: List<String> get() = emptyList()
+
+    /**
+     * Channel the [write tools][writeTools] of the assistant go through (ADR 0026, #2311): its write
+     * mode - the lowest of the ceiling and of the mode of the user - decides whether they are offered,
+     * and whether a write waits for the approval of the user. Null for an assistant which never
+     * writes.
+     */
+    val writeChannel: AgentChannel? get() = null
+
+    /**
+     * Names of the [write tools][net.nemerosa.ontrack.extension.ai.tool.AIWriteTool] the model may
+     * call - declared to it after the [tools], only in a turn whose effective write mode on the
+     * [writeChannel] allows writes (`confirm` or `auto`) at its start. Each one must be a registered
+     * write tool, and needs a [writeChannel]: checked at startup.
+     *
+     * A call never runs the tool directly: it goes through the
+     * [agent-action service][net.nemerosa.ontrack.extension.ai.agent.AgentActionService], as the owner
+     * of the session not narrowed to read-only, which resolves the mode again and records the action.
+     * In `confirm`, the turn ends on a [PENDING_ACTION][AIAssistantSessionStepKind.PENDING_ACTION] step,
+     * and the decision of the user starts a follow-up turn.
+     */
+    val writeTools: List<String> get() = emptyList()
+
+    /**
+     * Path of the page showing a session in the UI, if any, such as `/ai/chat/<id>`: the
+     * [agent actions][net.nemerosa.ontrack.extension.ai.agent.AgentAction] of its writes link to it.
+     *
+     * @param sessionId ID of the session
+     */
+    fun sessionPath(sessionId: String): String? = null
 
     /**
      * JSON schema the final answer of the model must follow, if any.
@@ -103,6 +135,7 @@ interface AIAssistantDefinition {
 class AIAssistantDefinitionRegistry(
     definitions: List<AIAssistantDefinition>,
     toolRegistry: AIToolRegistry,
+    writeToolRegistry: AIWriteToolRegistry,
 ) {
 
     private val index: Map<String, AIAssistantDefinition> = definitions.associateBy { it.id }.also {
@@ -114,6 +147,13 @@ class AIAssistantDefinitionRegistry(
             val unknown = definition.tools.filter { toolRegistry.findTool(it) == null }
             check(unknown.isEmpty()) {
                 "The assistant definition `${definition.id}` uses unknown tools: $unknown"
+            }
+            val unknownWrites = definition.writeTools.filter { writeToolRegistry.findTool(it) == null }
+            check(unknownWrites.isEmpty()) {
+                "The assistant definition `${definition.id}` uses unknown write tools: $unknownWrites"
+            }
+            check(definition.writeTools.isEmpty() || definition.writeChannel != null) {
+                "The assistant definition `${definition.id}` has write tools but no write channel."
             }
         }
     }

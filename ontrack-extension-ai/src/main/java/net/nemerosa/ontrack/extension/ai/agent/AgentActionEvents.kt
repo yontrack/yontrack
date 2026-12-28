@@ -31,7 +31,7 @@ object AgentActionEvents {
         eventProject("Project of the action, when the arguments resolve to one - otherwise, no project"),
         eventValue(EVENT_ACTION, "ID of the agent action"),
         eventValue(EVENT_ACCOUNT, "Account which asked for the action - the agent, or the person - by its email"),
-        eventValue(EVENT_CHANNEL, "Channel of the action: MCP"),
+        eventValue(EVENT_CHANNEL, "Channel of the action: MCP or CHAT"),
         eventValue(EVENT_TOOL, "Name of the write tool"),
         eventValue(EVENT_SUMMARY, "What the action does, for a human"),
     )
@@ -41,7 +41,7 @@ object AgentActionEvents {
         template = $$"""
             Agent action of ${$$EVENT_ACCOUNT} through ${$$EVENT_CHANNEL} executed: ${$$EVENT_SUMMARY}.
         """.trimIndent(),
-        description = "When a write an agent asked for through a channel - the MCP server - has run and succeeded.",
+        description = "When a write an agent asked for through a channel - the MCP server or the AI chat - has run and succeeded.",
         context = eventContext(*COMMON_CONTEXT),
     )
 
@@ -50,7 +50,7 @@ object AgentActionEvents {
         template = $$"""
             Agent action of ${$$EVENT_ACCOUNT} through ${$$EVENT_CHANNEL} failed: ${$$EVENT_SUMMARY}. ${$$EVENT_ERROR}
         """.trimIndent(),
-        description = "When a write an agent asked for through a channel - the MCP server - has run and failed: " +
+        description = "When a write an agent asked for through a channel - the MCP server or the AI chat - has run and failed: " +
                 "refused by the permissions or the agent policy, invalid, or not answering in time.",
         context = eventContext(
             *COMMON_CONTEXT,

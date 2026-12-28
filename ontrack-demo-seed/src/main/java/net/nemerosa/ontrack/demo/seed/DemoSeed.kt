@@ -508,6 +508,13 @@ class DemoSeed(
         // `ontrack.config.extension.ai.agent-actions.expiry`.
         dataset.agentWrites?.let { agentWrites(it, tokens) }
 
+        // The write mode of the AI chat of the account the seed runs as, within its ceiling (#2311):
+        // whatever the MCP server, the chat being enabled by the deployment
+        dataset.chatWriteMode?.let { mode ->
+            log("Setting the write mode of the AI chat, and its ceiling, to $mode")
+            target.setChatWriteMode(mode)
+        }
+
         dataset.dashboards.forEach { dashboard ->
             dashboard.widgetDefinitions.forEach { log("Saving widget definition ${it.name}") }
             log("Saving dashboard ${dashboard.name}")

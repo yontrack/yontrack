@@ -181,6 +181,25 @@ class InMemoryDemoTarget(
     }
 
     /**
+     * Ceiling of the write modes of the AI chat channel, `READ_ONLY` until the seed sets it (#2311)
+     */
+    var chatWriteCeiling: String = "READ_ONLY"
+        private set
+
+    /**
+     * Write mode of the AI chat of the account the seed runs as (#2311)
+     */
+    var chatWriteMode: String = "READ_ONLY"
+        private set
+
+    override fun setChatWriteMode(mode: String) {
+        require(mode in WRITE_MODES) { "Unknown write mode $mode" }
+        journal += "chat write mode $mode"
+        chatWriteCeiling = mode
+        chatWriteMode = mode
+    }
+
+    /**
      * An agent action, as the MCP server records it (#2305)
      */
     data class InMemoryAgentAction(
@@ -412,6 +431,7 @@ class InMemoryDemoTarget(
         }
         httpConfigurations.forEach { (name, url) -> add("http configuration $name $url") }
         add("agent write ceiling $agentWriteCeiling")
+        add("chat write ceiling $chatWriteCeiling, mode $chatWriteMode")
         agents.forEach { agent -> add("agent write mode ${agent.identifier} ${agent.writeMode}") }
         agentActions.forEach { action ->
             add("agent action ${action.agent} ${action.tool} ${action.arguments} ${action.status} session ${action.session}")

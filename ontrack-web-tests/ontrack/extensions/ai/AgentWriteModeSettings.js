@@ -10,30 +10,30 @@ export class AgentWriteModeSettings extends AbstractSettings {
         super(ontrack)
     }
 
-    async saveSettings({mcp = 'READ_ONLY'} = {}) {
+    async saveSettings({mcp = 'READ_ONLY', chat = 'READ_ONLY'} = {}) {
         return this.doSaveSettings({
             id: 'agent-write-modes',
-            values: {mcp},
+            values: {mcp, chat},
         })
     }
 
     /**
-     * Sets the write mode of the current user on the MCP channel
+     * Sets the write mode of the current user on a channel, the MCP one by default
      */
-    async setMode(mode) {
+    async setMode(mode, channel = 'MCP') {
         return graphQLCallMutation(
             this.ontrack.connection,
             'setAgentWriteMode',
             gql`
-                mutation SetAgentWriteMode($mode: AgentWriteMode!) {
-                    setAgentWriteMode(input: {channel: MCP, mode: $mode}) {
+                mutation SetAgentWriteMode($mode: AgentWriteMode!, $channel: AgentChannel!) {
+                    setAgentWriteMode(input: {channel: $channel, mode: $mode}) {
                         errors {
                             message
                         }
                     }
                 }
             `,
-            {mode}
+            {mode, channel}
         )
     }
 }

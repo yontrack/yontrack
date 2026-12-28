@@ -7,10 +7,33 @@ import tools.jackson.databind.JsonNode
  * What a channel knows of a call, beyond the security context.
  *
  * @property clientName Name of the client, when known
+ * @property agentSession Session the call belongs to, when the channel knows it - the conversation of
+ * the chat (#2311). When null, the agent session of the actor, if any.
+ * @property agentSessionLink Link to that session, if any
  */
 data class AgentActionContext(
     val clientName: String? = null,
+    val agentSession: String? = null,
+    val agentSessionLink: String? = null,
 )
+
+/**
+ * Told of every decision of a person on a pending [agent action][AgentAction] (#2311): its approval,
+ * once the action ran, and its rejection - not its expiry, which no one decided. The chat starts a
+ * follow-up turn of the conversation which asked for it.
+ *
+ * Called after the decision is committed, as the person who decided: a listener failing is logged,
+ * and changes nothing of the decision.
+ */
+interface AgentActionDecisionListener {
+
+    /**
+     * An action was decided
+     *
+     * @param record The action, once run when approved: `EXECUTED`, `FAILED` or `REJECTED`
+     */
+    fun onDecided(record: AgentActionRecord)
+}
 
 /**
  * Outcome of a write asked for through [AgentActionService.run].

@@ -602,5 +602,39 @@
         "outputTokens": 50
       }
     }
+  ],
+  "chat-write": [
+    {
+      "text": "Creating it.",
+      "toolCalls": [
+        {
+          "id": "cw-1",
+          "name": "create_build",
+          "arguments": {
+            "project": "{{input}}",
+            "branch": "main",
+            "name": "1.0"
+          }
+        }
+      ],
+      "usage": {
+        "inputTokens": 1000,
+        "outputTokens": 60
+      }
+    },
+    {
+      "text": "I have taken the outcome of the change into account.",
+      "usage": {
+        "inputTokens": 1000,
+        "outputTokens": 30
+      }
+    },
+    {
+      "text": "Third answer.",
+      "usage": {
+        "inputTokens": 1000,
+        "outputTokens": 30
+      }
+    }
   ]
 }

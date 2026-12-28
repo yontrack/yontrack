@@ -1,4 +1,8 @@
 import {
+    actionArguments,
+    chatModeLabel,
+    hasPendingAction,
+    isExpired,
     CHAT_PAGE,
     chartValues,
     chartWidgetContent,
@@ -210,5 +214,72 @@ describe("charts", () => {
             variables: item.definition.variables,
             view,
         })
+    })
+})
+
+describe("chatItems - changes (#2311)", () => {
+
+    const pendingAction = {id: "a1", status: "PENDING", tool: "create_build", summary: "Create the build 1.0", expiresAt: "2099-01-01T00:00:00", arguments: {project: "p", branch: "main", name: "1.0"}}
+    const executed = {...pendingAction, status: "EXECUTED"}
+
+    const pendingSteps = [
+        {number: 1, turn: 1, kind: "USER_MESSAGE", text: "Create the build"},
+        {number: 2, turn: 1, kind: "MODEL_REPLY", text: "Creating it.", toolCalls: [{id: "c1", name: "create_build"}]},
+        {number: 3, turn: 1, kind: "TOOL_RESULTS", toolResults: [{toolCallId: "c1", name: "create_build", content: JSON.stringify({status: "pending", id: "a1"})}]},
+        {number: 4, turn: 1, kind: "PENDING_ACTION", actionId: "a1", agentAction: pendingAction},
+    ]
+
+    test("a pending change is a card, its tool waiting for the approval", () => {
+        const items = chatItems(pendingSteps)
+        expect(items.map(it => it.kind)).toEqual(["user", "assistant", "tools", "action"])
+        expect(items[2].calls[0].status).toBe("pending")
+        expect(items[3]).toEqual({key: "4", kind: "action", actionId: "a1", action: pendingAction})
+        expect(hasPendingAction(items, Date.parse("2026-01-01T00:00:00Z"))).toBe(true)
+    })
+
+    test("once decided, the outcome replaces the card", () => {
+        const steps = [
+            ...pendingSteps.map(step => step.kind === "PENDING_ACTION" ? {...step, agentAction: executed} : step),
+            {number: 5, turn: 2, kind: "ACTION_OUTCOME", actionId: "a1", agentAction: executed, text: "[Yontrack] ..."},
+            {number: 6, turn: 2, kind: "MODEL_REPLY", text: "Done."},
+        ]
+        const items = chatItems(steps)
+        expect(items.map(it => it.kind)).toEqual(["user", "assistant", "tools", "outcome", "assistant"])
+        expect(items[3]).toEqual({key: "5", kind: "outcome", actionId: "a1", action: executed, auto: false})
+        expect(hasPendingAction(items)).toBe(false)
+    })
+
+    test("a change made at once is an outcome after its tools", () => {
+        const steps = [
+            {number: 1, turn: 1, kind: "USER_MESSAGE", text: "Create the build"},
+            {number: 2, turn: 1, kind: "MODEL_REPLY", toolCalls: [{id: "c1", name: "create_build"}]},
+            {number: 3, turn: 1, kind: "TOOL_RESULTS", actionId: "a1", agentAction: executed, toolResults: [{toolCallId: "c1", name: "create_build", content: "{}"}]},
+            {number: 4, turn: 1, kind: "MODEL_REPLY", text: "Created."},
+        ]
+        const items = chatItems(steps)
+        expect(items.map(it => it.kind)).toEqual(["user", "tools", "outcome", "assistant"])
+        expect(items[2].auto).toBe(true)
+    })
+
+    test("an expired change is not pending", () => {
+        const items = chatItems(pendingSteps)
+        expect(hasPendingAction(items, Date.parse("2100-01-01T00:00:00Z"))).toBe(false)
+        expect(isExpired(pendingAction, Date.parse("2100-01-01T00:00:00Z"))).toBe(true)
+        expect(isExpired(pendingAction, Date.parse("2026-01-01T00:00:00Z"))).toBe(false)
+    })
+
+    test("the arguments of a change, for a human", () => {
+        expect(actionArguments({arguments: {project: "p", links: [{project: "q"}]}})).toEqual([
+            {name: "project", value: "p"},
+            {name: "links", value: '[{"project":"q"}]'},
+        ])
+        expect(actionArguments(null)).toEqual([])
+    })
+
+    test("the label of the mode of the chat", () => {
+        expect(chatModeLabel("READ_ONLY")).toBe("Read-only")
+        expect(chatModeLabel("CONFIRM")).toBe("Confirm changes")
+        expect(chatModeLabel("AUTO")).toBe("Auto changes")
+        expect(chatModeLabel(undefined)).toBe("Read-only")
     })
 })

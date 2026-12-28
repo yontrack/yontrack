@@ -1,6 +1,7 @@
 package net.nemerosa.ontrack.extension.ai.graphql
 
 import net.nemerosa.ontrack.common.UserException
+import net.nemerosa.ontrack.extension.ai.agent.AgentActionService
 import net.nemerosa.ontrack.extension.ai.session.AIAssistantDailyBudget
 import net.nemerosa.ontrack.extension.ai.session.AIAssistantSession
 import net.nemerosa.ontrack.extension.ai.session.AIAssistantSessionContext
@@ -23,6 +24,7 @@ import java.time.format.DateTimeFormatter
 @Controller
 class AIAssistantSessionController(
     private val aiAssistantSessionService: AIAssistantSessionService,
+    private val agentActionService: AgentActionService,
 ) {
 
     @QueryMapping
@@ -65,6 +67,14 @@ class AIAssistantSessionController(
 
     @SchemaMapping
     fun lastActivity(session: AIAssistantSession): String = session.lastActivity.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+
+    /**
+     * The action of a change of the session (#2311): the owner of a session is the one who asked for
+     * its actions.
+     */
+    @SchemaMapping
+    fun agentAction(step: AIAssistantSessionStep): GQLAgentAction? =
+        step.actionId?.let { agentActionService.findRequestedAction(it) }?.let(GQLAgentAction::of)
 
     @SchemaMapping
     fun timestamp(step: AIAssistantSessionStep): String = step.timestamp.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)

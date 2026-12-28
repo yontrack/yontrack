@@ -87,6 +87,10 @@ enum class AIAssistantSessionState {
  * @property outputTokens Output tokens of the call to the model, for a model reply
  * @property cap Cap which ended the turn, for a cap reached
  * @property context Context the message of the user was sent with, if any
+ * @property actionId [Agent action][net.nemerosa.ontrack.extension.ai.agent.AgentAction] of a write
+ * (#2311): of a [pending action][AIAssistantSessionStepKind.PENDING_ACTION], of an
+ * [action outcome][AIAssistantSessionStepKind.ACTION_OUTCOME], and of the tool results of a write run
+ * at once (`auto`), or refused once recorded
  */
 data class AIAssistantSessionStep(
     val number: Int,
@@ -100,6 +104,7 @@ data class AIAssistantSessionStep(
     val outputTokens: Long = 0,
     val cap: AIAssistantCap? = null,
     val context: AIAssistantSessionContext? = null,
+    val actionId: String? = null,
 )
 
 /**
@@ -120,6 +125,20 @@ enum class AIAssistantSessionStepKind {
 
     /** A cap was reached: the turn is over, the text says which cap, in words for the user */
     CAP_REACHED,
+
+    /**
+     * A write waits for the approval of the user (`confirm` mode, #2311): the turn is over. Its
+     * [action][AIAssistantSessionStep.actionId] is approved or declined on its card, or on the page of
+     * the agent actions - or expires.
+     */
+    PENDING_ACTION,
+
+    /**
+     * The outcome of a pending write the user decided - executed, failed or declined (#2311): the
+     * first step of the follow-up turn it starts, its text telling the model what became of the
+     * [action][AIAssistantSessionStep.actionId].
+     */
+    ACTION_OUTCOME,
 }
 
 /**
@@ -130,9 +149,10 @@ data class AIAssistantSessionStepData(
     val toolResults: List<AIToolResult> = emptyList(),
     val cap: AIAssistantCap? = null,
     val context: AIAssistantSessionContext? = null,
+    val actionId: String? = null,
 ) {
     @JsonIgnore
-    fun isEmpty() = toolCalls.isEmpty() && toolResults.isEmpty() && cap == null && context == null
+    fun isEmpty() = toolCalls.isEmpty() && toolResults.isEmpty() && cap == null && context == null && actionId == null
 }
 
 /**

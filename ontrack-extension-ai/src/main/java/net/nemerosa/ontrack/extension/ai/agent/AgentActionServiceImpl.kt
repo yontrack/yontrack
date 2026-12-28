@@ -16,6 +16,8 @@ import net.nemerosa.ontrack.model.structure.ID
 import net.nemerosa.ontrack.model.structure.Project
 import net.nemerosa.ontrack.model.structure.StructureService
 import net.nemerosa.ontrack.model.support.OntrackConfigProperties
+import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.ObjectProvider
 import org.springframework.stereotype.Service
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.node.JsonNodeFactory
@@ -44,7 +46,10 @@ class AgentActionServiceImpl(
     private val accountService: AccountService,
     private val authenticationStorageService: AuthenticationStorageService,
     private val ontrackConfigProperties: OntrackConfigProperties,
+    private val decisionListeners: ObjectProvider<AgentActionDecisionListener>,
 ) : AgentActionService {
+
+    private val logger = LoggerFactory.getLogger(AgentActionServiceImpl::class.java)
 
     override fun run(
         channel: AgentChannel,
@@ -68,7 +73,7 @@ class AgentActionServiceImpl(
         // Recording
         val project = writeTool.project(arguments)?.let { structureService.findProjectByNameIfAuthorized(it) }
         val actor = securityService.currentActor
-        val agentSession = actor?.agentSession
+        val actorSession = actor?.agentSession
         val now = Time.now()
         val confirm = mode == AgentWriteMode.CONFIRM
         val action = AgentAction(
@@ -81,8 +86,10 @@ class AgentActionServiceImpl(
             hash = hash(tool, arguments),
             summary = writeTool.summarize(arguments).take(MAX_SUMMARY),
             clientName = context.clientName?.take(MAX_CLIENT_NAME),
-            agentSession = agentSession?.id,
-            agentSessionLink = agentSession?.link,
+            // The session the channel knows of, else the one the agent gave
+            agentSession = (context.agentSession ?: actorSession?.id)?.take(MAX_AGENT_SESSION),
+            agentSessionLink = (if (context.agentSession != null) context.agentSessionLink else actorSession?.link)
+                ?.take(MAX_AGENT_SESSION_LINK),
             projectId = project?.id(),
             // Confirm: waiting for its owner. Auto: approved by the mode itself, no one deciding
             status = if (confirm) AgentActionStatus.PENDING else AgentActionStatus.APPROVED,
@@ -135,7 +142,7 @@ class AgentActionServiceImpl(
         } else {
             asRequester(action, requester) { execute(approved, requester.email, project) }
         }
-        return repository.findRecordById(id) ?: throw AgentActionNotFoundException(id)
+        return decided(id)
     }
 
     override fun reject(id: String): AgentActionRecord {
@@ -153,7 +160,22 @@ class AgentActionServiceImpl(
                 decider.email,
             )
         )
-        return repository.findRecordById(id) ?: throw AgentActionNotFoundException(id)
+        return decided(id)
+    }
+
+    /**
+     * The action once decided, the [listeners][AgentActionDecisionListener] told of it
+     */
+    private fun decided(id: String): AgentActionRecord {
+        val record = repository.findRecordById(id) ?: throw AgentActionNotFoundException(id)
+        decisionListeners.orderedStream().forEach { listener ->
+            try {
+                listener.onDecided(record)
+            } catch (any: Exception) {
+                logger.error("The listener ${listener::class.java.name} failed on the decision of the agent action $id", any)
+            }
+        }
+        return record
     }
 
     override fun expire(): Int = expire(Time.now())
@@ -336,6 +358,8 @@ class AgentActionServiceImpl(
 
         private const val MAX_SUMMARY = 500
         private const val MAX_CLIENT_NAME = 200
+        private const val MAX_AGENT_SESSION = 255
+        private const val MAX_AGENT_SESSION_LINK = 1000
         private const val HISTORY_DAYS = 7L
         private const val MAX_AUDIT_SIZE = 200
 
