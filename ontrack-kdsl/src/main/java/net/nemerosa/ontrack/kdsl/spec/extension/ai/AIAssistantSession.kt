@@ -55,6 +55,7 @@ class AIAssistantSession(
     val inputTokens: Int,
     val outputTokens: Int,
     val totalTokens: Int,
+    val title: String?,
     val context: AIAssistantSessionContext?,
     val steps: List<AIAssistantSessionStep>,
 ) : Connected(connector) {
@@ -63,15 +64,20 @@ class AIAssistantSession(
      * Sends a message: a new turn, processed in the background. Returns at once, with the session
      * running: [waitForIdle] waits for the end of the turn.
      */
-    fun send(text: String): AIAssistantSession = AIAssistantMgt(connector).sendMessage(id, text)
+    fun send(text: String, context: AIAssistantSessionContext? = null): AIAssistantSession =
+        AIAssistantMgt(connector).sendMessage(id, text, context)
 
     /**
      * Sends a message, and waits for the end of its turn.
      *
      * @return The session once its turn is over, with its steps
      */
-    fun sendAndWait(text: String, timeout: Duration = DEFAULT_TIMEOUT): AIAssistantSession {
-        send(text)
+    fun sendAndWait(
+        text: String,
+        timeout: Duration = DEFAULT_TIMEOUT,
+        context: AIAssistantSessionContext? = null,
+    ): AIAssistantSession {
+        send(text, context)
         return waitForIdle(timeout)
     }
 
@@ -125,6 +131,7 @@ class AIAssistantSession(
  *
  * @property text Message of the user, text of the model reply, message of an error or of a cap
  * @property cap For a cap reached, which one
+ * @property context For a message of the user, what it was sent about
  */
 data class AIAssistantSessionStep(
     val number: Int,
@@ -137,6 +144,7 @@ data class AIAssistantSessionStep(
     val inputTokens: Int,
     val outputTokens: Int,
     val cap: AIAssistantCap?,
+    val context: AIAssistantSessionContext? = null,
 )
 
 /**
@@ -168,6 +176,7 @@ internal fun AIAssistantSessionFragment.toSession(connector: Connector) = AIAssi
     inputTokens = inputTokens,
     outputTokens = outputTokens,
     totalTokens = totalTokens,
+    title = title,
     context = context?.let { AIAssistantSessionContext(type = it.type, id = it.id) },
     steps = steps.map { step ->
         AIAssistantSessionStep(
@@ -183,6 +192,7 @@ internal fun AIAssistantSessionFragment.toSession(connector: Connector) = AIAssi
             inputTokens = step.inputTokens,
             outputTokens = step.outputTokens,
             cap = step.cap,
+            context = step.context?.let { AIAssistantSessionContext(type = it.type, id = it.id) },
         )
     },
 )

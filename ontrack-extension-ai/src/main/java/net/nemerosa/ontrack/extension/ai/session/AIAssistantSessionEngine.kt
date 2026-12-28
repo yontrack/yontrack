@@ -179,7 +179,7 @@ class AIAssistantSessionEngine(
                     return
                 }
                 val conversation = AIConversation(
-                    systemPrompt = systemPrompt(definition, session),
+                    systemPrompt = systemPrompt(definition, turnContext(session, turnSteps)),
                     messages = AIAssistantSessionMessages.toMessages(steps),
                     tools = toolRegistry.getDeclarations(definition.tools),
                     outputSchema = definition.outputSchema,
@@ -241,11 +241,18 @@ class AIAssistantSessionEngine(
     private fun metricsSource(session: AIAssistantSession) = AIAssistantMetricsSource.of(session, config.provider)
 
     /**
-     * Preamble of the engine, system prompt of the assistant, then what it says about the context
-     * of the session ([AIAssistantGuardrails]).
+     * Context of a turn: the one its message was sent with, else the one of the session (#2309).
      */
-    private fun systemPrompt(definition: AIAssistantDefinition, session: AIAssistantSession): String =
-        AIAssistantGuardrails.systemPrompt(definition, session.context?.let { definition.contextPrompt(it) })
+    private fun turnContext(session: AIAssistantSession, turnSteps: List<AIAssistantSessionStep>): AIAssistantSessionContext? =
+        turnSteps.firstOrNull { it.kind == AIAssistantSessionStepKind.USER_MESSAGE }?.context
+            ?: session.context
+
+    /**
+     * Preamble of the engine, system prompt of the assistant, then what it says about the context
+     * of the turn ([AIAssistantGuardrails]).
+     */
+    private fun systemPrompt(definition: AIAssistantDefinition, context: AIAssistantSessionContext?): String =
+        AIAssistantGuardrails.systemPrompt(definition, context?.let { definition.contextPrompt(it) })
 
     /**
      * The messages of our own exceptions, and of the provider ones, are meant to be shown. Any

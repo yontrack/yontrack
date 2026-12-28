@@ -1,0 +1,42 @@
+{
+  "default": [
+    {
+      "text": "Let me look at the branch.",
+      "toolCalls": [
+        {
+          "id": "demo-1",
+          "name": "list_branches",
+          "arguments": {
+            "project": "petclinic",
+            "name": "main"
+          }
+        }
+      ],
+      "usage": {
+        "inputTokens": 1800,
+        "outputTokens": 60
+      }
+    },
+    {
+      "text": "Here is where the latest build of **petclinic / main** stands against the validations **GOLD** requires:\n\n| Validation | Status |\n|---|---|\n| unit-tests | Passed |\n| integration-tests | Passed |\n| security-scan | Failed |\n\nIt is **not ready** for GOLD yet: `security-scan` failed. Open the [home page](/) to see the project.\n\n_This demo answers from a script: the questions you type are not read._",
+      "usage": {
+        "inputTokens": 2600,
+        "outputTokens": 180
+      }
+    },
+    {
+      "text": "I can only help with Yontrack: its projects, branches, builds, promotions and validations. Ask me about those.",
+      "usage": {
+        "inputTokens": 2700,
+        "outputTokens": 30
+      }
+    },
+    {
+      "text": "That is the end of the scripted demo conversation: start a new conversation to replay it.",
+      "usage": {
+        "inputTokens": 2800,
+        "outputTokens": 25
+      }
+    }
+  ]
+}

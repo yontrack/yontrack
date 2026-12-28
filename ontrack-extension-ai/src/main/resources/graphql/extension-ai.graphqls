@@ -95,6 +95,8 @@ type AIAssistantSessionStep {
     outputTokens: Int!
     """Cap which ended the turn, for a cap reached"""
     cap: AIAssistantCap
+    """What the message of the user was sent about, if anything - the page the user was on, say"""
+    context: AIAssistantSessionContext
 }
 
 """Conversation between a user and an AI assistant, made of turns. Visible to its owner only."""
@@ -120,6 +122,8 @@ type AIAssistantSession {
     turns: Int!
     """What the session is about, if anything"""
     context: AIAssistantSessionContext
+    """Title of the session: its first message, cut. Null before the first message."""
+    title: String
     """Steps of the session, by turn, then by number"""
     steps(
         """Only the steps whose number is greater than this one, for polling"""
@@ -142,6 +146,8 @@ extend type Query {
     aiAssistantSessions(
         """Only the sessions about this"""
         context: AIAssistantSessionContextInput
+        """Only the sessions of this assistant"""
+        assistant: String
     ): [AIAssistantSession!]!
     """Daily token budget of the current user: what was used today and what remains. Refused when the assistant is not available to the current user."""
     aiAssistantDailyBudget: AIAssistantDailyBudget!
@@ -173,6 +179,8 @@ input SendAIAssistantMessageInput {
     sessionId: String!
     """Message of the user"""
     text: String!
+    """What the message is about - the page the user is on, say - for the assistants taking one: for the turn of the message, it replaces the context of the session"""
+    context: AIAssistantSessionContextInput
 }
 
 input DeleteAIAssistantSessionInput {

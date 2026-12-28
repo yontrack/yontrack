@@ -30,8 +30,11 @@ class AIAssistantSessionController(
         aiAssistantSessionService.findSession(id)
 
     @QueryMapping
-    fun aiAssistantSessions(@Argument context: AIAssistantSessionContextInput?): List<AIAssistantSession> =
-        aiAssistantSessionService.findSessions(context?.toContext())
+    fun aiAssistantSessions(
+        @Argument context: AIAssistantSessionContextInput?,
+        @Argument assistant: String?,
+    ): List<AIAssistantSession> =
+        aiAssistantSessionService.findSessions(context?.toContext(), assistant)
 
     @QueryMapping
     fun aiAssistantExpiredSession(@Argument context: AIAssistantSessionContextInput): Boolean =
@@ -50,6 +53,12 @@ class AIAssistantSessionController(
 
     @SchemaMapping
     fun turns(session: AIAssistantSession): Int = session.lastTurn
+
+    /**
+     * One query per session: the sessions of a user are few, their retention deleting the idle ones.
+     */
+    @SchemaMapping
+    fun title(session: AIAssistantSession): String? = aiAssistantSessionService.getTitle(session.id)
 
     @SchemaMapping
     fun created(session: AIAssistantSession): String = session.created.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
@@ -73,7 +82,7 @@ class AIAssistantSessionController(
     @MutationMapping
     fun sendAIAssistantMessage(@Argument input: SendAIAssistantMessageInput): AIAssistantSessionPayload =
         payload {
-            aiAssistantSessionService.sendMessage(input.sessionId, input.text)
+            aiAssistantSessionService.sendMessage(input.sessionId, input.text, input.context?.toContext())
         }
 
     @MutationMapping
@@ -109,6 +118,7 @@ data class StartAIAssistantSessionInput(
 data class SendAIAssistantMessageInput(
     val sessionId: String,
     val text: String,
+    val context: AIAssistantSessionContextInput? = null,
 )
 
 data class DeleteAIAssistantSessionInput(

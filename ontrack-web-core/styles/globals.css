@@ -1042,6 +1042,11 @@ button.ot-validation-stamp-filter-edition {
     text-overflow: ellipsis;
 }
 
+/* "Ask AI" (#2309): styled as the search button, but never wider than its content */
+.ot-navbar-actions .ot-navbar-ask-ai {
+    flex: 0 0 auto;
+}
+
 /* The count of the pending agent actions (#2305): never shrinks, a 32px target around its icon */
 .ot-navbar-agent-actions {
     flex-shrink: 0;
@@ -1181,4 +1186,57 @@ button.ot-validation-stamp-filter-edition {
 /* The agent action an agent linked its user to */
 .ot-agent-action-highlight > td {
     background: var(--ant-color-warning-bg, #fffbe6);
+}
+
+/*
+ * A reply of the AI chat (#2309), in Markdown: compact paragraphs and lists, and the tables of
+ * GitHub Markdown with borders, scrolling sideways in their own box when they are too wide.
+ */
+.ot-ai-chat-markdown > :first-child {
+    margin-top: 0;
+}
+
+.ot-ai-chat-markdown > :last-child {
+    margin-bottom: 0;
+}
+
+.ot-ai-chat-markdown p,
+.ot-ai-chat-markdown ul,
+.ot-ai-chat-markdown ol,
+.ot-ai-chat-markdown pre {
+    margin: 0.4em 0;
+}
+
+.ot-ai-chat-markdown ul,
+.ot-ai-chat-markdown ol {
+    padding-left: 1.4em;
+}
+
+.ot-ai-chat-markdown pre {
+    padding: 6px 8px;
+    border-radius: 4px;
+    overflow-x: auto;
+    background: rgba(127, 127, 127, 0.12);
+}
+
+.ot-ai-chat-markdown code {
+    font-size: 0.9em;
+}
+
+.ot-ai-chat-table {
+    overflow-x: auto;
+    margin: 0.4em 0;
+}
+
+.ot-ai-chat-table table {
+    border-collapse: collapse;
+    font-size: 0.9em;
+}
+
+.ot-ai-chat-table th,
+.ot-ai-chat-table td {
+    border: 1px solid rgba(127, 127, 127, 0.35);
+    padding: 2px 8px;
+    text-align: left;
+    vertical-align: top;
 }

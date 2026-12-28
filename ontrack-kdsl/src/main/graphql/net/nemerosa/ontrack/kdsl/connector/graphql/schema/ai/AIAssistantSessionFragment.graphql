@@ -9,6 +9,7 @@ fragment AIAssistantSessionFragment on AIAssistantSession {
     inputTokens
     outputTokens
     totalTokens
+    title
     context {
         type
         id
@@ -32,5 +33,9 @@ fragment AIAssistantSessionFragment on AIAssistantSession {
         inputTokens
         outputTokens
         cap
+        context {
+            type
+            id
+        }
     }
 }

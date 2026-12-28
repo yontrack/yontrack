@@ -1,7 +1,8 @@
 query AIAssistantSessions(
     $context: AIAssistantSessionContextInput,
+    $assistant: String,
 ) {
-    aiAssistantSessions(context: $context) {
+    aiAssistantSessions(context: $context, assistant: $assistant) {
         ...AIAssistantSessionFragment
     }
 }

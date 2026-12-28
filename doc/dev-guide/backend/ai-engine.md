@@ -283,6 +283,12 @@ class WidgetDesignerAIAssistantDefinition(
 - **`checkContext`**, optional, checks the context a session is started with, as the user starting
   it, before anything is stored: throw an `InputException` to refuse it - a session about something
   the user may not see, or with no context when one is needed.
+- **`checkMessageContext`**, optional: a message may be sent with a context of its own - the page
+  the user is on, for the chat (#2309). It is stored with the message (in the `DATA` of its
+  `USER_MESSAGE` step), and for the turn of that message `contextPrompt` is called with it instead
+  of the context of the session. By default a message takes no context: the hook refuses it
+  (`AIAssistantMessageContextException`). Override it to accept the types the definition knows, as
+  the user sending the message, before anything is stored.
 - **`oneSessionPerContext`**, false by default: when true, a user has at most one session of the
   assistant about a context, and starting one about a context they already have a session about
   returns that session as it is - it is resumed, with its model, and `checkContext` is not called.
@@ -328,6 +334,32 @@ the engine packages never import it.
 - **Publishing the draft, or deleting it** - on its own, or with the published definition it was
   opened on - deletes its session, in the same transaction (`WidgetDefinitionDraftListener`).
 
+## The chat
+
+The second assistant (`net.nemerosa.ontrack.extension.ai.chat`, #2309) answers the questions of a
+user about the data of the instance, in the drawer _Ask AI_ of the desktop UI and on `/ai/chat`.
+
+- **`ChatAIAssistantDefinition`**, `chat`: its tools are the read tools of the MCP server
+  (`MCPTools.TOOLS`) but `agent_policy`, `get_pending_action` and `get_promotion_level_image`, which
+  mean nothing in the UI, plus `graphql_search_schema` and `graphql_describe_type`. No write tool:
+  the "when allowed" of its scope is inert until #2311.
+- **A conversation is about no context** (`checkContext` refuses one) and is not one per anything:
+  it carries across pages. **Each message carries the page** - `PROJECT`, `BRANCH`, `BUILD`,
+  `PROMOTION_LEVEL` or `VALIDATION_STAMP` and its ID, the names of `ProjectEntityType`
+  (`checkMessageContext`) - which `contextPrompt` describes, read as the user: an entity the user
+  cannot see is said not to exist, never named.
+- **The list of the conversations** is `aiAssistantSessions(assistant: "chat")`, each with its
+  `title`: its first message, its blanks collapsed, cut to 80 characters
+  (`AIAssistantSessionTitle`). Deleting one is the `deleteAIAssistantSession` of every session.
+- **The UI** is `ontrack-web-core/components/extension/ai/chat/`: the drawer and its ⌘J shortcut
+  (`AIChatProvider`, mounted in `pages/_app.js` so that its conversation outlives a navigation), the
+  header button (`AskAIButton`), the conversation (`ChatConversation`, polling the steps as the
+  designer does) and the full page (`ChatPageView`). A reply is rendered by `ChatMarkdown` -
+  `react-markdown` and `remark-gfm`, `skipHtml`, the links checked by `chatModel.linkTarget`:
+  relative paths and URLs of the instance open in the app, `https:` elsewhere in a new tab, nothing
+  else is a link. `ChatMarkdown` is loaded with `next/dynamic`: `react-markdown` is ESM only, and
+  Jest does not load it.
+
 ## Testing
 
 No test calls a model: every test of the assistant runs on the `mock` provider, whose script gives
@@ -336,8 +368,9 @@ conversation. The script is either one JSON array of replies, the same for every
 JSON object of such arrays by name: a conversation replays the one its first message names with
 `[mock:<name>]`. In the text of a reply, and in any string of the arguments of its tool calls,
 `{{input}}` is replaced by that first message without its marker - the name of a project a test
-created, say. A conversation naming no script, or an unknown one, ends its turn with an `ERROR` step
-saying which scripts there are.
+created, say. A conversation naming no script replays the one named `default`, when there is one;
+without it, or naming an unknown one, it ends its turn with an `ERROR` step saying which scripts
+there are.
 
 **Integration tests** give their script inline, as one array: see `AIAssistantTurnLoopIT` and its
 test-only tools and assistant (`TestAITools.kt`). A test of a real tool calls `execute` directly, or
@@ -349,6 +382,11 @@ and Playwright test, so its script is a set of named ones, `compose/ai/mock-scri
 naming its own in its first message: the scripts never depend on the order the tests run in, and a
 new scenario is a new name. `TestStackMockScriptsTest` checks the file, which is otherwise only read
 when the stack starts. The models are `mock-small` (default) and `mock-large`.
+
+**The development stack** (`scripts/dev-stack.sh`) enables the assistant on the `mock` provider
+too, with `compose/ai/demo-chat-script.json`: its `default` script is the scripted conversation of
+the demo chat - a tool call, a readiness answer in a Markdown table, an off-topic question
+declined - whatever the user types. `TestStackMockScriptsTest` checks it as well.
 
 One cap of that stack is low, the only one a test reaches through round trips:
 `max-turns-per-session` is 5. The other caps keep their defaults, reached by the `usage` of one

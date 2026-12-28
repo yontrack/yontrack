@@ -88,6 +88,10 @@ describe('mobileEquivalent', () => {
         // recorded.
         expect(mobileEquivalent('/extension/environments/setup')).toBeNull()
         expect(describeDesktopRoute('/extension/environments/setup')).toEqual('an environment')
+        // No AI chat in the mobile UI (#2309)
+        expect(describeDesktopRoute('/ai/chat')).toEqual('the AI chat')
+        expect(describeDesktopRoute('/ai/chat/0b5c7a1e-4f1d-4c39-9a51-3e1f6f0d3a11')).toEqual('the AI chat')
+        expect(mobileEquivalent('/ai/chat')).toBeNull()
         expect(isRedirectExempt('/extension/environments/setup')).toBe(false)
 
         expect(mobileEquivalent('/extension/environments/slot/7')).toBeNull()

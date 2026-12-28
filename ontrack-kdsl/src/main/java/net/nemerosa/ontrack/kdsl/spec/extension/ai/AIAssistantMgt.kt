@@ -89,9 +89,15 @@ class AIAssistantMgt(connector: Connector) : Connected(connector) {
      * Sessions of the current user, the most recently active first.
      *
      * @param context Only the sessions about this
+     * @param assistant Only the sessions of this assistant
      */
-    fun sessions(context: AIAssistantSessionContext? = null): List<AIAssistantSession> =
-        graphqlConnector.query(AIAssistantSessionsQuery(Optional.presentIfNotNull(context?.toInput())))
+    fun sessions(context: AIAssistantSessionContext? = null, assistant: String? = null): List<AIAssistantSession> =
+        graphqlConnector.query(
+            AIAssistantSessionsQuery(
+                context = Optional.presentIfNotNull(context?.toInput()),
+                assistant = Optional.presentIfNotNull(assistant),
+            )
+        )
             ?.aiAssistantSessions
             ?.map { it.aIAssistantSessionFragment.toSession(connector) }
             ?: emptyList()
@@ -99,10 +105,16 @@ class AIAssistantMgt(connector: Connector) : Connected(connector) {
     /**
      * Sends a message to a session of the current user: a new turn, processed in the background.
      * Returns at once, with the session running.
+     *
+     * @param context What the message is about - the page the user is on, for the chat
      */
-    fun sendMessage(sessionId: String, text: String): AIAssistantSession =
+    fun sendMessage(sessionId: String, text: String, context: AIAssistantSessionContext? = null): AIAssistantSession =
         graphqlConnector.mutate(
-            SendAIAssistantMessageMutation(sessionId = sessionId, text = text)
+            SendAIAssistantMessageMutation(
+                sessionId = sessionId,
+                text = text,
+                context = Optional.presentIfNotNull(context?.toInput()),
+            )
         ) { it?.sendAIAssistantMessage?.payloadInterfaceUserErrors?.convert() }
             ?.sendAIAssistantMessage?.session?.aIAssistantSessionFragment
             ?.toSession(connector)

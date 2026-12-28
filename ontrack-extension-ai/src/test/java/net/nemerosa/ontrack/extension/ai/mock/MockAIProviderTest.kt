@@ -234,6 +234,27 @@ class MockAIProviderTest {
     }
 
     @Test
+    fun `With named scripts, a conversation without a marker replays the default script when there is one`() {
+        val scripts = """
+            {
+              "default": [{"text": "Default answer."}, {"text": "Second default answer."}],
+              "greet": [{"text": "Hello."}]
+            }
+        """.trimIndent()
+        val provider = factory.create(config(script = scripts))
+        assertEquals("Default answer.", provider.call("mock-model", conversation(AIUserMessage("Hi"))).text)
+        assertEquals(
+            "Second default answer.",
+            provider.call(
+                "mock-model",
+                conversation(AIUserMessage("Hi"), AIAssistantMessage("Default answer."), AIUserMessage("Again")),
+            ).text
+        )
+        // A marker still names its script
+        assertEquals("Hello.", provider.call("mock-model", conversation(AIUserMessage("[mock:greet] Hi"))).text)
+    }
+
+    @Test
     fun `With named scripts, a marker naming no script is an error`() {
         val provider = factory.create(config(script = namedScripts))
         val ex = assertThrows<MockAIScriptNotFoundException> {

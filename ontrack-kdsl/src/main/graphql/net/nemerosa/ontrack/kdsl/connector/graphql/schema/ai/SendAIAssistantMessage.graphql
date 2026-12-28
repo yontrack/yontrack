@@ -1,10 +1,12 @@
 mutation SendAIAssistantMessage(
     $sessionId: String!,
     $text: String!,
+    $context: AIAssistantSessionContextInput,
 ) {
     sendAIAssistantMessage(input: {
         sessionId: $sessionId,
         text: $text,
+        context: $context,
     }) {
         ...PayloadInterfaceUserErrors
         session {

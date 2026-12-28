@@ -80,6 +80,20 @@ interface AIAssistantDefinition {
      * @throws net.nemerosa.ontrack.model.exceptions.InputException When the session cannot be about it
      */
     fun checkContext(context: AIAssistantSessionContext?) {}
+
+    /**
+     * Hook checking the context a message is sent with, as the user sending it, before anything is
+     * stored - for example, the page the user is on (#2309). The context of a message replaces the
+     * context of the session for the turn of the message only: [contextPrompt] is called with it.
+     *
+     * By default, a message takes no context.
+     *
+     * @param context Context the message is sent with
+     * @throws net.nemerosa.ontrack.model.exceptions.InputException When the message cannot be about it
+     */
+    fun checkMessageContext(context: AIAssistantSessionContext) {
+        throw AIAssistantMessageContextException(id)
+    }
 }
 
 /**
@@ -118,4 +132,11 @@ class AIAssistantDefinitionRegistry(
  */
 class AIAssistantNotFoundException(id: String) : InputException(
     "No AI assistant has the ID `$id`."
+)
+
+/**
+ * The assistant takes no context with a message.
+ */
+class AIAssistantMessageContextException(id: String) : InputException(
+    "A message to the AI assistant `$id` takes no context."
 )

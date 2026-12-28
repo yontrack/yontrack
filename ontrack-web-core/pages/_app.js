@@ -29,6 +29,7 @@ import LoadingAggregator from "@components/providers/LoadingAggregator";
 import ThemeProvider from "@components/providers/ThemeProvider";
 import ThemePreferenceSync from "@components/theme/ThemePreferenceSync";
 import NextApp from "next/app";
+import {AIChatProvider} from "@components/extension/ai/chat/AIChatProvider";
 
 export default function App({Component, pageProps}) {
 
@@ -53,7 +54,14 @@ export default function App({Component, pageProps}) {
                                         <EventsContextProvider>
                                             <LoadingAggregator>
                                                 <ThemePreferenceSync/>
-                                                <Component {...pageProps} />
+                                                {/*
+                                                  The AI chat (#2309) above the pages, so that the
+                                                  conversation of its drawer carries across them.
+                                                  The mobile UI is not under `pages/`.
+                                                */}
+                                                <AIChatProvider>
+                                                    <Component {...pageProps} />
+                                                </AIChatProvider>
                                             </LoadingAggregator>
                                         </EventsContextProvider>
                                     </RefDataContextProvider>

@@ -293,6 +293,8 @@ const DESCRIPTIONS = [
     [/^\/extension\/agents\/actions$/, 'the latest agent actions'],
     // No audit of the agent actions in the mobile UI: an audit tool, desktop-only (#2305)
     [/^\/extension\/ai\/agent-actions-audit$/, 'the audit of the agent actions'],
+    // No AI chat in the mobile UI in this slice (#2309): a mobile chat is a decision of its own
+    [/^\/ai\/chat(\/|$)/, 'the AI chat'],
     [/^\/extension\//, 'an extension page'],
     [/^\/core\/admin\//, 'an administration page'],
     [/^\/core\/config\//, 'a configuration page'],

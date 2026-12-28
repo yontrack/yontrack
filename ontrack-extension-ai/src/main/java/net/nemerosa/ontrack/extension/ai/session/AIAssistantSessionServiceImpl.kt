@@ -68,7 +68,7 @@ class AIAssistantSessionServiceImpl(
         return session
     }
 
-    override fun sendMessage(sessionId: String, text: String): AIAssistantSession {
+    override fun sendMessage(sessionId: String, text: String, context: AIAssistantSessionContext?): AIAssistantSession {
         aiService.checkUse()
         val accountId = currentAccountId()
         if (text.isBlank()) {
@@ -78,8 +78,12 @@ class AIAssistantSessionServiceImpl(
         if (text.length > config.maxMessageLength) {
             throw AIAssistantSessionInputException("A message is limited to ${config.maxMessageLength} characters.")
         }
-        repository.findSession(accountId, sessionId) ?: throw AIAssistantSessionNotFoundException(sessionId)
-        val session = repository.addUserMessage(sessionId, text, Time.now())
+        val existing = repository.findSession(accountId, sessionId) ?: throw AIAssistantSessionNotFoundException(sessionId)
+        if (context != null) {
+            validateContext(context)
+            definitionRegistry.getDefinition(existing.assistant).checkMessageContext(context)
+        }
+        val session = repository.addUserMessage(sessionId, text, Time.now(), context)
             ?: throw AIAssistantSessionNotFoundException(sessionId)
         // Processed as the current user, once the message is committed
         queuePostCommitDispatcher.dispatchAfterCommit(
@@ -103,9 +107,15 @@ class AIAssistantSessionServiceImpl(
     }
 
     @Transactional(readOnly = true)
-    override fun findSessions(context: AIAssistantSessionContext?): List<AIAssistantSession> {
+    override fun findSessions(context: AIAssistantSessionContext?, assistant: String?): List<AIAssistantSession> {
         aiService.checkUse()
-        return repository.findSessions(currentAccountId(), context)
+        return repository.findSessions(currentAccountId(), context, assistant)
+    }
+
+    @Transactional(readOnly = true)
+    override fun getTitle(sessionId: String): String? {
+        aiService.checkUse()
+        return AIAssistantSessionTitle.of(repository.findFirstMessage(currentAccountId(), sessionId))
     }
 
     override fun deleteSession(sessionId: String) {

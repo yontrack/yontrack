@@ -713,7 +713,20 @@ queries return what the views read. That is checked by seeding the dev stack and
 dashboard — `/?dashboard=1c1f9c3e-8bfa-4a1f-8a0b-4e2f0b0d1a02` — and the library,
 `/core/dashboards/widget-library`.
 
-The assistant has nothing seeded: it stays disabled on the public demo.
+### The AI chat
+
+The chat (#2309) has nothing for the seed to write: a conversation belongs to the user who has it,
+and the assistant is enabled by the deployment, not through the API. What the demo shows of it is
+the configuration of the instance:
+
+- **On the development stack** - where the demo is seeded locally - `scripts/dev-stack.sh` enables
+  the assistant on the `mock` provider, with `compose/ai/demo-chat-script.json`. Whatever is typed in
+  _Ask AI_, a conversation replays its `default` script: a tool call reading `petclinic / main`, a
+  readiness answer as a Markdown table, then an off-topic question declined. Nothing leaves the
+  machine.
+- **On the public demo** the assistant stays disabled until its Helm values enable it - the
+  `ONTRACK_CONFIG_EXTENSION_AI_*` variables of the development stack, the script mounted in the
+  pod. The seed checks nothing of it: the chat being absent leaves the rest of the demo intact.
 
 ### The account group
 

@@ -86,6 +86,7 @@ enum class AIAssistantSessionState {
  * @property inputTokens Input tokens of the call to the model, for a model reply
  * @property outputTokens Output tokens of the call to the model, for a model reply
  * @property cap Cap which ended the turn, for a cap reached
+ * @property context Context the message of the user was sent with, if any
  */
 data class AIAssistantSessionStep(
     val number: Int,
@@ -98,6 +99,7 @@ data class AIAssistantSessionStep(
     val inputTokens: Long = 0,
     val outputTokens: Long = 0,
     val cap: AIAssistantCap? = null,
+    val context: AIAssistantSessionContext? = null,
 )
 
 /**
@@ -127,9 +129,10 @@ data class AIAssistantSessionStepData(
     val toolCalls: List<AIToolCall> = emptyList(),
     val toolResults: List<AIToolResult> = emptyList(),
     val cap: AIAssistantCap? = null,
+    val context: AIAssistantSessionContext? = null,
 ) {
     @JsonIgnore
-    fun isEmpty() = toolCalls.isEmpty() && toolResults.isEmpty() && cap == null
+    fun isEmpty() = toolCalls.isEmpty() && toolResults.isEmpty() && cap == null && context == null
 }
 
 /**

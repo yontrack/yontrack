@@ -510,5 +510,42 @@
         "outputTokens": 5
       }
     }
+  ],
+  "chat": [
+    {
+      "text": "Here is what I found about {{input}}:\n\n| Validation | Status |\n|---|---|\n| unit-tests | PASSED |\n| kdsl-acceptance | FAILED |\n\n<b data-testid=\"chat-raw-html\">Raw HTML</b> is never rendered.\n\nSee [the home page](/) and [an outside link](javascript:alert(1)).",
+      "usage": {
+        "inputTokens": 1000,
+        "outputTokens": 200
+      }
+    },
+    {
+      "text": "I can only help with Yontrack: projects, branches, builds, promotions and validations.",
+      "usage": {
+        "inputTokens": 1000,
+        "outputTokens": 50
+      }
+    },
+    {
+      "text": "Third answer.",
+      "usage": {
+        "inputTokens": 1000,
+        "outputTokens": 50
+      }
+    },
+    {
+      "text": "Fourth answer.",
+      "usage": {
+        "inputTokens": 1000,
+        "outputTokens": 50
+      }
+    },
+    {
+      "text": "Fifth answer.",
+      "usage": {
+        "inputTokens": 1000,
+        "outputTokens": 50
+      }
+    }
   ]
 }

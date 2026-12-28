@@ -92,9 +92,17 @@ class AIAssistantSessionRepository(
     /**
      * Sessions of an account, the most recently active first.
      */
-    fun findSessions(accountId: Int, context: AIAssistantSessionContext?): List<AIAssistantSession> {
+    fun findSessions(
+        accountId: Int,
+        context: AIAssistantSessionContext?,
+        assistant: String? = null,
+    ): List<AIAssistantSession> {
         val criteria = mutableListOf("ACCOUNT_ID = :accountId")
         val params = mutableMapOf<String, Any?>("accountId" to accountId)
+        if (assistant != null) {
+            criteria += "ASSISTANT = :assistant"
+            params["assistant"] = assistant
+        }
         if (context != null) {
             criteria += "CONTEXT_TYPE = :contextType"
             criteria += "CONTEXT_ID = :contextId"
@@ -110,6 +118,23 @@ class AIAssistantSessionRepository(
             params,
         ) { rs, _ -> toSession(rs) }
     }
+
+    /**
+     * First message of the user in a session of an account, null when there is none - or when the
+     * session belongs to another account.
+     */
+    fun findFirstMessage(accountId: Int, sessionId: String): String? =
+        namedParameterJdbcTemplate!!.query(
+            """
+                SELECT st.TEXT
+                FROM AI_ASSISTANT_SESSION_STEPS st
+                JOIN AI_ASSISTANT_SESSIONS s ON s.ID = st.SESSION_ID
+                WHERE s.ID = :id AND s.ACCOUNT_ID = :accountId AND st.KIND = :kind
+                ORDER BY st.TURN, st.NUMBER
+                LIMIT 1
+            """.trimIndent(),
+            mapOf("id" to sessionId, "accountId" to accountId, "kind" to AIAssistantSessionStepKind.USER_MESSAGE.name),
+        ) { rs, _ -> rs.getString("TEXT") }.firstOrNull()
 
     /**
      * Deletes a session of an account, with its steps - not its [usage][addTurnStep].
@@ -323,7 +348,12 @@ class AIAssistantSessionRepository(
      * @return The session, as updated, null if it does not exist any longer
      */
     @Transactional
-    fun addUserMessage(sessionId: String, text: String, time: LocalDateTime): AIAssistantSession? {
+    fun addUserMessage(
+        sessionId: String,
+        text: String,
+        time: LocalDateTime,
+        context: AIAssistantSessionContext? = null,
+    ): AIAssistantSession? {
         val session = lockSession(sessionId) ?: return null
         val turn = session.lastTurn + 1
         val number = session.lastStep + 1
@@ -334,6 +364,7 @@ class AIAssistantSessionRepository(
             kind = AIAssistantSessionStepKind.USER_MESSAGE,
             time = time,
             text = text,
+            data = AIAssistantSessionStepData(context = context),
         )
         namedParameterJdbcTemplate!!.update(
             """
@@ -521,6 +552,7 @@ class AIAssistantSessionRepository(
             inputTokens = rs.getLong("INPUT_TOKENS"),
             outputTokens = rs.getLong("OUTPUT_TOKENS"),
             cap = data.cap,
+            context = data.context,
         )
     }
 

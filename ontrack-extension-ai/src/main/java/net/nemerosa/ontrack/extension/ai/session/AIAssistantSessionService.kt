@@ -43,10 +43,13 @@ interface AIAssistantSessionService {
      *
      * @param sessionId ID of a session of the current user
      * @param text Message of the user
+     * @param context What the message is about - the page the user is on, say - checked by the
+     * [definition][AIAssistantDefinition.checkMessageContext], and stored with the message. For the
+     * turn of the message, it replaces the context of the session.
      * @return The session, running
      * @throws AIAssistantSessionNotFoundException When the current user has no such session
      */
-    fun sendMessage(sessionId: String, text: String): AIAssistantSession
+    fun sendMessage(sessionId: String, text: String, context: AIAssistantSessionContext? = null): AIAssistantSession
 
     /**
      * Gets a session of the current user, null when it does not exist or belongs to somebody else.
@@ -65,8 +68,18 @@ interface AIAssistantSessionService {
      * Sessions of the current user, the most recently active first.
      *
      * @param context Only the sessions about this, when not null
+     * @param assistant Only the sessions of this assistant, when not null
      */
-    fun findSessions(context: AIAssistantSessionContext? = null): List<AIAssistantSession>
+    fun findSessions(
+        context: AIAssistantSessionContext? = null,
+        assistant: String? = null,
+    ): List<AIAssistantSession>
+
+    /**
+     * Title of a session of the current user: its first message, cut ([AIAssistantSessionTitle]).
+     * Null when it has no message yet, or when the current user has no such session.
+     */
+    fun getTitle(sessionId: String): String?
 
     /**
      * Deletes a session of the current user, with its steps, and records its end in the events

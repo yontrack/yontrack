@@ -27,4 +27,19 @@ class TestStackMockScriptsTest {
         }
         assertEquals(emptyList(), MockAIProviderFactory().validate(config))
     }
+
+    @Test
+    fun `The script of the demo conversation of the development stack is a valid default script`() {
+        // `scripts/dev-stack.sh` points the mock provider at it (#2309)
+        val demo = Path.of("..", "compose", "ai", "demo-chat-script.json").toAbsolutePath().normalize()
+        assertTrue(Files.isRegularFile(demo), "No script at $demo")
+        val config = AIConfigProperties().apply {
+            enabled = true
+            provider = MockAIProviderFactory.KIND
+            models = listOf("mock-demo")
+            mock.scriptFile = demo.toString()
+        }
+        assertEquals(emptyList(), MockAIProviderFactory().validate(config))
+        assertTrue(MockAIProvider.DEFAULT_SCRIPT in Files.readString(demo), "A default script, for a conversation without a marker")
+    }
 }

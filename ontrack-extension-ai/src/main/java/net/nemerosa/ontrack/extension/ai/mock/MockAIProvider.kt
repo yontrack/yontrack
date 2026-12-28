@@ -20,7 +20,9 @@ import tools.jackson.databind.node.JsonNodeFactory
  * The script is [one list of replies][MockAIScript.Single], for every conversation, or
  * [named lists][MockAIScript.Named], a conversation replaying the one its first message names with
  * a `[mock:<name>]` marker: an instance shared by several tests - the KDSL and UI test stack - gives
- * each of them its own script.
+ * each of them its own script. A conversation without a marker replays the script named
+ * [DEFAULT_SCRIPT], when there is one - the scripted conversation of the demo (#2309) - and is an
+ * error otherwise.
  *
  * In the text of a reply, and in every string of the arguments of its tool calls, `{{input}}` is
  * replaced by the first message of the conversation, without its marker: what a test writes there -
@@ -41,6 +43,7 @@ class MockAIProvider(
             is MockAIScript.Single -> script.replies
             is MockAIScript.Named -> {
                 val name = marker?.groupValues?.get(1)
+                    ?: DEFAULT_SCRIPT.takeIf { it in script.scripts }
                     ?: throw MockAIScriptNotFoundException.noMarker(script.scripts.keys)
                 script.scripts[name]
                     ?: throw MockAIScriptNotFoundException.unknown(name, script.scripts.keys)
@@ -74,6 +77,9 @@ class MockAIProvider(
     companion object {
         /** Marker naming the script of a conversation, in its first message */
         val MARKER = Regex("""\[mock:([A-Za-z0-9_-]+)]""")
+
+        /** Name of the script replayed by a conversation whose first message has no marker */
+        const val DEFAULT_SCRIPT = "default"
 
         /** Replaced by the first message of the conversation, without its marker */
         const val PLACEHOLDER = "{{input}}"

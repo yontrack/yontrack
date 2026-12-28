@@ -123,6 +123,8 @@ type AIAssistantSession {
   ): [AIAssistantSessionStep!]!
   "Total of the tokens of the calls to the model"
   totalTokens: Int!
+  "Title of the session: its first message, cut. Null before the first message."
+  title: String
   "Number of turns of the session - the messages sent, the one refused by the cap on the turns included. 0 when there is none."
   turns: Int!
 }
@@ -146,6 +148,8 @@ type AIAssistantSessionPayload implements PayloadInterface {
 type AIAssistantSessionStep {
   "Cap which ended the turn, for a cap reached"
   cap: AIAssistantCap
+  "What the message of the user was sent about, if anything - the page the user was on, say"
+  context: AIAssistantSessionContext
   "Input tokens of the call to the model, for a model reply"
   inputTokens: Int!
   kind: AIAssistantSessionStepKind!
@@ -6983,7 +6987,9 @@ type Query {
   "Assistant sessions of the current user, the most recently active first. Refused when the assistant is not available to the current user."
   aiAssistantSessions(
     "Only the sessions about this"
-    context: AIAssistantSessionContextInput
+    context: AIAssistantSessionContextInput,
+    "Only the sessions of this assistant"
+    assistant: String
   ): [AIAssistantSession!]!
   "Public keys of the instance, with which the endorsements of the entries of its trails are verified - empty while no key exists"
   auditTrailKeys: [AuditTrailKey!]!
@@ -13834,6 +13840,8 @@ input SemanticChangeLogTemplatingServiceConfig {
 }
 
 input SendAIAssistantMessageInput {
+  "What the message is about - the page the user is on, say - for the assistants taking one: for the turn of the message, it replaces the context of the session"
+  context: AIAssistantSessionContextInput
   "ID of a session of the current user"
   sessionId: String!
   "Message of the user"

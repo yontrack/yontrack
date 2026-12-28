@@ -148,6 +148,7 @@ nav:
   - AI assistant:
       - Overview: content/ai-assistant/index.md
       - Using the assistant: content/ai-assistant/using.md
+      - Asking AI about Yontrack: content/ai-assistant/chat.md
       - Deploying the assistant: content/ai-assistant/deployment.md
       - Administering the assistant: content/ai-assistant/administration.md
   - Reference:

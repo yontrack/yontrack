@@ -435,6 +435,12 @@ ds_backend_up() {
     # seed writes through with an agent token (#2305). Not in the "dev" profile: the integration
     # tests run on it and test the server switched off.
     #
+    # The ONTRACK_CONFIG_EXTENSION_AI_* assignments switch the AI assistant on, on the `mock`
+    # provider (#2309): the "Ask AI" chat of the demo then replays the scripted conversation of
+    # compose/ai/demo-chat-script.json - its `default` script, a conversation naming no script.
+    # Nothing leaves the machine. Not in the "dev" profile: the integration tests run on it and
+    # test the assistant switched off. The development key grants `extension.ai`.
+    #
     # The ONTRACK_EXTENSION_AUDITTRAIL_STORAGE_* assignments point the audit trail at the
     # instance's MinIO bucket (#1962). They contain no spaces, so the word splitting of the
     # unquoted substitution is what turns them into separate arguments of `env`.
@@ -456,6 +462,10 @@ ds_backend_up() {
             ONTRACK_EXTENSION_JIRA_CLIENT_TYPE=mock \
             ONTRACK_CONFIG_EXTENSION_SCM_MOCK_PERSISTENT=true \
             ONTRACK_CONFIG_EXTENSION_MCP_ENABLED=true \
+            ONTRACK_CONFIG_EXTENSION_AI_ENABLED=true \
+            ONTRACK_CONFIG_EXTENSION_AI_PROVIDER=mock \
+            ONTRACK_CONFIG_EXTENSION_AI_MODELS=mock-demo \
+            ONTRACK_CONFIG_EXTENSION_AI_MOCK_SCRIPTFILE="$DS_TOPLEVEL/compose/ai/demo-chat-script.json" \
             $(ds_storage_env "$DS_URL_MINIO") \
         "$DS_TOPLEVEL/gradlew" -p "$DS_TOPLEVEL" --no-daemon :ontrack-ui:bootRun
 
