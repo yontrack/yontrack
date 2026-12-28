@@ -1,0 +1,238 @@
+/* Build page (#2307): sections - Build links, Findings, Environments, Activity */
+
+/* Sub-blocks: a titled block inside a section (Dependencies, Consumers, Notifications, Agents) */
+.ot-build-subblock-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 8px;
+    color: var(--ant-color-text-tertiary);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+}
+
+/* Build links: Dependencies and Consumers side by side, stacked when narrow */
+.ot-build-links {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+@media (max-width: 720px) {
+    .ot-build-links {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.ot-build-links-block {
+    min-width: 0;
+}
+
+.ot-build-links-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+}
+
+.ot-build-links-description {
+    color: var(--ant-color-text-tertiary);
+    font-weight: 400;
+    letter-spacing: normal;
+    text-transform: none;
+}
+
+.ot-build-links-filter {
+    width: 160px;
+    margin-bottom: 8px;
+}
+
+.ot-build-links-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ot-build-links-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    padding: 5px 0 5px 14px;
+    border-left: 1px solid var(--ant-color-border);
+    font-size: 13px;
+}
+
+.ot-build-links-item::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 9px;
+    border-top: 1px solid var(--ant-color-border);
+}
+
+.ot-build-links-project {
+    font-weight: 600;
+}
+
+.ot-build-links-qualifier {
+    padding: 0 6px;
+    border: 1px solid var(--ant-color-border-secondary);
+    border-radius: var(--ant-border-radius-sm);
+    background: var(--ant-color-fill-quaternary);
+    color: var(--ant-color-text-secondary);
+    font-size: 12px;
+    line-height: 18px;
+}
+
+.ot-build-links-promotions {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+
+.ot-build-links-none {
+    font-size: 12px;
+}
+
+.ot-build-links-more {
+    margin-top: 8px;
+}
+
+.ot-build-links-graph {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+}
+
+/* Activity: separate blocks, one below the other */
+.ot-build-activity {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.ot-build-activity > .ot-build-subblock + .ot-build-subblock {
+    padding-top: 16px;
+    border-top: 1px solid var(--ant-color-border-secondary);
+}
+
+.ot-build-subblock-table {
+    min-width: 0;
+    overflow-x: auto;
+}
+
+/* Environments (#2307): one row per slot, saying first whether this build is deployed there */
+.ot-build-environments {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.ot-build-environment-row {
+    display: grid;
+    grid-template-columns: minmax(140px, 200px) 130px minmax(0, 1fr) minmax(120px, 200px) 24px;
+    align-items: center;
+    gap: 12px;
+    min-height: 36px;
+    padding: 2px 8px;
+    border-radius: var(--ant-border-radius);
+    border-left: 3px solid transparent;
+}
+
+.ot-build-environment-row + .ot-build-environment-row {
+    margin-top: 2px;
+}
+
+.ot-build-environment-row-deployed {
+    border-left-color: var(--ant-color-success);
+    background: var(--ant-color-success-bg);
+}
+
+.ot-build-environment-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 4px;
+    margin: -2px -4px;
+    border: 0;
+    border-radius: var(--ant-border-radius-sm);
+    background: transparent;
+    color: var(--ant-color-text);
+    font: inherit;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+}
+
+.ot-build-environment-name:hover {
+    color: var(--ant-color-link-hover);
+}
+
+.ot-build-environment-name:focus-visible {
+    outline: 2px solid var(--ant-color-primary);
+    outline-offset: 2px;
+}
+
+.ot-build-environment-name:disabled {
+    cursor: default;
+}
+
+.ot-build-environment-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ant-color-text-secondary);
+}
+
+.ot-build-environment-state-deployed {
+    color: var(--ant-color-success-text);
+    font-weight: 600;
+}
+
+.ot-build-environment-state-in_progress {
+    color: var(--ant-color-info-text);
+    font-weight: 600;
+}
+
+.ot-build-environment-state-not_eligible {
+    color: var(--ant-color-warning-text);
+}
+
+.ot-build-environment-detail {
+    min-width: 0;
+}
+
+.ot-build-environment-detail-rules {
+    text-decoration: underline dotted;
+    cursor: help;
+}
+
+.ot-build-environment-current {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.ot-build-environment-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+@media (max-width: 720px) {
+    .ot-build-environment-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .ot-build-environment-detail,
+    .ot-build-environment-current {
+        grid-column: 1 / -1;
+    }
+}

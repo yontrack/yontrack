@@ -1268,10 +1268,17 @@ type Build implements Authorizable & ProjectEntity {
     "List of statuses to select"
     statuses: [String],
     "Validation stamp to filter upon"
-    validationStamp: String
+    validationStamp: String,
+    "Keeps only the validation stamps whose name contains this text, ignoring case. Blank or null means no filter."
+    validationStampFilter: String
   ): ValidationRunPaginated
   "Starts of the validations of this build, reported by their pipelines - one per validation stamp, the latest, kept once its run reports"
   validationStarts: [ValidationRunStart!]!
+  "Summary of the validations of this build: number of validation runs per last status (consistent with `validationRunsPaginated` filtered on a status) and number of validation stamps of the branch without any run for this build."
+  validationStatusSummary(
+    "Keeps only the validation stamps whose name contains this text, ignoring case. Blank or null means no filter."
+    validationStampFilter: String
+  ): BuildValidationStatusSummary!
   "Validations per validation stamp"
   validations(
     "Offset for the page"
@@ -1453,6 +1460,22 @@ type BuildSlotJourney {
   slot: Slot!
   "Where the build stands in this slot"
   state: BuildSlotJourneyState!
+}
+
+"Number of validation runs of a build having a given last status"
+type BuildValidationStatusCount {
+  "Number of validation runs of the build whose last status is this one"
+  count: Int!
+  "Last status of the runs"
+  statusID: ValidationRunStatusID!
+}
+
+"Summary of the validations of a build: the number of its validation runs per last status, and the number of validation stamps of the branch without any run for this build."
+type BuildValidationStatusSummary {
+  "Number of validation stamps of the branch without any run for this build"
+  notRunCount: Int!
+  "Number of validation runs of the build per last status of the runs. Only statuses with at least one run are listed. A count is the total size of `validationRunsPaginated` filtered on the same status."
+  statuses: [BuildValidationStatusCount!]!
 }
 
 "Output type for the bulkUpdatePromotionLevelById mutation."

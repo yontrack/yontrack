@@ -1,0 +1,149 @@
+/* Build page (#2307): promotions */
+
+/*
+ * One compact row (~34px) per promotion level of the branch: medal, name, status, one fact, actions.
+ * The medals of the levels not granted take the `.ot-promotion-*` look of the branch builds view
+ * (globals.css), so that a state reads the same in both.
+ */
+.ot-build-promotions {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.ot-build-promotion-row {
+    display: grid;
+    grid-template-columns: 30px minmax(90px, 160px) 124px minmax(0, 1fr) auto;
+    gap: 10px;
+    align-items: center;
+    min-height: 34px;
+    padding: 2px 6px;
+    border-radius: var(--ant-border-radius);
+}
+
+.ot-build-promotion-row:hover {
+    background: var(--ant-color-fill-quaternary);
+}
+
+/* The medal: a button, the row's focus target for its popover */
+.ot-build-promotion-medal {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    justify-self: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.ot-build-promotion-medal:not(.ot-promotion-not-granted) {
+    border-radius: var(--ant-border-radius-sm);
+}
+
+.ot-build-promotion-medal:focus-visible {
+    outline: 2px solid var(--ant-color-primary);
+    outline-offset: 3px;
+}
+
+.ot-build-promotion-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+    color: var(--ant-color-text);
+}
+
+.ot-build-promotion-row-not-granted .ot-build-promotion-name {
+    font-weight: 500;
+    color: var(--ant-color-text-secondary);
+}
+
+.ot-build-promotion-name:hover {
+    color: var(--ant-color-link-hover);
+}
+
+.ot-build-promotion-status-trigger {
+    display: inline-flex;
+    cursor: pointer;
+}
+
+.ot-build-promotion-status {
+    margin-inline-end: 0;
+    font-size: var(--ant-font-size-sm);
+    font-weight: 600;
+}
+
+.ot-build-promotion-fact-cell {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--ant-font-size-sm);
+}
+
+.ot-build-promotion-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+}
+
+/* Compact icon-only actions, ~22px */
+.ot-build-promotion-action.ant-btn {
+    width: 22px;
+    min-width: 22px;
+    height: 22px;
+    padding: 0;
+    font-size: 12px;
+    color: var(--ant-color-text-secondary);
+}
+
+
+/* All the conditions of the auto promotion met: the promote icon is tinted, nothing bigger */
+.ot-build-promotion-action.ot-build-promotion-action-ready.ant-btn {
+    color: var(--ant-color-primary);
+    background: var(--ant-color-primary-bg);
+}
+
+.ot-build-promotion-earlier-runs {
+    list-style: none;
+    margin: 4px 0 0;
+    padding: 0;
+}
+
+.ot-build-promotion-earlier-runs li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 24px;
+}
+
+.ot-build-promotions-empty {
+    color: var(--ant-color-text-tertiary);
+}
+
+@media (max-width: 600px) {
+    .ot-build-promotion-row {
+        grid-template-columns: 30px minmax(0, 1fr) auto;
+        row-gap: 2px;
+    }
+
+    .ot-build-promotion-status-trigger {
+        grid-column: 3;
+        grid-row: 1;
+        justify-self: end;
+    }
+
+    .ot-build-promotion-fact-cell {
+        grid-column: 2;
+        grid-row: 2;
+    }
+
+    .ot-build-promotion-actions {
+        grid-column: 3;
+        grid-row: 2;
+        justify-self: end;
+    }
+}

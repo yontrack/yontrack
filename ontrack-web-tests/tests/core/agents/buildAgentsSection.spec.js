@@ -7,7 +7,7 @@ const {setAssistedChange} = require("@ontrack/extensions/scm/assistedChange");
 const {createValidationRun} = require("@ontrack/validationRun");
 
 /**
- * The Agents section of a build page (#2033): *Assisted by*, from git, and *Actions by agents*, from
+ * The Agents block of the Activity section of a build page (#2033, #2307): *Assisted by*, from git, and *Actions by agents*, from
  * the event log - two lists, never merged.
  */
 test('a build assisted in git and validated by an agent shows both lists in its Agents section', async ({page, ontrack}) => {
@@ -59,7 +59,10 @@ test('a build assisted in git and validated by an agent shows both lists in its 
     await expect(validation.getByRole('link', {name: 'Agent session'})).toHaveAttribute('href', session.link)
     await expect(actions.locator('tr', {hasText: personStamp.name})).toHaveCount(0)
 
-    // At the end of the page, below the other sections (#2053)
+    // In the Activity section, the last of the page, below the notifications (#2053, #2307)
+    const activity = page.getByTestId('activity')
+    await expect(activity.getByTestId('agents')).toBeVisible()
+    await expect(activity.getByTestId('notifications')).toBeVisible()
     const agentsBox = await page.getByTestId('agents').boundingBox()
     const notificationsBox = await page.getByTestId('notifications').boundingBox()
     expect(agentsBox.y).toBeGreaterThanOrEqual(notificationsBox.y + notificationsBox.height)
@@ -76,5 +79,7 @@ test('a build of persons only has no Agents section', async ({page, ontrack}) =>
     const buildPage = new BuildPage(page, build)
     await buildPage.goTo()
 
+    // The Activity section is there, with its notifications only
+    await expect(page.getByTestId('activity').getByTestId('notifications')).toBeVisible()
     await expect(page.getByTestId('agents')).toHaveCount(0)
 })

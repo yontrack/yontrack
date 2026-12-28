@@ -217,7 +217,7 @@ the [activity of an agent](#agent-activity) what one agent did across the projec
 
 ## What agents did on a build
 
-The build page has an **Agents** section, read before promoting a build: what agents had to do with
+The build page has an **Agents** block, in its *Activity* section, read before promoting a build: what agents had to do with
 it. It shows only when there is something to show — the commits of the build were assisted, or an
 agent acted on it — and anyone who can see the build sees it.
 

@@ -40,22 +40,72 @@ export class BuildPage {
      */
     async checkOnBuildPage() {
         await this.checkSection('promotions', "Promotions")
+        await this.checkSection('build-links', "Build links")
+        await this.checkSubBlock('links-using', "Dependencies")
+        await this.checkSubBlock('links-usedby', "Consumers")
         await this.checkSection('validations', "Validations")
-        await this.checkSection('links-using', "Depends on")
-        await this.checkSection('links-usedby', "Used by")
         await this.assertName(this.build.name)
     }
 
     /**
-     * One of the build page's sections, addressed by the `id` its `GridCell` publishes as a
-     * `data-testid`, and carrying `title` in its head.
+     * One of the build page's sections (#2307), addressed by the `id` its `BuildSection` publishes
+     * as a `data-testid`, and carrying `title` in its head.
+     *
+     * Exact: the count and the content of a section can say its title again, in other words.
      */
     async checkSection(id, title) {
-        await expect(this.page.getByTestId(id).getByText(title)).toBeVisible()
+        await expect(this.page.getByTestId(id).getByText(title, {exact: true})).toBeVisible()
+    }
+
+    /**
+     * A block inside a section - *Dependencies*, *Consumers* - whose heading also holds its count and
+     * a short description: matched by its heading rather than by an exact text.
+     */
+    async checkSubBlock(id, title) {
+        await expect(this.page.getByTestId(id).getByRole('heading', {name: title})).toBeVisible()
+    }
+
+    /**
+     * The command bar of the page header. Since #2307 it only holds *Details*, *Tools*, *Edit*,
+     * *Delete* and *Close*: the navigation moved to the side panel.
+     */
+    commandBar() {
+        return this.page.getByTestId('main-page-bar')
+    }
+
+    /**
+     * The navigation of the side panel (#2307): previous / next builds, change log, links graph,
+     * audit trail.
+     */
+    sideNavigation() {
+        return this.page.getByTestId('build-nav')
+    }
+
+    /**
+     * The metadata of the build, in the side panel (#2307).
+     */
+    sideMetadata() {
+        return this.page.getByTestId('build-metadata')
+    }
+
+    /**
+     * The "Links graph" link of the side panel navigation.
+     */
+    linksGraphLink() {
+        return this.page.getByTestId('build-nav-links')
+    }
+
+    /**
+     * The "Audit trail" link of the side panel navigation, only there when the user may see it.
+     */
+    auditTrailLink() {
+        return this.page.getByTestId('build-audit-trail-command')
     }
 
     async goToLinks() {
-        await this.page.getByRole("button", {name: "Links"}).click()
+        const link = this.linksGraphLink()
+        await expect(link).toBeVisible()
+        await link.click()
         return new BuildLinksPage(this.page)
     }
 
@@ -85,14 +135,24 @@ export class BuildPage {
     }
 
     /**
-     * The status of the run in the "Validations" table.
+     * The Validations section.
      */
-    validationRunStatus(run) {
-        return this.page.getByTestId('validations').getByTestId(`validation-run-table-status-${run.id}`)
+    validationsSection() {
+        return this.page.getByTestId('validations')
     }
 
     /**
-     * Clicks the status of the run in the "Validations" table, which opens its quick-transition popover.
+     * The status of the run in the Validations section, in either view - grouped (default) or table.
+     *
+     * In the grouped view, the run must be in an open group: the PASSED group starts collapsed, see
+     * `toggleValidationGroup`.
+     */
+    validationRunStatus(run) {
+        return this.validationsSection().getByTestId(`validation-run-table-status-${run.id}`)
+    }
+
+    /**
+     * Clicks the status of the run in the Validations section, which opens its quick-transition popover.
      */
     async validationRunQuickTransition(run) {
         const status = this.validationRunStatus(run)
@@ -101,6 +161,44 @@ export class BuildPage {
         const popover = new ValidationRunQuickTransition(this.page, run)
         await popover.waitFor()
         return popover
+    }
+
+    /**
+     * Switches the Validations section to one of its views: `Grouped` or `Table`.
+     */
+    async switchValidationsView(label) {
+        const view = this.page.getByTestId('build-validations-view')
+        await expect(view).toBeVisible()
+        await view.getByText(label, {exact: true}).click()
+        if (label === 'Table') {
+            await expect(this.validationsSection().getByTestId('build-validations-table')).toBeVisible()
+        } else {
+            await expect(this.validationsSection().getByTestId('build-validations-table')).toHaveCount(0)
+        }
+    }
+
+    /**
+     * A status quick filter of the Validations section: a status ID (`FAILED`, `PASSED`...),
+     * `NOT_RUN`, or `all`.
+     */
+    validationStatusFilter(key) {
+        return this.validationsSection().getByTestId(`build-validations-filter-${key}`)
+    }
+
+    /**
+     * The group of a status in the grouped view of the Validations section: a status ID or `NOT_RUN`.
+     */
+    validationGroup(key) {
+        return this.validationsSection().getByTestId(`build-validations-group-${key}`)
+    }
+
+    /**
+     * Opens or closes the group of a status in the grouped view.
+     */
+    async toggleValidationGroup(key) {
+        const toggle = this.validationsSection().getByTestId(`build-validations-group-${key}-toggle`)
+        await expect(toggle).toBeVisible()
+        await toggle.click()
     }
 
     /**
@@ -150,27 +248,42 @@ export class BuildPage {
         await expect(this.page.getByText(description)).toBeVisible()
     }
 
-    async expectPreviousBuild({visible = true}) {
-        await expect(this.page.getByRole('button', {name: 'Previous build'})).toBeVisible({visible})
-    }
-
-    async expectNextBuild({visible = true}) {
-        await expect(this.page.getByRole('button', {name: 'Next build'})).toBeVisible({visible})
+    /**
+     * The link to the previous build, in the side panel navigation (#2307).
+     */
+    previousBuildLink() {
+        return this.page.getByTestId('build-nav-previous')
     }
 
     /**
-     * The "Change log" command, to the change log since the previous build of the branch.
+     * The link to the next build, in the side panel navigation (#2307).
+     */
+    nextBuildLink() {
+        return this.page.getByTestId('build-nav-next')
+    }
+
+    async expectPreviousBuild({visible = true}) {
+        await expect(this.previousBuildLink()).toBeVisible({visible})
+    }
+
+    async expectNextBuild({visible = true}) {
+        await expect(this.nextBuildLink()).toBeVisible({visible})
+    }
+
+    /**
+     * The "Change log" link of the side panel navigation, to the change log since the previous build
+     * of the branch (#2106).
      */
     changeLogCommand() {
-        return this.page.getByTestId('build-change-log-command')
+        return this.page.getByTestId('build-nav-change-log')
     }
 
     async nextBuild() {
-        await this.page.getByRole('button', {name: 'Next build'}).click()
+        await this.nextBuildLink().click()
     }
 
     async previousBuild() {
-        await this.page.getByRole('button', {name: 'Previous build'}).click()
+        await this.previousBuildLink().click()
     }
 
     async getDependencyLinks() {

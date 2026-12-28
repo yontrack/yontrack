@@ -113,7 +113,7 @@ verifies as intact.
 
 ### The audit trail of a build
 
-The *Audit trail* command of the build page opens its audit trail, at `/build/<id>/audit-trail`. It
+The *Audit trail* link of the build page, in its side panel, opens its audit trail, at `/build/<id>/audit-trail`. It
 is offered when the build has a trail to read: the license is on, or entries were written for it
 before it lapsed. Seeing the trail of a build requires seeing its project.
 

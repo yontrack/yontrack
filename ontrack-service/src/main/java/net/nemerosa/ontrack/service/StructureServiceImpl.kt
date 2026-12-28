@@ -1455,25 +1455,34 @@ class StructureServiceImpl(
         count: Int,
         sortingMode: ValidationRunSortingMode,
         statuses: List<String>?,
+        validationStampIds: List<Int>?,
     ): List<ValidationRun> {
         val build = getBuild(buildId)
         securityService.checkProjectFunction(build.branch.project.id(), ProjectView::class.java)
+        if (validationStampIds != null && validationStampIds.isEmpty()) {
+            return emptyList()
+        }
         return structureRepository.getValidationRunsForBuild(
-            build,
-            offset,
-            count,
-            sortingMode,
-            statuses,
+            build = build,
+            offset = offset,
+            count = count,
+            sortingMode = sortingMode,
+            statuses = statuses,
+            validationStampIds = validationStampIds,
         ) { validationRunStatusService.getValidationRunStatus(it) }
     }
 
     override fun getValidationRunsCountForBuild(
         buildId: ID,
         statuses: List<String>?,
+        validationStampIds: List<Int>?,
     ): Int {
         val build = getBuild(buildId)
         securityService.checkProjectFunction(build.branch.project.id(), ProjectView::class.java)
-        return structureRepository.getValidationRunsCountForBuild(build, statuses)
+        if (validationStampIds != null && validationStampIds.isEmpty()) {
+            return 0
+        }
+        return structureRepository.getValidationRunsCountForBuild(build, statuses, validationStampIds)
     }
 
     override fun getValidationRunsForBuildAndValidationStamp(

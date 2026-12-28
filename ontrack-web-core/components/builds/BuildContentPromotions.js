@@ -1,106 +1,24 @@
 import React, {useState} from "react";
-import {Popover, Space, Timeline, Typography} from "antd";
-import dayjs from "dayjs";
-import AnnotatedDescription from "@components/common/AnnotatedDescription";
-import PromotionLevel from "@components/promotionLevels/PromotionLevel";
-import BuildPromoteAction from "@components/builds/BuildPromoteAction";
-import {isAuthorized} from "@components/common/authorizations";
-import PromotionRunDeleteAction from "@components/promotionRuns/PromotionRunDeleteAction";
 import {useQuery} from "@components/services/GraphQL";
-import GridCell from "@components/grid/GridCell";
-import PromotionRunLink from "@components/promotionRuns/PromotionRunLink";
-import {FaCog} from "react-icons/fa";
-import EntityNotificationsBadge from "@components/extension/notifications/EntityNotificationsBadge";
-import {promotionLevelUri, promotionRunUri} from "@components/common/Links";
-import Link from "next/link";
-import TimestampText from "@components/common/TimestampText";
-import PromotionRunFieldValues from "@components/promotionRuns/PromotionRunFieldValues";
-import {
-    PromotionRunAutoPromotionConditions,
-    useBuildAutoPromotionConditions,
-    usePromotionRunAutoPromotionConditions
-} from "@components/promotionLevels/AutoPromotionConditions";
-import {useLoadedPopover} from "@components/common/useLoadedPopover";
-import {
-    NotGrantedPromotionLevelContent,
-    NotGrantedPromotionLevelTitle
-} from "@components/promotionLevels/NotGrantedPromotionLevel";
-import WhatsMissing from "@components/readiness/WhatsMissing";
+import {useEventsForRefresh} from "@components/common/EventsContext";
+import {BUILD_PROMOTED, BUILD_VALIDATED} from "@components/builds/buildEvents";
 import {gqlSignatureActorFields} from "@components/common/actors/actors";
-import ActorBadge from "@components/common/actors/ActorBadge";
-
-/**
- * Popover of a promotion of the build. It opens with its content, not before (#2190).
- */
-function PromotionRunPopover({run, children}) {
-    const popover = useLoadedPopover()
-    const autoPromotion = usePromotionRunAutoPromotionConditions(run.id, {condition: popover.requested})
-    return (
-        <Popover
-            {...popover.props(autoPromotion.loaded)}
-            content={
-                <div data-testid={`build-promotion-run-popover-${run.id}`}>
-                    <Space orientation="vertical">
-                        <Typography.Text>Promoted <ActorBadge signature={run.creation} prefix="by" testId={`build-promotion-run-actor-${run.id}`}/></Typography.Text>
-                        <TimestampText value={run.creation?.time}/>
-                        <AnnotatedDescription entity={run}/>
-                        {
-                            run.fieldValues?.length > 0 &&
-                            <PromotionRunFieldValues
-                                fields={run.promotionLevel.fields}
-                                fieldValues={run.fieldValues}
-                            />
-                        }
-                        <PromotionRunAutoPromotionConditions
-                            promotionRunId={run.id}
-                            conditions={autoPromotion.conditions}
-                        />
-                    </Space>
-                </div>
-            }
-        >
-            {children}
-        </Popover>
-    )
-}
-
-/**
- * Popover of a promotion level the build does not have. It opens with its content, not before (#2190).
- */
-function NotGrantedPopover({build, promotionLevel, children}) {
-    const popover = useLoadedPopover()
-    const autoPromotion = useBuildAutoPromotionConditions(build.id, promotionLevel.id, {condition: popover.requested})
-    return (
-        <Popover
-            {...popover.props(autoPromotion.loaded)}
-            title={
-                <NotGrantedPromotionLevelTitle
-                    promotionLevel={promotionLevel}
-                    state={autoPromotion.conditions?.state}
-                />
-            }
-            content={
-                <NotGrantedPromotionLevelContent
-                    promotionLevel={promotionLevel}
-                    conditions={autoPromotion.conditions}
-                    testId={`build-promotion-level-popover-${promotionLevel.id}`}
-                />
-            }
-        >
-            {children}
-        </Popover>
-    )
-}
+import BuildSection from "@components/builds/page/BuildSection";
+import BuildPromotionRow from "@components/builds/promotions/BuildPromotionRow";
+import {buildPromotionRows, GRANTED} from "@components/builds/promotions/buildPromotionRows";
 
 const query = `
     query BuildPromotions($buildId: Int!) {
         build(id: $buildId) {
+            id
             authorizations {
                 name
                 action
                 authorized
             }
             branch {
+                # The promote dialog loads the levels, and their fields, of this branch
+                id
                 promotionLevels {
                     id
                     name
@@ -125,6 +43,7 @@ const query = `
                 annotatedDescription
                 promotionLevel {
                     id
+                    name
                     fields {
                         name
                         displayName
@@ -141,8 +60,51 @@ const query = `
 `
 
 /**
- * Listing the promotions and only the promotions of a build.
+ * Alias of the conditions of a level in `conditionsQuery`.
  */
+const conditionsAlias = promotionLevelId => `pl${promotionLevelId}`
+
+/**
+ * The auto promotion conditions of the levels the build does not have, with their state for the build,
+ * in one request: the state of each row, and its short fact. `Build.notGrantedPromotions` is not
+ * used, being empty when the branch does not show the medals of the levels not granted, while the
+ * build page always shows every level.
+ */
+const conditionsQuery = promotionLevelIds => `
+    query BuildPromotionsConditions($buildId: Int!) {
+        build(id: $buildId) {
+            ${promotionLevelIds.map(id => `
+            ${conditionsAlias(id)}: autoPromotionConditions(promotionLevelId: ${Number(id)}) {
+                state
+                validationStamps {
+                    passed
+                    failed
+                    expectation
+                    lastRun {
+                        id
+                    }
+                }
+                promotionLevels {
+                    promotionRun {
+                        id
+                    }
+                }
+            }`).join('')}
+        }
+    }
+`
+
+/**
+ * The Promotions section of the build page (#2307): one compact row per promotion level of the
+ * branch, in the branch's order, granted or not. No level is ever hidden, collapsed or summarised,
+ * and the section itself cannot be collapsed.
+ */
+/**
+ * What makes the rows stale: a validation can change the state of a level, or promote the build,
+ * from another section of the page.
+ */
+const refreshEvents = [BUILD_VALIDATED, BUILD_PROMOTED]
+
 export default function BuildContentPromotions({build}) {
 
     const [reloadCount, setReloadCount] = useState(0)
@@ -151,131 +113,89 @@ export default function BuildContentPromotions({build}) {
         setReloadCount(prev => prev + 1)
     }
 
-    const {data, loading} = useQuery(query, {
+    const eventsCount = useEventsForRefresh(refreshEvents)
+
+    const {data, loading, finished} = useQuery(query, {
         variables: {buildId: Number(build.id)},
-        deps: [build.id, reloadCount],
+        deps: [build.id, reloadCount, eventsCount],
     })
 
     const buildData = data?.build
     const promotionLevels = buildData?.branch?.promotionLevels ?? []
-    const runs = buildData?.promotionRuns ?? []
+    const promotionRuns = buildData?.promotionRuns ?? []
 
-    const items = promotionLevels.flatMap(promotionLevel => {
-        const plRuns = runs
-            .filter(run => run.promotionLevel.id === promotionLevel.id)
-            .sort((a, b) => (a.creation?.time ?? '').localeCompare(b.creation?.time ?? ''))
+    const grantedIds = new Set(promotionRuns.map(run => String(run.promotionLevel.id)))
+    const notGrantedIds = promotionLevels
+        .map(promotionLevel => String(promotionLevel.id))
+        .filter(id => !grantedIds.has(id))
 
-        if (plRuns.length > 0) {
-            return plRuns.map(run => ({
-                title: <Space className={`promotion-run-pl-${run.promotionLevel.id}`}>
-                    {/* Information about the promotion */}
-                    <PromotionRunPopover run={run}>
-                        <span data-testid={`build-promotion-run-trigger-${run.promotionLevel.id}`}>
-                            {run.creation?.time ? dayjs(run.creation.time).format("YYYY MMM DD, HH:mm") : ''}
-                        </span>
-                    </PromotionRunPopover>
-                    {/* Repeating the promotion */}
-                    {
-                        isAuthorized(buildData, 'build', 'promote') ?
-                            <BuildPromoteAction
-                                build={build}
-                                promotionLevel={promotionLevel}
-                                tooltip={`Promotes the build again to ${promotionLevel.name}`}
-                                onPromotion={reload}
-                            /> : undefined
-                    }
-                    {/* Link to the promotion run */}
-                    {
-                        run &&
-                        <PromotionRunLink
-                            promotionRun={run}
-                            text={<FaCog/>}
-                        />
-                    }
-                    {/* Deleting the promotion */}
-                    {
-                        isAuthorized(run, 'promotion_run', 'delete') ?
-                            <PromotionRunDeleteAction
-                                promotionRun={run}
-                                onDeletion={reload}
-                            /> : undefined
-                    }
-                </Space>,
-                content: <Space>
-                    <Popover title={promotionLevel.name}
-                             content={<AnnotatedDescription entity={promotionLevel}/>}>
-                        <Link href={promotionLevelUri(promotionLevel)}>
-                            <Typography.Text>{promotionLevel.name}</Typography.Text>
-                        </Link>
-                    </Popover>
-                    <EntityNotificationsBadge
-                        entityType="PROMOTION_RUN"
-                        entityId={run.id}
-                        href={promotionRunUri(run)}
-                    />
-                </Space>,
-                icon: <PromotionLevel
-                    promotionLevel={promotionLevel}
-                    size={16}
-                    displayTooltip={false}
-                />,
-            }))
-        } else {
-            const canPromote = isAuthorized(buildData, 'build', 'promote')
-            return [{
-                title: <Space size={4}>
-                    {/* What the build still lacks to reach this level (#2023) */}
-                    <WhatsMissing
-                        build={build}
-                        promotionLevel={promotionLevel}
-                        label={promotionLevel.name}
-                        testId={`build-readiness-pl-${promotionLevel.id}`}
-                        readyAction={
-                            canPromote ?
-                                <BuildPromoteAction
-                                    build={build}
-                                    promotionLevel={promotionLevel}
-                                    presentation="button"
-                                    testId={`build-readiness-promote-${promotionLevel.id}`}
-                                    onPromotion={reload}
-                                /> : undefined
-                        }
-                    />
-                    {
-                        canPromote &&
-                        <BuildPromoteAction
-                            build={build}
-                            promotionLevel={promotionLevel}
-                            onPromotion={reload}
-                        />
-                    }
-                </Space>,
-                content: <NotGrantedPopover build={build} promotionLevel={promotionLevel}>
-                    <Link
-                        href={promotionLevelUri(promotionLevel)}
-                        data-testid={`build-promotion-level-trigger-${promotionLevel.id}`}
-                    >
-                        <Typography.Text type="secondary">{promotionLevel.name}</Typography.Text>
-                    </Link>
-                </NotGrantedPopover>,
-                icon: <PromotionLevel
-                    promotionLevel={promotionLevel}
-                    size={16}
-                    displayTooltip={false}
-                />,
-            }]
+    // Asked again each time the levels and runs have been loaded
+    const {
+        data: conditionsData,
+        loading: conditionsLoading,
+        finished: conditionsFinished,
+        error: conditionsError,
+    } = useQuery(
+        conditionsQuery(notGrantedIds),
+        {
+            variables: {buildId: Number(build.id)},
+            condition: !!buildData && notGrantedIds.length > 0,
+            deps: [buildData],
         }
-    })
+    )
+
+    const conditions = {}
+    if (conditionsData?.build) {
+        notGrantedIds.forEach(id => {
+            const levelConditions = conditionsData.build[conditionsAlias(id)]
+            // `undefined` for a level loaded since, still unknown
+            if (levelConditions !== undefined) {
+                conditions[id] = levelConditions
+            }
+        })
+    }
+
+    // Conditions which could not be loaded: the levels read as not granted rather than waiting forever
+    if (conditionsError) {
+        notGrantedIds.forEach(id => {
+            if (conditions[id] === undefined) {
+                conditions[id] = null
+            }
+        })
+    }
+
+    const rows = buildPromotionRows({promotionLevels, promotionRuns, conditions})
+    const grantedCount = rows.filter(row => row.status === GRANTED).length
+
+    const firstLoading = !buildData && (loading || !finished)
+    const conditionsPending = notGrantedIds.length > 0 && !conditionsData && !conditionsError && (conditionsLoading || !conditionsFinished)
 
     return (
-        <>
-            <GridCell id="promotions" title="Promotions" loading={loading} padding={true}>
-                <Timeline
-                    mode="end"
-                    reverse={true}
-                    items={items}
-                />
-            </GridCell>
-        </>
+        <BuildSection
+            id="promotions"
+            title="Promotions"
+            count={buildData ? `${grantedCount} / ${rows.length} granted` : undefined}
+            collapsible={false}
+            loading={firstLoading || conditionsPending}
+        >
+            {
+                rows.length > 0 ?
+                    <ol className="ot-build-promotions" data-testid="build-promotions">
+                        {
+                            rows.map(row =>
+                                <BuildPromotionRow
+                                    key={row.promotionLevel.id}
+                                    build={buildData}
+                                    row={row}
+                                    onChange={reload}
+                                />
+                            )
+                        }
+                    </ol> :
+                    <span className="ot-build-promotions-empty" data-testid="build-promotions-empty">
+                        The branch has no promotion level.
+                    </span>
+            }
+        </BuildSection>
     )
 }

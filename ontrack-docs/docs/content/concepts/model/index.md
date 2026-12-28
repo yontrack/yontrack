@@ -41,6 +41,27 @@ A build would be associated with a commit in the SCM repository.
 [Links between builds](build-links.md) are used to define the dependency between builds, across branches, across
 projects.
 
+### The build page
+
+The page of a build has a main column of sections and a side panel.
+
+The main column holds, in this order:
+
+* **Promotions** — every promotion level of the branch, one row per level, granted or not, with its state. It is
+  never collapsed. Hovering or focusing a level's medal opens its details: who promoted the build and when, or what
+  the build still lacks to reach it — the same popover as on the branch page.
+* **Environments** — when you can see environments: one row per slot of the project, saying whether this build is
+  deployed there, and which build is.
+* **Build links** — the *Dependencies* of the build and its *Consumers*.
+* **Validations** — the validation runs, grouped by status (failures first) or as a table. The status chips and the
+  stamp name filter in the header of the section narrow both views.
+* **Findings** — when the build was scanned.
+* **Activity** — the notifications of the build, and what agents had to do with it.
+
+The side panel holds the navigation to the previous and next builds, the links to the change log, the graph of
+links and the audit trail, and the metadata of the build: its creation, commit, release, CI run and other
+properties. The *Details* command still opens the properties of the build for editing.
+
 ## Validation stamps
 
 When a build is being built by the CI engine, it is tested, scanned, probed, deployed, etc. This can happen in the
@@ -188,7 +209,7 @@ some data, of the same type as the validation stamp.
 A run in `WARNING` or `FAILED` can be set to `FIXED` directly. Since `FIXED` counts as passed, this single change
 can make the build eligible for a promotion, including an automatic one.
 
-In the builds grid of a branch page, and in the "Validations" table of a build page, clicking the status of a
+In the builds grid of a branch page, and in the *Validations* section of a build page, clicking the status of a
 validation run opens a small popover:
 
 * one button per status the run can move to, `FIXED` first when it is one of them — one click applies it;
@@ -250,7 +271,7 @@ Each missing item has a _kind_, a _name_ and a _message_:
 ### On the build page
 
 On the page of a build, each promotion level the build has not reached yet has a _What's missing_ button, beside it in
-the _Promotions_ section. So has each slot the build has not reached yet, beside its chip in the _Environments_
+the _Promotions_ section. So has each slot the build has not reached yet, at the end of its row in the _Environments_
 section. The button opens a popover with the readiness of the build for that promotion level or slot, grouped by
 kind: a missing validation links to its validation stamp, a missing promotion shows the required promotion level, a
 failing promotion check gives its reason, and a promotion level without auto promotion says that it is promoted by a

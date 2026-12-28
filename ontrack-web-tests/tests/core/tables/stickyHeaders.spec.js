@@ -50,7 +50,7 @@ test('the validation stamp history keeps its header when its section scrolls', a
     await expectStickyHeader(section, {inWindow: false})
 })
 
-test('the build page validations keep their header when their section scrolls', async ({page, ontrack}) => {
+test('the build page validations keep their header when the page scrolls', async ({page, ontrack}) => {
     const project = await ontrack.createProject()
     const branch = await project.createBranch()
     const validationStamps = await times(30, () => branch.createValidationStamp())
@@ -59,14 +59,20 @@ test('the build page validations keep their header when their section scrolls', 
         await build.validate(validationStamp)
     }
 
+    // Short enough for a page of the table to overflow the window
+    await page.setViewportSize({width: 1280, height: 600})
     await login(page, ontrack)
     const buildPage = new BuildPage(page, build)
     await buildPage.goTo()
 
-    const section = page.getByTestId('validations')
+    // The table view: the grouped view, the default, has no table (#2307)
+    await buildPage.switchValidationsView('Table')
+    const section = buildPage.validationsSection()
     await expect(section.locator('tbody tr:not([aria-hidden])').first()).toBeVisible()
 
-    await expectStickyHeader(section, {inWindow: false})
+    // The sections no longer scroll on their own: the table scrolls with the page, and more
+    // sections follow it
+    await expectStickyHeader(section, {inWindow: true, scrollTo: 'table'})
 })
 
 test('the branch statuses widget keeps its header when the widget scrolls', async ({page, ontrack}) => {

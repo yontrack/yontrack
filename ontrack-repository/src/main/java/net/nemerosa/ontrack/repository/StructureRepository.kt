@@ -315,6 +315,7 @@ interface StructureRepository {
      * @param count                      Maximum number of elements to return
      * @param validationRunStatusService Run status mapping function (provided by caller)
      * @param sortingMode                How to sort the runs (null is [ValidationRunSortingMode.ID] by default)
+     * @param validationStampIds         IDs of the validation stamps to restrict the runs to (null for all, must not be empty)
      * @return List of validation runs
      */
     fun getValidationRunsForBuild(
@@ -323,6 +324,7 @@ interface StructureRepository {
         count: Int,
         sortingMode: ValidationRunSortingMode?,
         statuses: List<String>?,
+        validationStampIds: List<Int>?,
         validationRunStatusService: Function<String, ValidationRunStatusID>,
     ): List<ValidationRun>
 
@@ -330,9 +332,14 @@ interface StructureRepository {
      * Gets the number of validation runs for a build.
      *
      * @param build Build to get the validation runs for
+     * @param validationStampIds IDs of the validation stamps to restrict the runs to (null for all, must not be empty)
      * @return Number of validation runs
      */
-    fun getValidationRunsCountForBuild(build: Build, statuses: List<String>?): Int
+    fun getValidationRunsCountForBuild(
+        build: Build,
+        statuses: List<String>?,
+        validationStampIds: List<Int>? = null,
+    ): Int
 
     fun getValidationRunsForBuildAndValidationStamp(
         build: Build,

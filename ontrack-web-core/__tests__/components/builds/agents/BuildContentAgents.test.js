@@ -73,6 +73,15 @@ const page = (assistedChange, actions, nextPage = null) => ({
 
 describe('The Agents section of a build', () => {
 
+    it('is a titled block, not a section of its own', () => {
+        mockUseQuery.mockReturnValue(page(assistedChange, [action(1)]))
+        render(<BuildContentAgents build={build}/>)
+        const block = screen.getByTestId('agents')
+        expect(block.tagName).toBe('DIV')
+        expect(within(block).getByRole('heading', {level: 3, name: 'Agents'})).toBeInTheDocument()
+        expect(within(block).getByTestId('build-agents')).toBeInTheDocument()
+    })
+
     it('shows the assisted change and the actions by agents, apart', () => {
         mockUseQuery.mockReturnValue(page(assistedChange, [action(2), action(1, null)]))
         render(<BuildContentAgents build={build}/>)

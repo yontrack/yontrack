@@ -1,24 +1,25 @@
-import BuildContentValidations from "@components/builds/BuildContentValidations";
-import BuildContentLinksUsing from "@components/builds/BuildContentLinksUsing";
-import BuildContentLinksUsedBy from "@components/builds/BuildContentLinksUsedBy";
-import BuildContentNotifications from "@components/builds/BuildContentNotifications";
-import BuildContentPromotions from "@components/builds/BuildContentPromotions";
-import {UserContext} from "@components/providers/UserProvider";
 import {useContext} from "react";
-import BuildContentEnvironments from "@components/builds/BuildContentEnvironments";
-import GridTableContextProvider from "@components/grid/GridTableContext";
-import GridTable from "@components/grid/GridTable";
-import BuildContentAgents from "@components/builds/BuildContentAgents";
-import {hasAgentsSection, withAgentsSection} from "@components/builds/agents/buildAgents";
-import {buildPageLayout} from "@components/builds/buildPageLayout";
+import {UserContext} from "@components/providers/UserProvider";
+import BuildContentPromotions from "@components/builds/BuildContentPromotions";
+import BuildContentBuildLinks from "@components/builds/BuildContentBuildLinks";
+import BuildContentValidations from "@components/builds/BuildContentValidations";
 import BuildContentFindings from "@components/builds/BuildContentFindings";
+import BuildContentEnvironments from "@components/builds/BuildContentEnvironments";
+import BuildContentActivity from "@components/builds/BuildContentActivity";
+import BuildSidePanel from "@components/builds/page/BuildSidePanel";
 import {hasFindingsSection} from "@components/extension/findings/build/buildFindingsModel";
 
 /**
- * Height of the *Agents* section, below the others when shown.
+ * Content of the build page below its header (#2307): a main column of sections, and a side panel
+ * with the navigation and the metadata of the build.
+ *
+ * The order of the main column is fixed: *Promotions* first - every promotion level of the branch,
+ * always visible - then the environments when the user may see them, the build links, the
+ * validations, the findings when they apply, and the activity of the build.
+ *
+ * Which sections are shown is computed from the build, which is already loaded, and from the
+ * user: no section appears or disappears once the page is rendered.
  */
-const AGENTS_HEIGHT = 12
-
 export default function BuildContent({build}) {
 
     const user = useContext(UserContext)
@@ -26,91 +27,27 @@ export default function BuildContent({build}) {
     // The findings of the build (#2299), when the user may see them and the build was scanned
     const showFindings = hasFindingsSection(build)
 
-    let defaultLayout = buildPageLayout({
-        environments: !!user.authorizations.environment?.view,
-        findings: showFindings,
-    })
-
-    // What agents had to do with this build (#2033), at the end of the page (#2053), when there is
-    // something to show. Both the layout and the items are computed from the build, which is already
-    // loaded: they always agree with each other, from the first render (#1634)
-    const showAgents = hasAgentsSection(build)
-    if (showAgents) {
-        defaultLayout = withAgentsSection(defaultLayout, AGENTS_HEIGHT)
-    }
-
-    const items = [
-        {
-            id: "promotions",
-            content: <BuildContentPromotions
-                build={build}
-            />,
-        },
-        {
-            id: "validations",
-            content: <BuildContentValidations
-                build={build}
-            />,
-        },
-        {
-            id: "using",
-            content: <BuildContentLinksUsing
-                build={build}
-            />,
-        },
-        {
-            id: "usedBy",
-            content: <BuildContentLinksUsedBy
-                build={build}
-            />,
-        },
-        {
-            id: "notifications",
-            content: <BuildContentNotifications
-                build={build}
-            />,
-        },
-    ]
-
-    if (showFindings) {
-        items.push({
-            id: "findings",
-            content: <BuildContentFindings
-                key={build.id}
-                build={build}
-            />,
-        })
-    }
-
-    if (showAgents) {
-        items.push({
-            id: "agents",
-            content: <BuildContentAgents
-                key={build.id}
-                build={build}
-            />,
-        })
-    }
-
-    if (user.authorizations.environment?.view) {
-        items.push({
-            id: "environments",
-            content: <BuildContentEnvironments
-                build={build}
-            />,
-        })
-    }
+    const showEnvironments = !!user.authorizations.environment?.view
 
     return (
-        <>
-            <GridTableContextProvider isDraggable={false}>
-                <GridTable
-                    rowHeight={30}
-                    layout={defaultLayout}
-                    items={items}
-                    isResizable={false}
-                />
-            </GridTableContextProvider>
-        </>
+        <div className="ot-build-page" data-testid="build-page">
+            <div className="ot-build-page-main">
+                <BuildContentPromotions build={build}/>
+                {
+                    showEnvironments &&
+                    <BuildContentEnvironments build={build}/>
+                }
+                <BuildContentBuildLinks build={build}/>
+                <BuildContentValidations build={build}/>
+                {
+                    showFindings &&
+                    <BuildContentFindings key={`findings-${build.id}`} build={build}/>
+                }
+                <BuildContentActivity build={build}/>
+            </div>
+            <aside className="ot-build-page-side" aria-label="Build navigation and details">
+                <BuildSidePanel build={build}/>
+            </aside>
+        </div>
     )
 }

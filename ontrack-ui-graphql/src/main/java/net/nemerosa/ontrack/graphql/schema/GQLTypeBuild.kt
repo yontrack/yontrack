@@ -40,6 +40,8 @@ class GQLTypeBuild(
     private val eventQueryService: EventQueryService,
     private val validationRunStartService: ValidationRunStartService,
     private val validationRunStart: GQLTypeValidationRunStart,
+    private val validationStatusSummary: GQLTypeBuildValidationStatusSummary,
+    private val validationRunStatusService: ValidationRunStatusService,
     creation: GQLTypeCreation,
     projectEntityFieldContributors: List<GQLProjectEntityFieldContributor>,
     freeTextAnnotatorContributors: List<FreeTextAnnotatorContributor>,
@@ -142,21 +144,26 @@ class GQLTypeBuild(
                             .name(ARG_VALIDATION_STAMP)
                             .description("Validation stamp to filter upon")
                             .type(GraphQLString)
-                            .build()
+                            .build(),
+                        validationStampFilterArgument(),
                     ),
                     itemListCounter = { env, build ->
                         val vsName: String? = env.getArgument(ARG_VALIDATION_STAMP)
+                        val vsFilter: String? = env.getArgument(ARG_VALIDATION_STAMP_FILTER)
                         if (vsName.isNullOrBlank()) {
                             structureService.getValidationRunsCountForBuild(
                                 buildId = build.id,
                                 statuses = env.getArgument<List<String>>(ARG_STATUSES),
+                                validationStampIds = matchingValidationStampIds(build, vsFilter),
                             )
                         } else {
                             val vs = structureService.findValidationStampByName(
                                 build.project.name,
                                 build.branch.name,
                                 vsName
-                            ).getOrNull() ?: return@createPaginatedField 0
+                            ).getOrNull()
+                                ?.takeIf { matchesValidationStampFilter(it, vsFilter) }
+                                ?: return@createPaginatedField 0
                             structureService.getValidationRunsCountForBuildAndValidationStamp(
                                 buildId = build.id,
                                 validationStampId = vs.id,
@@ -169,6 +176,7 @@ class GQLTypeBuild(
                         val sortingMode = env.getArgument<String>(ARG_SORTING_MODE)
                             ?.let { ValidationRunSortingMode.valueOf(it) }
                             ?: ValidationRunSortingMode.ID
+                        val vsFilter: String? = env.getArgument(ARG_VALIDATION_STAMP_FILTER)
                         if (vsName.isNullOrBlank()) {
                             structureService.getValidationRunsForBuild(
                                 buildId = build.id,
@@ -176,13 +184,16 @@ class GQLTypeBuild(
                                 count = size,
                                 sortingMode = sortingMode,
                                 statuses = env.getArgument<List<String>>(ARG_STATUSES),
+                                validationStampIds = matchingValidationStampIds(build, vsFilter),
                             )
                         } else {
                             val vs = structureService.findValidationStampByName(
                                 build.project.name,
                                 build.branch.name,
                                 vsName
-                            ).getOrNull() ?: return@createPaginatedField emptyList()
+                            ).getOrNull()
+                                ?.takeIf { matchesValidationStampFilter(it, vsFilter) }
+                                ?: return@createPaginatedField emptyList()
                             structureService.getValidationRunsForBuildAndValidationStamp(
                                 build = build,
                                 validationStamp = vs,
@@ -194,6 +205,20 @@ class GQLTypeBuild(
                         }
                     }
                 )
+            )
+            // Summary of the validation statuses (#2307)
+            .field(
+                newFieldDefinition()
+                    .name("validationStatusSummary")
+                    .description(
+                        "Summary of the validations of this build: number of validation runs per last status " +
+                                "(consistent with `validationRunsPaginated` filtered on a status) and number of " +
+                                "validation stamps of the branch without any run for this build."
+                    )
+                    .argument(validationStampFilterArgument())
+                    .type(GraphQLNonNull(validationStatusSummary.typeRef))
+                    .dataFetcher(buildValidationStatusSummaryFetcher())
+                    .build()
             )
             // Validation runs per validation stamp
             .field { f ->
@@ -418,6 +443,62 @@ class GQLTypeBuild(
             link.build.branch.project.name == projectName
         }
 
+    private fun validationStampFilterArgument(): GraphQLArgument =
+        newArgument()
+            .name(ARG_VALIDATION_STAMP_FILTER)
+            .description(
+                "Keeps only the validation stamps whose name contains this text, ignoring case. " +
+                        "Blank or null means no filter."
+            )
+            .type(GraphQLString)
+            .build()
+
+    private fun matchesValidationStampFilter(validationStamp: ValidationStamp, filter: String?): Boolean =
+        filter.isNullOrBlank() || validationStamp.name.contains(filter.trim(), ignoreCase = true)
+
+    /**
+     * IDs of the validation stamps of the branch of the build matching the filter on their name,
+     * or `null` when there is no filter.
+     */
+    private fun matchingValidationStampIds(build: Build, filter: String?): List<Int>? =
+        if (filter.isNullOrBlank()) {
+            null
+        } else {
+            structureService.getValidationStampListForBranch(build.branch.id)
+                .filter { matchesValidationStampFilter(it, filter) }
+                .map { it.id() }
+        }
+
+    private fun buildValidationStatusSummaryFetcher() =
+        DataFetcher { environment ->
+            val build: Build = environment.getSource()!!
+            val vsFilter: String? = environment.getArgument(ARG_VALIDATION_STAMP_FILTER)
+            // Validation stamps of the branch, restricted by the filter
+            val validationStamps = structureService.getValidationStampListForBranch(build.branch.id)
+                .filter { matchesValidationStampFilter(it, vsFilter) }
+            val validationStampIds = validationStamps.map { it.id() }.toSet()
+            // Counts of runs per validation stamp and last status, in one query
+            val runStatusCounts = structureService.getValidationRunStatusCountsForBuild(build)
+                .filterKeys { it in validationStampIds }
+            val statuses = runStatusCounts.values
+                .flatMap { it.entries }
+                .groupingBy { it.key }
+                .fold(0) { total, entry -> total + entry.value }
+                .filterValues { it > 0 }
+                .toSortedMap()
+                .map { (statusId, count) ->
+                    GQLTypeBuildValidationStatusSummary.BuildValidationStatusCount(
+                        statusID = validationRunStatusService.getValidationRunStatus(statusId),
+                        count = count,
+                    )
+                }
+            val notRunCount = validationStamps.count { it.id() !in runStatusCounts.keys }
+            GQLTypeBuildValidationStatusSummary.BuildValidationStatusSummary(
+                statuses = statuses,
+                notRunCount = notRunCount,
+            )
+        }
+
     private fun buildValidationsFetcher() =
         DataFetcher { environment ->
             val build: Build = environment.getSource()!!
@@ -610,6 +691,11 @@ class GQLTypeBuild(
          * Filter on statuses
          */
         const val ARG_STATUSES = "statuses"
+
+        /**
+         * Filter on the name of the validation stamps (contains, ignoring case)
+         */
+        const val ARG_VALIDATION_STAMP_FILTER = "validationStampFilter"
 
         /**
          * Using a fragment of the project name

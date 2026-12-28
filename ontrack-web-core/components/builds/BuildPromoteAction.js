@@ -1,5 +1,5 @@
 import {FaRegThumbsUp} from "react-icons/fa";
-import {Button, Popover, Space, Typography} from "antd";
+import {Button, Popover, Space, Tooltip, Typography} from "antd";
 import BuildPromoteDialog, {useBuildPromoteDialog} from "@components/builds/BuildPromoteDialog";
 
 /**
@@ -10,6 +10,8 @@ import BuildPromoteDialog, {useBuildPromoteDialog} from "@components/builds/Buil
  *   'icon'   a bare thumbs-up, for the dense hosts - a table cell, a timeline row, a popover.
  *   'button' a labelled button, for the hosts with room for one - the pipeline view's inspector,
  *            where the next promotion is the panel's call to action rather than a hover target.
+ *   'compact' a focusable 22px icon-only button, named by the tooltip (as its tooltip and its
+ *            `aria-label`) - the promotion rows of the build page (#2307). `className` styles it.
  *
  * The caller decides its own layout; the dialog, the mutation and the authorization check stay here.
  *
@@ -31,6 +33,7 @@ export default function BuildPromoteAction({
                                                onPromotion,
                                                presentation = 'icon',
                                                testId,
+                                               className,
                                            }) {
     const actualTooltip = tooltip
         ? tooltip
@@ -58,6 +61,18 @@ export default function BuildPromoteAction({
     return (
         <>
             {
+                presentation === 'compact' ?
+                    <Tooltip title={actualTooltip}>
+                        <Button
+                            type="text"
+                            size="small"
+                            className={className}
+                            icon={<FaRegThumbsUp aria-hidden="true"/>}
+                            aria-label={actualTooltip}
+                            onClick={onPromote}
+                            data-testid={actualTestId}
+                        />
+                    </Tooltip> :
                 presentation === 'button' ?
                     <Button data-testid={actualTestId} onClick={onPromote} title={actualTooltip}>
                         <Space size={8}>

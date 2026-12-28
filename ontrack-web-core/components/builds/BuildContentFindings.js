@@ -1,7 +1,7 @@
 import Link from "next/link";
 import {gql} from "graphql-request";
 import {Space, Typography} from "antd";
-import GridCell from "@components/grid/GridCell";
+import BuildSection from "@components/builds/page/BuildSection";
 import ItemList from "@components/common/ItemList";
 import {useQuery} from "@components/services/GraphQL";
 import {buildFindingsUri, findingUri} from "@components/common/Links";
@@ -80,7 +80,12 @@ export default function BuildContentFindings({build}) {
     const newFindings = data?.newFindings?.pageItems ?? []
 
     return (
-        <GridCell id="findings" title="Findings" loading={loading || !finished} padding={true}>
+        <BuildSection
+            id="findings"
+            title="Findings"
+            count={summary?.count}
+            loading={loading || !finished}
+        >
             {
                 summary &&
                 <Space orientation="vertical" size={8} className="ot-line">
@@ -151,6 +156,6 @@ export default function BuildContentFindings({build}) {
                     </Space>
                 </Space>
             }
-        </GridCell>
+        </BuildSection>
     )
 }

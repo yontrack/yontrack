@@ -912,6 +912,7 @@ class StructureJdbcRepository(
         count: Int,
         sortingMode: ValidationRunSortingMode?,
         statuses: List<String>?,
+        validationStampIds: List<Int>?,
         validationRunStatusService: Function<String, ValidationRunStatusID>,
     ): List<ValidationRun> {
         val actualSortingMode = sortingMode ?: ValidationRunSortingMode.ID
@@ -929,6 +930,11 @@ class StructureJdbcRepository(
             sql += ValidationRunStatusSql.LAST_STATUS_JOIN
             criterias += "AND VRS.VALIDATIONRUNSTATUSID IN (:statuses) "
             params["statuses"] = statuses
+        }
+
+        if (validationStampIds != null) {
+            criterias += "AND VR.VALIDATIONSTAMPID IN (:validationStampIds) "
+            params["validationStampIds"] = validationStampIds
         }
 
         val order: String
@@ -968,6 +974,7 @@ class StructureJdbcRepository(
     override fun getValidationRunsCountForBuild(
         build: Build,
         statuses: List<String>?,
+        validationStampIds: List<Int>?,
     ): Int {
         var sql = "SELECT COUNT(VR.ID) FROM VALIDATION_RUNS VR "
         var criterias = "WHERE VR.BUILDID = :buildId "
@@ -979,6 +986,11 @@ class StructureJdbcRepository(
             sql += ValidationRunStatusSql.LAST_STATUS_JOIN
             criterias += "AND VRS.VALIDATIONRUNSTATUSID IN (:statuses) "
             params["statuses"] = statuses
+        }
+
+        if (validationStampIds != null) {
+            criterias += "AND VR.VALIDATIONSTAMPID IN (:validationStampIds) "
+            params["validationStampIds"] = validationStampIds
         }
 
         return namedParameterJdbcTemplate.queryForObject(

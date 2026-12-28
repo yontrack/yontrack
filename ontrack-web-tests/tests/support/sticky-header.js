@@ -10,10 +10,15 @@ import {expect} from "@playwright/test";
 
 /**
  * Runs in the browser: scrolls the nearest ancestor of the header which scrolls vertically - the
- * document's scrolling element when none does - to its bottom, and measures the header and the
- * first body row against the visible area of that container, in viewport coordinates.
+ * document's scrolling element when none does - and measures the header and the first body row
+ * against the visible area of that container, in viewport coordinates.
+ *
+ * `scrollTo` is `'bottom'` to scroll the container to its bottom, or `'table'` to scroll it until
+ * the last body row reaches the top of the visible area, just under where the header sticks - for a
+ * table followed by more content in the same container, which scrolling to the bottom would carry
+ * out of sight, header and all.
  */
-const scrollAndMeasure = (container) => {
+const scrollAndMeasure = (container, scrollTo) => {
     const header = container.querySelector('thead')
     // Past antd's hidden measure row
     const firstRow = container.querySelector('tbody tr:not([aria-hidden])')
@@ -25,15 +30,24 @@ const scrollAndMeasure = (container) => {
             break
         }
     }
-    scroller.scrollTop = scroller.scrollHeight
     const inWindow = scroller === document.scrollingElement
-    let view
-    if (inWindow) {
-        view = {top: 0, bottom: window.innerHeight}
-    } else {
-        const top = scroller.getBoundingClientRect().top + scroller.clientTop
-        view = {top, bottom: top + scroller.clientHeight}
+    const visibleArea = () => {
+        if (inWindow) {
+            return {top: 0, bottom: window.innerHeight}
+        } else {
+            const top = scroller.getBoundingClientRect().top + scroller.clientTop
+            return {top, bottom: top + scroller.clientHeight}
+        }
     }
+    if (scrollTo === 'table') {
+        const rows = container.querySelectorAll('tbody tr:not([aria-hidden])')
+        const lastRow = rows[rows.length - 1]
+        const offset = lastRow.getBoundingClientRect().top - visibleArea().top - header.getBoundingClientRect().height
+        scroller.scrollTop = scroller.scrollTop + offset
+    } else {
+        scroller.scrollTop = scroller.scrollHeight
+    }
+    const view = visibleArea()
     const headerRect = header.getBoundingClientRect()
     return {
         inWindow,
@@ -54,14 +68,16 @@ const scrollAndMeasure = (container) => {
  * @param container Locator holding exactly one table: a section, a widget, or the table itself
  * @param inWindow `true` when the table is expected to scroll with the window, `false` when inside
  * a scrolling section
+ * @param scrollTo `'bottom'` (default) to scroll the container to its bottom, `'table'` to scroll it
+ * only until the last row of the table reaches its top
  */
-export const expectStickyHeader = async (container, {inWindow}) => {
+export const expectStickyHeader = async (container, {inWindow, scrollTo = 'bottom'}) => {
     await expect(container.locator('thead')).toBeVisible()
     // A section below the fold would measure outside the window whatever its header does
     await container.scrollIntoViewIfNeeded()
     await expect.poll(async () => {
         // Scrolling again on every attempt: rows still arriving make the container taller
-        const m = await container.evaluate(scrollAndMeasure)
+        const m = await container.evaluate(scrollAndMeasure, scrollTo)
         return {
             inWindow: m.inWindow,
             scrolled: m.scrollTop > 0,

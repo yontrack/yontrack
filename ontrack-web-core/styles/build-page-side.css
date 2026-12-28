@@ -1,0 +1,137 @@
+/* Build page (#2307): side */
+
+/* Build navigation: previous and next builds, then the quick links */
+.ot-build-side-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px 12px;
+}
+
+.ot-build-side-nav-builds {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.ot-build-side-nav-build {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    max-width: 50%;
+    font-size: 12.5px;
+}
+
+.ot-build-side-nav-build-next {
+    margin-left: auto;
+}
+
+.ot-build-side-nav-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ot-build-side-nav-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    font-size: 12.5px;
+}
+
+.ot-build-side-nav-links a {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.ot-build-side-nav a:focus-visible {
+    outline: 2px solid var(--ant-color-primary);
+    outline-offset: 2px;
+    border-radius: var(--ant-border-radius-sm);
+}
+
+/* Build metadata */
+.ot-build-side-metadata {
+    font-size: 13px;
+    min-width: 0;
+}
+
+.ot-build-side-message {
+    margin-bottom: 4px;
+}
+
+.ot-build-side-heading {
+    margin: 12px 0 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: .5px;
+    text-transform: uppercase;
+    color: var(--ant-color-text-tertiary);
+}
+
+.ot-build-side-metadata > .ot-build-side-heading:first-child {
+    margin-top: 0;
+}
+
+.ot-build-side-created {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+}
+
+.ot-build-side-muted {
+    color: var(--ant-color-text-secondary);
+}
+
+.ot-build-side-kv {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 6px 10px;
+    margin: 0;
+}
+
+.ot-build-side-kv-row {
+    display: contents;
+}
+
+.ot-build-side-kv dt,
+.ot-build-side-list dt {
+    color: var(--ant-color-text-tertiary);
+}
+
+.ot-build-side-kv dd,
+.ot-build-side-list dd {
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.ot-build-side-more {
+    margin-top: 12px;
+}
+
+.ot-build-side-more > summary {
+    cursor: pointer;
+    color: var(--ant-color-text-secondary);
+    font-size: 12.5px;
+}
+
+.ot-build-side-more > summary:focus-visible {
+    outline: 2px solid var(--ant-color-primary);
+    outline-offset: 2px;
+    border-radius: var(--ant-border-radius-sm);
+}
+
+.ot-build-side-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 8px 0 0;
+}
+
+.ot-build-side-list dt {
+    margin-bottom: 2px;
+}

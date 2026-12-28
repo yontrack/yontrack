@@ -1,6 +1,5 @@
 import {useState} from "react";
-import {Space} from "antd";
-import GridCell from "@components/grid/GridCell";
+import {Skeleton, Space} from "antd";
 import {useQuery} from "@components/services/GraphQL";
 import {AGENT_ACTIONS_PAGE_SIZE, gqlBuildAgents} from "@components/builds/agents/buildAgents";
 import BuildAgentsAssistedBy from "@components/builds/agents/BuildAgentsAssistedBy";
@@ -9,8 +8,8 @@ import BuildAgentsActions from "@components/builds/agents/BuildAgentsActions";
 const FIRST_PAGE = {offset: 0, size: AGENT_ACTIONS_PAGE_SIZE}
 
 /**
- * The *Agents* section of a build page (#2033) - what agents had to do with this build, read by a
- * release manager before promoting it. Shown by `BuildContent` only when there is something to show
+ * The *Agents* block of the *Activity* section of a build page (#2033, #2307) - what agents had to do with this build, read by a
+ * release manager before promoting it. Shown by `BuildContentActivity` only when there is something to show
  * (`hasAgentsSection`).
  *
  * Two lists, one above the other and never merged nor linked: *Assisted by*, from git, and *Actions by
@@ -61,23 +60,21 @@ export default function BuildContentAgents({build}) {
     }
 
     return (
-        <GridCell
-            id="agents"
-            title="Agents"
-            loading={loading && pagination.offset === 0}
-            padding={true}
-        >
-            <div data-testid="build-agents">
-                <Space orientation="vertical" size={16} style={{width: '100%'}}>
-                    <BuildAgentsAssistedBy build={build} assistedChange={assistedChange}/>
-                    <BuildAgentsActions
-                        actions={loaded.actions}
-                        pageInfo={pageInfo}
-                        loading={loading && pagination.offset > 0}
-                        onLoadMore={onLoadMore}
-                    />
-                </Space>
-            </div>
-        </GridCell>
+        <div id="agents" data-testid="agents" className="ot-build-subblock">
+            <h3 className="ot-build-subblock-title">Agents</h3>
+            <Skeleton active loading={loading && pagination.offset === 0}>
+                <div data-testid="build-agents">
+                    <Space orientation="vertical" size={16} style={{width: '100%'}}>
+                        <BuildAgentsAssistedBy build={build} assistedChange={assistedChange}/>
+                        <BuildAgentsActions
+                            actions={loaded.actions}
+                            pageInfo={pageInfo}
+                            loading={loading && pagination.offset > 0}
+                            onLoadMore={onLoadMore}
+                        />
+                    </Space>
+                </div>
+            </Skeleton>
+        </div>
     )
 }

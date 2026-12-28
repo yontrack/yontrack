@@ -1,7 +1,10 @@
+import {Typography} from "antd";
+
+/**
+ * Commit of a build in the mock SCM, shown like a git commit (#2307).
+ */
 export default function Display({property}) {
     return (
-        <pre>
-            {JSON.stringify(property.value, null, 2)}
-        </pre>
+        <Typography.Text code copyable>{property.value?.id}</Typography.Text>
     )
 }

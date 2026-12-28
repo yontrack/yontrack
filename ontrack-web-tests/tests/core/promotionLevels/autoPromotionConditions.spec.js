@@ -95,10 +95,28 @@ test('the popover of a promotion not granted on the build page shows the auto pr
     await buildPage.goTo()
 
     const promotionsSection = await buildPage.getPromotionInfoSection()
-    await promotionsSection.hoverPromotionLevel(silver)
-    const popover = page.getByTestId(`build-promotion-level-popover-${silver.id}`)
+    // The row of the level, listed although not granted, names its state (#2307)
+    await expect(promotionsSection.status(silver)).toHaveText('Failed')
+    const popover = await promotionsSection.hoverPromotionLevel(silver)
     await expect(popover).toBeVisible()
     await expect(page.locator('.ant-popover-title').filter({hasText: 'SILVER'})).toContainText('Failed')
+    await checkBuildConditions(popover, {buildRun})
+})
+
+test('the popover of a promotion not granted on the build page opens on keyboard focus', async ({page, ontrack}) => {
+    const {build, silver, buildRun} = await setup(ontrack, {grantSilver: false})
+
+    await login(page, ontrack)
+    const buildPage = new BuildPage(page, build)
+    await buildPage.goTo()
+
+    const promotionsSection = await buildPage.getPromotionInfoSection()
+    const medal = promotionsSection.section.getByTestId(`build-promotion-level-trigger-${silver.id}`)
+    await expect(medal).toBeVisible()
+    await medal.focus()
+
+    const popover = promotionsSection.promotionLevelPopover(silver)
+    await expect(popover).toBeVisible()
     await checkBuildConditions(popover, {buildRun})
 })
 

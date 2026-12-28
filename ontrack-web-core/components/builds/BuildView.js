@@ -1,11 +1,11 @@
 import Head from "next/head";
+import {CloseCommand} from "@components/common/Commands";
+import {branchUri} from "@components/common/Links";
 import {buildTitle} from "@components/common/Titles";
 import MainPage from "@components/layouts/MainPage";
 import {buildBreadcrumbs} from "@components/common/Breadcrumbs";
 import LoadingContainer from "@components/common/LoadingContainer";
 import {gql} from "graphql-request";
-import {CloseCommand, Command} from "@components/common/Commands";
-import {branchUri, buildAuditTrailUri, buildLinksUri} from "@components/common/Links";
 import {
     gqlDecorationFragment,
     gqlInformationFragment,
@@ -17,18 +17,12 @@ import {Space} from "antd";
 import Decorations from "@components/framework/decorations/Decorations";
 import InfoViewDrawer from "@components/common/InfoViewDrawer";
 import {useQuery} from "@components/services/GraphQL";
-import StoredGridLayoutResetCommand from "@components/grid/StoredGridLayoutResetCommand";
-import StoredGridLayoutContextProvider from "@components/grid/StoredGridLayoutContext";
-import {FaProjectDiagram, FaShieldAlt} from "react-icons/fa";
 import UserMenuActions from "@components/entities/UserMenuActions";
 import EditBuildCommand from "@components/builds/EditBuildCommand";
 import AnnotatedDescription from "@components/common/AnnotatedDescription";
 import {useRefresh} from "@components/common/RefreshUtils";
 import BuildDeleteCommand from "@components/builds/BuildDeleteCommand";
 import {isAuthorized} from "@components/common/authorizations";
-import PreviousBuildCommand from "@components/builds/PreviousBuildCommand";
-import NextBuildCommand from "@components/builds/NextBuildCommand";
-import BuildChangeLogCommand from "@components/builds/BuildChangeLogCommand";
 import {buildVisit, useRecordVisit} from "@components/search/palette/recentlyVisited";
 import {gqlSignatureActorFields} from "@components/common/actors/actors";
 import ActorBadge from "@components/common/actors/ActorBadge";
@@ -122,6 +116,8 @@ export default function BuildView({id}) {
     // Listed by the command palette before anything is typed
     useRecordVisit(buildVisit(build))
 
+    // Navigation commands (previous / next build, links, change log, audit trail) live in the
+    // side panel of the page (#2307)
     const commands = []
     if (build.id) {
         commands.push(
@@ -132,43 +128,11 @@ export default function BuildView({id}) {
                 entityName="build"
                 entity={build}
             />,
-            <PreviousBuildCommand
-                key={`previous-${build.id}`}
-                previousBuild={build.previousBuild}
-            />,
-            <NextBuildCommand
-                key={`next-${build.id}`}
-                nextBuild={build.nextBuild}
-            />,
             <UserMenuActions
                 key="tools"
                 actions={build.userMenuActions}
             />,
-            <Command
-                key="links"
-                icon={<FaProjectDiagram/>}
-                href={buildLinksUri(build)}
-                text="Links"
-                title="Displays what this build depends on, and what uses it"
-            />,
-            <BuildChangeLogCommand
-                key={`change-log-${build.id}`}
-                build={build}
-            />,
         )
-        // Granted when the build has a trail to read: the licence is folded in on the server
-        if (isAuthorized(build, "auditTrail", "view")) {
-            commands.push(
-                <Command
-                    key="audit-trail"
-                    icon={<FaShieldAlt/>}
-                    href={buildAuditTrailUri(build)}
-                    text="Audit trail"
-                    title="Displays the audit trail of the build: its entries and their verification"
-                    testId="build-audit-trail-command"
-                />,
-            )
-        }
         if (isAuthorized(build, "build", "edit")) {
             commands.push(
                 <EditBuildCommand
@@ -178,9 +142,6 @@ export default function BuildView({id}) {
                 />
             )
         }
-        commands.push(
-            <StoredGridLayoutResetCommand key="reset"/>,
-        )
         if (isAuthorized(build, "build", "delete")) {
             commands.push(<BuildDeleteCommand key="delete" id={build.id}/>)
         }
@@ -192,26 +153,24 @@ export default function BuildView({id}) {
             <Head>
                 {buildTitle(build)}
             </Head>
-            <StoredGridLayoutContextProvider>
-                <MainPage
-                    title={
-                        <Space>
-                            {build.name}
-                            <Decorations entity={build}/>
-                            {/* Whether an agent wrote its commits, and whether an agent created it (#2032) */}
-                            <AssistedBadge assistedChange={build.assistedChange} testId="build-assisted"/>
-                            <ActorBadge signature={build.creation} prefix="by" hideHuman={true} testId="build-actor"/>
-                            <AnnotatedDescription entity={build} type="secondary" disabled={false}/>
-                        </Space>
-                    }
-                    breadcrumbs={buildBreadcrumbs(build)}
-                    commands={commands}
-                >
-                    <LoadingContainer loading={loadingBuild} tip="Loading build">
-                        <BuildContent build={build}/>
-                    </LoadingContainer>
-                </MainPage>
-            </StoredGridLayoutContextProvider>
+            <MainPage
+                title={
+                    <Space>
+                        {build.name}
+                        <Decorations entity={build}/>
+                        {/* Whether an agent wrote its commits, and whether an agent created it (#2032) */}
+                        <AssistedBadge assistedChange={build.assistedChange} testId="build-assisted"/>
+                        <ActorBadge signature={build.creation} prefix="by" hideHuman={true} testId="build-actor"/>
+                        <AnnotatedDescription entity={build} type="secondary" disabled={false}/>
+                    </Space>
+                }
+                breadcrumbs={buildBreadcrumbs(build)}
+                commands={commands}
+            >
+                <LoadingContainer loading={loadingBuild} tip="Loading build">
+                    <BuildContent build={build}/>
+                </LoadingContainer>
+            </MainPage>
         </>
     )
 }

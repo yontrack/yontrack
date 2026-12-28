@@ -1,0 +1,195 @@
+/* Build page (#2307): validations
+ *
+ * No `overflow: hidden` anywhere in this file: the quick-transition popover of a run's status
+ * (#1940) must never be clipped, including on the last rows of a group. The popovers are portals
+ * of antd anyway; this keeps the rows themselves from cutting their focus rings and badges.
+ */
+
+.ot-build-validations {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+/* Status quick filters */
+
+.ot-build-vchips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.ot-build-vchip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 10px;
+    border: 1px solid var(--ant-color-border);
+    border-radius: 999px;
+    background: var(--ant-color-bg-container);
+    color: var(--ant-color-text-secondary);
+    font: inherit;
+    font-size: 12px;
+    line-height: 20px;
+    cursor: pointer;
+}
+
+.ot-build-vchip:hover {
+    border-color: var(--ant-color-primary-hover);
+    color: var(--ant-color-text);
+}
+
+.ot-build-vchip:focus-visible {
+    outline: 2px solid var(--ant-color-primary);
+    outline-offset: 2px;
+}
+
+.ot-build-vchip[aria-pressed="true"] {
+    border-color: var(--ant-color-primary);
+    background: var(--ant-color-primary-bg);
+    color: var(--ant-color-text);
+    font-weight: 600;
+}
+
+.ot-build-vchip-count {
+    font-weight: 600;
+    color: var(--ant-color-text);
+}
+
+/* Grouped view */
+
+.ot-build-vgroups {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.ot-build-vgroup {
+    border: 1px solid var(--ant-color-border-secondary);
+    border-radius: var(--ant-border-radius);
+}
+
+.ot-build-vgroup-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 7px 10px;
+    border: 0;
+    border-radius: var(--ant-border-radius);
+    background: var(--ant-color-fill-quaternary);
+    color: var(--ant-color-text);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+}
+
+.ot-build-vgroup-head[aria-expanded="true"] {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+}
+
+.ot-build-vgroup-head > svg:first-child {
+    color: var(--ant-color-text-tertiary);
+}
+
+.ot-build-vgroup-head:focus-visible {
+    outline: 2px solid var(--ant-color-primary);
+    outline-offset: -2px;
+}
+
+.ot-build-vgroup-empty,
+.ot-build-vgroup-more {
+    display: block;
+    padding: 7px 10px;
+    border-top: 1px solid var(--ant-color-border-secondary);
+}
+
+/* A run of a group */
+
+.ot-build-vrow {
+    display: grid;
+    grid-template-columns: minmax(180px, 1.3fr) minmax(140px, 1fr) minmax(120px, auto) minmax(90px, auto);
+    gap: 10px;
+    align-items: center;
+    padding: 7px 10px;
+    border-top: 1px solid var(--ant-color-border-secondary);
+    font-size: 13px;
+}
+
+.ot-build-vrow-stamp,
+.ot-build-vrow-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.ot-build-vrow-data,
+.ot-build-vrow-time,
+.ot-build-vrow-actor {
+    color: var(--ant-color-text-secondary);
+    font-size: 12px;
+    min-width: 0;
+}
+
+.ot-build-vrow-desc {
+    grid-column: 1 / -1;
+    margin-top: -4px;
+    color: var(--ant-color-text-secondary);
+    font-size: 12.5px;
+}
+
+.ot-build-vrow-not-run .ot-build-vrow-stamp {
+    opacity: 0.7;
+}
+
+@media (max-width: 640px) {
+    .ot-build-vrow {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+/* Head of the section: status chips, stamp filter, sort (table only), view, Validate - on the
+ * right of the title, wrapping as a whole and then item by item on narrow widths */
+
+.ot-build-vheader {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    min-width: 0;
+}
+
+.ot-build-vheader > .ot-build-vchips {
+    justify-content: flex-end;
+}
+
+.ot-build-vheader .ot-build-vchip {
+    padding: 0 8px;
+}
+
+.ot-build-vstamp-filter {
+    flex: 0 1 180px;
+    min-width: 140px;
+}
+
+.ot-build-vstamp-filter .ant-input-prefix {
+    color: var(--ant-color-text-tertiary);
+}
+
+.ot-build-vsort .ant-select {
+    min-width: 150px;
+}
+
+@media (max-width: 640px) {
+    .ot-build-vheader,
+    .ot-build-vheader > .ot-build-vchips {
+        justify-content: flex-start;
+    }
+}

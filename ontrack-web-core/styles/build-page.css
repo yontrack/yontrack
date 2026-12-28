@@ -1,0 +1,117 @@
+/*
+ * Build page (#2307): a main column of sections and a side panel with the navigation and the
+ * metadata of the build. Colours come from antd's CSS variables (`cssVar` mode), so both themes
+ * follow without a rule of their own.
+ */
+.ot-build-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 16px;
+    align-items: start;
+}
+
+.ot-build-page-main {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+}
+
+.ot-build-page-side {
+    position: sticky;
+    top: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+}
+
+@media (max-width: 1100px) {
+    .ot-build-page {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .ot-build-page-side {
+        position: static;
+        order: -1;
+    }
+}
+
+.ot-build-section,
+.ot-build-panel {
+    border: 1px solid var(--ant-color-border-secondary);
+    border-radius: var(--ant-border-radius-lg);
+    background: var(--ant-color-bg-container);
+}
+
+.ot-build-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-height: 44px;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--ant-color-border-secondary);
+}
+
+.ot-build-section-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px;
+    margin: -4px;
+    border: 0;
+    border-radius: var(--ant-border-radius-sm);
+    background: transparent;
+    color: var(--ant-color-text-secondary);
+    font: inherit;
+    cursor: pointer;
+}
+
+.ot-build-section-toggle:focus-visible {
+    outline: 2px solid var(--ant-color-primary);
+    outline-offset: 2px;
+}
+
+.ot-build-section-heading {
+    margin: 0;
+    font-size: inherit;
+}
+
+.ot-build-section-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+}
+
+.ot-build-section-count {
+    min-width: 22px;
+    padding: 0 7px;
+    border-radius: 10px;
+    background: var(--ant-color-fill-secondary);
+    color: var(--ant-color-text-secondary);
+    font-size: 12px;
+    line-height: 20px;
+    text-align: center;
+}
+
+.ot-build-section-extra {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.ot-build-section-body-padded {
+    padding: 12px;
+}
+
+.ot-build-panel {
+    padding: 12px;
+}
+
+.ot-build-mono {
+    font-family: var(--ant-font-family-code);
+}

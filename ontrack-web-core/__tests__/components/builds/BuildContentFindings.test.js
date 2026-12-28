@@ -47,6 +47,16 @@ beforeEach(() => {
 
 describe('Findings section of the build page', () => {
 
+    it('is a section of the build page, titled Findings, with the count of findings in its head', () => {
+        withData()
+        render(<BuildContentFindings build={{id: 41}}/>)
+        const section = screen.getByTestId('findings')
+        expect(section.tagName).toBe('SECTION')
+        expect(within(section).getByText('Findings', {exact: true})).toBeInTheDocument()
+        expect(screen.getByTestId('findings-count')).toHaveTextContent('5')
+        expect(screen.getByTestId('findings-toggle')).toHaveAttribute('aria-expanded', 'true')
+    })
+
     it('gives the counts by severity, spelled out, linking to the filtered findings', () => {
         withData()
         render(<BuildContentFindings build={{id: 41}}/>)

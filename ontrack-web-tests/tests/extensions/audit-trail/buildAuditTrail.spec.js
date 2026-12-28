@@ -44,14 +44,31 @@ const trailedBuild = async (ontrack) => {
 }
 
 /**
- * From the build page to its audit trail, through the "Audit trail" command.
+ * From the build page to its audit trail, through the "Audit trail" link of the side panel
+ * navigation (#2307).
  */
 const goToAuditTrail = async (page, build) => {
     const buildPage = new BuildPage(page, build)
     await buildPage.goTo()
-    await page.getByTestId('build-audit-trail-command').click()
+    await buildPage.sideNavigation().getByTestId('build-audit-trail-command').click()
     await expect(page).toHaveURL(new RegExp(`/build/${build.id}/audit-trail$`))
 }
+
+test('the audit trail of a build is linked from the side panel of its page, not from its commands', async ({page, ontrack}) => {
+    const {build} = await trailedBuild(ontrack)
+
+    await login(page, ontrack)
+    const buildPage = new BuildPage(page, build)
+    await buildPage.goTo()
+
+    // Authorized - the acceptance stack runs with the development licence, as an administrator
+    const link = buildPage.auditTrailLink()
+    await expect(link).toBeVisible()
+    await expect(buildPage.sideNavigation().getByTestId('build-audit-trail-command')).toBeVisible()
+    await expect(link).toHaveAttribute('href', `/build/${build.id}/audit-trail`)
+    await expect(link).toHaveText('Audit trail')
+    await expect(buildPage.commandBar().getByText('Audit trail', {exact: true})).toHaveCount(0)
+})
 
 test('audit trail of a build whose trail is intact', async ({page, ontrack}) => {
     const {build, validationStamp, promotionLevel} = await trailedBuild(ontrack)

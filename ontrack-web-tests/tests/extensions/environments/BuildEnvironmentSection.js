@@ -8,7 +8,7 @@ export const getBuildEnvironmentSection = async (page, build) => {
 }
 
 /**
- * The build page's "Environments" cell: the build's journey strip since #1794.
+ * The build page's "Environments" section: the build's journey strip since #1794.
  *
  * One chip per slot of the project, in environment order, each carrying this build's state there.
  * Everything operational - the deployment's details, the slot's history, what it could move to

@@ -14,6 +14,21 @@ export const gqlBuildJourney = gql`
             id
             journey {
                 ...BuildJourneyData
+                # Which build is in the slot now, for the slots this build is not in (#2307)
+                slot {
+                    lastDeployedPipeline {
+                        id
+                        number
+                        build {
+                            id
+                            name
+                            displayName
+                            releaseProperty {
+                                value
+                            }
+                        }
+                    }
+                }
             }
         }
     }

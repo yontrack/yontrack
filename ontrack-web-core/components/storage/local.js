@@ -343,3 +343,24 @@ export function getLocalHighestPromotionsFormat(uuid) {
 export function setLocalHighestPromotionsFormat(uuid, format) {
     localStorage.setItem(highestPromotionsFormat(uuid), format)
 }
+
+const buildValidationsView = 'build-validations-view'
+const buildValidationsViews = ['GROUPED', 'TABLE']
+
+/**
+ * The view this browser last chose for the Validations section of the build page (#2307):
+ * `GROUPED` (by status) or `TABLE`.
+ *
+ * Per browser rather than a server preference: it is how one reader likes to look at the runs of a
+ * build, not a choice worth following them from one device to the next.
+ *
+ * @returns `GROUPED` or `TABLE`, or undefined when nothing usable is stored
+ */
+export function getLocalBuildValidationsView() {
+    const value = localStorage.getItem(buildValidationsView)
+    return buildValidationsViews.includes(value) ? value : undefined
+}
+
+export function setLocalBuildValidationsView(view) {
+    localStorage.setItem(buildValidationsView, view)
+}

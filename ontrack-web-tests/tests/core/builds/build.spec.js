@@ -17,7 +17,7 @@ test('build page', async ({page, ontrack}) => {
     await buildPage.goTo()
 })
 
-test('promotions and environments fill the height of the validations on the build page', async ({page, ontrack}) => {
+test('the build page has a main column of sections and a side panel', async ({page, ontrack}) => {
     const project = await ontrack.createProject()
     const branch = await project.createBranch()
     const build = await branch.createBuild()
@@ -25,24 +25,159 @@ test('promotions and environments fill the height of the validations on the buil
     await login(page, ontrack)
     const buildPage = new BuildPage(page, build)
     await buildPage.goTo()
-    await expect(page.getByTestId('environments')).toBeVisible()
 
-    // The left column - promotions above environments - is as tall as the validations next to
-    // it, and shared half and half (#2054). Polled: the grid animates its cells into place.
-    const boxes = async () => ({
-        promotions: await page.getByTestId('promotions').boundingBox(),
-        environments: await page.getByTestId('environments').boundingBox(),
-        validations: await page.getByTestId('validations').boundingBox(),
-    })
-    const bottom = (box) => box.y + box.height
-    await expect.poll(async () => {
-        const {promotions, environments, validations} = await boxes()
-        return Math.max(
-            Math.abs(promotions.y - validations.y),
-            Math.abs(bottom(environments) - bottom(validations)),
-            Math.abs(promotions.height - environments.height),
-        )
-    }).toBeLessThanOrEqual(2)
+    // The sections of the main column, in their order (#2307)
+    const main = page.getByTestId('build-page').locator('.ot-build-page-main')
+    const sections = main.locator(':scope > section')
+    await expect(sections).toHaveCount(5)
+    const ids = await sections.evaluateAll(elements => elements.map(it => it.dataset.testid))
+    expect(ids).toEqual(['promotions', 'environments', 'build-links', 'validations', 'activity'])
+
+    // Promotions cannot be collapsed; the others can
+    await expect(page.getByTestId('promotions-toggle')).toHaveCount(0)
+    const validationsToggle = page.getByTestId('validations-toggle')
+    await expect(validationsToggle).toHaveAttribute('aria-expanded', 'true')
+    await validationsToggle.click()
+    await expect(validationsToggle).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.getByTestId('build-validations-filters')).toHaveCount(0)
+    await validationsToggle.click()
+    await expect(page.getByTestId('build-validations-filters')).toBeVisible()
+
+    // The side panel: the navigation, then the metadata of the build
+    await expect(buildPage.sideNavigation()).toBeVisible()
+    await expect(buildPage.sideMetadata().getByTestId('build-metadata-creation')).toBeVisible()
+})
+
+test('the command bar of the build page no longer holds the navigation, which is in the side panel', async ({page, ontrack}) => {
+    const project = await ontrack.createProject()
+    const branch = await project.createBranch()
+    await branch.createBuild()
+    const build = await branch.createBuild()
+    await branch.createBuild()
+
+    await login(page, ontrack)
+    const buildPage = new BuildPage(page, build)
+    await buildPage.goTo()
+
+    // Kept: Details, Edit, Delete, Close
+    const bar = buildPage.commandBar()
+    await expect(buildPage.detailsCommand()).toBeVisible()
+    await expect(bar.getByRole('button', {name: 'Edit'})).toBeVisible()
+    await expect(bar.getByRole('button', {name: 'Delete build'})).toBeVisible()
+    await expect(bar.getByRole('link', {name: 'Close'})).toBeVisible()
+
+    // Removed (#2307): moved to the side panel, or gone with the grid
+    for (const name of ['Previous build', 'Next build', 'Links', 'Change log', 'Audit trail', 'Reset layout']) {
+        await expect(bar.getByRole('button', {name, exact: true}), name).toHaveCount(0)
+        await expect(bar.getByRole('link', {name, exact: true}), name).toHaveCount(0)
+        await expect(bar.getByText(name, {exact: true}), name).toHaveCount(0)
+    }
+    await expect(page.getByTestId('build-change-log-command')).toHaveCount(0)
+    await expect(bar.getByTestId('build-audit-trail-command')).toHaveCount(0)
+
+    // ... and the navigation is in the side panel
+    await expect(buildPage.sideNavigation().getByTestId('build-nav-previous')).toBeVisible()
+    await expect(buildPage.sideNavigation().getByTestId('build-nav-next')).toBeVisible()
+    await expect(buildPage.sideNavigation().getByTestId('build-nav-links')).toBeVisible()
+})
+
+test('the side panel navigation links to the previous and next builds and to the links graph', async ({page, ontrack}) => {
+    const project = await ontrack.createProject()
+    const branch = await project.createBranch()
+    const build1 = await branch.createBuild('1.0.1')
+    const build2 = await branch.createBuild('1.0.2')
+    const build3 = await branch.createBuild('1.0.3')
+
+    await login(page, ontrack)
+    const buildPage = new BuildPage(page, build2)
+    await buildPage.goTo()
+
+    const nav = buildPage.sideNavigation()
+    const previous = nav.getByTestId('build-nav-previous')
+    await expect(previous).toHaveAttribute('href', `/build/${build1.id}`)
+    await expect(previous).toHaveAccessibleName(`Previous build: ${build1.name}`)
+    await expect(previous).toContainText(build1.name)
+    const next = nav.getByTestId('build-nav-next')
+    await expect(next).toHaveAttribute('href', `/build/${build3.id}`)
+    await expect(next).toHaveAccessibleName(`Next build: ${build3.name}`)
+    await expect(next).toContainText(build3.name)
+    await expect(nav.getByTestId('build-nav-links')).toHaveAttribute('href', `/build/${build2.id}/links`)
+
+    // A branch without SCM has no change log
+    await expect(buildPage.changeLogCommand()).toHaveCount(0)
+
+    // Navigating
+    await previous.click()
+    await new BuildPage(page, build1).checkOnBuildPage()
+    await expect(page).toHaveURL(new RegExp(`/build/${build1.id}$`))
+})
+
+test('the Promotions section lists every promotion level of the branch, granted or not', async ({page, ontrack}) => {
+    const project = await ontrack.createProject()
+    const branch = await project.createBranch()
+    const tests = await branch.createValidationStamp('TESTS')
+    const bronze = await branch.createPromotionLevel('BRONZE')
+    const silver = await branch.createPromotionLevel('SILVER')
+    const gold = await branch.createPromotionLevel('GOLD')
+    // SILVER is auto promoted on TESTS, which failed: not granted, failed
+    await silver.setAutoPromotionProperty({validationStamps: [tests]})
+    const build = await branch.createBuild()
+    await build.validate(tests, {status: 'FAILED'})
+    await build.promote(bronze)
+
+    // The not-granted medals of the branch builds view are off: the build page lists every level anyway
+    await login(page, ontrack)
+    const buildPage = new BuildPage(page, build)
+    await buildPage.goTo()
+
+    const section = await buildPage.getPromotionInfoSection()
+    await section.checkRows([
+        {promotionLevel: bronze, status: 'Granted'},
+        {promotionLevel: silver, status: 'Failed'},
+        // No auto promotion
+        {promotionLevel: gold, status: 'Not granted'},
+    ])
+    await expect(page.getByTestId('promotions-count')).toHaveText('1 / 3 granted')
+
+    // The name of a level links to its page
+    await expect(section.name(gold)).toHaveAttribute('href', `/promotionLevel/${gold.id}`)
+    // The fact of a level not granted says what it lacks
+    await expect(section.fact(silver)).toHaveText('1 failed')
+    // The medal names the state, never by its colour alone
+    await expect(section.section.getByTestId(`build-promotion-level-trigger-${silver.id}`))
+        .toHaveAccessibleName('SILVER: failed, show the conditions')
+    await expect(section.section.getByTestId(`build-promotion-run-trigger-${bronze.id}`))
+        .toHaveAccessibleName('BRONZE: granted, show the promotion')
+})
+
+test('a level promoted several times shows its latest run, and its earlier ones in its popover', async ({page, ontrack}) => {
+    const project = await ontrack.createProject()
+    const branch = await project.createBranch()
+    const pl = await branch.createPromotionLevel()
+    const build = await branch.createBuild()
+    const first = await build.promote(pl)
+    const latest = await build.promote(pl)
+
+    await login(page, ontrack)
+    const buildPage = new BuildPage(page, build)
+    await buildPage.goTo()
+
+    // One row for the level
+    const section = await buildPage.getPromotionInfoSection()
+    await expect(section.rows()).toHaveCount(1)
+    await section.checkPromotionRunCount(pl, 2)
+
+    // The popover of the row is the one of the latest run, listing the earlier one
+    await section.hoverPromotionRun(pl)
+    const popover = section.promotionRunPopover(latest)
+    await expect(popover).toBeVisible()
+    await expect(popover.getByTestId('build-promotion-earlier-runs')).toBeVisible()
+    await expect(popover.getByTestId(`build-promotion-earlier-run-${first.id}`)).toBeVisible()
+    await expect(popover.getByTestId(/^build-promotion-earlier-run-\d+$/)).toHaveCount(1)
+
+    // Deleting the earlier run, from the popover
+    await section.deletePromotionRun(first, {earlier: true})
+    await section.checkPromotionRunCount(pl, 1)
 })
 
 test('build display URL', async ({page, ontrack}) => {
