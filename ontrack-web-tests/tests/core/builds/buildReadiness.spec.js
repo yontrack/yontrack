@@ -49,9 +49,31 @@ test('the readiness popover of a promotion level lists the missing stamp, then s
     await dialog.getByRole('button', {name: 'OK'}).click()
     await expect(dialog).toBeHidden()
 
-    // Clicking "Validate" closed the popover; reopened, it asks again, and now says Ready
+    // Clicking "Validate" closed the popover. The validation completed the auto promotion: the
+    // Promotions section follows the validation made in another section (#2307), so SILVER is
+    // granted, and a granted level has nothing missing any more
     await expect(popover).toBeHidden()
+    await expect(page.getByTestId(`build-promotion-status-${silver.id}`)).toContainText('Granted')
+    await expect(control).toHaveCount(0)
+})
+
+test('the readiness popover of a promotion level says Ready once its conditions are met', async ({page, ontrack}) => {
+    const project = await ontrack.createProject()
+    const branch = await project.createBranch()
+    const buildVs = await branch.createValidationStamp('BUILD')
+    const silver = await branch.createPromotionLevel('SILVER')
+    const build = await branch.createBuild()
+    await build.validate(buildVs)
+    // Set once the build is validated: the validation does not promote it
+    await silver.setAutoPromotionProperty({validationStamps: [buildVs]})
+
+    await login(page, ontrack)
+    const buildPage = new BuildPage(page, build)
+    await buildPage.goTo()
+
+    const control = page.getByRole('button', {name: "What's missing for SILVER"})
     await control.click()
+    const popover = page.getByTestId(`build-readiness-pl-${silver.id}-popover`)
     await expect(popover.getByTestId('readiness-ready')).toContainText('Ready')
     await expect(popover.getByTestId(/^readiness-item-/)).toHaveCount(0)
 })

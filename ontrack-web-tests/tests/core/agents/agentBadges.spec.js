@@ -25,7 +25,9 @@ test('a build created and validated by an agent shows the assisted and the agent
     const actor = page.getByTestId('build-actor')
     await expect(actor).toBeVisible()
     await expect(actor).toContainText(`by ${agent.displayName}, owned by ${owner}`)
+    // In the header: the side panel names the creator of the build too (#2307)
     const sessionLink = page.getByRole('link', {name: `by agent ${agent.displayName}, owned by ${owner}`})
+        .filter({has: actor})
     await expect(sessionLink).toHaveAttribute('href', session.link)
     await expect(sessionLink).toHaveAttribute('target', '_blank')
 
