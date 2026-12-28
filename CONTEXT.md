@@ -781,6 +781,15 @@ visible to nobody else.
 _Avoid_: chat, thread, agent session. An *agent session* is a reference an external
 agent gives for its own run, which Yontrack never interprets.
 
+**Documentation corpus**:
+The documentation of one version of Yontrack as the chat and the MCP server read it:
+the Markdown of every page as mkdocs renders it, generated reference included, with
+its index - path, title and breadcrumb of each page. Written by the mkdocs build,
+shipped in the image, searched by `search_docs` and read by `read_doc` and the
+`yontrack://docs/...` resources (#2313).
+_Avoid_: knowledge base, RAG, embeddings. It is searched by keywords, nothing is
+embedded, and it is never fetched from the published site.
+
 **Model provider**:
 The service the model of an AI assistant is reached through - Anthropic (directly
 or on Microsoft Foundry), Amazon Bedrock, an OpenAI-compatible endpoint, or the

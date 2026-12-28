@@ -33,6 +33,19 @@ val auditTrailTestVectors = tasks.register<Zip>("auditTrailTestVectors") {
 }
 
 val venvDir = file(".venv")
+
+/**
+ * Where hooks/corpus.py writes the corpus of the documentation
+ */
+val docsCorpusDir: File = layout.buildDirectory.dir("corpus").get().asFile
+
+/**
+ * Pages the corpus must hold for its generated reference to be there
+ */
+val REQUIRED_CORPUS_PAGES = listOf(
+    "content/generated/events/index.md",
+    "content/generated/templating/functions/index.md",
+)
 val venvPython = file("$venvDir/bin/python")
 val venvMkdocs = file("$venvDir/bin/mkdocs")
 
@@ -97,11 +110,43 @@ tasks.register<Exec>("buildDocs") {
 
     // Define inputs and outputs for up-to-date checking
     inputs.dir("docs").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir("hooks").withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.file("mkdocs.yml")
     outputs.dir("$projectDir/site")
+    // The corpus of the AI assistant and of the MCP server, written by hooks/corpus.py (#2313)
+    outputs.dir(docsCorpusDir)
 
     doFirst {
         println("Building MkDocs documentation...")
+    }
+}
+
+// ===== Corpus of the AI assistant and of the MCP server (#2313)
+
+// The markdown of every page, as mkdocs renders it, with the generated reference: the backend image
+// ships it in /app/docs (see `jib` in ontrack-ui/build.gradle.kts), where the `search_docs` and
+// `read_doc` tools read it. The generated pages come from the integration tests, so the corpus needs
+// them - and is checked for them: an image without the reference must not be built.
+val docsCorpus = tasks.register("docsCorpus") {
+    group = "documentation"
+    description = "Corpus of the documentation for the AI assistant and the MCP server, with the generated reference"
+
+    dependsOn("integrationTest", "buildDocs")
+
+    val corpus = docsCorpusDir
+    val required = REQUIRED_CORPUS_PAGES
+    outputs.dir(corpus)
+
+    doLast {
+        val index = corpus.resolve("index.json")
+        check(index.isFile) { "No index of the documentation corpus in $corpus" }
+        val text = index.readText()
+        required.forEach { path ->
+            check(text.contains("\"$path\"")) {
+                "The documentation corpus has no $path: the generated reference is missing. " +
+                        "Run :ontrack-docs:integrationTest before :ontrack-docs:buildDocs."
+            }
+        }
     }
 }
 

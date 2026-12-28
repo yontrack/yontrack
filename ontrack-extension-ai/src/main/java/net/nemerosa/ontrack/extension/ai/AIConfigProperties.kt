@@ -153,6 +153,12 @@ class AIConfigProperties {
     )
     var agentActions = AgentActionsProperties()
 
+    @APIDescription(
+        "The Yontrack documentation, which the chat and the MCP server search and read (`search_docs`, " +
+                "`read_doc`). Used with the AI assistant disabled as well, by the MCP server."
+    )
+    var docs = DocsProperties()
+
     @APIDescription("Options of the `anthropic` provider")
     var anthropic = AnthropicProperties()
 
@@ -182,6 +188,24 @@ class AIConfigProperties {
         )
         @DurationUnit(ChronoUnit.MINUTES)
         var expiry: Duration = Duration.ofMinutes(10)
+    }
+
+    /**
+     * The documentation corpus (#2313).
+     */
+    class DocsProperties {
+        @APIDescription(
+            "Directory of the documentation corpus: the markdown of the documentation of this version, " +
+                    "with its `index.json`. The image ships it in `/app/docs`. When the directory has no " +
+                    "corpus, the documentation tools say the documentation is not available."
+        )
+        var directory: String = "/app/docs"
+
+        @APIDescription(
+            "Base URL of the published documentation, which the links of the documentation tools start " +
+                    "with: the path of a page, `content/start/getting-started.html`, is appended to it."
+        )
+        var baseUrl: String = "https://docs.yontrack.com/yontrack/ref/latest/"
     }
 
     /**

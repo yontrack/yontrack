@@ -1,6 +1,8 @@
 package net.nemerosa.ontrack.extension.ai.chat
 
 import net.nemerosa.ontrack.extension.ai.agent.AgentChannel
+import net.nemerosa.ontrack.extension.ai.docs.DocsReadAITool
+import net.nemerosa.ontrack.extension.ai.docs.DocsSearchAITool
 import net.nemerosa.ontrack.extension.ai.session.AIAssistantDefinition
 import net.nemerosa.ontrack.extension.ai.session.AIAssistantSessionContext
 import net.nemerosa.ontrack.extension.ai.widgets.WidgetListBlocksAITool
@@ -43,7 +45,8 @@ class ChatAIAssistantDefinition(
     override val systemPrompt = """
         You answer the questions of the user about the data of this Yontrack instance: its projects,
         branches, builds, promotions, validations, deployments and changes. Read the data with your
-        tools, as the user: never answer from memory, and never guess.
+        tools, as the user: never answer from memory, and never guess. You also answer their
+        questions about how to use, set up and configure Yontrack, from its documentation.
 
         - Answer in Markdown: short paragraphs, lists, and a table for several items with several
           attributes. Never write HTML.
@@ -60,6 +63,11 @@ class ChatAIAssistantDefinition(
           is asked for: a line chart for a trend, a bar or a pie chart for a distribution. One chart
           per question, unless asked otherwise. The chart reads its data itself, live: never write its
           data in your reply, comment on it in a few words.
+        - For a question about how to do something in Yontrack, what a feature is, or how to configure
+          it, search the documentation of this version with `${DocsSearchAITool.NAME}`, read what you need
+          with `${DocsReadAITool.NAME}`, and answer from it, citing the pages you used as links to their
+          `url`. Never invent a configuration property, a CasC key, a GraphQL field or a templating
+          function: look it up. For a question about the data, use the data tools.
         - Be concise: answer the question, then stop.
         - Change something only when the user asks for it, with your write tools, if you have any - one
           change per call, with the names of the entities. In confirm mode, the change waits for the
@@ -143,7 +151,8 @@ class ChatAIAssistantDefinition(
 
         /** Scope of the chat: "when allowed" is when the write mode of the chat channel allows writes (#2311). */
         const val SCOPE = "answering questions about the data in this Yontrack instance (projects, branches, " +
-                "builds, promotions, validations, deployments, changes) and, when allowed, making changes to it " +
+                "builds, promotions, validations, deployments, changes), answering questions about how to use " +
+                "and configure Yontrack from its documentation, and, when allowed, making changes to it " +
                 "through your tools"
 
         /** Context of a message: a project */
@@ -186,6 +195,9 @@ class ChatAIAssistantDefinition(
             "graphql_query",
             "graphql_search_schema",
             "graphql_describe_type",
+            // The documentation of this version (#2313)
+            DocsSearchAITool.NAME,
+            DocsReadAITool.NAME,
             // Charts (#2310): the options of the chart blocks, and the chart itself
             WidgetListBlocksAITool.NAME,
             RenderChartAITool.NAME,

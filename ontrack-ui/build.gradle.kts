@@ -178,6 +178,13 @@ val licenseFiles = tasks.register<Copy>("licenseFiles") {
     into(licenseFilesDir)
 }
 
+// #2313 The documentation corpus - the markdown of the documentation of this version, with its generated
+// reference - which the documentation tools of the assistant and of the MCP server read. Shipped by Jib
+// as /app/docs, the default of `ontrack.config.extension.ai.docs.directory`. Written by
+// :ontrack-docs:docsCorpus, which runs the documentation integration tests and mkdocs, and fails when
+// the generated reference is missing. Not in the jar: those tests run the application itself.
+val docsCorpusDir: File = rootProject.file("ontrack-docs/build/corpus")
+
 // #2218 The base of the backend image: `azul/zulu-openjdk-alpine:25` plus an `apk upgrade`, built
 // into the local Docker daemon before each Jib build (src/docker/base/Dockerfile says why). It is
 // rebuilt every time, `--pull` and `--no-cache`, like the never-cached runtime stage of the UI image
@@ -215,6 +222,10 @@ jib {
                 setFrom(licenseFilesDir.get().asFile)
                 into = "/app"
             }
+            path {
+                setFrom(docsCorpusDir)
+                into = "/app/docs"
+            }
         }
     }
     container {
@@ -235,7 +246,7 @@ tasks.named("jibDockerBuild") {
 }
 
 listOf("jib", "jibDockerBuild", "jibBuildTar").forEach { name ->
-    tasks.named(name) { dependsOn(thirdPartyNotices, licenseFiles, backendBaseImage) }
+    tasks.named(name) { dependsOn(thirdPartyNotices, licenseFiles, backendBaseImage, ":ontrack-docs:docsCorpus") }
 }
 
 val jibDockerBuildYontrack = tasks.register<Exec>("jibDockerBuildYontrack") {
@@ -260,4 +271,11 @@ val jibYontrack = tasks.register<Exec>("jibYontrack") {
 
 val dockerBuild = tasks.register("dockerBuild") {
     dependsOn("jibDockerBuild", jibDockerBuildYontrack)
+}
+
+// #2313 A backend run from the sources reads the documentation corpus where :ontrack-docs:docsCorpus
+// (or :ontrack-docs:buildDocs, without the generated reference) leaves it - if it is there: without
+// it, the documentation tools say the documentation is not available.
+tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
+    systemProperty("ontrack.config.extension.ai.docs.directory", docsCorpusDir.absolutePath)
 }

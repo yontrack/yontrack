@@ -45,9 +45,13 @@ back, for that page. A conversation is not tied to a page: it carries on across 
   [MCP server](../mcp/index.md) which only read - projects, branches, builds, validations,
   promotions, links, searches, build readiness, deployments, changes - and with GraphQL queries,
   all of them **as you, narrowed to read-only**: it sees what you may see, nothing else.
+* **It knows the documentation.** Asked how to do something in Yontrack - set up auto-versioning,
+  write a CI configuration, configure a notification - it searches and reads the documentation of
+  the version you run, answers from it and links the pages it used. It never invents a
+  configuration property, a CasC key or a templating function: it looks them up.
 * **It changes nothing unless you allow it** - see [Making changes](#making-changes) below.
-* **It stays on topic.** A question about anything else than the data of Yontrack is declined in
-  one sentence, which still uses your [budget](using.md#limits).
+* **It stays on topic.** A question about anything else than Yontrack - its data and how to use
+  it - is declined in one sentence, which still uses your [budget](using.md#limits).
 * **It links what it mentions** to its page in Yontrack, and says when data is missing rather than
   inventing it. A model can still be wrong: check what matters.
 * **Its answers are Markdown**: tables, lists and code are rendered. HTML in an answer is never

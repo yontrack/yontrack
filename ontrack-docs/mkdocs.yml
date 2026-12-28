@@ -37,6 +37,9 @@ markdown_extensions:
       base_path: docs/content/generated/snippets
 extra_css:
   - stylesheets/extra.css
+hooks:
+  # The corpus of the AI assistant and of the MCP server (#2313)
+  - hooks/corpus.py
 plugins:
   - search
   - macros:

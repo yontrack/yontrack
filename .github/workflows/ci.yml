@@ -593,6 +593,13 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      # #2313 The image ships the documentation corpus (/app/docs) of the assistant and the MCP
+      # server, with its generated reference: `jibDockerBuild` depends on :ontrack-docs:docsCorpus,
+      # which runs the documentation integration tests and mkdocs (python3 and venv are on
+      # ubuntu-latest), and fails when the reference is missing. Run here rather than taken from the
+      # `docs` job: waiting on that job would add its whole run (about 4 minutes) to every job
+      # needing the image, where building the corpus in this job only adds the tests and mkdocs,
+      # the classes being already built.
       - name: Build the Docker image
         run: |
           ./gradlew :ontrack-ui:dockerBuild \

@@ -123,7 +123,8 @@ class ChatIT : AbstractQLKTITSupport() {
         val definition = definitionRegistry.getDefinition(ChatAIAssistantDefinition.ID)
         assertEquals(
             "answering questions about the data in this Yontrack instance (projects, branches, builds, promotions, " +
-                    "validations, deployments, changes) and, when allowed, making changes to it through your tools",
+                    "validations, deployments, changes), answering questions about how to use and configure " +
+                    "Yontrack from its documentation, and, when allowed, making changes to it through your tools",
             definition.scope
         )
         assertTrue(
@@ -151,6 +152,8 @@ class ChatIT : AbstractQLKTITSupport() {
                 "graphql_query",
                 "graphql_search_schema",
                 "graphql_describe_type",
+                "search_docs",
+                "read_doc",
                 "widget_list_blocks",
                 "render_chart",
             ),

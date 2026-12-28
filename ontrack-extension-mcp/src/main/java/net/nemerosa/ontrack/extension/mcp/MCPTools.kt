@@ -14,6 +14,9 @@ import net.nemerosa.ontrack.extension.ai.agent.AgentActionStatus
 import net.nemerosa.ontrack.extension.ai.agent.AgentChannel
 import net.nemerosa.ontrack.extension.ai.agent.AgentWriteMode
 import net.nemerosa.ontrack.extension.ai.agent.AgentWriteModeService
+import net.nemerosa.ontrack.extension.ai.docs.DocsCorpusProvider
+import net.nemerosa.ontrack.extension.ai.docs.DocsReadAITool
+import net.nemerosa.ontrack.extension.ai.docs.DocsSearchAITool
 import net.nemerosa.ontrack.extension.ai.tool.AIToolExecutor
 import net.nemerosa.ontrack.extension.ai.tool.AIToolOutcome
 import net.nemerosa.ontrack.extension.ai.tool.AIToolRegistry
@@ -126,6 +129,7 @@ class MCPTools(
     private val securityService: SecurityService,
     private val schemaReader: GraphQLSchemaReader,
     private val config: AIConfigProperties,
+    private val docsCorpusProvider: DocsCorpusProvider,
 ) {
 
     /**
@@ -296,6 +300,36 @@ class MCPTools(
     @Suppress("UNCHECKED_CAST")
     private fun schema(schema: JsonNode): Map<String, Any> = schema.toObject() as Map<String, Any>
 
+    /**
+     * The resources of the server: `yontrack://schema`, then a `yontrack://docs/<path>` for each page of
+     * the documentation of this version (#2313) - none when the instance has no documentation corpus
+     */
+    fun resources(): List<MCPResourceDefinition> =
+        listOf(MCPResourceDefinition(SCHEMA_URI, SCHEMA_NAME, null, SCHEMA_DESCRIPTION, SCHEMA_MIME_TYPE)) +
+                (docsCorpusProvider.corpus?.pages ?: emptyList()).map { page ->
+                    MCPResourceDefinition(
+                        uri = DOCS_URI_PREFIX + page.path,
+                        name = page.path,
+                        title = page.title,
+                        description = "Yontrack documentation: " + (page.breadcrumb + page.title).joinToString(" > "),
+                        mimeType = DOCS_MIME_TYPE,
+                    )
+                }
+
+    /**
+     * Content of a resource
+     *
+     * @param uri URI of the resource
+     * @return Its text, `null` when there is no such resource
+     */
+    fun readResource(uri: String): String? =
+        when {
+            uri == SCHEMA_URI -> schema()
+            uri.startsWith(DOCS_URI_PREFIX) ->
+                docsCorpusProvider.corpus?.pages?.firstOrNull { it.path == uri.removePrefix(DOCS_URI_PREFIX) }?.markdown
+            else -> null
+        }
+
     companion object {
 
         /**
@@ -324,6 +358,9 @@ class MCPTools(
             "graphql_query",
             // What became of a write waiting for an approval (#2305)
             "get_pending_action",
+            // The documentation of this version (#2313)
+            DocsSearchAITool.NAME,
+            DocsReadAITool.NAME,
         )
 
         /**
@@ -379,5 +416,32 @@ class MCPTools(
          * MIME type of the GraphQL schema resource
          */
         const val SCHEMA_MIME_TYPE = "text/plain"
+
+        /**
+         * Prefix of the URIs of the pages of the documentation, followed by their path
+         */
+        const val DOCS_URI_PREFIX = "yontrack://docs/"
+
+        /**
+         * MIME type of the pages of the documentation
+         */
+        const val DOCS_MIME_TYPE = "text/markdown"
     }
 }
+
+/**
+ * A resource of the MCP server, whatever the protocol era
+ *
+ * @property uri URI of the resource
+ * @property name Name of the resource
+ * @property title Title to display, if any
+ * @property description What the resource is
+ * @property mimeType MIME type of its content
+ */
+class MCPResourceDefinition(
+    val uri: String,
+    val name: String,
+    val title: String?,
+    val description: String,
+    val mimeType: String,
+)

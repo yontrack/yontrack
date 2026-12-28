@@ -114,3 +114,34 @@ re-run CI on `<sha>` to regenerate" — rather than quietly publishing a release
 rebuilding something nobody reviewed. It checks this **before** it publishes anything, so an
 expired artefact costs nothing but a re-run. Re-running CI is the deliberate, human-triggered
 exception to "nothing is rebuilt at release time".
+
+## The corpus in the image
+
+The site is not the only output of the mkdocs build. Its `hooks/corpus.py` hook also writes the
+**documentation corpus** ([#2313](https://github.com/yontrack/yontrack/issues/2313)) to
+`ontrack-docs/build/corpus/`: the Markdown of every page as mkdocs renders it — macros resolved,
+snippets expanded, images reduced to their alternative text — with an `index.json` giving the
+version and, for each page, its path, title and breadcrumb. The pages are those of the nav, plus
+every generated page, which the nav reaches only through the index of each generated section.
+
+The chat and the MCP server search and read it (`search_docs`, `read_doc`, `yontrack://docs/...`),
+so it ships **in the backend image**, as `/app/docs`. The chain is:
+
+```
+:ontrack-ui:jibDockerBuild
+  └── :ontrack-docs:docsCorpus           fails when the generated reference is missing
+        ├── :ontrack-docs:integrationTest   writes docs/content/generated/
+        └── :ontrack-docs:buildDocs         mkdocs: the site and the corpus
+```
+
+- **It is not in the jar.** The documentation integration tests run the application itself, from
+  the `ontrack-ui` jar: a jar depending on them would be a cycle. Jib adds the corpus as an extra
+  directory, which is why it lives in the image only.
+- **The `build` job builds it**, in its *Build the Docker image* step, rather than taking it from
+  the `docs` job: the image would otherwise wait for the whole `docs` job. The two jobs both run the
+  documentation integration tests; the `docs-site` artefact contract above is unchanged.
+- **`buildDocs` alone** still works without the generated reference, as before, leaving the
+  corpus without it. Only `docsCorpus` checks for it, by a few pages of the reference it requires.
+- **A backend run from the sources** (`bootRun`, the dev stack) reads the corpus from
+  `ontrack-docs/build/corpus`, if there is one; without it, the documentation tools say the
+  documentation is not available.

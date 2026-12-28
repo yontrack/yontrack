@@ -108,7 +108,7 @@ class MCPServerConfiguration(
             .tools(adapter.specifications())
             // The write tools, only when the mode of the caller allows writes
             .addToolFilter(adapter::isVisible)
-            .resources(adapter.schemaResource())
+            .resources(adapter.resources())
             .build()
     }
 

@@ -70,27 +70,34 @@ class MCP2026Adapter(
     }
 
     /**
-     * `yontrack://schema`
+     * The resources: `yontrack://schema` and the pages of the documentation
      */
     fun resourcesFeature(): ResourcesFeature {
-        val resource = McpSchema.Resource.builder(MCPTools.SCHEMA_URI, MCPTools.SCHEMA_NAME)
-            .description(MCPTools.SCHEMA_DESCRIPTION)
-            .mimeType(MCPTools.SCHEMA_MIME_TYPE)
-            .build()
-        val read = McpSyncResource.of { _, request ->
-            McpSyncResponse.result(
-                McpSchema.ReadResourceResult.builder(
-                    listOf(
-                        McpSchema.TextResourceContents.builder(request.uri(), tools.schema())
-                            .mimeType(MCPTools.SCHEMA_MIME_TYPE)
-                            .build()
-                    )
-                ).build()
-            )
+        val definitions = tools.resources()
+        val resources = definitions.map { definition ->
+            McpSchema.Resource.builder(definition.uri, definition.name)
+                .apply { definition.title?.let { title(it) } }
+                .description(definition.description)
+                .mimeType(definition.mimeType)
+                .build()
         }
+        val byUri = definitions.associateBy { it.uri }
         val repository = object : McpSyncResourceRepository {
-            override fun list(ctx: McpRequestContext, cursor: String?): ResourcesPage = ResourcesPage.of(listOf(resource))
-            override fun find(ctx: McpRequestContext, uri: String): McpSyncResource? = read.takeIf { uri == MCPTools.SCHEMA_URI }
+            override fun list(ctx: McpRequestContext, cursor: String?): ResourcesPage = ResourcesPage.of(resources)
+            override fun find(ctx: McpRequestContext, uri: String): McpSyncResource? {
+                val definition = byUri[uri] ?: return null
+                return McpSyncResource.of { _, request ->
+                    McpSyncResponse.result(
+                        McpSchema.ReadResourceResult.builder(
+                            listOf(
+                                McpSchema.TextResourceContents.builder(request.uri(), tools.readResource(request.uri()) ?: "")
+                                    .mimeType(definition.mimeType)
+                                    .build()
+                            )
+                        ).build()
+                    )
+                }
+            }
         }
         return ResourcesFeature.ofSync(repository, MCPJson.mapper, 0L, McpSchema.CacheScope.PRIVATE)
     }

@@ -1,0 +1,9 @@
+{
+  "version": "6.1.0-test",
+  "pages": [
+    {"path": "content/start/getting-started.md", "title": "Installation", "breadcrumb": ["Getting started"]},
+    {"path": "content/integrations/auto-versioning/auto-versioning.md", "title": "Auto-versioning", "breadcrumb": ["Integrations"]},
+    {"path": "content/generated/templating/functions/templating-function-datetime.md", "title": "datetime", "breadcrumb": ["Reference", "Templating", "Functions"]},
+    {"path": "content/missing.md", "title": "Missing", "breadcrumb": []}
+  ]
+}

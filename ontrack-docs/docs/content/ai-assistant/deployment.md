@@ -251,6 +251,26 @@ The settings for the usual targets:
 The `mock` provider kind, which replays scripted replies, exists only for the tests and the
 demonstrations of Yontrack. It is never a provider for real users.
 
+## Documentation
+
+The chat and the [MCP server](../mcp/index.md#documentation) read the documentation of the version
+of Yontrack they run, with its generated reference. The image ships it in `/app/docs`: nothing is
+fetched from the internet, and there is nothing to set up.
+
+| Property | Default | What it is |
+|---|---|---|
+| `ontrack.config.extension.ai.docs.directory` | `/app/docs` | Where the documentation is read from |
+| `ontrack.config.extension.ai.docs.base-url` | `https://docs.yontrack.com/yontrack/ref/latest/` | Base of the links to the published pages |
+
+The links of the answers start with `base-url`, followed by the path of the page
+(`content/start/getting-started.html`). Point it to a copy of the documentation published inside
+your network, if your users cannot reach `docs.yontrack.com`. The content the assistant reads is
+always the one of the image, whatever the links say.
+
+A backend run from the sources, rather than from the image, reads the documentation from
+`ontrack-docs/build/corpus`, written by `./gradlew :ontrack-docs:docsCorpus`. Without it, the
+assistant says the documentation is not available.
+
 ## Proxies and TLS
 
 The assistant has **no proxy nor TLS setting of its own**. The vendor SDKs build their own HTTP

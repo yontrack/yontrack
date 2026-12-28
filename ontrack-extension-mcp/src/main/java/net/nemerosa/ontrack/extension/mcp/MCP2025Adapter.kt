@@ -53,20 +53,30 @@ class MCP2025Adapter(
         tools.isVisible(tool.name(), context.get(MCPTools.CONTEXT_WRITE_MODE) as? AgentWriteMode)
 
     /**
-     * `yontrack://schema`
+     * The resources: `yontrack://schema` and the pages of the documentation
      */
-    fun schemaResource() = McpStatelessServerFeatures.SyncResourceSpecification(
-        McpSchema.Resource.builder()
-            .uri(MCPTools.SCHEMA_URI)
-            .name(MCPTools.SCHEMA_NAME)
-            .description(MCPTools.SCHEMA_DESCRIPTION)
-            .mimeType(MCPTools.SCHEMA_MIME_TYPE)
-            .build()
-    ) { _, request ->
-        McpSchema.ReadResourceResult(
-            listOf(McpSchema.TextResourceContents(request.uri(), MCPTools.SCHEMA_MIME_TYPE, tools.schema()))
-        )
-    }
+    fun resources(): List<McpStatelessServerFeatures.SyncResourceSpecification> =
+        tools.resources().map { definition ->
+            McpStatelessServerFeatures.SyncResourceSpecification(
+                McpSchema.Resource.builder()
+                    .uri(definition.uri)
+                    .name(definition.name)
+                    .title(definition.title)
+                    .description(definition.description)
+                    .mimeType(definition.mimeType)
+                    .build()
+            ) { _, request ->
+                McpSchema.ReadResourceResult(
+                    listOf(
+                        McpSchema.TextResourceContents(
+                            request.uri(),
+                            definition.mimeType,
+                            tools.readResource(request.uri()) ?: "",
+                        )
+                    )
+                )
+            }
+        }
 
     private fun result(result: MCPToolResult): McpSchema.CallToolResult =
         McpSchema.CallToolResult.builder()

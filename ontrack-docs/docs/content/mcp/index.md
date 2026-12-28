@@ -160,11 +160,33 @@ and so on.
 | `dependency_builds_at_level` | Builds of a project at a promotion level |
 | `agent_policy` | What the agent behind the token may do on a project |
 | `graphql_query` | Any GraphQL query, read-only |
+| `search_docs` | Searches the [documentation](#documentation) of this version by keywords |
+| `read_doc` | Reads a page of the documentation, or one of its sections |
 
 Every tool carries the MCP annotation `readOnlyHint`. The [write tools](write-modes.md#write-tools)
 are listed only to the callers whose write mode allows writes. Links to pages of Yontrack in the
 results use
 the configured URL of the UI (`ontrack.config.url`).
 
-The server also serves one resource, `yontrack://schema`: the GraphQL schema of the instance, to
-write the queries of `graphql_query`.
+The server also serves resources: `yontrack://schema`, the GraphQL schema of the instance, to
+write the queries of `graphql_query`, and the pages of the [documentation](#documentation).
+
+## Documentation
+
+The server gives the agents the **documentation of the version of Yontrack it runs** - this
+documentation, with its generated reference (events, properties, notifications, templating,
+workflow nodes, CI configuration conditions, metrics, configuration properties). An agent asked how
+to set up auto-versioning, or which templating functions a notification may use, reads the answer
+rather than guessing it.
+
+* `search_docs` searches the pages by keywords, and gives, for each hit, the path of its page, its
+  title and breadcrumb, the section it is in, an excerpt and the URL of the published page.
+* `read_doc` reads a page, or one of its sections, as Markdown. A page too long for one result is
+  cut at a section boundary, the result listing the sections left out.
+* Every page is also a resource, `yontrack://docs/<path>` - `yontrack://docs/content/mcp/index.md`
+  for this one - of type `text/markdown`.
+
+The documentation is part of the image of Yontrack: nothing is fetched from the internet, so it is
+there on an air-gapped installation as well. The links of the results go to the published
+documentation, `ontrack.config.extension.ai.docs.base-url` - see
+[Deploying the assistant](../ai-assistant/deployment.md#documentation).
