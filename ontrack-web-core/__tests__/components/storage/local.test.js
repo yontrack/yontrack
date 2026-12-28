@@ -1,6 +1,8 @@
 import {
+    getLocalBuildValidationsView,
     getLocalDeliveryMapVisibility,
     getLocalHighestPromotionsFormat,
+    setLocalBuildValidationsView,
     setLocalDeliveryMapVisibility,
     setLocalHighestPromotionsFormat,
 } from "@components/storage/local";
@@ -68,4 +70,26 @@ describe('format of a highest promotions per branch widget', () => {
         expect(getLocalHighestPromotionsFormat('widget-1')).toBeUndefined()
     })
 
+})
+
+describe('view of the Validations section of the build page', () => {
+
+    beforeEach(() => localStorage.clear())
+
+    it('remembers the by stamp view', () => {
+        setLocalBuildValidationsView('STAMP')
+        expect(getLocalBuildValidationsView()).toBe('STAMP')
+    })
+
+    it('remembers the by status and table views', () => {
+        setLocalBuildValidationsView('GROUPED')
+        expect(getLocalBuildValidationsView()).toBe('GROUPED')
+        setLocalBuildValidationsView('TABLE')
+        expect(getLocalBuildValidationsView()).toBe('TABLE')
+    })
+
+    it('ignores an unknown stored view', () => {
+        setLocalBuildValidationsView('MATRIX')
+        expect(getLocalBuildValidationsView()).toBeUndefined()
+    })
 })

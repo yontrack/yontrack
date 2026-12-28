@@ -200,4 +200,56 @@ class BuildValidationsQLIT : AbstractQLKTITSupport() {
         }
     }
 
+
+    private fun stampNames(build: Build, arguments: String): List<String> {
+        var names: List<String> = emptyList()
+        run("""{
+            build(id: ${build.id}) {
+                validations$arguments {
+                    validationStamp { name }
+                }
+            }
+        }""") { data ->
+            names = data.path("build").path("validations").values().map { it.path("validationStamp").path("name").asText() }
+        }
+        return names
+    }
+
+    @Test
+    fun `Validations filtered on a part of the stamp name, ignoring case`() {
+        project {
+            branch {
+                validationStamp("BUILD")
+                validationStamp("SOAK.TEST")
+                validationStamp("UNIT.TESTS")
+                build {
+                    assertEquals(listOf("SOAK.TEST", "UNIT.TESTS"), stampNames(this, """(validationStampFilter: " test ")"""))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `Validations with a blank stamp filter are not filtered`() {
+        withTestBuild { build ->
+            assertEquals(listOf("VS1", "VS2", "VS3"), stampNames(build, """(validationStampFilter: "  ")"""))
+        }
+    }
+
+    @Test
+    fun `Validations stamp filter combined with a list of stamps`() {
+        project {
+            branch {
+                validationStamp("BUILD")
+                validationStamp("SOAK.TEST")
+                validationStamp("UNIT.TESTS")
+                build {
+                    assertEquals(
+                        listOf("UNIT.TESTS"),
+                        stampNames(this, """(validationStamps: ["BUILD", "UNIT.TESTS"], validationStampFilter: "test")""")
+                    )
+                }
+            }
+        }
+    }
 }

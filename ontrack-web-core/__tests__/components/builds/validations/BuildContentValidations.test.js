@@ -20,6 +20,10 @@ jest.mock("../../../../components/builds/validations/ValidationsGroupedView", ()
     __esModule: true,
     default: ({selected, stampFilter}) => <div data-testid="grouped" data-stamp-filter={stampFilter ?? ''}>{selected.join(',')}</div>,
 }))
+jest.mock("../../../../components/builds/validations/ValidationsStampView", () => ({
+    __esModule: true,
+    default: ({selected, stampFilter}) => <div data-testid="stamp" data-stamp-filter={stampFilter ?? ''}>{selected.join(',')}</div>,
+}))
 jest.mock("../../../../components/builds/validations/ValidationsTableView", () => ({
     __esModule: true,
     default: ({selected, stampFilter, sortingMode, page}) => <div
@@ -72,6 +76,28 @@ describe('BuildContentValidations', () => {
         render(<BuildContentValidations build={build}/>)
         fireEvent.click(screen.getByText('Table'))
         expect(setLocalBuildValidationsView).toHaveBeenCalledWith('TABLE')
+    })
+
+    it('offers the views by status, by stamp and as a table, in this order', () => {
+        render(<BuildContentValidations build={build}/>)
+        const view = screen.getByTestId('build-validations-view')
+        expect(view).toHaveTextContent(/^By statusBy stampTable$/)
+    })
+
+    it('filters the by stamp view with the same chips, and remembers it', () => {
+        render(<BuildContentValidations build={build}/>)
+        fireEvent.click(screen.getByTestId('build-validations-filter-FAILED'))
+        fireEvent.click(screen.getByText('By stamp'))
+        expect(setLocalBuildValidationsView).toHaveBeenCalledWith('STAMP')
+        expect(screen.getByTestId('stamp')).toHaveTextContent('FAILED')
+        expect(screen.queryByTestId('grouped')).not.toBeInTheDocument()
+        expect(screen.queryByTestId('build-validations-sort')).not.toBeInTheDocument()
+    })
+
+    it('opens on the by stamp view when this browser last chose it', () => {
+        getLocalBuildValidationsView.mockReturnValue('STAMP')
+        render(<BuildContentValidations build={build}/>)
+        expect(screen.getByTestId('stamp')).toBeInTheDocument()
     })
 
     it('opens on the view this browser last chose', () => {

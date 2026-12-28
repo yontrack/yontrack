@@ -53,8 +53,11 @@ The main column holds, in this order:
 * **Environments** — when you can see environments: one row per slot of the project, saying whether this build is
   deployed there, and which build is.
 * **Build links** — the *Dependencies* of the build and its *Consumers*.
-* **Validations** — the validation runs, grouped by status (failures first) or as a table. The status chips and the
-  stamp name filter in the header of the section narrow both views.
+* **Validations** — the validation runs, in one of three views: *By status* (failures first), *By stamp* or as a
+  *Table*. *By stamp* lists one row per validation stamp, with its latest run and a strip of its last runs, so that a
+  stamp running many times on the build (a soak test, for example) takes one line and hides none of the others; the
+  row opens on the other runs of the stamp. The status chips and the stamp name filter in the header of the section
+  narrow all three views.
 * **Findings** — when the build was scanned.
 * **Activity** — the notifications of the build, and what agents had to do with it.
 

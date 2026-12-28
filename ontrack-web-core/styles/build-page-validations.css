@@ -193,3 +193,104 @@
         justify-content: flex-start;
     }
 }
+
+/* By stamp view (#2312): one row per stamp - toggle, stamp, latest status, strip of its last runs,
+ * time, actor - and its history below it when open */
+
+.ot-build-vstamps {
+    border: 1px solid var(--ant-color-border-secondary);
+    border-radius: 6px;
+}
+
+.ot-build-vstamps > [role="listitem"]:first-child > [role="list"] > .ot-build-vrow,
+.ot-build-vstamps > .ot-build-vrow:first-child {
+    border-top: 0;
+}
+
+.ot-build-vrow.ot-build-vstamp-row {
+    grid-template-columns: 20px minmax(170px, 1.3fr) minmax(130px, 1fr) minmax(130px, 1fr) minmax(110px, auto) minmax(90px, auto);
+}
+
+.ot-build-vstamp-row > .ot-build-vrow-desc {
+    grid-column: 2 / -1;
+}
+
+.ot-build-vstamp-toggle {
+    width: 20px;
+    height: 20px;
+    display: inline-grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: var(--ant-color-text-tertiary);
+    font-size: 10px;
+}
+
+button.ot-build-vstamp-toggle {
+    cursor: pointer;
+}
+
+button.ot-build-vstamp-toggle:hover {
+    background: var(--ant-color-fill-secondary);
+    color: var(--ant-color-text);
+}
+
+button.ot-build-vstamp-toggle:focus-visible {
+    outline: 2px solid var(--ant-color-primary);
+    outline-offset: 1px;
+}
+
+.ot-build-vstrip {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.ot-build-vstrip-bars {
+    display: inline-flex;
+    gap: 2px;
+    align-items: center;
+}
+
+.ot-build-vstrip-bar {
+    width: 6px;
+    height: 14px;
+    border-radius: 2px;
+}
+
+.ot-build-vstrip-count {
+    color: var(--ant-color-text-secondary);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.ot-build-vstamp-history {
+    background: var(--ant-color-fill-quaternary);
+    border-top: 1px dashed var(--ant-color-border-secondary);
+}
+
+.ot-build-vstamp-history .ot-build-vrow {
+    padding-left: 40px;
+}
+
+@media (max-width: 640px) {
+    .ot-build-vrow.ot-build-vstamp-row {
+        grid-template-columns: 20px 1fr 1fr;
+    }
+
+    .ot-build-vstamp-row > .ot-build-vstrip {
+        grid-column: 2 / -1;
+    }
+
+    .ot-build-vstamp-row > .ot-build-vrow-time {
+        grid-column: 2;
+    }
+
+    .ot-build-vstamp-history .ot-build-vrow {
+        padding-left: 10px;
+    }
+}

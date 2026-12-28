@@ -1295,6 +1295,8 @@ type Build implements Authorizable & ProjectEntity {
     size: Int = 20,
     "Name of the validation stamp"
     validationStamp: String,
+    "Keeps only the validation stamps whose name contains this text, ignoring case. Blank or null means no filter."
+    validationStampFilter: String,
     "List of validation stamps"
     validationStamps: [String!]
   ): [Validation!]!

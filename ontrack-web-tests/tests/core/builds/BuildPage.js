@@ -164,7 +164,7 @@ export class BuildPage {
     }
 
     /**
-     * Switches the Validations section to one of its views: `Grouped` or `Table`.
+     * Switches the Validations section to one of its views: `By status`, `By stamp` or `Table`.
      */
     async switchValidationsView(label) {
         const view = this.page.getByTestId('build-validations-view')
@@ -190,6 +190,30 @@ export class BuildPage {
      */
     validationGroup(key) {
         return this.validationsSection().getByTestId(`build-validations-group-${key}`)
+    }
+
+    /**
+     * The row of a validation stamp in the by stamp view of the Validations section.
+     */
+    validationStampRow(validationStamp) {
+        return this.validationsSection().getByTestId(`build-validation-stamp-${validationStamp.id}`)
+    }
+
+    /**
+     * The strip of the last runs of a validation stamp in the by stamp view.
+     */
+    validationStampStrip(validationStamp) {
+        return this.validationsSection().getByTestId(`build-validation-stamp-${validationStamp.id}-strip`)
+    }
+
+    /**
+     * Opens or closes the history of a validation stamp in the by stamp view.
+     */
+    async toggleValidationStamp(validationStamp) {
+        const toggle = this.validationsSection().getByTestId(`build-validation-stamp-${validationStamp.id}-toggle`)
+        await expect(toggle).toBeVisible()
+        await toggle.click()
+        await expect(toggle).toHaveAttribute('aria-expanded', 'true')
     }
 
     /**

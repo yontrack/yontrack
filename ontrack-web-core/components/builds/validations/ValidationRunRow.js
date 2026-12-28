@@ -18,13 +18,25 @@ import ActorBadge from "@components/common/actors/ActorBadge";
  * The status keeps the test ID of the table (`validation-run-table-status-<id>`), so that a test
  * finds it the same way in both views.
  *
+ * The *By stamp* view (#2312) uses it for the latest run of a stamp, with a toggle before the stamp
+ * and the strip of the stamp's runs after the status.
+ *
  * @param run Run, as loaded by the `ValidationRunTableContent` fragment
  * @param onStatusChanged Called once the status of the run has changed
+ * @param toggle Optional element before the stamp
+ * @param strip Optional element after the status
+ * @param className Optional extra class of the row
+ * @param testId Test ID of the row, `build-validation-run-<id>` by default
  */
-export default function ValidationRunRow({run, onStatusChanged}) {
+export default function ValidationRunRow({run, onStatusChanged, toggle, strip, className, testId}) {
     const status = run.lastStatus
     return (
-        <div className="ot-build-vrow" role="listitem" data-testid={`build-validation-run-${run.id}`}>
+        <div
+            className={className ? `ot-build-vrow ${className}` : 'ot-build-vrow'}
+            role="listitem"
+            data-testid={testId ?? `build-validation-run-${run.id}`}
+        >
+            {toggle}
             <span className="ot-build-vrow-stamp">
                 <Popover
                     title={run.validationStamp?.name}
@@ -61,6 +73,7 @@ export default function ValidationRunRow({run, onStatusChanged}) {
                 }
                 {run.data && <span className="ot-build-vrow-data"><ValidationRunData data={run.data}/></span>}
             </span>
+            {strip}
             <span className="ot-build-vrow-time">
                 <Space size={4} wrap>
                     <Timestamp value={status.creation.time} fontSize="100%" italic={false}/>

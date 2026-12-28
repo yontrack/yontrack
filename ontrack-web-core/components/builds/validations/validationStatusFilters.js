@@ -20,6 +20,7 @@ export const PASSED = 'PASSED'
  * The views of the section.
  */
 export const GROUPED_VIEW = 'GROUPED'
+export const STAMP_VIEW = 'STAMP'
 export const TABLE_VIEW = 'TABLE'
 
 /**

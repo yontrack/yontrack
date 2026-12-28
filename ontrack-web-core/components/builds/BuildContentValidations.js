@@ -12,8 +12,10 @@ import ValidationRunSortingMode from "@components/validationRuns/ValidationRunSo
 import ValidationStatusChips from "@components/builds/validations/ValidationStatusChips";
 import ValidationsGroupedView from "@components/builds/validations/ValidationsGroupedView";
 import ValidationsTableView from "@components/builds/validations/ValidationsTableView";
+import ValidationsStampView from "@components/builds/validations/ValidationsStampView";
 import {
     GROUPED_VIEW,
+    STAMP_VIEW,
     stampFilterVariable,
     TABLE_VIEW,
     totalRuns,
@@ -39,7 +41,8 @@ const SUMMARY_QUERY = gql`
 `
 
 const viewOptions = [
-    {label: 'Grouped', value: GROUPED_VIEW},
+    {label: 'By status', value: GROUPED_VIEW},
+    {label: 'By stamp', value: STAMP_VIEW},
     {label: 'Table', value: TABLE_VIEW},
 ]
 
@@ -52,9 +55,9 @@ export const STAMP_FILTER_DEBOUNCE_MS = 300
  * The Validations section of the build page (#2307).
  *
  * Its head holds the status quick filters, built from `Build.validationStatusSummary`, the choice
- * of view - grouped by status (default) or the `ValidationRunTable` - remembered per browser, and
- * *Validate*. The quick filters - the statuses and a text on the stamp names, case-insensitive -
- * apply to both views. The text is kept for the page only, and *All* leaves it alone.
+ * of view - grouped by status (default), one row per stamp (#2312) or the `ValidationRunTable` -
+ * remembered per browser, and *Validate*. The quick filters - the statuses and a text on the stamp
+ * names, case-insensitive - apply to all the views. The text is kept for the page only, and *All* leaves it alone.
  *
  * Everything reloads on `BUILD_VALIDATED`: a new run, or a run whose status has changed.
  */
@@ -183,25 +186,38 @@ export default function BuildContentValidations({build}) {
             <div className="ot-build-validations">
                 {/* The filters are in the head of the section, the body starts with the runs */}
                 {
-                    view === TABLE_VIEW ?
-                        <ValidationsTableView
-                            build={build}
-                            selected={selected}
-                            stampFilter={stampFilter}
-                            sortingMode={sortingMode}
-                            page={tablePage}
-                            onPageChange={setTablePage}
-                            reloadCount={reloadCount}
-                            onStatusChanged={onStatusChanged}
-                        /> :
-                        <ValidationsGroupedView
-                            build={build}
-                            summary={summary}
-                            selected={selected}
-                            stampFilter={stampFilter}
-                            reloadCount={reloadCount}
-                            onStatusChanged={onStatusChanged}
-                        />
+                    view === TABLE_VIEW &&
+                    <ValidationsTableView
+                        build={build}
+                        selected={selected}
+                        stampFilter={stampFilter}
+                        sortingMode={sortingMode}
+                        page={tablePage}
+                        onPageChange={setTablePage}
+                        reloadCount={reloadCount}
+                        onStatusChanged={onStatusChanged}
+                    />
+                }
+                {
+                    view === STAMP_VIEW &&
+                    <ValidationsStampView
+                        build={build}
+                        selected={selected}
+                        stampFilter={stampFilter}
+                        reloadCount={reloadCount}
+                        onStatusChanged={onStatusChanged}
+                    />
+                }
+                {
+                    view === GROUPED_VIEW &&
+                    <ValidationsGroupedView
+                        build={build}
+                        summary={summary}
+                        selected={selected}
+                        stampFilter={stampFilter}
+                        reloadCount={reloadCount}
+                        onStatusChanged={onStatusChanged}
+                    />
                 }
             </div>
         </BuildSection>

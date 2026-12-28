@@ -238,6 +238,7 @@ class GQLTypeBuild(
                             nullable = true,
                         )
                     )
+                    .argument(validationStampFilterArgument())
                     .argument {
                         it.name(GQLPaginatedListFactory.ARG_OFFSET)
                             .description("Offset for the page")
@@ -521,8 +522,10 @@ class GQLTypeBuild(
                 null
             }
 
+            val validationStampFilter: String? = environment.getArgument(ARG_VALIDATION_STAMP_FILTER)
+
             // Using the validation stamp names
-            val validationStamps = if (!actualValidationStampNames.isNullOrEmpty()) {
+            val validationStamps = (if (!actualValidationStampNames.isNullOrEmpty()) {
                 validationStampService.findValidationStampsForNames(
                     branch = build.branch,
                     validationStamps = actualValidationStampNames,
@@ -531,6 +534,9 @@ class GQLTypeBuild(
             // Using all the validation stamps
             else {
                 structureService.getValidationStampListForBranch(build.branch.id)
+            }).filter {
+                // Filter on a part of the name (#2312)
+                matchesValidationStampFilter(it, validationStampFilter)
             }
 
             // Counts of runs per validation stamp and last status, in one query for the build, only when asked for
