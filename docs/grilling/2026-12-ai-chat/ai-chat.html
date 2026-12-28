@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yontrack AI chat</title>
+<style>
+  :root {
+    --ok-border:#b7eb8f; --warn-border:#ffd591; --note-bg:#fffbe6; --note-border:#ffe58f; --ph:#eee; --code:#f5f5f5; --scrim:#00000014; --grid:#eee;
+    --bg: #f5f5f5; --surface: #fff; --border: #e5e5e5; --text: #1f1f1f; --muted: #6b6b6b;
+    --primary: #1677ff; --primary-soft: #e6f0ff; --ok: #389e0d; --ok-soft: #f0f9eb;
+    --warn: #d46b08; --warn-soft: #fff7e6; --err: #cf1322; --header: #001529;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  .tabs { display: flex; gap: 8px; padding: 8px 16px; background: var(--note-bg); border-bottom: 1px solid var(--note-border); font-size: 13px; }
+  .tabs button { border: 1px solid var(--border); background: var(--surface); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+  .tabs button.on { background: var(--primary); color: #fff; border-color: var(--primary); }
+  header { height: 48px; background: var(--header); color: #fff; display: flex; align-items: center; padding: 0 16px; gap: 16px; }
+  header .logo { font-weight: 700; letter-spacing: .5px; }
+  header .crumbs { color: #c9d3e0; font-size: 13px; flex: 1; }
+  header .search { background: #ffffff1a; border-radius: 6px; padding: 4px 10px; color: #c9d3e0; font-size: 13px; width: 220px; }
+  .ai-btn { display: flex; align-items: center; gap: 6px; background: var(--primary); color: #fff; border: 0; border-radius: 6px; padding: 5px 12px; cursor: pointer; font-weight: 600; }
+  .ai-btn kbd { background: #ffffff33; border-radius: 4px; padding: 0 4px; font-size: 11px; }
+  .view { display: none; } .view.on { display: block; }
+  /* page underneath the drawer */
+  .page { padding: 16px; max-width: 1400px; }
+  .page h1 { font-size: 20px; margin: 0 0 12px; }
+  .grid { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; }
+  .card h3 { margin: 0 0 8px; font-size: 14px; }
+  .ph { height: 12px; background: var(--ph); border-radius: 4px; margin: 8px 0; }
+  .wrap { position: relative; }
+  .scrim { position: absolute; inset: 0; background: var(--scrim); }
+  /* drawer */
+  .drawer { position: absolute; top: 0; right: 0; bottom: 0; width: 480px; background: var(--surface); border-left: 1px solid var(--border); box-shadow: -6px 0 16px #0000001a; display: flex; flex-direction: column; min-height: calc(100vh - 90px); }
+  .dh { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+  .dh .t { font-weight: 600; flex: 1; }
+  .icon { border: 0; background: none; cursor: pointer; color: var(--muted); font-size: 15px; padding: 2px 6px; border-radius: 4px; }
+  .icon:hover { background: var(--code); }
+  .mode { font-size: 12px; border-radius: 10px; padding: 1px 8px; background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn-border); }
+  .conv { flex: 1; overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+  .msg-user { align-self: flex-end; background: var(--primary-soft); border-radius: 12px 12px 2px 12px; padding: 8px 12px; max-width: 85%; }
+  .msg-ai { align-self: stretch; }
+  .msg-ai p { margin: 0 0 8px; }
+  .step { font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+  .step code { background: var(--code); padding: 0 4px; border-radius: 3px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; margin: 4px 0 8px; }
+  th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--border); }
+  th { background: var(--code); font-weight: 600; }
+  a { color: var(--primary); text-decoration: none; }
+  .promo { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: -1px; margin-right: 4px; }
+  .chart { border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin: 6px 0 8px; }
+  .chart .ct { display: flex; align-items: center; font-weight: 600; font-size: 13px; margin-bottom: 6px; }
+  .chart .ct span { flex: 1; }
+  .chart .live { font-size: 11px; font-weight: 400; color: var(--muted); margin-right: 8px; }
+  .lnk { font-size: 12px; border: 1px solid var(--border); background: var(--surface); border-radius: 6px; padding: 2px 8px; cursor: pointer; }
+  .action { border: 1px solid var(--warn-border); background: var(--warn-soft); border-radius: 8px; padding: 10px 12px; }
+  .action .h { font-weight: 600; display: flex; gap: 6px; align-items: center; }
+  .action pre { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; font-size: 12px; margin: 8px 0; overflow: auto; }
+  .action .row { display: flex; gap: 8px; align-items: center; }
+  .action .exp { margin-left: auto; font-size: 12px; color: var(--muted); }
+  .btn { border: 1px solid var(--border); background: var(--surface); border-radius: 6px; padding: 4px 12px; cursor: pointer; }
+  .btn.p { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .done { border: 1px solid var(--ok-border); background: var(--ok-soft); border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+  .composer { border-top: 1px solid var(--border); padding: 10px 14px; }
+  .ctx { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; background: var(--code); border: 1px solid var(--border); border-radius: 10px; padding: 0 8px; margin-bottom: 6px; }
+  .box { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; min-height: 56px; color: var(--muted); display: flex; align-items: flex-end; }
+  .box span { flex: 1; align-self: flex-start; }
+  .foot { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .refuse { color: var(--muted); font-style: italic; }
+  /* full page */
+  .full { display: grid; grid-template-columns: 280px 1fr; min-height: calc(100vh - 90px); }
+  .hist { background: var(--surface); border-right: 1px solid var(--border); padding: 12px; }
+  .hist .new { width: 100%; margin-bottom: 12px; }
+  .hist .grp { font-size: 12px; color: var(--muted); margin: 12px 0 4px; }
+  .hist .it { padding: 6px 8px; border-radius: 6px; cursor: pointer; display: flex; justify-content: space-between; }
+  .hist .it.on { background: var(--primary-soft); }
+  .hist .it small { color: var(--muted); }
+  .main { display: flex; flex-direction: column; background: var(--surface); }
+  .main .conv { max-width: 860px; width: 100%; margin: 0 auto; }
+  .main .composer { max-width: 860px; width: 100%; margin: 0 auto; border-top: 0; }
+  .note { font-size: 12px; color: var(--muted); padding: 8px 16px; }
+  @media (max-width: 760px) { .drawer { width: 100%; } .full { grid-template-columns: 1fr; } .hist { display: none; } .grid { grid-template-columns: 1fr; } header .search { display: none; } }
+
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#141414; --surface:#1f1f1f; --border:#333; --text:#e8e8e8; --muted:#a0a0a0; --primary:#4096ff; --primary-soft:#15325b; --ok:#73d13d; --ok-soft:#162312; --ok-border:#274916; --warn:#ffa940; --warn-soft:#2b1d11; --warn-border:#593815; --err:#ff7875; --note-bg:#2b2611; --note-border:#594214; --ph:#2a2a2a; --code:#262626; --scrim:#00000066; --grid:#333; } }
+  :root[data-theme="dark"] { --bg:#141414; --surface:#1f1f1f; --border:#333; --text:#e8e8e8; --muted:#a0a0a0; --primary:#4096ff; --primary-soft:#15325b; --ok:#73d13d; --ok-soft:#162312; --ok-border:#274916; --warn:#ffa940; --warn-soft:#2b1d11; --warn-border:#593815; --err:#ff7875; --note-bg:#2b2611; --note-border:#594214; --ph:#2a2a2a; --code:#262626; --scrim:#00000066; --grid:#333; }
+  svg text { fill: var(--muted); } svg .v text { fill: var(--text); } svg .g line { stroke: var(--grid); }
+  svg .s { stroke: var(--primary); } svg .b rect { fill: var(--primary); } svg line.m { stroke: var(--warn); } svg text.m { fill: var(--warn); }
+  .btn, .lnk { color: var(--text); } .btn.p { color: #fff; }
+</style>
+</head>
+<body>
+
+<div class="tabs">
+  <b>Mockup:</b>
+  <button class="on" data-v="drawer">1 · Drawer on a build page</button>
+  <button data-v="page">2 · Full page /ai/chat</button>
+</div>
+
+<header>
+  <div class="logo">YONTRACK</div>
+  <div class="crumbs">yontrack › main › <b style="color:#fff">6.1.0-beta.42</b></div>
+  <div class="search">Search…</div>
+  <button class="ai-btn">✦ Ask AI <kbd>⌘ J</kbd></button>
+</header>
+
+<!-- ============ VIEW 1: DRAWER ============ -->
+<div class="view on" id="v-drawer">
+  <div class="wrap">
+    <div class="page">
+      <h1>Build 6.1.0-beta.42</h1>
+      <div class="grid">
+        <div class="card"><h3>Validations</h3><div class="ph"></div><div class="ph" style="width:80%"></div><div class="ph" style="width:60%"></div><div class="ph"></div></div>
+        <div class="card"><h3>Promotions</h3><div class="ph"></div><div class="ph" style="width:70%"></div></div>
+        <div class="card"><h3>Changes</h3><div class="ph"></div><div class="ph" style="width:90%"></div><div class="ph" style="width:50%"></div></div>
+        <div class="card"><h3>Links</h3><div class="ph"></div></div>
+      </div>
+    </div>
+    <div class="scrim"></div>
+
+    <aside class="drawer">
+      <div class="dh">
+        <span class="t">✦ Yontrack assistant</span>
+        <span class="mode" title="Effective write mode for the chat channel">Confirm changes</span>
+        <button class="icon" title="New conversation">＋</button>
+        <button class="icon" title="Open full page">⤢</button>
+        <button class="icon" title="Close">✕</button>
+      </div>
+
+      <div class="conv">
+        <div class="msg-user">Is this build ready to be promoted to RELEASE? And how did build durations on main evolve over the last 30 days?</div>
+
+        <div class="msg-ai">
+          <div class="step">⚙ <code>build_readiness</code> · <code>get_build_duration</code> · <code>graphql_query</code> ▸</div>
+        </div>
+
+        <div class="msg-ai">
+          <p><a href="#">6.1.0-beta.42</a> is <b>not ready</b> for <span class="promo" style="background:#52c41a"></span>RELEASE — one required validation is failing:</p>
+          <table>
+            <tr><th>Validation</th><th>Status</th><th>Run</th></tr>
+            <tr><td>unit-tests</td><td style="color:var(--ok)">Passed</td><td><a href="#">#1</a></td></tr>
+            <tr><td>integration-tests</td><td style="color:var(--ok)">Passed</td><td><a href="#">#2</a></td></tr>
+            <tr><td>kdsl-acceptance</td><td style="color:var(--err)">Failed</td><td><a href="#">#3</a></td></tr>
+          </table>
+          <p>Build durations on <a href="#">main</a> went down about 18% this month, mostly after the CI sharding change:</p>
+
+          <div class="chart">
+            <div class="ct"><span>Build duration — main, last 30 days</span><span class="live">● live data</span><button class="lnk">Save as widget</button></div>
+            <svg viewBox="0 0 420 150" width="100%" role="img" aria-label="Line chart of build duration over 30 days, trending down from about 31 to 25 minutes">
+              <g class="g"><line x1="36" y1="20" x2="410" y2="20"/><line x1="36" y1="60" x2="410" y2="60"/><line x1="36" y1="100" x2="410" y2="100"/></g>
+              <g font-size="10"><text x="4" y="24">35m</text><text x="4" y="64">28m</text><text x="4" y="104">21m</text>
+              <text x="36" y="134">Nov 28</text><text x="190" y="134">Dec 12</text><text x="370" y="134">Dec 27</text></g>
+              <polyline fill="none" class="s" stroke-width="2" points="36,42 60,38 84,45 108,40 132,47 156,44 180,52 204,70 228,74 252,68 276,76 300,72 324,80 348,77 372,82 396,79 410,81"/>
+              <line x1="204" y1="14" x2="204" y2="120" class="m" stroke-dasharray="3 3"/>
+              <text x="208" y="14" font-size="10" class="m">CI sharding</text>
+            </svg>
+          </div>
+          <p>Do you want me to re-run <b>kdsl-acceptance</b>? I can't trigger CI, but I can record a new validation run once you have a result.</p>
+        </div>
+
+        <div class="msg-user">The rerun passed in Jenkins, record it.</div>
+
+        <div class="msg-ai">
+          <div class="action" role="group" aria-label="Pending action">
+            <div class="h">⚠ Approval needed · <code>create_validation_run</code></div>
+            <pre>build:      yontrack / main / 6.1.0-beta.42
+validation: kdsl-acceptance
+status:     PASSED
+description: Re-run passed in Jenkins</pre>
+            <div class="row">
+              <button class="btn p">Approve</button>
+              <button class="btn">Decline</button>
+              <span class="exp">expires in 9:41</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="msg-ai">
+          <div class="done">✓ Approved by you — validation run <a href="#">#4</a> recorded as <b style="color:var(--ok)">Passed</b>.</div>
+          <p style="margin-top:8px">All required validations for RELEASE now pass. Shall I promote the build? (That will also ask for your approval.)</p>
+        </div>
+
+        <div class="msg-user">What's the weather in Paris?</div>
+        <div class="msg-ai"><p class="refuse">I can only help with Yontrack — projects, branches, builds, promotions and validations. Ask me about those.</p></div>
+      </div>
+
+      <div class="composer">
+        <div class="ctx">📦 Build 6.1.0-beta.42 <button class="icon" style="font-size:11px" title="Remove page context">✕</button></div>
+        <div class="box"><span>Ask about Yontrack…</span><button class="btn p">Send</button></div>
+        <div class="foot"><span>Model: Claude Sonnet ▾</span><span>Today: 42k / 2M tokens</span></div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- ============ VIEW 2: FULL PAGE ============ -->
+<div class="view" id="v-page">
+  <div class="full">
+    <nav class="hist">
+      <button class="btn p new">＋ New conversation</button>
+      <div class="grp">Today</div>
+      <div class="it on"><span>Is 6.1.0-beta.42 ready…</span><small>✕</small></div>
+      <div class="it"><span>Deployments of yontrack-chart</span><small>✕</small></div>
+      <div class="grp">Last 7 days</div>
+      <div class="it"><span>Flaky validations this month</span><small>✕</small></div>
+      <div class="it"><span>Create branch release/6.1</span><small>✕</small></div>
+      <div class="grp">Older</div>
+      <div class="it"><span>Changes since prod</span><small>✕</small></div>
+      <p class="note" style="padding:12px 0 0">Kept 30 days. Only you see your conversations.</p>
+    </nav>
+    <section class="main">
+      <div class="dh" style="max-width:860px;width:100%;margin:0 auto">
+        <span class="t">Is 6.1.0-beta.42 ready for RELEASE?</span>
+        <span class="mode">Confirm changes</span>
+      </div>
+      <div class="conv">
+        <div class="msg-user">Which validation stamps failed most often on main this month?</div>
+        <div class="msg-ai"><div class="step">⚙ <code>graphql_query</code> ▸</div></div>
+        <div class="msg-ai">
+          <p>Three validations account for 80% of failures on <a href="#">main</a>:</p>
+          <div class="chart">
+            <div class="ct"><span>Failures by validation — main, December</span><span class="live">● live data</span><button class="lnk">Save as widget</button></div>
+            <svg viewBox="0 0 520 150" width="100%" role="img" aria-label="Bar chart: kdsl-acceptance 14, ui-tests 9, integration-tests 6, unit-tests 2">
+              <g font-size="11">
+                <text x="0" y="28">kdsl-acceptance</text><text x="0" y="60">ui-tests</text><text x="0" y="92">integration-tests</text><text x="0" y="124">unit-tests</text>
+              </g>
+              <g class="b">
+                <rect x="120" y="16" width="350" height="18" rx="3"/><rect x="120" y="48" width="225" height="18" rx="3"/>
+                <rect x="120" y="80" width="150" height="18" rx="3"/><rect x="120" y="112" width="50" height="18" rx="3"/>
+              </g>
+              <g class="v" font-size="11"><text x="476" y="29">14</text><text x="351" y="61">9</text><text x="276" y="93">6</text><text x="176" y="125">2</text></g>
+            </svg>
+          </div>
+          <p><b>kdsl-acceptance</b> failures cluster on Mondays — likely the weekly image refresh.</p>
+        </div>
+      </div>
+      <div class="composer">
+        <div class="box"><span>Ask about Yontrack…</span><button class="btn p">Send</button></div>
+        <div class="foot"><span>Model: Claude Sonnet ▾</span><span>Today: 42k / 2M tokens</span></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+  document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+    document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + b.dataset.v));
+  }));
+</script>
+</body>
+</html>
