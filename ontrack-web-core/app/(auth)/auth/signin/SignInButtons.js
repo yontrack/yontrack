@@ -21,7 +21,11 @@ export default function SignInButtons() {
 
     const providerSignIn = (provider) => {
         return async () => {
-            await signIn(provider.id, {callbackUrl: "/"})
+            // Back where the sign-in was asked from - the consent page of an MCP client keeps its
+            // authorization request there (#2314). next-auth's `redirect` callback refuses any
+            // other origin than the UI's.
+            const callbackUrl = new URLSearchParams(window.location.search).get("callbackUrl") || "/"
+            await signIn(provider.id, {callbackUrl})
         }
     }
 

@@ -11,11 +11,23 @@
 :root {
     --ot-auth-bg: #F6F2F9;
     --ot-auth-fg: rgba(0, 0, 0, 0.88);
+    --ot-auth-card-bg: #FFFFFF;
+    --ot-auth-card-border: #D9D0E3;
+    --ot-auth-fg-secondary: rgba(0, 0, 0, 0.68);
+    --ot-auth-link: #5B3F8A;
+    --ot-auth-error: #A8071A;
+    --ot-auth-focus: #3F3053;
 }
 
 :root[data-theme="dark"] {
     --ot-auth-bg: #141414;
     --ot-auth-fg: rgba(255, 255, 255, 0.85);
+    --ot-auth-card-bg: #1F1F1F;
+    --ot-auth-card-border: #424242;
+    --ot-auth-fg-secondary: rgba(255, 255, 255, 0.68);
+    --ot-auth-link: #D1B0F5;
+    --ot-auth-error: #FF8A80;
+    --ot-auth-focus: #D1B0F5;
 }
 
 body {
@@ -44,4 +56,143 @@ body {
     font-size: 16px;
     cursor: pointer;
     transition: background-color 0.2s ease;
+}
+
+/*
+ * The consent page of the MCP clients, `/oauth/authorize` (#2314): one centred card, which must
+ * work at 360 px wide - the authorization may come from the browser of a phone.
+ */
+
+.oauth-page {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 16px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+}
+
+.oauth-card {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 32rem;
+    padding: 24px;
+    border: 1px solid var(--ot-auth-card-border);
+    border-radius: 8px;
+    background-color: var(--ot-auth-card-bg);
+    overflow-wrap: anywhere;
+}
+
+.oauth-card h1 {
+    margin: 0;
+    font-size: 1.375rem;
+    line-height: 1.3;
+}
+
+.oauth-card h2 {
+    margin: 1.25rem 0 0.25rem;
+    font-size: 1rem;
+}
+
+.oauth-card p {
+    margin: 0.5rem 0;
+}
+
+.oauth-card a {
+    color: var(--ot-auth-link);
+}
+
+.oauth-client {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 1rem;
+}
+
+.oauth-logo {
+    flex: none;
+    border-radius: 8px;
+    object-fit: contain;
+}
+
+/* The host the browser goes back to is what the user must read: it is shown large */
+.oauth-redirect-host {
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+
+.oauth-secondary {
+    color: var(--ot-auth-fg-secondary);
+    font-size: 0.875rem;
+}
+
+.oauth-break {
+    word-break: break-all;
+}
+
+.oauth-errors {
+    color: var(--ot-auth-error);
+}
+
+.oauth-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 1.5rem;
+}
+
+.oauth-button {
+    min-height: 44px;
+    min-width: 8rem;
+    padding: 0.625rem 1.5rem;
+    border: 2px solid #3F3053;
+    border-radius: 4px;
+    background-color: #3F3053;
+    color: #FFFFFF;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.oauth-button-secondary {
+    background-color: transparent;
+    border-color: var(--ot-auth-fg-secondary);
+    color: var(--ot-auth-fg);
+}
+
+.oauth-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+.oauth-button:focus-visible,
+.oauth-card a:focus-visible {
+    outline: 3px solid var(--ot-auth-focus);
+    outline-offset: 2px;
+}
+
+@media (max-width: 400px) {
+    .oauth-card {
+        padding: 16px;
+    }
+
+    .oauth-actions .oauth-button {
+        flex: 1 1 100%;
+    }
+}
+
+.oauth-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
 }

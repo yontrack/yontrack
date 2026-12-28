@@ -28,6 +28,7 @@ describe('decideMobileRedirect', () => {
 
     it('leaves a phone alone on a path the redirect must not touch', () => {
         expect(decide({pathname: '/auth/signin'})).toBeNull()
+        expect(decide({pathname: '/oauth/authorize', search: '?client_id=x&state=y'})).toBeNull()
         expect(decide({pathname: '/mobile/projects'})).toBeNull()
     })
 

@@ -121,10 +121,10 @@ type AIAssistantSession {
     "Only the steps whose number is greater than this one, for polling"
     since: Int
   ): [AIAssistantSessionStep!]!
-  "Total of the tokens of the calls to the model"
-  totalTokens: Int!
   "Title of the session: its first message, cut. Null before the first message."
   title: String
+  "Total of the tokens of the calls to the model"
+  totalTokens: Int!
   "Number of turns of the session - the messages sent, the one refused by the cap on the turns included. 0 when there is none."
   turns: Int!
 }
@@ -4394,6 +4394,66 @@ type LinksBuildPayload implements Payload {
   errors: [UserError]
 }
 
+"Outcome of the validation: exactly one of request and error"
+type MCPOAuthAuthorizationCheck {
+  error: MCPOAuthAuthorizationError
+  request: MCPOAuthAuthorizationRequest
+}
+
+"Error of an authorization request"
+type MCPOAuthAuthorizationError {
+  "OAuth error code, e.g. invalid_request, invalid_client, access_denied, unauthorized_client"
+  code: String!
+  "Human-readable description"
+  description: String!
+  "Where to send the browser - the client's redirect URI with error, error_description and state - when the error may be sent to the client. Null when it must NOT be: unknown client, invalid redirect URI, MCP not usable by this account. The page then shows the error itself."
+  redirectUri: String
+}
+
+type MCPOAuthAuthorizationPayload implements PayloadInterface {
+  "Error which must not be sent to the client (see MCPOAuthAuthorizationError.redirectUri)"
+  error: MCPOAuthAuthorizationError
+  errors: [PayloadUserError]
+  "Where to send the browser: redirect URI with `code` and `state` (approve) or `error=access_denied` and `state` (deny). Null with errors, or with `error` set."
+  redirectUri: String
+}
+
+"Validated authorization request, what the consent page shows"
+type MCPOAuthAuthorizationRequest {
+  "A live grant exists for this account, client and redirect URI: no consent card, approve at once"
+  alreadyGranted: Boolean!
+  client: MCPOAuthClient!
+  "Host of the redirect URI, shown prominently"
+  redirectHost: String!
+  redirectUri: String!
+  resource: String!
+  scope: String!
+}
+
+"OAuth client of the MCP server"
+type MCPOAuthClient {
+  clientId: String!
+  clientUri: String
+  kind: MCPOAuthClientKind!
+  logoUri: String
+  "Name given by the client - `client_name`, else the host of its client ID or first redirect URI"
+  name: String!
+}
+
+"Client authorized by an account to use the MCP server as them (remembered consent)"
+type MCPOAuthGrant {
+  "Account which authorized the client"
+  account: Account!
+  client: MCPOAuthClient!
+  "Creation, ISO 8601 UTC"
+  createdAt: LocalDateTime!
+  "ID of the grant (UUID)"
+  id: String!
+  "Last use on /mcp, at most 5 minutes off; null if never used"
+  lastUsedAt: LocalDateTime
+  redirectUri: String!
+}
+
 "Output type for the mapGroup mutation."
 type MapGroupPayload implements Payload {
   "List of errors"
@@ -4438,6 +4498,8 @@ type Mutation {
   applyDashboards(input: ApplyDashboardsInput!): ApplyDashboardsPayload!
   "Approves a pending agent action, and runs it - the stored call, as its requester. Only its owner, a person, decides, once."
   approveAgentAction(input: AgentActionDecisionInput!): AgentActionPayload
+  "Approves the authorization request for the current user: creates or reuses the grant and an authorization code"
+  approveMCPOAuthAuthorization(input: MCPOAuthAuthorizationInput!): MCPOAuthAuthorizationPayload
   "Bulk update of a promotion level"
   bulkUpdatePromotionLevelById(
     "Input for the mutation"
@@ -5165,6 +5227,8 @@ type Mutation {
   ): DeleteWebhookPayload
   "Deletes a widget definition, with the draft opened on it"
   deleteWidgetDefinition(input: DeleteWidgetDefinitionInput!): DeletionPayload
+  "Denies the authorization request"
+  denyMCPOAuthAuthorization(input: MCPOAuthAuthorizationInput!): MCPOAuthAuthorizationPayload
   "Disables an existing branch"
   disableBranch(
     "Input for the mutation"
@@ -5448,6 +5512,10 @@ type Mutation {
     "Input for the mutation"
     input: RevokeGlobalRoleFromAccountGroupInput
   ): RevokeGlobalRoleFromAccountGroupPayload
+  "Revokes one grant - one of the current user's, or any for an administrator - with all its tokens"
+  revokeMCPOAuthGrant(input: RevokeMCPOAuthGrantInput!): RevokeMCPOAuthGrantsPayload
+  "Revokes all the grants of an account"
+  revokeMCPOAuthGrants(input: RevokeMCPOAuthGrantsInput!): RevokeMCPOAuthGrantsPayload
   "Revokes one project role from an account, keeping the other roles it holds on the project"
   revokeProjectRoleFromAccount(
     "Input for the mutation"
@@ -6992,10 +7060,10 @@ type Query {
   aiAssistantSession(id: String!): AIAssistantSession
   "Assistant sessions of the current user, the most recently active first. Refused when the assistant is not available to the current user."
   aiAssistantSessions(
-    "Only the sessions about this"
-    context: AIAssistantSessionContextInput,
     "Only the sessions of this assistant"
-    assistant: String
+    assistant: String,
+    "Only the sessions about this"
+    context: AIAssistantSessionContextInput
   ): [AIAssistantSession!]!
   "Public keys of the instance, with which the endorsements of the entries of its trails are verified - empty while no key exists"
   auditTrailKeys: [AuditTrailKey!]!
@@ -7309,6 +7377,12 @@ type Query {
   ): [Project!]!
   "License"
   licenseInfo: LicenseResponse!
+  "Validates an authorization request for the current user, who must be a human with McpUse"
+  mcpOAuthAuthorizationCheck(input: MCPOAuthAuthorizationInput!): MCPOAuthAuthorizationCheck!
+  "Whether the authorization server of the MCP clients is served: the MCP server enabled and the licence with the `extension.ai` feature"
+  mcpOAuthAvailable: Boolean!
+  "Live grants of the current user - or of the account `accountId`, for an administrator (account management)"
+  mcpOAuthGrants(accountId: Int): [MCPOAuthGrant!]!
   "Getting a list of texts generated for a mock workflow"
   mockWorkflowTexts(
     "ID of the workflow instance"
@@ -7928,6 +8002,12 @@ type RevokeGlobalRoleFromAccountGroupPayload implements Payload {
 type RevokeGlobalRoleFromAccountPayload implements Payload {
   "List of errors"
   errors: [UserError]
+}
+
+type RevokeMCPOAuthGrantsPayload implements PayloadInterface {
+  "Number of grants revoked"
+  count: Int
+  errors: [PayloadUserError]
 }
 
 "Output type for the revokeProjectRoleFromAccountGroup mutation."
@@ -11046,6 +11126,14 @@ enum LicenseExpiration {
   OK
 }
 
+"How an OAuth client of the MCP server identified itself"
+enum MCPOAuthClientKind {
+  "Client ID Metadata Document: the client ID is the URL of its metadata"
+  CIMD
+  "Dynamic Client Registration"
+  DCR
+}
+
 "Kind of the event a delivery reading measures up to: PROMOTION (a promotion granted) or ENVIRONMENT (a deployment done in an environment)."
 enum MarkerKind {
   ENVIRONMENT
@@ -13393,6 +13481,18 @@ input LinksBuildInputItem {
   qualifier: String
 }
 
+"Authorization request, as /oauth/authorize received it"
+input MCPOAuthAuthorizationInput {
+  clientId: String!
+  codeChallenge: String
+  codeChallengeMethod: String
+  redirectUri: String!
+  resource: String
+  responseType: String!
+  scope: String
+  state: String
+}
+
 "Input type for the mapGroup mutation."
 input MapGroupInput {
   "groupId field"
@@ -13649,6 +13749,15 @@ input RevokeGlobalRoleFromAccountInput {
   accountId: Int!
   "ID of the global role to revoke"
   globalRole: String!
+}
+
+input RevokeMCPOAuthGrantInput {
+  id: String!
+}
+
+input RevokeMCPOAuthGrantsInput {
+  "Account whose grants to revoke - the current user when null; another account needs administration"
+  accountId: Int
 }
 
 "Input type for the revokeProjectRoleFromAccountGroup mutation."

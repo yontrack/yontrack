@@ -663,6 +663,15 @@ not of the seed - it leaves `ONTRACK_CONFIG_EXTENSION_MCP_ENABLED` unset, and th
 the writes out, the ceiling untouched. An instance enabling the server gets the ceiling at `CONFIRM`
 from the seed.
 
+The account the seed runs as also authorizes one MCP client, "Demo MCP client" (#2314), so that the
+*Authorized clients* of its profile and of account management are not empty: the seed runs the real
+OAuth flow without a browser - registration (`/oauth/register`), approval through
+`approveMCPOAuthAuthorization`, token exchange with PKCE, one `tools/list` on `/mcp` for its last
+use - and the reset revokes the grants of the names the dataset declares. Where the authorization
+server is not available (`DemoCapability.MCP_OAUTH`: the MCP server as above, plus
+`/.well-known/oauth-authorization-server` and `/oauth/*` routed to the backend, and registration
+enabled), the client is left out, with a `Leaving out the authorized MCP clients` line.
+
 ### The configurable widgets
 
 A second shared dashboard, "Configurable widgets" (`DemoContent.CONFIGURABLE_DASHBOARD_UUID`), shows

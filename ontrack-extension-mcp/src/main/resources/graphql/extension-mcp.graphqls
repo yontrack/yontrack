@@ -1,0 +1,100 @@
+# =================================================================================
+# Authorization server of the MCP clients (#2314, ADR 0028)
+#
+# The type MCPOAuthGrant and the query mcpOAuthGrants are defined programmatically
+# (GQLTypeMCPOAuthGrant, GQLRootQueryMCPOAuthGrants): they use the Account type and the
+# LocalDateTime scalar, which the SDL does not know.
+# =================================================================================
+
+"""How an OAuth client of the MCP server identified itself"""
+enum MCPOAuthClientKind {
+    """Client ID Metadata Document: the client ID is the URL of its metadata"""
+    CIMD
+    """Dynamic Client Registration"""
+    DCR
+}
+
+"""OAuth client of the MCP server"""
+type MCPOAuthClient {
+    clientId: String!
+    kind: MCPOAuthClientKind!
+    """Name given by the client - `client_name`, else the host of its client ID or first redirect URI"""
+    name: String!
+    clientUri: String
+    logoUri: String
+}
+
+"""Authorization request, as /oauth/authorize received it"""
+input MCPOAuthAuthorizationInput {
+    clientId: String!
+    redirectUri: String!
+    responseType: String!
+    codeChallenge: String
+    codeChallengeMethod: String
+    scope: String
+    resource: String
+    state: String
+}
+
+"""Error of an authorization request"""
+type MCPOAuthAuthorizationError {
+    """OAuth error code, e.g. invalid_request, invalid_client, access_denied, unauthorized_client"""
+    code: String!
+    """Human-readable description"""
+    description: String!
+    """Where to send the browser - the client's redirect URI with error, error_description and state - when the error may be sent to the client. Null when it must NOT be: unknown client, invalid redirect URI, MCP not usable by this account. The page then shows the error itself."""
+    redirectUri: String
+}
+
+"""Validated authorization request, what the consent page shows"""
+type MCPOAuthAuthorizationRequest {
+    client: MCPOAuthClient!
+    redirectUri: String!
+    """Host of the redirect URI, shown prominently"""
+    redirectHost: String!
+    scope: String!
+    resource: String!
+    """A live grant exists for this account, client and redirect URI: no consent card, approve at once"""
+    alreadyGranted: Boolean!
+}
+
+"""Outcome of the validation: exactly one of request and error"""
+type MCPOAuthAuthorizationCheck {
+    request: MCPOAuthAuthorizationRequest
+    error: MCPOAuthAuthorizationError
+}
+
+extend type Query {
+    """Validates an authorization request for the current user, who must be a human with McpUse"""
+    mcpOAuthAuthorizationCheck(input: MCPOAuthAuthorizationInput!): MCPOAuthAuthorizationCheck!
+    """Whether the authorization server of the MCP clients is served: the MCP server enabled and the licence with the `extension.ai` feature"""
+    mcpOAuthAvailable: Boolean!
+}
+
+type MCPOAuthAuthorizationPayload implements PayloadInterface {
+    errors: [PayloadUserError]
+    """Where to send the browser: redirect URI with `code` and `state` (approve) or `error=access_denied` and `state` (deny). Null with errors, or with `error` set."""
+    redirectUri: String
+    """Error which must not be sent to the client (see MCPOAuthAuthorizationError.redirectUri)"""
+    error: MCPOAuthAuthorizationError
+}
+
+input RevokeMCPOAuthGrantInput { id: String! }
+input RevokeMCPOAuthGrantsInput { """Account whose grants to revoke - the current user when null; another account needs administration""" accountId: Int }
+
+type RevokeMCPOAuthGrantsPayload implements PayloadInterface {
+    errors: [PayloadUserError]
+    """Number of grants revoked"""
+    count: Int
+}
+
+extend type Mutation {
+    """Approves the authorization request for the current user: creates or reuses the grant and an authorization code"""
+    approveMCPOAuthAuthorization(input: MCPOAuthAuthorizationInput!): MCPOAuthAuthorizationPayload
+    """Denies the authorization request"""
+    denyMCPOAuthAuthorization(input: MCPOAuthAuthorizationInput!): MCPOAuthAuthorizationPayload
+    """Revokes one grant - one of the current user's, or any for an administrator - with all its tokens"""
+    revokeMCPOAuthGrant(input: RevokeMCPOAuthGrantInput!): RevokeMCPOAuthGrantsPayload
+    """Revokes all the grants of an account"""
+    revokeMCPOAuthGrants(input: RevokeMCPOAuthGrantsInput!): RevokeMCPOAuthGrantsPayload
+}

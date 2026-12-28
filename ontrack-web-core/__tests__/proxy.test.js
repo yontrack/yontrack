@@ -79,6 +79,16 @@ describe('proxy Content-Security-Policy', () => {
         expect(csp['form-action']).toContain('https://auth.example.com')
     })
 
+    it.each([DESKTOP, PHONE])('serves the consent page of the MCP clients as asked, with its nonce (%s)', async (userAgent) => {
+        // #2314: a phone authorizing an MCP client must stay on the consent page, query string
+        // included - it is the authorization request
+        const response = await proxy(request('/oauth/authorize?client_id=c&redirect_uri=http%3A%2F%2Flocalhost%3A4321%2Fcallback&state=s', userAgent))
+        expect(response.headers.get('location')).toBeNull()
+        const policy = response.headers.get('content-security-policy')
+        expect(parseCsp(policy)['script-src'].some(source => source.startsWith("'nonce-"))).toBe(true)
+        expect(forwardedPolicy(response)).toEqual(policy)
+    })
+
     it('allows the theme script by its hash, and no other inline script', async () => {
         const csp = parseCsp((await proxy(request('/', DESKTOP))).headers.get('content-security-policy'))
         const hash = `'sha256-${createHash('sha256').update(themeInitScript).digest('base64')}'`

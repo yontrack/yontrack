@@ -289,6 +289,9 @@ describe('isRedirectExempt', () => {
         // Redirecting the sign-in page would strand a phone user outside the
         // login flow - the interstitial it landed on is itself behind the login.
         ['/auth/signin', 'the sign-in page'],
+        // The consent page of the MCP authorization server (#2314) - responsive
+        // itself, and an OAuth flow a redirect would break.
+        ['/oauth/authorize', 'the OAuth consent page'],
         ['/api/protected/graphql', 'the API'],
         // `/display/...` answers with a redirect to the real page, which the
         // proxy then sees on its own terms.
@@ -321,6 +324,7 @@ describe('isRedirectExempt', () => {
         // `/mobiles` is not under `/mobile`.
         expect(isRedirectExempt('/mobiles')).toBe(false)
         expect(isRedirectExempt('/authoring')).toBe(false)
+        expect(isRedirectExempt('/oauthority')).toBe(false)
     })
 })
 

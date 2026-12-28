@@ -10,6 +10,8 @@ dependencies {
     implementation(project(":ontrack-extension-ai"))
     implementation(project(":ontrack-extension-license"))
     implementation(project(":ontrack-ui-graphql"))
+    // The storage of the authorization server of the MCP clients (#2314)
+    implementation(project(":ontrack-repository-support"))
 
     // The official MCP Java SDK (#2303, ADR 0026): its core and its Jackson 3 mapper, at the version
     // the WebMVC transport of the Spring AI BOM is built on, plus that transport. Never a
@@ -23,6 +25,8 @@ dependencies {
     }
     implementation("org.springframework.ai:mcp-spring-webmvc")
     implementation("org.springframework:spring-webmvc")
+    // The form body of the token and revocation endpoints, apart from the query string (#2314)
+    compileOnly("jakarta.servlet:jakarta.servlet-api")
 
     testImplementation(project(":ontrack-test-utils"))
     testImplementation(testFixtures(project(":ontrack-it-utils")))

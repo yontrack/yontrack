@@ -75,6 +75,27 @@ data class DemoDataset(
      * waits for an approval on its card. Null to leave both as they are.
      */
     val chatWriteMode: String? = null,
+    /**
+     * Clients of the MCP server authorized by the account the seed runs as (#2314) - what its profile
+     * lists under *Authorized clients*, each with a last use. Each one goes through the real OAuth flow,
+     * without a browser: a dynamic client registration, the approval through the GraphQL mutation of the
+     * consent page, the token exchange with PKCE, and one call of `/mcp` with the access token. The reset
+     * revokes the ones the dataset declares - by name - and only those. Left out, with a line saying why,
+     * where the authorization server of the MCP server is not available ([DemoCapability.MCP_OAUTH]).
+     */
+    val mcpClients: List<McpClientSpec> = emptyList(),
+)
+
+/**
+ * A client of the MCP server, authorized by the account the seed runs as (#2314).
+ *
+ * @property name Its `client_name`, which the list of the authorized clients shows
+ * @property redirectUri Its redirect URI: never called, the seed reading the code from the URI the
+ * approval answers - a loopback one, as a client on the machine of the user registers
+ */
+data class McpClientSpec(
+    val name: String,
+    val redirectUri: String,
 )
 
 /**
@@ -243,6 +264,15 @@ enum class DemoCapability(val display: String) {
      * writes of an agent go through - see [DemoDataset.agentWrites].
      */
     MCP_SERVER("the MCP server"),
+
+    /**
+     * The authorization server of the MCP server (#2314): the MCP server, and its OAuth end points -
+     * `/.well-known/oauth-authorization-server` and `/oauth/register`, `/oauth/token`, `/oauth/revoke` -
+     * routed to the backend, with the dynamic client registration on
+     * (`ontrack.config.extension.mcp.oauth.dcr.enabled`). The authorized clients of the seeding account
+     * are registered through it - see [DemoDataset.mcpClients].
+     */
+    MCP_OAUTH("the authorization server of the MCP server"),
 }
 
 /**

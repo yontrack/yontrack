@@ -34,6 +34,16 @@ class ActorTest {
     }
 
     @Test
+    fun `JSON form of an OAuth actor, with the name of its client`() {
+        val actor = Actor(account = "alice@yontrack.test", via = ActorVia.OAUTH, tokenName = "Claude")
+        assertEquals(
+            """{"account":"alice@yontrack.test","via":"oauth","tokenName":"Claude"}""".parseAsJson(),
+            actor.asJson(),
+        )
+        assertEquals(actor, actor.asJson().parse<Actor>())
+    }
+
+    @Test
     fun `JSON form of a system actor on behalf of a user`() {
         val actor = Actor.system(reason = "auto-promotion", onBehalfOf = ciToken)
         assertEquals(

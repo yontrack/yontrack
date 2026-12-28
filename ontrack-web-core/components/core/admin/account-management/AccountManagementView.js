@@ -19,12 +19,15 @@ import RevokeAllTokensCommand from "@components/core/admin/account-management/Re
 import GlobalPermissionsCommand from "@components/core/admin/account-management/GlobalPermissionsCommand";
 import GroupMappingsCommand from "@components/core/admin/account-management/GroupMappingsCommand";
 import AccountKindTag from "@components/common/actors/AccountKindTag";
+import AccountMCPOAuthGrantsCommand from "@components/extension/mcp/oauth/AccountMCPOAuthGrantsCommand";
+import {useMCPOAuthAvailable} from "@components/extension/mcp/oauth/useMCPOAuthAvailable";
 
 export default function AccountManagementView() {
 
     const [refreshState, refresh] = useRefresh()
     const [token, setToken] = useState('')
     const {accounts, loading} = useAccounts({refreshState, token})
+    const mcpAvailable = useMCPOAuthAvailable()
 
     // Agents are hidden by default
     const [showAgents, setShowAgents] = useState(false)
@@ -140,6 +143,18 @@ export default function AccountManagementView() {
                                 />
                             }
                         />
+                        {
+                            mcpAvailable &&
+                            <Table.Column
+                                key="mcpOAuthGrants"
+                                title="MCP clients"
+                                render={(_, account) =>
+                                    account.kind === 'AGENT' ?
+                                        <Typography.Text type="secondary">-</Typography.Text> :
+                                        <AccountMCPOAuthGrantsCommand account={account}/>
+                                }
+                            />
+                        }
                         <Table.Column
                             key="actions"
                             title="Actions"

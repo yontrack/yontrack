@@ -12,6 +12,11 @@ import {themeInitScript} from "@components/theme/themeInitScript"
  */
 export const dynamic = 'force-dynamic'
 
+/** The title of the sign-in page - the other pages of this root, like `/oauth/authorize`, set their own. */
+export const metadata = {
+    title: "Yontrack - Signin",
+}
+
 export default function RootLayout({children}) {
     return (
         <>
@@ -26,7 +31,6 @@ export default function RootLayout({children}) {
             */}
             <html lang="en" suppressHydrationWarning>
             <head>
-                <title>Yontrack - Signin</title>
                 {/*
                   This route is a separate App Router root - it is not covered by
                   the provider stack in `pages/_app.js`. There is no user

@@ -10,8 +10,11 @@ import UserAccountCommand from "@components/core/admin/userProfile/UserAccountCo
 import UserProfileGroups from "@components/core/admin/userProfile/UserProfileGroups";
 import UserProfileTitle from "@components/core/admin/userProfile/UserProfileTitle";
 import AgentWriteModes from "@components/extension/ai/AgentWriteModes";
+import MCPOAuthGrants from "@components/extension/mcp/oauth/MCPOAuthGrants";
+import {useMCPOAuthAvailable} from "@components/extension/mcp/oauth/useMCPOAuthAvailable";
 
 export default function UserProfileView() {
+    const mcpAvailable = useMCPOAuthAvailable()
     return (
         <>
             <Head>
@@ -28,6 +31,12 @@ export default function UserProfileView() {
                 <PageSection title="API tokens" padding={true}>
                     <UserProfileTokens/>
                 </PageSection>
+                {
+                    mcpAvailable &&
+                    <PageSection id="mcp-oauth-grants-section" title="Authorized clients" padding={true}>
+                        <MCPOAuthGrants/>
+                    </PageSection>
+                }
                 <PageSection title="Groups" padding={true}>
                     <UserProfileGroups/>
                 </PageSection>

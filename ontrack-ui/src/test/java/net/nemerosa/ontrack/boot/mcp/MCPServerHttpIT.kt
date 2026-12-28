@@ -8,7 +8,6 @@ import net.nemerosa.ontrack.json.parseAsJson
 import net.nemerosa.ontrack.model.security.Roles
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.test.context.SpringBootTest
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -32,9 +31,6 @@ class MCPServerHttpIT : AbstractMCPHttpIT() {
 
     @Autowired
     private lateinit var agentTestSupport: AgentTestSupport
-
-    @Value("\${spring.security.oauth2.resourceserver.jwt.issuer-uri:}")
-    private lateinit var issuerUri: String
 
     private fun <T> withoutAILicence(code: () -> T): T {
         devLicenseService.setFeatureEnabled(FEATURE_AI, false)
@@ -178,7 +174,7 @@ class MCPServerHttpIT : AbstractMCPHttpIT() {
     }
 
     @Test
-    fun `The discovery metadata gives the MCP server and the issuer`() {
+    fun `The discovery metadata gives the MCP server and Yontrack as its authorization server`() {
         listOf(
             "/.well-known/oauth-protected-resource",
             "/.well-known/oauth-protected-resource/mcp",
@@ -187,9 +183,8 @@ class MCPServerHttpIT : AbstractMCPHttpIT() {
             assertEquals(200, response.statusCode(), path)
             val metadata = response.body().parseAsJson()
             assertEquals("$baseUrl/mcp", metadata.path("resource").asString(), path)
-            if (issuerUri.isNotBlank()) {
-                assertEquals(listOf(issuerUri), metadata.path("authorization_servers").values().map { it.asString() }, path)
-            }
+            // Yontrack itself, never the identity provider (#2314)
+            assertEquals(listOf(baseUrl), metadata.path("authorization_servers").values().map { it.asString() }, path)
         }
         assertEquals(404, get("/.well-known/oauth-protected-resource/other").statusCode())
     }

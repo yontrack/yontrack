@@ -193,6 +193,9 @@ const ENTITY_EQUIVALENTS = [
  * - `/mobile/...` is already the mobile UI, interstitial included.
  * - `/auth/...` is the sign-in flow. The interstitial lives behind the login, so
  *   redirecting the sign-in page would strand a phone user in a loop.
+ * - `/oauth/...` is the consent page of the MCP authorization server (#2314). It
+ *   is responsive itself, and the browser reaching it is in the middle of an
+ *   OAuth flow a redirect - and a fortiori the interstitial - would break.
  * - `/api/...` is data, not a page.
  * - `/display/...` answers with a redirect to the real page, which the
  *   proxy then sees on its own terms.
@@ -204,6 +207,7 @@ const ENTITY_EQUIVALENTS = [
 const EXEMPT_PREFIXES = [
     MOBILE_PREFIX,
     '/auth',
+    '/oauth',
     '/api',
     '/display',
     '/_next',

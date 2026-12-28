@@ -28,6 +28,11 @@ class MCPServerDisabledHttpIT : AbstractMCPHttpIT() {
     }
 
     @Test
+    fun `The authorization server is not found`() {
+        assertEquals(404, get("/.well-known/oauth-authorization-server").statusCode())
+    }
+
+    @Test
     fun `A 401 does not point at any metadata`() {
         val response = MCPHttpClient.anonymous(port).post("initialize")
         assertEquals(401, response.statusCode())

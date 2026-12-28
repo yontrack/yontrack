@@ -89,6 +89,21 @@ fun DemoDataset.validate() {
         }
     }
 
+    // The authorized clients of the MCP server: told apart by their name, which the reset revokes them
+    // by, and registered with a redirect URI the server accepts - https, or a loopback http one
+    val mcpClientNames = mutableSetOf<String>()
+    mcpClients.forEach { client ->
+        if (client.name.isBlank()) {
+            problems += "An authorized MCP client needs a name."
+        } else if (!mcpClientNames.add(client.name)) {
+            problems += "The dataset declares the authorized MCP client ${client.name} twice."
+        }
+        if (!MCP_REDIRECT_URI.matches(client.redirectUri)) {
+            problems += "The authorized MCP client ${client.name} redirects to ${client.redirectUri}, " +
+                    "which is neither an https URL nor a loopback http one."
+        }
+    }
+
     /**
      * What the server would make of an agent session: an agent it knows, an identifier it keeps, and
      * a link it does not drop - it drops one which is not an absolute `https` URL, with a warning only.
@@ -999,6 +1014,12 @@ private val TOKEN_NAME = Regex("[A-Za-z0-9._-]+")
  * What the server accepts as the slug of an agent - `AgentService` on the server side.
  */
 private val AGENT_SLUG = Regex("[a-z0-9-]{1,32}")
+
+/**
+ * A redirect URI the authorization server of the MCP server registers (#2314): an `https` URL, or a
+ * loopback `http` one
+ */
+private val MCP_REDIRECT_URI = Regex("https://[^\\s]+|http://(localhost|127\\.0\\.0\\.1)(:\\d+)?(/[^\\s]*)?")
 
 /**
  * Whether [link] is an absolute `https` URL, which is what the server keeps of an agent session link.

@@ -99,6 +99,7 @@ const ACTOR_CHANNELS = {
     token: 'token',
     jwt: 'JWT',
     webhook: 'webhook',
+    oauth: 'MCP client',
     system: 'system',
 }
 

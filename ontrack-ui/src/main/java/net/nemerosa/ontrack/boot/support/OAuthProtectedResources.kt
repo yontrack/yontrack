@@ -5,11 +5,12 @@ import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import net.nemerosa.ontrack.model.security.OAuthProtectedResource
 import org.springframework.beans.factory.ObjectProvider
-import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.HttpStatus
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException
 import org.springframework.security.oauth2.server.resource.BearerTokenError
 import org.springframework.security.oauth2.server.resource.OAuth2ProtectedResourceMetadata
+import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver
 import org.springframework.security.web.AuthenticationEntryPoint
 import org.springframework.security.web.util.UrlUtils
 import org.springframework.stereotype.Component
@@ -18,7 +19,7 @@ import org.springframework.web.util.UriComponentsBuilder
 
 /**
  * The OAuth metadata (RFC 9728) of the [resources][OAuthProtectedResource] of the API - the MCP
- * server (#2303) - as the OIDC resource server of the API publishes it.
+ * server (#2303) - whose authorization server is Yontrack itself (#2314, ADR 0028).
  *
  * Spring Security serves the metadata itself, on `/.well-known/oauth-protected-resource` and below,
  * for any resource server. Here:
@@ -27,17 +28,16 @@ import org.springframework.web.util.UriComponentsBuilder
  *   `/.well-known/oauth-protected-resource{path}` or, for the first one, at the bare
  *   `/.well-known/oauth-protected-resource`; any other is not found (`404`) - where there is no
  *   such resource, none is;
- * - [customize]: the metadata gives the resource itself, from the URL of the request, and the
- *   configured issuer (`spring.security.oauth2.resourceserver.jwt.issuer-uri`) as its authorization
- *   server;
+ * - [customize]: the metadata gives the resource itself, from the URL of the request, and the base
+ *   URL of the request - Yontrack - as its authorization server, never the identity provider;
+ * - [bearerTokenResolver]: on the path of a resource, available or not, the bearer token is not
+ *   given to the JWT decoder of the identity provider - [OAuthAccessTokenFilter] reads it;
  * - [entryPoint]: a `401` on an available resource points at its metadata, in the
  *   `resource_metadata` parameter of its `WWW-Authenticate: Bearer` header - and only there.
  */
 @Component
 class OAuthProtectedResources(
     private val resources: ObjectProvider<OAuthProtectedResource>,
-    @Value("\${spring.security.oauth2.resourceserver.jwt.issuer-uri:}")
-    private val issuerUri: String,
 ) {
 
     private val available: List<OAuthProtectedResource>
@@ -82,13 +82,35 @@ class OAuthProtectedResources(
             // alone, for the bare path
             val resource = claims[RESOURCE]?.toString()?.trimEnd('/') ?: return@claims
             val known = available.map { it.path }
-            if (known.none { resource.endsWith(it) }) {
+            val path = known.firstOrNull { resource.endsWith(it) }
+            val base = if (path != null) {
+                resource.removeSuffix(path)
+            } else {
                 known.firstOrNull()?.let { claims[RESOURCE] = resource + it }
+                resource
             }
+            // Yontrack is the authorization server, at the base URL of the request
+            claims[AUTHORIZATION_SERVERS] = listOf(base)
         }
-        if (issuerUri.isNotBlank()) {
-            builder.authorizationServer(issuerUri)
-        }
+    }
+
+    /**
+     * Resolves the bearer token of a request for the JWT decoder of the identity provider: never
+     * on the path of a protected resource, available or not, where a bearer token is a token issued
+     * by Yontrack, which [OAuthAccessTokenFilter] reads.
+     */
+    val bearerTokenResolver = object : BearerTokenResolver {
+        private val default = DefaultBearerTokenResolver()
+        override fun resolve(request: HttpServletRequest): String? =
+            if (protectedResourceOf(request) != null) null else default.resolve(request)
+    }
+
+    /**
+     * The protected resource, available or not, whose path the request is on - null if none
+     */
+    fun protectedResourceOf(request: HttpServletRequest): OAuthProtectedResource? {
+        val path = pathOf(request)
+        return resources.orderedStream().toList().firstOrNull { path == it.path || path.startsWith("${it.path}/") }
     }
 
     /**
@@ -128,6 +150,7 @@ class OAuthProtectedResources(
     companion object {
         const val METADATA_PATH = "/.well-known/oauth-protected-resource"
         private const val RESOURCE = "resource"
+        private const val AUTHORIZATION_SERVERS = "authorization_servers"
         private const val WWW_AUTHENTICATE = "WWW-Authenticate"
 
         private fun pathOf(request: HttpServletRequest): String =

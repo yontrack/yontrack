@@ -206,6 +206,32 @@ interface DemoTarget {
      * channel is left as it is.
      */
     fun setChatWriteMode(mode: String)
+
+    /**
+     * The clients of the MCP server the account the seed runs as has authorized (#2314) - its live
+     * grants.
+     */
+    fun mcpClients(): List<DemoMcpClient>
+
+    /**
+     * Authorizes a client of the MCP server as the account the seed runs as (#2314), through the real
+     * OAuth flow and without a browser: registers it (DCR), approves it through the GraphQL mutation of
+     * the consent page, exchanges the code for its tokens with PKCE, and calls `/mcp` once with the
+     * access token - for its last use to be shown.
+     */
+    fun authorizeMcpClient(spec: McpClientSpec)
+}
+
+/**
+ * A client of the MCP server, authorized by the account the seed runs as.
+ *
+ * @property name Name the client gave itself
+ */
+interface DemoMcpClient {
+    val name: String
+
+    /** Revokes the client: its tokens and the consent */
+    fun revoke()
 }
 
 /**

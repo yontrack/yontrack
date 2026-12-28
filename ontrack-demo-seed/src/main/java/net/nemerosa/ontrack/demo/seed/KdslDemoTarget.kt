@@ -25,6 +25,10 @@ import net.nemerosa.ontrack.kdsl.spec.extension.agents.assistedBuildsRequire
 import net.nemerosa.ontrack.kdsl.spec.extension.agents.nonAgentEvidence
 import net.nemerosa.ontrack.kdsl.spec.extension.scm.assistedChange
 import net.nemerosa.ontrack.kdsl.spec.withToken
+import net.nemerosa.ontrack.kdsl.spec.extension.mcp.MCPOAuthAuthorization
+import net.nemerosa.ontrack.kdsl.spec.extension.mcp.MCPOAuthPKCE
+import net.nemerosa.ontrack.kdsl.spec.extension.mcp.mcpOAuth
+import net.nemerosa.ontrack.kdsl.spec.extension.mcp.mcpOAuthServer
 import net.nemerosa.ontrack.kdsl.spec.generateToken
 import net.nemerosa.ontrack.kdsl.spec.globalMessages
 import net.nemerosa.ontrack.kdsl.spec.revokeToken
@@ -178,7 +182,73 @@ class KdslDemoTarget(private val ontrack: Ontrack) : DemoTarget {
             DemoCapability.EVIDENCE -> auditTrailLicence ?: evidenceStorage() ?: auditTrailRest
             DemoCapability.TRAIL_TAMPERING -> tamperingSwitch() ?: auditTrailRest
             DemoCapability.MCP_SERVER -> mcpServer()
+            DemoCapability.MCP_OAUTH -> mcpServer() ?: mcpOAuth()
         }
+
+    /**
+     * Asked of the metadata of the authorization server, which names its registration end point while
+     * the dynamic client registration is on - and which needs no authentication.
+     */
+    private fun mcpOAuth(): String? =
+        try {
+            val metadata = ontrack.mcpOAuthServer.authorizationServerMetadata()
+            when {
+                metadata.status != 200 || !metadata.text.trim().startsWith("{") ->
+                    "its metadata (/.well-known/oauth-authorization-server) does not answer from here as the backend " +
+                            "would (${metadata.status}): it and /oauth/register, /oauth/token, /oauth/revoke must be " +
+                            "routed to the backend"
+
+                !metadata.json.has("registration_endpoint") ->
+                    "the dynamic client registration is off (ontrack.config.extension.mcp.oauth.dcr.enabled)"
+
+                else -> null
+            }
+        } catch (ex: Exception) {
+            "its metadata (/.well-known/oauth-authorization-server) cannot be read: ${ex.message}"
+        }
+
+    override fun mcpClients(): List<DemoMcpClient> =
+        ontrack.mcpOAuth.grants().map { grant ->
+            object : DemoMcpClient {
+                override val name: String = grant.client.name
+                override fun revoke() {
+                    ontrack.mcpOAuth.revokeGrant(grant.id)
+                }
+            }
+        }
+
+    override fun authorizeMcpClient(spec: McpClientSpec) {
+        val server = ontrack.mcpOAuthServer
+        // The client registers itself (DCR)...
+        val registration = server.register(clientName = spec.name, redirectUris = listOf(spec.redirectUri))
+        check(registration.status == 201) {
+            "The MCP client ${spec.name} could not be registered (${registration.status}): ${registration.text}"
+        }
+        val clientId = registration.json.path("client_id").asString()
+        // ... the account the seed runs as approves it, as on the consent page...
+        val pkce = MCPOAuthPKCE.generate()
+        val outcome = ontrack.mcpOAuth.approve(
+            MCPOAuthAuthorization(
+                clientId = clientId,
+                redirectUri = spec.redirectUri,
+                codeChallenge = pkce.challenge,
+                codeChallengeMethod = "S256",
+                scope = "mcp",
+                resource = server.resource,
+                state = "demo-seed",
+            )
+        )
+        check(outcome.error == null && outcome.redirectUri != null) {
+            "The MCP client ${spec.name} could not be approved: ${outcome.error ?: "no redirect URI"}"
+        }
+        // ... the client gets its tokens...
+        val tokens = server.exchangeCode(clientId, outcome.code, spec.redirectUri, pkce.verifier).tokens()
+        // ... and uses them once, for the list of the authorized clients to show a last use
+        val call = server.mcpWithBearer(tokens.accessToken, "tools/list")
+        check(call.status == 200) {
+            "The MCP client ${spec.name} could not call the MCP server (${call.status}): ${call.text}"
+        }
+    }
 
     /**
      * Asked of the OAuth metadata of `/mcp`, which the instance publishes only while its MCP server is

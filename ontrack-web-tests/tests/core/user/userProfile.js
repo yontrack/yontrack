@@ -1,4 +1,5 @@
 import {checkListContainsItemText} from "../../support/list-support";
+import {confirmBox} from "../../support/confirm";
 
 const {expect} = require("@playwright/test");
 
@@ -31,6 +32,24 @@ export class UserProfilePage {
 
     async checkTokenReadOnly(tokenName) {
         await expect(this.page.getByTestId(`token-read-only-${tokenName}`)).toBeVisible()
+    }
+
+    /**
+     * The row of an authorized MCP client (#2314), by the ID of its grant.
+     */
+    authorizedClient(grantId) {
+        return this.page.getByTestId(`mcp-oauth-grant-name-${grantId}`)
+    }
+
+    async checkAuthorizedClient(grantId, clientName) {
+        await expect(this.page.getByText("Authorized clients", {exact: true})).toBeVisible()
+        await expect(this.authorizedClient(grantId)).toHaveText(clientName)
+    }
+
+    async revokeAuthorizedClient(grantId) {
+        await this.page.getByTestId(`mcp-oauth-grant-revoke-${grantId}`).click()
+        await confirmBox(this.page, "Revoking the client")
+        await expect(this.authorizedClient(grantId)).not.toBeVisible()
     }
 
     async checkGroups({assignedGroups, mappedGroups, idpGroups}) {

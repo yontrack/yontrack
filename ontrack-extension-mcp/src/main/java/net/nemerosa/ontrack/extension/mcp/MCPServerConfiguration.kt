@@ -48,8 +48,10 @@ import io.modelcontextprotocol.modern.server.McpServer as ModernServer
  * - its `Origin` header, when present, must be the UI URL (`ontrack.config.url`) or one of
  *   `ontrack.config.extension.mcp.allowed-origins` ([MCPOrigins]), or the request is forbidden
  *   (`403`, with a JSON-RPC error) - against DNS rebinding;
- * - the caller - authenticated by the security of the API, an OIDC JWT or an `X-Ontrack-Token` -
- *   must hold [McpUse], or the request is forbidden (`403`).
+ * - the caller - authenticated by the security of the API, with an access token Yontrack issued
+ *   as the authorization server of its MCP clients (`oauth`, #2314, ADR 0028) or an
+ *   `X-Ontrack-Token`; never a JWT of the identity provider - must hold [McpUse], or the request is
+ *   forbidden (`403`).
  *
  * The tools run on the thread of the request, as the caller.
  */
@@ -170,8 +172,8 @@ class MCPServerConfiguration(
     }
 
     /**
-     * The MCP server is a resource protected by the OIDC resource server of the API: its OAuth
-     * metadata is published while the licence allows it.
+     * The MCP server is an OAuth protected resource, whose authorization server is Yontrack itself
+     * (ADR 0028): its OAuth metadata is published while the licence allows it.
      */
     @Bean
     fun mcpProtectedResource(): OAuthProtectedResource = object : OAuthProtectedResource {

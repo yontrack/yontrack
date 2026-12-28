@@ -28,6 +28,7 @@ import org.springframework.web.context.support.WebApplicationContextUtils
 class WebSecurityConfig(
     private val webSecurityFilter: WebSecurityFilter,
     private val tokenSecurityFilter: TokenSecurityFilter,
+    private val oauthAccessTokenFilter: OAuthAccessTokenFilter,
     private val readOnlyTokenSecurityFilter: ReadOnlyTokenSecurityFilter,
     private val ontrackConfigProperties: OntrackConfigProperties,
     private val oauthProtectedResources: OAuthProtectedResources,
@@ -95,7 +96,10 @@ class WebSecurityConfig(
      *
      * The OAuth metadata of the protected resources - the MCP server, `/mcp` (#2303) - is served by
      * the resource server, before any authentication, and only for the available ones: see
-     * [OAuthProtectedResources]. `/mcp` itself accepts the same credentials as the rest of the API.
+     * [OAuthProtectedResources]. Their authorization server is Yontrack itself (#2314, ADR 0028): on
+     * their paths, a bearer token is never decoded as a JWT of the identity provider, but read by
+     * [OAuthAccessTokenFilter] as an access token issued by Yontrack; an `X-Ontrack-Token` is
+     * accepted there as anywhere else.
      */
     @Bean
     fun apiWebSecurity(http: HttpSecurity): SecurityFilterChain {
@@ -115,11 +119,13 @@ class WebSecurityConfig(
             sessionManagement { sessionCreationPolicy = SessionCreationPolicy.STATELESS }
             oauth2ResourceServer {
                 jwt { }
+                bearerTokenResolver = oauthProtectedResources.bearerTokenResolver
                 authenticationEntryPoint = oauthProtectedResources.entryPoint
             }
             // Before the metadata filter of the resource server
             addFilterBefore<SecurityContextHolderFilter>(oauthProtectedResources.guard)
-            addFilterAfter<BearerTokenAuthenticationFilter>(tokenSecurityFilter)
+            addFilterAfter<BearerTokenAuthenticationFilter>(oauthAccessTokenFilter)
+            addFilterAfter<OAuthAccessTokenFilter>(tokenSecurityFilter)
             addFilterAfter<TokenSecurityFilter>(readOnlyTokenSecurityFilter)
             addFilterAfter<ReadOnlyTokenSecurityFilter>(webSecurityFilter)
         }

@@ -200,6 +200,41 @@ class InMemoryDemoTarget(
     }
 
     /**
+     * A client of the MCP server, authorized by the seeding account (#2314)
+     *
+     * @property used Whether it called `/mcp` with its access token
+     */
+    data class InMemoryMcpClient(
+        val spec: McpClientSpec,
+        val used: Boolean,
+    )
+
+    /**
+     * The authorized clients of the MCP server of the seeding account, as many as authorized - the
+     * server registers a new client at each registration, and keeps one grant per client
+     */
+    val mcpClients = mutableListOf<InMemoryMcpClient>()
+
+    override fun mcpClients(): List<DemoMcpClient> =
+        mcpClients.toList().map { client ->
+            object : DemoMcpClient {
+                override val name: String = client.spec.name
+                override fun revoke() {
+                    journal += "revoke MCP client ${client.spec.name}"
+                    mcpClients -= client
+                }
+            }
+        }
+
+    override fun authorizeMcpClient(spec: McpClientSpec) {
+        check(DemoCapability.MCP_OAUTH !in unavailableCapabilities) {
+            "The authorization server of the MCP server is not available"
+        }
+        journal += "authorize MCP client ${spec.name}"
+        mcpClients += InMemoryMcpClient(spec, used = true)
+    }
+
+    /**
      * An agent action, as the MCP server records it (#2305)
      */
     data class InMemoryAgentAction(
@@ -432,6 +467,7 @@ class InMemoryDemoTarget(
         httpConfigurations.forEach { (name, url) -> add("http configuration $name $url") }
         add("agent write ceiling $agentWriteCeiling")
         add("chat write ceiling $chatWriteCeiling, mode $chatWriteMode")
+        mcpClients.forEach { add("authorized MCP client \"${it.spec.name}\" ${it.spec.redirectUri}${if (it.used) " used" else ""}") }
         agents.forEach { agent -> add("agent write mode ${agent.identifier} ${agent.writeMode}") }
         agentActions.forEach { action ->
             add("agent action ${action.agent} ${action.tool} ${action.arguments} ${action.status} session ${action.session}")

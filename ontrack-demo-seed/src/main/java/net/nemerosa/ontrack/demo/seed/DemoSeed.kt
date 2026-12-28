@@ -93,9 +93,16 @@ class DemoSeed(
                 log("Leaving out the writes of the agents: ${DemoCapability.MCP_SERVER.display} is not available on this instance - $reason")
             }
         }
+        // The authorized clients of the MCP server: left out where its authorization server is not
+        // available - neither revoked nor authorized
+        val mcpClients = dataset.mcpClients.takeIf {
+            it.isNotEmpty() && capabilities.available(DemoCapability.MCP_OAUTH) { reason ->
+                log("Leaving out the authorized MCP clients: ${DemoCapability.MCP_OAUTH.display} is not available on this instance - $reason")
+            }
+        } ?: emptyList()
         val now = LocalDateTime.now(clock)
-        reset(dataset)
-        create(dataset.copy(agentWrites = agentWrites), now, evidence, httpMockUrl, groups)
+        reset(dataset.copy(mcpClients = mcpClients))
+        create(dataset.copy(agentWrites = agentWrites, mcpClients = mcpClients), now, evidence, httpMockUrl, groups)
     }
 
     /**
@@ -215,6 +222,16 @@ class DemoSeed(
         target.agents().filter { it.identifier in agents }.forEach { agent ->
             log("Deleting agent ${agent.identifier}")
             agent.delete()
+        }
+        // An authorized client of the MCP server is a grant of the seeding account, which outlives the
+        // projects as well. Only the ones the dataset declares: any other one was authorized by
+        // whoever visits the demo with this account, and is theirs.
+        if (dataset.mcpClients.isNotEmpty()) {
+            val mcpClients = dataset.mcpClients.map { it.name }.toSet()
+            target.mcpClients().filter { it.name in mcpClients }.forEach { client ->
+                log("Revoking the authorized MCP client ${client.name}")
+                client.revoke()
+            }
         }
     }
 
@@ -513,6 +530,13 @@ class DemoSeed(
         dataset.chatWriteMode?.let { mode ->
             log("Setting the write mode of the AI chat, and its ceiling, to $mode")
             target.setChatWriteMode(mode)
+        }
+
+        // The authorized clients of the MCP server of the account the seed runs as (#2314), through the
+        // real OAuth flow
+        dataset.mcpClients.forEach { spec ->
+            log("Authorizing the MCP client ${spec.name}")
+            target.authorizeMcpClient(spec)
         }
 
         dataset.dashboards.forEach { dashboard ->

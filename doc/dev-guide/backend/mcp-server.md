@@ -160,8 +160,9 @@ than the SDK's `DefaultServerTransportSecurityValidator` on each transport: that
 exact strings and also checks the `Host` - the 2025 transport keeps its default, a no-op
 `ServerTransportSecurityValidator`. The
 `/.well-known/oauth-protected-resource*` metadata is not concerned.
-Authentication is the API's: an OIDC JWT, or an `X-Ontrack-Token` (agent session headers
-included). `ReadOnlyTokenSecurityFilter` lets a read-only token `POST /mcp`, the tools being
+Authentication is an access token Yontrack issued as the authorization server of its MCP clients
+(ADR 0028, see *Authorization server* below), or an `X-Ontrack-Token` (agent session headers
+included) - never a JWT of the identity provider. `ReadOnlyTokenSecurityFilter` lets a read-only token `POST /mcp`, the tools being
 read-only.
 
 Nothing is held between requests (ADR 0021): no MCP session, no `tools/list_changed`. The write
@@ -175,10 +176,37 @@ bean (path, availability) and `OAuthProtectedResources` in `ontrack-ui`:
 
 - answers `404` for the metadata of no available resource - so where the MCP server is disabled or
   unlicensed, no metadata exists;
-- sets `resource` (`<request base URL>/mcp`, for the bare path too) and `authorization_servers` (the
-  configured issuer);
+- sets `resource` (`<request base URL>/mcp`, for the bare path too) and `authorization_servers`
+  (the request base URL: Yontrack itself, ADR 0028);
+- keeps the bearer token of a request on the path of a resource from the JWT decoder
+  (`bearerTokenResolver`): `OAuthAccessTokenFilter` gives it to the `OAuthAccessTokenAuthenticator`
+  of the extension, and answers `401` `invalid_token` when it refuses it;
 - writes the `WWW-Authenticate: Bearer` header of a `401`, with `resource_metadata` only for a
   request on an available resource.
+
+## Authorization server
+
+`ontrack-extension-mcp`, package `oauth` (#2314, ADR 0028):
+
+| Piece | Class |
+|---|---|
+| Metadata, registration, token, revocation (unauthenticated chain of their own, `404` unless enabled and licensed) | `MCPOAuthController`, `MCPOAuthWebSecurity` |
+| Validation, approval and denial of an authorization request, codes, tokens, rotation, grants | `MCPOAuthService(Impl)` |
+| Storage, hashes only (`MCP_OAUTH_CLIENTS`, `_GRANTS`, `_CODES`, `_TOKENS`) | `MCPOAuthRepository` |
+| `/mcp` access tokens to an authentication (`ActorVia.OAUTH`), last use every 5 minutes | `MCPOAuthAccessTokenAuthenticator` |
+| CIMD fetch (overall deadline, 64 KiB, no redirect, no private address) and validation; DCR validation | `MCPOAuthCIMDFetcher`, `MCPOAuthClientMetadata` |
+| Redirect URIs, allow-list | `MCPOAuthRedirectUris` |
+| Hourly purge of codes, tokens, dead grants, unused registrations, expired documents | `MCPOAuthPurgeJob` |
+| GraphQL of the consent page and of the grant lists | `extension-mcp.graphqls`, `MCPOAuthGraphQLController`, `GQLTypeMCPOAuthGrant` |
+
+`/oauth/authorize` is the consent page of the Next UI, which calls `mcpOAuthAuthorizationCheck` and
+`approveMCPOAuthAuthorization` / `denyMCPOAuthAuthorization`. The GraphQL is there whatever the
+flags: with the MCP server disabled, the grants are an empty list and a request is refused with
+`temporarily_unavailable`. The settings are `ontrack.config.extension.mcp.oauth.*`
+(`MCPConfigProperties.OAuthProperties`); `cimd.allow-http` and `cimd.allow-private-addresses` exist
+for the tests only. `mcpOAuthAvailable` tells the UI whether the authorization server is served.
+Switching `dcr.enabled` or `cimd.enabled` off cuts the clients of that kind off at once: their
+refresh tokens are refused and their access tokens no longer authenticate.
 
 ## Dependencies
 
@@ -197,7 +225,10 @@ client of `MCPServerModernHttpIT`. The KDSL acceptance tests speak the protocol 
 |---|---|---|
 | `YontrackToolsIT`, `AIToolCallIT` | `ontrack-extension-ai` | The tools and their output shapes, the AI assistant disabled |
 | `YontrackAgentContextToolsIT` | `ontrack-ui` | The agent-context tools, which read the slots and the change log of extensions `ontrack-extension-ai` does not ship |
-| `MCPServerHttpIT`, `MCPServerJwtHttpIT`, `MCPServerDisabledHttpIT` | `ontrack-ui` | Over HTTP: transport, permission, licence, discovery, JWT, flag off |
+| `MCPServerHttpIT`, `MCPServerJwtHttpIT`, `MCPServerDisabledHttpIT` | `ontrack-ui` | Over HTTP: transport, permission, licence, discovery, IdP JWT refused, flag off |
+| `MCPOAuthTokensTest`, `MCPOAuthRedirectUrisTest`, `MCPOAuthClientMetadataTest` | `ontrack-extension-mcp` | PKCE, hashing, redirect URIs and allow-list, CIMD documents and their cache |
+| `MCPOAuthServiceIT`, `MCPOAuthDisabledIT` | `ontrack-extension-mcp` | Authorization through GraphQL, codes, rotation and replay, revocation, grants, cascade, purge |
+| `MCPOAuthHttpIT` | `ontrack-ui` | The full flow over HTTP: metadata, DCR, CIMD served by the test, token, `/mcp`, revocation |
 | `AgentPolicyFunctionsTest`, `ReadOnlyTokenPolicyTest` | `ontrack-ui`, `ontrack-model` | `McpUse` allowed to agents and read-only tokens |
 | `ACCDSLMCPServer` | `ontrack-kdsl-acceptance` | An MCP client against the KDSL stack, token and Keycloak JWT |
 | `AgentWriteModeTest`, `AgentWriteModeIT`, `AgentWriteModeSettingsCascIT` | `ontrack-extension-ai` | Mode resolution, the modes through GraphQL, the ceiling through CasC |

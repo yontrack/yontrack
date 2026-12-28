@@ -48,13 +48,19 @@ When the server is enabled, the backend serves:
 |---|---|
 | `POST /mcp` | The MCP server, on the Streamable HTTP transport |
 | `GET /.well-known/oauth-protected-resource` and `GET /.well-known/oauth-protected-resource/mcp` | Its OAuth discovery metadata (RFC 9728) |
+| `GET /.well-known/oauth-authorization-server` | The metadata of Yontrack as the [authorization server](clients.md) of the MCP clients (RFC 8414) |
+| `POST /oauth/register` | The registration of a client (RFC 7591) |
+| `POST /oauth/token` | The tokens of a client |
+| `POST /oauth/revoke` | The revocation of a token (RFC 7009) |
 
-When it is not - or when the licence does not allow it - both are not found (`404`).
+and the UI serves the consent page, `/oauth/authorize`, where the user approves a client.
+
+When it is not - or when the licence does not allow it - all are not found (`404`).
 
 !!! note "Behind a proxy"
 
     These paths are on the backend, next to `/graphql`: a proxy or an Ingress in front of
-    Yontrack must route them to it. The URL of the server given in its discovery metadata is the
+    Yontrack must route them to it - `/oauth/authorize` excepted, which stays on the UI. The URL of the server given in its discovery metadata is the
     one of the request, as the backend sees it: behind a proxy, the backend must honour its
     `X-Forwarded-*` headers (`server.forward-headers-strategy`, which Spring Boot sets by default
     on Kubernetes).
@@ -92,21 +98,24 @@ An authenticated caller without it gets a `403`.
 
 ## Authentication
 
-`/mcp` accepts the same credentials as the rest of the API:
+`/mcp` accepts:
 
-- an **OIDC access token** (JWT), as `Authorization: Bearer <token>`, issued by the identity
-  provider Yontrack is configured with. A client finds where to get one through the **discovery**:
-  a `401` from `/mcp` carries
+- an **access token issued by Yontrack**, as `Authorization: Bearer <token>`. Yontrack is the
+  OAuth 2.1 **authorization server** of its MCP clients: a client finds it through the
+  **discovery** - a `401` from `/mcp` carries
   `WWW-Authenticate: Bearer resource_metadata="<backend>/.well-known/oauth-protected-resource/mcp"`,
-  whose `authorization_servers` is the configured issuer
-  (`spring.security.oauth2.resourceserver.jwt.issuer-uri`). The MCP client needs a client of its own
-  at the identity provider: see [Registering an OIDC client](oidc.md).
+  whose `authorization_servers` is Yontrack itself - identifies itself, and the user approves it on
+  a Yontrack page, once. The identity provider of Yontrack signs the user in on that page, as for
+  the UI, but has nothing registered for the MCP clients. See [Connecting a client](clients.md).
 - a Yontrack **token**, as `X-Ontrack-Token: <token>` - the token of an account, a
   [read-only token](../security/tokens.md), or the token of an [agent](../agents/index.md). An agent
   may send its session headers, `X-Yontrack-Agent-Session` and `X-Yontrack-Agent-Session-Link`, as
   for any API call.
 
-[Connecting a client](clients.md) shows both, for claude.ai, Claude Code and Cursor.
+An access token of the **identity provider** (an OIDC JWT) is refused on `/mcp`, and the access
+tokens of Yontrack are refused everywhere else: they are bound to `/mcp` (RFC 8707).
+
+[Connecting a client](clients.md) shows both, for Claude, Claude Code and Cursor.
 
 ## Allowed origins
 

@@ -23,8 +23,9 @@ import kotlin.test.assertTrue
 
 /**
  * The MCP server of Yontrack (#2303), as an MCP client calls it over HTTP - the Streamable HTTP
- * transport, stateless: `initialize`, `tools/list` and `tools/call`, with an `X-Ontrack-Token` and
- * with a bearer JWT of the identity provider, and the OAuth discovery metadata.
+ * transport, stateless: `initialize`, `tools/list` and `tools/call`, with an `X-Ontrack-Token`, the
+ * refusal of a bearer JWT of the identity provider, and the OAuth discovery metadata. The tokens
+ * Yontrack issues as the authorization server of its MCP clients are in [ACCDSLMCPOAuth].
  *
  * The test stack enables the server (`ONTRACK_CONFIG_EXTENSION_MCP_ENABLED`). The acceptance tests
  * do not depend on the extension: the ID of the role is spelled out here.
@@ -132,15 +133,18 @@ class ACCDSLMCPServer : AbstractACCDSLTestSupport() {
         }
     }
 
+    /**
+     * The identity provider authenticates the user, but issues no token to MCP clients any more: only
+     * the tokens of Yontrack itself are accepted as bearers on `/mcp` (#2314) - see [ACCDSLMCPOAuth].
+     */
     @Test
-    fun `With a bearer JWT - initialize, list the tools, call list_projects`() {
-        project {
-            val mcp = MCPClient(mapOf("Authorization" to "Bearer ${jwt()}"))
-            mcp.initialize()
-            assertTrue(mcp.call("tools/list").path("tools").size() > 0)
-            val projects = mcp.tool("list_projects", mapOf("name" to name))
-            assertEquals(name, projects.path(0).path("name").asString())
-        }
+    fun `A bearer JWT of the identity provider is refused`() {
+        val response = MCPClient(mapOf("Authorization" to "Bearer ${jwt()}")).post("tools/list")
+        assertEquals(401, response.statusCode(), response.body())
+        assertTrue(
+            response.headers().firstValue("WWW-Authenticate").orElse("")
+                .contains("resource_metadata=\"$url/.well-known/oauth-protected-resource/mcp\""),
+        )
     }
 
     @Test
@@ -159,9 +163,11 @@ class ACCDSLMCPServer : AbstractACCDSLTestSupport() {
         assertEquals(200, metadata.statusCode())
         val json = metadata.body().parseAsJson()
         assertEquals("$url/mcp", json.path("resource").asString())
-        assertTrue(
-            json.path("authorization_servers").values().any { it.asString().endsWith("/realms/ontrack") },
-            "The issuer of the stack: ${metadata.body()}",
+        // Yontrack itself, no longer the identity provider (#2314)
+        assertEquals(
+            listOf(url),
+            json.path("authorization_servers").values().map { it.asString().trimEnd('/') },
+            "Yontrack as the authorization server: ${metadata.body()}",
         )
         val anonymous = MCPClient(emptyMap()).post("tools/list")
         assertEquals(401, anonymous.statusCode())

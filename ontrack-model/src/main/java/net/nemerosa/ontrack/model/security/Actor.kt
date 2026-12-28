@@ -10,7 +10,8 @@ import java.io.Serializable
  *
  * Unlike the [user name of a signature][net.nemerosa.ontrack.model.structure.Signature], the actor
  * says *how* the account got in: through the UI, an API token (whose name, never its value, is
- * kept), a JWT (its issuer and subject), a webhook, or the system itself acting for a reason.
+ * kept), a JWT (its issuer and subject), an OAuth access token Yontrack issued to an MCP client
+ * (the name of the client), a webhook, or the system itself acting for a reason.
  *
  * Its JSON form leaves the absent fields out:
  *
@@ -22,7 +23,8 @@ import java.io.Serializable
  *
  * @property account Email of the account, or [SYSTEM_ACCOUNT] when the system acts
  * @property via Channel through which the account authenticated
- * @property tokenName Name of the API token, when [via] is [ActorVia.TOKEN] or [ActorVia.WEBHOOK]
+ * @property tokenName Name of the API token, when [via] is [ActorVia.TOKEN] or [ActorVia.WEBHOOK];
+ * name of the OAuth client, when [via] is [ActorVia.OAUTH]
  * @property jwt Issuer and subject of the JWT, when [via] is [ActorVia.UI] or [ActorVia.JWT]
  * @property system Reason why the system acts, when it acts as administrator
  * @property onBehalfOf Actor whose action led the system to act, if any
@@ -149,6 +151,13 @@ enum class ActorVia {
      */
     @JsonProperty("system")
     SYSTEM,
+
+    /**
+     * An OAuth access token issued by Yontrack to an MCP client which the account authorized
+     * (#2314, ADR 0028).
+     */
+    @JsonProperty("oauth")
+    OAUTH,
 }
 
 /**

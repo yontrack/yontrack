@@ -1,0 +1,88 @@
+# The OAuth authorization server of the MCP server (#2314): the consent the page at /oauth/authorize
+# gives, and the authorized clients of an account
+
+fragment MCPOAuthClientFragment on MCPOAuthClient {
+    clientId
+    kind
+    name
+    clientUri
+    logoUri
+}
+
+fragment MCPOAuthAuthorizationErrorFragment on MCPOAuthAuthorizationError {
+    code
+    description
+    redirectUri
+}
+
+fragment MCPOAuthGrantFragment on MCPOAuthGrant {
+    id
+    client {
+        ...MCPOAuthClientFragment
+    }
+    redirectUri
+    account {
+        id
+        email
+    }
+    createdAt
+    lastUsedAt
+}
+
+query MCPOAuthGrants($accountId: Int) {
+    mcpOAuthGrants(accountId: $accountId) {
+        ...MCPOAuthGrantFragment
+    }
+}
+
+query MCPOAuthAuthorizationCheck($input: MCPOAuthAuthorizationInput!) {
+    mcpOAuthAuthorizationCheck(input: $input) {
+        request {
+            client {
+                ...MCPOAuthClientFragment
+            }
+            redirectUri
+            redirectHost
+            scope
+            resource
+            alreadyGranted
+        }
+        error {
+            ...MCPOAuthAuthorizationErrorFragment
+        }
+    }
+}
+
+mutation ApproveMCPOAuthAuthorization($input: MCPOAuthAuthorizationInput!) {
+    approveMCPOAuthAuthorization(input: $input) {
+        ...PayloadInterfaceUserErrors
+        redirectUri
+        error {
+            ...MCPOAuthAuthorizationErrorFragment
+        }
+    }
+}
+
+mutation DenyMCPOAuthAuthorization($input: MCPOAuthAuthorizationInput!) {
+    denyMCPOAuthAuthorization(input: $input) {
+        ...PayloadInterfaceUserErrors
+        redirectUri
+        error {
+            ...MCPOAuthAuthorizationErrorFragment
+        }
+    }
+}
+
+mutation RevokeMCPOAuthGrant($id: String!) {
+    revokeMCPOAuthGrant(input: {id: $id}) {
+        ...PayloadInterfaceUserErrors
+        count
+    }
+}
+
+mutation RevokeMCPOAuthGrants($accountId: Int) {
+    revokeMCPOAuthGrants(input: {accountId: $accountId}) {
+        ...PayloadInterfaceUserErrors
+        count
+    }
+}

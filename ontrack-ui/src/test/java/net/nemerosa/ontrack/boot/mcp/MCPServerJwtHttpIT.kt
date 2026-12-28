@@ -2,18 +2,19 @@ package net.nemerosa.ontrack.boot.mcp
 
 import net.nemerosa.ontrack.boot.Application
 import net.nemerosa.ontrack.boot.support.AbstractJwtHttpIT
-import net.nemerosa.ontrack.extension.ai.security.AIRoleContributor
-import net.nemerosa.ontrack.json.parseAsJson
-import net.nemerosa.ontrack.model.security.PermissionInput
-import net.nemerosa.ontrack.model.security.PermissionTargetType
 import net.nemerosa.ontrack.test.TestUtils.uid
 import org.junit.jupiter.api.Test
 import org.springframework.boot.test.context.SpringBootTest
+import java.net.URI
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
- * The MCP server called with an OIDC JWT as a bearer token, as an MCP client gets it from the
- * identity provider through the discovery (#2303).
+ * The MCP server called with an OIDC JWT of the identity provider as a bearer token: refused since
+ * Yontrack is the authorization server of its MCP clients (#2314, ADR 0028), while the rest of the
+ * API still accepts it.
  */
 @SpringBootTest(
     classes = [Application::class],
@@ -25,23 +26,26 @@ import kotlin.test.assertEquals
 class MCPServerJwtHttpIT : AbstractJwtHttpIT() {
 
     @Test
-    fun `A JWT is accepted, the user needing McpUse`() {
-        val email = "${uid("mcp-")}@yontrack.test"
-        val mcp = MCPHttpClient.bearer(port, jwt(email = email, name = "MCP user"))
-        // The account is provisioned on the first call, without McpUse
-        assertEquals(403, mcp.post("tools/list").statusCode())
-        asAdmin {
-            val account = accountService.findAccountByName(email) ?: error("Account provisioned")
-            accountService.saveGlobalPermission(
-                PermissionTargetType.ACCOUNT,
-                account.id(),
-                PermissionInput(AIRoleContributor.AI_ASSISTANT_USER),
-            )
-        }
-        val result = mcp.callTool("graphql_query", mapOf("query" to "{ user { account { email } } }"))
-        assertEquals(
-            email,
-            result.path("content").path(0).path("text").asString().parseAsJson().path("user").path("account").path("email").asString(),
+    fun `A JWT of the identity provider is refused on the MCP server, pointing at the metadata`() {
+        val jwt = jwt(email = "${uid("mcp-")}@yontrack.test", name = "MCP user")
+        val response = MCPHttpClient.bearer(port, jwt).post("tools/list")
+        assertEquals(401, response.statusCode())
+        val header = response.headers().firstValue("WWW-Authenticate").orElse("")
+        assertTrue(header.contains("""error="invalid_token""""), header)
+        assertTrue(header.contains("""resource_metadata="http://localhost:$port/.well-known/oauth-protected-resource/mcp""""), header)
+    }
+
+    @Test
+    fun `The same JWT is accepted by the GraphQL API`() {
+        val jwt = jwt(email = "${uid("mcp-")}@yontrack.test", name = "MCP user")
+        val response = client.send(
+            HttpRequest.newBuilder(URI("http://localhost:$port/graphql"))
+                .header("Authorization", "Bearer $jwt")
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("""{"query": "{ user { account { email } } }"}"""))
+                .build(),
+            HttpResponse.BodyHandlers.ofString(),
         )
+        assertEquals(200, response.statusCode(), response.body())
     }
 }

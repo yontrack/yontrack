@@ -123,6 +123,11 @@ describe('actorText', () => {
             .toEqual('bot@example.com (JWT)')
     })
 
+    it('names the MCP client authorized through OAuth', () => {
+        expect(actorText({account: 'alice@example.com', via: 'oauth', tokenName: 'Claude'}))
+            .toEqual('alice@example.com (MCP client Claude)')
+    })
+
     it('reads a webhook with its token', () => {
         expect(actorText({account: 'hook@example.com', via: 'webhook', tokenName: 'github'}))
             .toEqual('hook@example.com (webhook github)')

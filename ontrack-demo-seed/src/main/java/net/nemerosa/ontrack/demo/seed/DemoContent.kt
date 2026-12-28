@@ -430,6 +430,12 @@ object DemoContent {
     /** The build of `petclinic-vets` an agent creates through the MCP server (#2305) */
     const val VETS_MCP_BUILD = "210"
 
+    /**
+     * The client of the MCP server the account the seed runs as has authorized (#2314): its profile and
+     * the account management list it under *Authorized clients*, with a last use and its revoke button.
+     */
+    const val MCP_CLIENT = "Demo MCP client"
+
     /** The registered agent of Codex: it asks for the deployment of [VETS_BLOCKED] to staging. */
     const val AGENT_CODEX = "codex-demo"
 
@@ -508,6 +514,9 @@ object DemoContent {
         agents = agents(),
         agentWrites = agentWrites(),
         chatWriteMode = "CONFIRM",
+        mcpClients = listOf(
+            McpClientSpec(name = MCP_CLIENT, redirectUri = "http://127.0.0.1:33418/callback"),
+        ),
         httpConfigurations = listOf(HttpConfigurationSpec(DEPLOYMENTS_CONFIG)),
         groups = listOf(
             AccountGroupSpec(

@@ -147,7 +147,6 @@ nav:
       - Write modes: content/mcp/write-modes.md
       - Confirm mode and agent actions: content/mcp/agent-actions.md
       - Connecting a client: content/mcp/clients.md
-      - Registering an OIDC client: content/mcp/oidc.md
   - AI assistant:
       - Overview: content/ai-assistant/index.md
       - Using the assistant: content/ai-assistant/using.md
