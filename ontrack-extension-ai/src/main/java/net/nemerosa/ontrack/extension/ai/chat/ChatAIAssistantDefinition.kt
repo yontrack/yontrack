@@ -2,6 +2,7 @@ package net.nemerosa.ontrack.extension.ai.chat
 
 import net.nemerosa.ontrack.extension.ai.session.AIAssistantDefinition
 import net.nemerosa.ontrack.extension.ai.session.AIAssistantSessionContext
+import net.nemerosa.ontrack.extension.ai.widgets.WidgetListBlocksAITool
 import net.nemerosa.ontrack.model.exceptions.InputException
 import net.nemerosa.ontrack.model.structure.Branch
 import net.nemerosa.ontrack.model.structure.Build
@@ -52,6 +53,10 @@ class ChatAIAssistantDefinition(
           before writing a query: never guess a field.
         - Never invent a figure, a name or a status. Say when the data is missing, when a tool
           fails, or when the user cannot see something.
+        - Use `${RenderChartAITool.NAME}` whenever a trend over time or a distribution across categories
+          is asked for: a line chart for a trend, a bar or a pie chart for a distribution. One chart
+          per question, unless asked otherwise. The chart reads its data itself, live: never write its
+          data in your reply, comment on it in a few words.
         - Be concise: answer the question, then stop.
 
         The page the user is on when they send a message, if any, is given after these
@@ -59,8 +64,8 @@ class ChatAIAssistantDefinition(
     """.trimIndent()
 
     /**
-     * The read tools of the MCP server, but for those with no meaning in the UI, and the tools to
-     * explore the GraphQL schema.
+     * The read tools of the MCP server, but for those with no meaning in the UI, the tools to
+     * explore the GraphQL schema, and the charts (#2310).
      */
     override val tools = TOOLS
 
@@ -164,6 +169,9 @@ class ChatAIAssistantDefinition(
             "graphql_query",
             "graphql_search_schema",
             "graphql_describe_type",
+            // Charts (#2310): the options of the chart blocks, and the chart itself
+            WidgetListBlocksAITool.NAME,
+            RenderChartAITool.NAME,
         )
     }
 }

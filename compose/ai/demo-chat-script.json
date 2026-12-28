@@ -25,6 +25,84 @@
       }
     },
     {
+      "text": "Let me chart the validation runs of the branch.",
+      "toolCalls": [
+        {
+          "id": "demo-2",
+          "name": "render_chart",
+          "arguments": {
+            "title": "Validation runs - petclinic / main, by day",
+            "query": "query ValidationTrend {\n  branches(project: \"petclinic\", name: \"main\") {\n    validationStamps {\n      validationRunsPaginated(size: 50) {\n        pageItems {\n          creation {\n            time\n          }\n          lastStatus {\n            statusID {\n              id\n            }\n          }\n        }\n      }\n    }\n  }\n}",
+            "variables": [],
+            "view": {
+              "version": 1,
+              "blocks": [
+                {
+                  "type": "ChartLine",
+                  "options": {
+                    "data": {
+                      "$path": "/branches/0/validationStamps",
+                      "transforms": [
+                        {
+                          "type": "flatten",
+                          "by": "/validationRunsPaginated/pageItems"
+                        },
+                        {
+                          "type": "bucket",
+                          "by": "/creation/time",
+                          "unit": "day",
+                          "aggregate": {
+                            "passed": {
+                              "type": "count",
+                              "where": {
+                                "by": "/lastStatus/statusID/id",
+                                "op": "eq",
+                                "value": "PASSED"
+                              }
+                            },
+                            "notPassed": {
+                              "type": "count",
+                              "where": {
+                                "by": "/lastStatus/statusID/id",
+                                "op": "ne",
+                                "value": "PASSED"
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "category": "/key",
+                    "series": [
+                      {
+                        "field": "/passed",
+                        "label": "Passed"
+                      },
+                      {
+                        "field": "/notPassed",
+                        "label": "Not passed"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "usage": {
+        "inputTokens": 3400,
+        "outputTokens": 240
+      }
+    },
+    {
+      "text": "The chart above shows the validation runs of **petclinic / main** per day, passed or not, over the last weeks. It reads the data live, as you: open it again tomorrow and it is up to date. Use **Save as widget** to keep it on a dashboard.\n\n_This demo answers from a script: the questions you type are not read._",
+      "usage": {
+        "inputTokens": 4100,
+        "outputTokens": 90
+      }
+    },
+    {
       "text": "I can only help with Yontrack: its projects, branches, builds, promotions and validations. Ask me about those.",
       "usage": {
         "inputTokens": 2700,

@@ -36,6 +36,8 @@ const gqlSteps = `
     toolCalls {
         id
         name
+        # A chart is the arguments of its call (#2310)
+        arguments
     }
     toolResults {
         toolCallId

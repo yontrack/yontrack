@@ -151,6 +151,8 @@ class ChatIT : AbstractQLKTITSupport() {
                 "graphql_query",
                 "graphql_search_schema",
                 "graphql_describe_type",
+                "widget_list_blocks",
+                "render_chart",
             ),
             definition.tools
         )

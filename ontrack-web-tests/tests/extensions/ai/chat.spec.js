@@ -155,3 +155,88 @@ test('the full page lists the conversations, resumes one and deletes one', async
     const data = await graphQLCall(ontrack.connection, `query S($id: String!) { aiAssistantSession(id: $id) { id } }`, {id})
     expect(data.aiAssistantSession).toBeNull()
 })
+
+/**
+ * Charts (#2310): the `[mock:chart]` script draws a line chart of the builds of the project named by
+ * the rest of the first message.
+ */
+const projectWithBuilds = async (ontrack) => {
+    const project = await ontrack.createProject()
+    const branch = await project.createBranch()
+    await branch.createBuild("1.0")
+    await branch.createBuild("1.1")
+    return project
+}
+
+test('a chart step is rendered with live data, as the user viewing it', async ({page, ontrack}) => {
+    const project = await projectWithBuilds(ontrack)
+    const id = await conversationWith(ontrack, `[mock:chart] ${project.name}`)
+
+    await login(page, ontrack)
+    await page.goto(`${ontrack.connection.ui}/ai/chat/${id}`)
+    const conversation = page.getByTestId("ai-chat-page-conversation")
+
+    const chart = conversation.getByTestId("ai-chat-chart")
+    await expect(chart).toBeVisible()
+    await expect(chart.getByTestId("ai-chat-chart-title")).toHaveText(`Builds of ${project.name}`)
+    await expect(chart.getByTestId("ai-chat-chart-live")).toHaveText("live data")
+    await expect(chart.getByTestId("block-chart-line")).toBeVisible()
+    await expect(chart.getByTestId("ai-chat-chart-error")).toHaveCount(0)
+    // The chart comes before the comment of the model
+    await expect(conversation.getByTestId("ai-chat-reply").last()).toContainText("Here is the chart of the builds.")
+})
+
+test('a chart which no longer runs shows its error in its frame, the conversation going on', async ({page, ontrack}) => {
+    const project = await projectWithBuilds(ontrack)
+    const id = await conversationWith(ontrack, `[mock:chart] ${project.name}`)
+
+    // The schema changed since the chart was drawn: its query is refused
+    await page.route('**/api/protected/graphql', async (route) => {
+        const body = route.request().postDataJSON()
+        if (!body?.query?.includes('query ChatChartBuilds(')) {
+            return route.continue()
+        }
+        // As the API route answers a GraphQL error: a 500 holding the serialized client error
+        await route.fulfill({
+            status: 500,
+            json: {error: {response: {errors: [{message: "Field 'buildsPaginated' in type 'Branch' is undefined"}]}}},
+        })
+    })
+
+    await login(page, ontrack)
+    await page.goto(`${ontrack.connection.ui}/ai/chat/${id}`)
+    const conversation = page.getByTestId("ai-chat-page-conversation")
+
+    const chart = conversation.getByTestId("ai-chat-chart")
+    await expect(chart.getByTestId("ai-chat-chart-error")).toBeVisible()
+    await expect(chart.getByTestId("ai-chat-chart-error")).toContainText("buildsPaginated")
+    await expect(chart.getByTestId("block-chart-line")).toHaveCount(0)
+    await expect(conversation.getByTestId("ai-chat-reply").last()).toContainText("Here is the chart of the builds.")
+})
+
+test('Save as widget opens the widget designer on a new draft made of the chart', async ({page, ontrack}) => {
+    const project = await projectWithBuilds(ontrack)
+    const id = await conversationWith(ontrack, `[mock:chart] ${project.name}`)
+
+    await login(page, ontrack)
+    await page.goto(`${ontrack.connection.ui}/ai/chat/${id}`)
+    const chart = page.getByTestId("ai-chat-page-conversation").getByTestId("ai-chat-chart")
+    await expect(chart.getByTestId("block-chart-line")).toBeVisible()
+
+    await chart.getByTestId("ai-chat-chart-save").click()
+    await expect(page).toHaveURL(/\/core\/dashboards\/widget-designer\/[0-9a-f-]{36}(\?.*)?$/)
+    await expect(page.getByTestId("widget-designer")).toBeVisible()
+    await expect(page.getByTestId("widget-designer-name")).toHaveValue(`Builds of ${project.name}`)
+
+    // A draft of the user, with the definition of the chart
+    const draftId = new URL(page.url()).pathname.split('/').pop()
+    const data = await graphQLCall(
+        ontrack.connection,
+        `query D($id: String!) { widgetDefinition(id: $id) { state query variables { name default } view } }`,
+        {id: draftId}
+    )
+    expect(data.widgetDefinition.state).toBe("DRAFT")
+    expect(data.widgetDefinition.query).toContain("query ChatChartBuilds(")
+    expect(data.widgetDefinition.variables).toEqual([{name: "project", default: project.name}])
+    expect(data.widgetDefinition.view.blocks[0].type).toBe("ChartLine")
+})

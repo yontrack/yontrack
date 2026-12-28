@@ -60,6 +60,32 @@ back, for that page. A conversation is not tied to a page: it carries on across 
     Your messages, the page you are on and the Yontrack data the assistant reads are sent to the
     AI provider configured for Yontrack. The chat says so the first time it is shown.
 
+## Charts
+
+Ask about a trend or a distribution - _"how did the builds of main evolve over the last 30
+days?"_, _"failures by validation this month"_ - and the chat answers with a **live chart**: a
+line chart for a trend over time, a bar chart or a pie chart to compare categories. One chart per
+question, unless you ask for more.
+
+* **A chart is a widget definition**, not a picture: a GraphQL query, its variables and one
+  `ChartLine`, `ChartBar` or `ChartPie` block, as in a [widget definition](../dashboards/widget-definitions/views.md#charts).
+  The assistant never writes the figures of a chart: the chart reads them itself.
+* **Its data is live.** The chart runs its query **as you**, each time the conversation is shown -
+  the frame says _live data_. Opened again tomorrow, it is up to date; shown to nobody but you, it
+  only reads what you may see.
+* **It is checked when it is drawn.** Before a chart is shown, Yontrack validates it as a widget
+  definition and runs its query as you, read-only: a chart which does not validate is never shown,
+  the assistant being told why so that it fixes it. It is told how many items the chart reads, and
+  a few of them, to comment on it.
+* **A chart which no longer runs** - a field gone after an upgrade, an entity deleted - shows its
+  error in its own frame. The rest of the conversation is unaffected.
+* **Save as widget** opens the [widget designer](../dashboards/widget-definitions/index.md) on a new
+  draft of yours, made of the chart: its title as the name, its query, its variables and its view.
+  Change it, then publish it from the designer as any widget definition. The chat itself never
+  saves a widget.
+
+Tables stay Markdown: only a trend or a distribution is drawn.
+
 ## Limits
 
 The chat shares the limits of every assistant, set by the deployer - see

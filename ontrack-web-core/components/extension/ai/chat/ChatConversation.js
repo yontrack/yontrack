@@ -16,6 +16,8 @@ import {
 
 // Loaded with the first reply: Markdown is for the chat only
 const ChatMarkdown = dynamic(() => import("@components/extension/ai/chat/ChatMarkdown"), {ssr: false})
+// Loaded with the first chart (#2310)
+const ChatChart = dynamic(() => import("@components/extension/ai/chat/ChatChart"), {ssr: false})
 
 const formatTokens = (count) => {
     const value = Number(count ?? 0)
@@ -318,6 +320,8 @@ export default function ChatConversation({
                 return <AssistantMessage key={item.key} item={item}/>
             case "tools":
                 return <ToolsLine key={item.key} item={item}/>
+            case "chart":
+                return <ChatChart key={item.key} item={item}/>
             case "error":
                 return (
                     <Alert

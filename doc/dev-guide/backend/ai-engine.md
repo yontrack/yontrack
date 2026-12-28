@@ -341,7 +341,7 @@ user about the data of the instance, in the drawer _Ask AI_ of the desktop UI an
 
 - **`ChatAIAssistantDefinition`**, `chat`: its tools are the read tools of the MCP server
   (`MCPTools.TOOLS`) but `agent_policy`, `get_pending_action` and `get_promotion_level_image`, which
-  mean nothing in the UI, plus `graphql_search_schema` and `graphql_describe_type`. No write tool:
+  mean nothing in the UI, plus `graphql_search_schema` and `graphql_describe_type`, and the charts below. No write tool:
   the "when allowed" of its scope is inert until #2311.
 - **A conversation is about no context** (`checkContext` refuses one) and is not one per anything:
   it carries across pages. **Each message carries the page** - `PROJECT`, `BRANCH`, `BUILD`,
@@ -359,6 +359,19 @@ user about the data of the instance, in the drawer _Ask AI_ of the desktop UI an
   relative paths and URLs of the instance open in the app, `https:` elsewhere in a new tab, nothing
   else is a link. `ChatMarkdown` is loaded with `next/dynamic`: `react-markdown` is ESM only, and
   Jest does not load it.
+- **Charts** (#2310): `RenderChartAITool`, `render_chart`, takes a widget definition - `query`,
+  `variables`, a `view` of one `ChartLine`, `ChartBar` or `ChartPie` block - and a `title`, never
+  data. It validates it with `WidgetDefinitionValidationService` (the title standing for the name)
+  and `ChartDefinition.check` (one chart block, a default for every required variable), runs the
+  query read-only with the defaults (`ChartDefinition.queryVariables`), and returns
+  `{"valid": true, "rows", "sample"}` - the items the block's `data` reads before its transforms
+  (`ChartDefinition.summary`) - or `{"valid": false, "problems"}`. The chat also has
+  `widget_list_blocks`, for the options of the blocks. There is no new step kind: a chart is the
+  `render_chart` call of a `MODEL_REPLY` whose `TOOL_RESULTS` says `valid: true`, and
+  `chatModel.chatItems` turns it into a `chart` item. `ChatChart` runs its query as the viewer
+  through `useWidgetDefinitionResult` and `ViewRenderer`, each time it is shown; _Save as widget_ is
+  `createDraft` with `chartWidgetContent`, then the designer on the draft. The variables schema and
+  their parsing are shared with `widget_propose_definition` (`WidgetDefinitionInput`).
 
 ## Testing
 

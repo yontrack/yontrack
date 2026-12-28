@@ -1,3 +1,5 @@
+import {proposalContent} from "@components/dashboards/designer/assistant/designerConversation";
+
 /**
  * What the AI chat (#2309) shows, out of the pages, the links and the steps of its sessions.
  * Everything here is pure.
@@ -112,6 +114,9 @@ export const groupConversations = (conversations, now = new Date()) => {
 export const isChatShortcut = (event) =>
     !event.altKey && !event.shiftKey && (event.metaKey || event.ctrlKey) && event.key?.toLowerCase() === 'j'
 
+/** Name of the tool drawing a chart (`RenderChartAITool.NAME`, #2310) */
+export const RENDER_CHART_TOOL = "render_chart"
+
 const parseResult = (content) => {
     try {
         const json = JSON.parse(content)
@@ -128,6 +133,10 @@ const parseResult = (content) => {
  * - `{key, kind: "assistant", text}` - the text of a reply of the model, in Markdown;
  * - `{key, kind: "tools", running, calls}` - the tools a reply called, as one step line, each call
  *   `{id, name, status, message}`, `running` until its result is stored, then `done` or `failed`;
+ * - `{key, kind: "chart", id, title, definition}` - a chart of the reply (#2310), after its step
+ *   line: a `render_chart` call whose result says it is valid. Its `definition` -
+ *   `{query, variables, view}` - is the arguments of the call: the data is never stored, the UI runs
+ *   the query to show it;
  * - `{key, kind: "error", text}` - a turn which failed;
  * - `{key, kind: "cap", text, cap}` - a turn stopped by a cap.
  *
@@ -150,9 +159,18 @@ export const chatItems = (steps) => {
                 if (step.text && step.text.trim()) {
                     items.push({key, kind: "assistant", text: step.text})
                 }
+                const charts = []
                 const calls = (step.toolCalls ?? []).map(call => {
                     const result = results.get(call.id)
-                    const error = result ? (parseResult(result.content)?.error ?? null) : null
+                    const parsed = result ? parseResult(result.content) : null
+                    let error = parsed?.error ?? null
+                    if (result && !error && call.name === RENDER_CHART_TOOL) {
+                        if (parsed?.valid === true) {
+                            charts.push(chartItem(key, call))
+                        } else {
+                            error = "the chart was not valid"
+                        }
+                    }
                     return {
                         id: call.id,
                         name: call.name,
@@ -163,6 +181,7 @@ export const chatItems = (steps) => {
                 if (calls.length > 0) {
                     items.push({key: `${key}-tools`, kind: "tools", running: calls.some(it => it.status === 'running'), calls})
                 }
+                items.push(...charts)
                 break
             }
             case 'ERROR':
@@ -177,3 +196,35 @@ export const chatItems = (steps) => {
     })
     return items
 }
+
+const chartItem = (key, call) => ({
+    key: `${key}-chart-${call.id}`,
+    kind: "chart",
+    id: call.id,
+    title: call.arguments?.title ?? "",
+    definition: proposalContent(call.arguments),
+})
+
+/**
+ * The values a chart runs its query with: the defaults of its variables, by name.
+ *
+ * @param variables Variables of the chart
+ */
+export const chartValues = (variables) => {
+    const values = {}
+    ;(variables ?? []).forEach(variable => {
+        values[variable.name] = variable.default ?? null
+    })
+    return values
+}
+
+/**
+ * A chart saved as a widget: the content of a new draft of the user, named after its title.
+ *
+ * @param chart Chart item of `chatItems`
+ */
+export const chartWidgetContent = (chart) => ({
+    name: chart.title,
+    description: "",
+    ...chart.definition,
+})

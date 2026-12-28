@@ -547,5 +547,60 @@
         "outputTokens": 50
       }
     }
+  ],
+  "chart": [
+    {
+      "text": "Let me chart the builds.",
+      "toolCalls": [
+        {
+          "id": "c1",
+          "name": "render_chart",
+          "arguments": {
+            "title": "Builds of {{input}}",
+            "query": "query ChatChartBuilds($project: String!) {\n  branches(project: $project) {\n    buildsPaginated(size: 20) {\n      pageItems {\n        id\n        name\n      }\n    }\n  }\n}",
+            "variables": [
+              {
+                "name": "project",
+                "label": "Project",
+                "type": "STRING",
+                "required": true,
+                "default": "{{input}}"
+              }
+            ],
+            "view": {
+              "version": 1,
+              "blocks": [
+                {
+                  "type": "ChartLine",
+                  "options": {
+                    "data": {
+                      "$path": "/branches/0/buildsPaginated/pageItems"
+                    },
+                    "category": "/name",
+                    "series": [
+                      {
+                        "field": "/id",
+                        "label": "ID"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "usage": {
+        "inputTokens": 1000,
+        "outputTokens": 200
+      }
+    },
+    {
+      "text": "Here is the chart of the builds.",
+      "usage": {
+        "inputTokens": 1000,
+        "outputTokens": 50
+      }
+    }
   ]
 }

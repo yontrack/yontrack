@@ -1,16 +1,11 @@
 package net.nemerosa.ontrack.extension.ai.widgets
 
 import net.nemerosa.ontrack.extension.ai.tool.AITool
-import net.nemerosa.ontrack.json.JsonParseException
 import net.nemerosa.ontrack.json.asJson
-import net.nemerosa.ontrack.json.parse
 import net.nemerosa.ontrack.json.parseAsJson
 import net.nemerosa.ontrack.model.dashboards.WidgetDefinitionContent
 import net.nemerosa.ontrack.model.dashboards.WidgetDefinitionProblem
-import net.nemerosa.ontrack.model.dashboards.WidgetDefinitionProblemCode
 import net.nemerosa.ontrack.model.dashboards.WidgetDefinitionValidationService
-import net.nemerosa.ontrack.model.dashboards.WidgetDefinitionVariable
-import net.nemerosa.ontrack.model.dashboards.WidgetDefinitionVariableType
 import org.springframework.stereotype.Component
 import tools.jackson.databind.JsonNode
 
@@ -52,44 +47,7 @@ class WidgetProposeDefinitionAITool(
                     "minLength": 1,
                     "description": "GraphQL query: exactly one operation, a query - never a mutation nor a subscription"
                 },
-                "variables": {
-                    "type": "array",
-                    "description": "Variables declared by the definition, whose values are set for each widget using it",
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "name": {
-                                "type": "string",
-                                "description": "Name of the variable. For any type but an entity, also the name of the variable of the query receiving the value"
-                            },
-                            "label": {"type": "string", "description": "Display name of the variable"},
-                            "type": {
-                                "type": "string",
-                                "enum": [${WidgetDefinitionVariableType.entries.joinToString(", ") { "\"${it.name}\"" }}],
-                                "description": "Type of the variable. An entity (PROJECT, BRANCH, PROMOTION_LEVEL, VALIDATION_STAMP) is given by its names, through `targets`"
-                            },
-                            "required": {"type": "boolean", "description": "Whether a value is required"},
-                            "default": {"description": "Default value, if any. For an entity, an object with the `project`, `branch` and `name` its type needs"},
-                            "choices": {
-                                "type": "array",
-                                "items": {"type": "string"},
-                                "description": "For a CHOICE, the values to choose from"
-                            },
-                            "targets": {
-                                "type": "object",
-                                "description": "For an entity, the variables of the query receiving the name of its project, of its branch, and its own name",
-                                "properties": {
-                                    "project": {"type": "string"},
-                                    "branch": {"type": "string"},
-                                    "name": {"type": "string"}
-                                },
-                                "additionalProperties": false
-                            }
-                        },
-                        "required": ["name", "label", "type"],
-                        "additionalProperties": false
-                    }
-                },
+                "variables": ${WidgetDefinitionInput.VARIABLES_SCHEMA},
                 "view": {
                     "type": "object",
                     "description": "The view: {\"version\": 1, \"blocks\": [...]}, made of the blocks given by `${WidgetListBlocksAITool.NAME}`"
@@ -101,19 +59,7 @@ class WidgetProposeDefinitionAITool(
     """.parseAsJson()
 
     override fun execute(input: JsonNode): JsonNode {
-        val variableProblems = mutableListOf<WidgetDefinitionProblem>()
-        val variables = input.path("variables").mapIndexedNotNull { index, node ->
-            try {
-                node.parse<WidgetDefinitionVariable>()
-            } catch (any: JsonParseException) {
-                variableProblems += WidgetDefinitionProblem(
-                    location = "${WidgetDefinitionProblem.VARIABLES}/$index",
-                    code = WidgetDefinitionProblemCode.VARIABLE_INVALID,
-                    message = any.message ?: "The variable cannot be read.",
-                )
-                null
-            }
-        }
+        val (variables, variableProblems) = WidgetDefinitionInput.parseVariables(input)
         val problems = if (variableProblems.isNotEmpty()) {
             variableProblems
         } else {

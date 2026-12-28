@@ -1,5 +1,7 @@
 import {
     CHAT_PAGE,
+    chartValues,
+    chartWidgetContent,
     chatItems,
     chatPagePath,
     groupConversations,
@@ -147,5 +149,66 @@ describe("chatItems", () => {
     test("No step, no item", () => {
         expect(chatItems([])).toEqual([])
         expect(chatItems(undefined)).toEqual([])
+    })
+})
+
+describe("charts", () => {
+    const view = {version: 1, blocks: [{type: "ChartLine", options: {data: {"$path": "/builds"}, category: "/name", series: [{field: "/id", label: "ID"}]}}]}
+    const chart = {
+        title: "Builds",
+        query: "query Builds($project: String!) { builds(project: $project) { id name } }",
+        variables: [{name: "project", label: "Project", type: "STRING", required: true, default: "p"}],
+        view,
+    }
+    const steps = [
+        {number: 1, turn: 1, kind: "USER_MESSAGE", text: "Builds?", toolCalls: [], toolResults: []},
+        {
+            number: 2, turn: 1, kind: "MODEL_REPLY", text: null,
+            toolCalls: [
+                {id: "c1", name: "render_chart", arguments: {...chart, view: {version: 1, blocks: [{type: "Table"}]}}},
+                {id: "c2", name: "render_chart", arguments: chart},
+            ],
+            toolResults: [],
+        },
+        {number: 3, turn: 1, kind: "TOOL_RESULTS", text: null, toolCalls: [], toolResults: [{toolCallId: "c1", name: "render_chart", content: "{\"valid\": false, \"problems\": []}"}]},
+        {number: 4, turn: 1, kind: "TOOL_RESULTS", text: null, toolCalls: [], toolResults: [{toolCallId: "c2", name: "render_chart", content: "{\"valid\": true, \"rows\": 3}"}]},
+        {number: 5, turn: 1, kind: "MODEL_REPLY", text: "Going down.", toolCalls: [], toolResults: []},
+    ]
+
+    test("A valid chart is an item after the step line of its call, an invalid one a failed call", () => {
+        const items = chatItems(steps)
+        expect(items.map(it => it.kind)).toEqual(["user", "tools", "chart", "assistant"])
+        expect(items[1].calls.map(it => it.status)).toEqual(["failed", "done"])
+        expect(items[1].calls[0].message).toBe("the chart was not valid")
+        expect(items[2]).toEqual({
+            key: "2-chart-c2",
+            kind: "chart",
+            id: "c2",
+            title: "Builds",
+            definition: {query: chart.query, variables: [{name: "project", label: "Project", type: "STRING", required: true, default: "p", choices: null, targets: null}], view},
+        })
+    })
+
+    test("A chart waiting for its result is not shown yet", () => {
+        expect(chatItems(steps.slice(0, 2)).map(it => it.kind)).toEqual(["user", "tools"])
+    })
+
+    test("A chart runs with the defaults of its variables", () => {
+        expect(chartValues([
+            {name: "project", type: "STRING", default: "p"},
+            {name: "count", type: "NUMBER"},
+        ])).toEqual({project: "p", count: null})
+        expect(chartValues(undefined)).toEqual({})
+    })
+
+    test("Saved as a widget, a chart is the content of a new draft, named after its title", () => {
+        const [item] = chatItems(steps).filter(it => it.kind === "chart")
+        expect(chartWidgetContent(item)).toEqual({
+            name: "Builds",
+            description: "",
+            query: chart.query,
+            variables: item.definition.variables,
+            view,
+        })
     })
 })

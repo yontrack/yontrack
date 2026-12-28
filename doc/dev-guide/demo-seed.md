@@ -722,8 +722,10 @@ the configuration of the instance:
 - **On the development stack** - where the demo is seeded locally - `scripts/dev-stack.sh` enables
   the assistant on the `mock` provider, with `compose/ai/demo-chat-script.json`. Whatever is typed in
   _Ask AI_, a conversation replays its `default` script: a tool call reading `petclinic / main`, a
-  readiness answer as a Markdown table, then an off-topic question declined. Nothing leaves the
-  machine.
+  readiness answer as a Markdown table, then a live line chart (#2310) of the validation runs of
+  `petclinic / main` per day, passed or not - the seeded runs are backdated over the last two weeks - then
+  an off-topic question declined. Nothing leaves the machine. `ChartIT` checks that the chart of
+  the script validates against the schema.
 - **On the public demo** the assistant stays disabled until its Helm values enable it - the
   `ONTRACK_CONFIG_EXTENSION_AI_*` variables of the development stack, the script mounted in the
   pod. The seed checks nothing of it: the chat being absent leaves the rest of the demo intact.
