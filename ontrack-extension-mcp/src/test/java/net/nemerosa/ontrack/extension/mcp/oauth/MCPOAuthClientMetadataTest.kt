@@ -76,6 +76,7 @@ class MCPOAuthClientMetadataTest {
             """{"redirect_uris": ["https://c.example.com/cb"], "token_endpoint_auth_method": "client_secret_basic"}""",
             """{"redirect_uris": ["https://c.example.com/cb"], "client_secret": "s"}""",
             """{"redirect_uris": ["https://c.example.com/cb"], "grant_types": ["client_credentials"]}""",
+            """{"redirect_uris": ["https://c.example.com/cb"], "grant_types": ["refresh_token"]}""",
             """{"redirect_uris": ["https://c.example.com/cb"], "response_types": ["token"]}""",
         ).forEach { json ->
             assertEquals(
@@ -84,6 +85,32 @@ class MCPOAuthClientMetadataTest {
                 json,
             )
         }
+    }
+
+    @Test
+    fun `Grant and response types the server does not support are ignored, when the code flow is among them (#2315)`() {
+        // The metadata document of claude.ai, as of 2026-12-29
+        val metadata = MCPOAuthClientMetadata.parseDocument(
+            "https://claude.ai/oauth/mcp-oauth-client-metadata",
+            """
+                {
+                    "client_id": "https://claude.ai/oauth/mcp-oauth-client-metadata",
+                    "client_name": "Claude",
+                    "client_uri": "https://claude.ai",
+                    "redirect_uris": ["https://claude.ai/api/mcp/auth_callback"],
+                    "grant_types": ["authorization_code", "refresh_token", "urn:ietf:params:oauth:grant-type:jwt-bearer"],
+                    "response_types": ["code"],
+                    "token_endpoint_auth_method": "none"
+                }
+            """.trimIndent().parseAsJson(),
+            emptyList(),
+        )
+        assertEquals("Claude", metadata.clientName)
+        assertEquals(listOf("https://claude.ai/api/mcp/auth_callback"), metadata.redirectUris)
+        MCPOAuthClientMetadata.parse(
+            """{"redirect_uris": ["https://c.example.com/cb"], "response_types": ["code", "code id_token"]}""".parseAsJson(),
+            emptyList(),
+        )
     }
 
     @Test

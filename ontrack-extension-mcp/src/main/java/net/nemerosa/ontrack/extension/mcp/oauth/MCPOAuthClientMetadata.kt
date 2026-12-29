@@ -26,8 +26,6 @@ data class MCPOAuthClientMetadata(
         private const val MAX_URI = 2000
         private const val MAX_REDIRECT_URIS = 20
 
-        private val SUPPORTED_GRANT_TYPES = setOf("authorization_code", "refresh_token")
-
         /**
          * Validates the metadata of a public client.
          *
@@ -47,15 +45,17 @@ data class MCPOAuthClientMetadata(
             if (json.has("client_secret")) {
                 throw invalidMetadata("Only public clients are supported: no client_secret.")
             }
+            // The code flow must be among the grant & response types the client declares; the other
+            // ones are ignored (#2315) - claude.ai declares the JWT bearer grant, for example. The
+            // token endpoint grants authorization_code & refresh_token only, whatever the client says.
             stringList(json, "grant_types")?.let { types ->
-                val unsupported = types - SUPPORTED_GRANT_TYPES
-                if (unsupported.isNotEmpty()) {
-                    throw invalidMetadata("Unsupported grant types: ${unsupported.joinToString()}")
+                if ("authorization_code" !in types) {
+                    throw invalidMetadata("The authorization_code grant type is required.")
                 }
             }
             stringList(json, "response_types")?.let { types ->
-                if (types.any { it != "code" }) {
-                    throw invalidMetadata("Only the code response type is supported.")
+                if ("code" !in types) {
+                    throw invalidMetadata("The code response type is required.")
                 }
             }
             // Redirect URIs
