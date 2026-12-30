@@ -28,7 +28,7 @@ buildscript {
 plugins {
     kotlin("jvm") version "2.3.21"
     kotlin("plugin.spring") version "2.3.21"
-    id("org.springframework.boot") version "4.1.3" apply false
+    id("org.springframework.boot") version "4.1.4" apply false
     id("com.avast.gradle.docker-compose") version "0.17.12"
     id("com.google.cloud.tools.jib") version "3.5.1" apply false
     id("com.github.node-gradle.node") version "7.1.0" apply false
@@ -315,7 +315,7 @@ configure(javaProjects) {
     //
     // `platform`, not `enforcedPlatform`: an enforced platform would force org.jetbrains.kotlin:*
     // to the Kotlin the BOM pins with nothing able to lift it again, and this build has compiled
-    // with a newer Kotlin than the BOM's before (Boot 3.5 pinned 1.9.25). Boot 4.1.3 pins 2.3.21,
+    // with a newer Kotlin than the BOM's before (Boot 3.5 pinned 1.9.25). Boot 4.1.4 pins 2.3.21,
     // the version below, so for now the two agree.
     //
     // The BOM property overrides that went with the plugin -- `extra["kotlin.version"]` and
@@ -348,7 +348,7 @@ configure(javaProjects) {
         SpringBootPlugin.BOM_COORDINATES,
         "org.jetbrains.kotlin:kotlin-bom:$kotlinVersion",
         "org.jetbrains.kotlinx:kotlinx-coroutines-bom:$kotlinCoroutinesVersion",
-        // OpenTelemetry pinned past the Spring Boot BOM (4.1.3 manages 1.62.0, elasticsearch-java
+        // OpenTelemetry pinned past the Spring Boot BOM (4.1.4 manages 1.62.0, elasticsearch-java
         // brings 1.63.0) to clear CVE-2026-118259 of the backend image scan (fixed in 1.67.0).
         // Remove once the Spring Boot BOM manages >= 1.67.0.
         "io.opentelemetry:opentelemetry-bom:$openTelemetryVersion",
@@ -404,10 +404,6 @@ configure(javaProjects) {
         // - commons-beanutils (1.10.0 via opencsv 5.10): CVE-2025-48734 (fixed in 1.11.0).
         //   Remove once opencsv brings commons-beanutils >= 1.11.0.
         "commons-beanutils:commons-beanutils:$commonsBeanutilsVersion",
-        // - graphql-java (Boot BOM 4.1.3 manages 25.1): CVE-2026-102554 in the Guava it shades
-        //   (32.1.2-jre), fixed in 25.2 which shades Guava 33.8.0-jre (graphql-java#4554).
-        //   Remove once the Spring Boot BOM manages >= 25.2.
-        "com.graphql-java:graphql-java:25.2",
     )
 
     // Declared on every dependency bucket of every source set -- main, test, and the testFixtures
