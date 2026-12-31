@@ -1129,6 +1129,38 @@ assert_not_contains "$(cat "$WORK/report-sqli.md")" "no entry in \`security/dast
 jq '.findings[0].instances |= .[:1]' "$WORK/findings-sqli.json" > "$WORK/findings-sqli-only.json"
 counts="$(sd_report "$WORK/report-sqli2.md" "$WORK/findings-sqli-only.json")"; rc=$?
 assert_contains "$counts" "high=0" "report: the 6.0.10 finding, alone, is accepted"
+
+# A suppression scoped to the alert's other info (#2318). ZAP names the directives of a CSP
+# Wildcard Directive alert there only: the committed suppression accepts `img-src` alone, and the
+# same alert listing another directive still counts. Raw ZAP output, through the normaliser, so
+# that the test sees the `info` the report sees - in both forms ZAP writes the line break in.
+cat > "$WORK/zap-csp.json" <<'JSON'
+{"@version": "2.17.0", "site": [
+  {"@name": "https://demo.example.com", "alerts": [
+    {"pluginid": "10055", "alertRef": "10055-4", "alert": "CSP: Wildcard Directive",
+     "riskcode": "2", "confidence": "3", "cweid": "693", "desc": "", "solution": "", "reference": "",
+     "instances": [
+       {"uri": "https://demo.example.com/", "method": "GET", "param": "Content-Security-Policy", "evidence": "default-src 'self'", "attack": "",
+        "otherinfo": "The following directives either allow wildcard sources (or ancestors), are not defined, or are overly broadly defined:\nimg-src"},
+       {"uri": "https://demo.example.com/mobile", "method": "GET", "param": "Content-Security-Policy", "evidence": "default-src 'self'", "attack": "",
+        "otherinfo": "<p>The following directives either allow wildcard sources (or ancestors), are not defined, or are overly broadly defined:</p><p>img-src</p>"},
+       {"uri": "https://demo.example.com/build/1", "method": "GET", "param": "Content-Security-Policy", "evidence": "default-src 'self'", "attack": "",
+        "otherinfo": "The following directives either allow wildcard sources (or ancestors), are not defined, or are overly broadly defined:\nimg-src, connect-src"}
+     ]}
+  ]}
+]}
+JSON
+SD_SUPPRESSIONS="$SCRIPT_DIR/../security/dast/suppressions.yaml"
+SD_MITIGATIONS="$SCRIPT_DIR/../security/dast/mitigations.yaml"
+sd_normalize_zap "$WORK/zap-csp.json" > "$WORK/findings-csp.json"
+counts="$(sd_report "$WORK/report-csp.md" "$WORK/findings-csp.json")"; rc=$?
+assert_eq "0" "$rc" "report: succeeds with an info-scoped suppression"
+assert_contains "$counts" "medium=1" "report: a wildcard in another directive still counts"
+assert_contains "$(cat "$WORK/report-csp.md")" "2 suppressed" "report: the img-src instances are suppressed, in both forms of the line break"
+jq '.findings[0].instances |= .[:2]' "$WORK/findings-csp.json" > "$WORK/findings-csp-img.json"
+counts="$(sd_report "$WORK/report-csp2.md" "$WORK/findings-csp-img.json")"; rc=$?
+assert_contains "$counts" "medium=0" "report: a wildcard in img-src only is accepted"
+assert_contains "$(cat "$WORK/report-csp2.md")" "ui-csp-img-src-https" "report: names the info-scoped suppression"
 SD_MITIGATIONS="$DAST_MITIGATIONS"
 SD_SUPPRESSIONS="$WORK/suppressions.yaml"
 

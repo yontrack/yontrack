@@ -1242,8 +1242,8 @@ sd_verdict() {
         def anchored($p): "^(?:" + ($p | tostring) + ")$";
         def rx($p; $v): (($v // "") | tostring) | test(anchored($p));
 
-        # An entry matches a finding when every field it declares matches. `url` is about an
-        # instance, not a finding, and is handled separately.
+        # An entry matches a finding when every field it declares matches. `url`, `param` and
+        # `info` are about an instance, not a finding, and are handled separately.
         def fmatch($e; $f):
             (($e.scanner // null) == null or rx($e.scanner; $f.scanner))
             and (($e.rule // null) == null or rx($e.rule; $f.rule))
@@ -1277,6 +1277,7 @@ sd_verdict() {
                     | . + {suppressed_by: [ $cand[] | . as $s
                           | select((($s.url // null) == null) or (($i.uri // "") | test(anchored($s.url))))
                           | select((($s.param // null) == null) or (($i.param // "") | test(anchored($s.param))))
+                          | select((($s.info // null) == null) or (($i.info // "") | test(anchored($s.info))))
                           | ($s.id // $s.rule // $s.name // "suppression") ]}
                 )) as $marked
               | $f + {

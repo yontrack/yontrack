@@ -55,10 +55,10 @@ mitigations:
       root layouts), and by `headers()` in
       `next.config.js` on the other routes. `script-src` has no `'unsafe-inline'`, `form-action` and
       `frame-ancestors` are defined. `style-src 'unsafe-inline'` stays, accepted in
-      suppressions.yaml: Ant Design and the Ace editor inject their styles from the browser. If this
-      fires again, check that the deployed image carries that build, then read the evidence of the
-      finding for the directive it names: a Wildcard Directive may be `img-src https:`, kept for the
-      issue trackers' status icons.
+      suppressions.yaml: Ant Design and the Ace editor inject their styles from the browser. So does
+      `img-src https:`, kept for the Jira status icons, accepted by #2318 on the Wildcard Directive
+      alert that names img-src alone. If this fires again, check that the deployed image carries
+      that build, then read the other info of the finding for the directives it names.
 
   # -----------------------------------------------------------------------------------------
   # Permissive CORS — reported by the first run, fixed by #1771.
